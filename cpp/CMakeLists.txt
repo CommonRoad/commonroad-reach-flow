@@ -37,21 +37,13 @@ target_link_libraries(cr_reach_flow
 #        OpenMP::OpenMP_CXX
 )
 
-# Add spot libraries as imported targets, so that we can link against them with CMAKE_LINK_LIBRARIES_ONLY_TARGETS enabled
-# TODO: Check if there is a better way to import spot in CMake projects
-#add_library(spot::spot INTERFACE IMPORTED)
-#set_property(TARGET spot::spot PROPERTY IMPORTED_LIBNAME "spot")
-#add_library(spot::bddx INTERFACE IMPORTED)
-#set_property(TARGET spot::bddx PROPERTY IMPORTED_LIBNAME "bddx")
-
 target_link_libraries(cr_reach_flow
         PUBLIC
-#        CommonRoadReach::crreach
+        crcc
+        crccosy
+        EnvironmentModel::env_model
+        Spot::Spot
 #        Boost::headers
-#        EnvironmentModel::env_model
-#        yaml-cpp::yaml-cpp
-#        spot::spot
-#        spot::bddx
 #        pybind11::embed
 )
 

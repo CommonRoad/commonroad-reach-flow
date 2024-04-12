@@ -196,10 +196,16 @@ set(THREADS_PREFER_PTHREAD_FLAG TRUE)
 find_package(Threads REQUIRED)
 find_package(OpenMP)
 
-list(APPEND CMAKE_MODULE_PATH ${CMAKE_CURRENT_SOURCE_DIR}/cmake/external)
+list(APPEND CMAKE_MODULE_PATH
+        ${CMAKE_CURRENT_SOURCE_DIR}/cmake/external
+        ${CMAKE_CURRENT_SOURCE_DIR}/cmake/find
+)
 
 # We have custom logic to check for system Boost, therefore we include ExternalBoost unconditionally
 include(ExternalBoost)
+
+# We currently have no fetch content configuration for spot, so it always has to be installed as a system package
+find_package(Spot REQUIRED)
 
 if (CMAKE_SUPPORTS_TRY_FIND_PACKAGE)
     if (SKBUILD_SELF_CONTAINED)
@@ -247,7 +253,7 @@ if (NOT SKBUILD)
     include(ExternalPybind)
 endif ()
 
-include(ExternalReach)
+include(ExternalDrivabilityChecker)
 include(ExternalEnvironmentModel)
 
 # Add subdirectory for the main library
