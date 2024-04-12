@@ -1,0 +1,29 @@
+set(CR_REACH_FLOW_TEST_SRC_FILES
+        test_hello.cpp
+)
+
+add_executable(cr_reach_flow_test
+        ${CR_REACH_FLOW_TEST_SRC_FILES}
+        all_tests.cpp
+)
+
+target_link_libraries(cr_reach_flow_test PRIVATE
+        cr_reach_flow
+        GTest::gtest
+)
+
+target_precompile_headers(cr_reach_flow_test PRIVATE
+        <gtest/gtest.h>
+)
+
+include(GoogleTest)
+# queries the compiled executable for tests, this requires the executable to be runnable. if you are
+# cross compiling, make sure to properly set CMAKE_CROSSCOMPILING_EMULATOR.
+gtest_discover_tests(
+        cr_reach_flow_test
+        # TEST_PREFIX "./"
+        # increase the discovery timeout for `cr_reach_flow_test --gtest_list_tests`
+        DISCOVERY_TIMEOUT 60
+        WORKING_DIRECTORY ${PROJECT_BINARY_DIR}
+        XML_OUTPUT_DIR ${PROJECT_BINARY_DIR}/test-reports
+)
