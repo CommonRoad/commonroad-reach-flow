@@ -1,5 +1,7 @@
 set(CR_REACH_FLOW_TEST_SRC_FILES
         test_hello.cpp
+
+        sets/test_polygon.cpp
 )
 
 add_executable(cr_reach_flow_test

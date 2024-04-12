@@ -1,9 +1,15 @@
 set(CR_REACH_FLOW_SRC_FILES
         src/hello.cpp
+
+        src/sets/polygon.cpp
+        src/sets/vertex.cpp
 )
 
 set(CR_REACH_FLOW_HDR_FILES
         include/cr_reach_flow/hello.hpp
+
+        include/cr_reach_flow/sets/polygon.hpp
+        include/cr_reach_flow/sets/vertex.hpp
 )
 
 add_library(cr_reach_flow ${CR_REACH_FLOW_SRC_FILES})
