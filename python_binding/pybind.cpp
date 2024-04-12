@@ -1,9 +1,12 @@
+#include "pybind.hpp"
+#include "pybind_sets.hpp"
+
 #include "cr_reach_flow/hello.hpp"
 
-#include "pybind.hpp"
-
 PYBIND11_MODULE(cr_reach_flow_core, module) {
-    module.doc() = "Pybind module for semantic reachable set.";
+    module.doc() = "C++ extension for commonroad-reach-flow.";
 
     module.def("hello", &reach_flow::hello);
+
+    export_sets(module);
 }
