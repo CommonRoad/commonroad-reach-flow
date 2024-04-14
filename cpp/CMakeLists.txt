@@ -39,8 +39,8 @@ target_include_directories(cr_reach_flow
 
 target_link_libraries(cr_reach_flow
         PRIVATE
-#        spdlog::spdlog
-#        OpenMP::OpenMP_CXX
+        spdlog::spdlog
+        OpenMP::OpenMP_CXX
 )
 
 target_link_libraries(cr_reach_flow
@@ -49,8 +49,9 @@ target_link_libraries(cr_reach_flow
         crccosy
         EnvironmentModel::env_model
         Spot::Spot
-#        Boost::headers
-#        pybind11::embed
+        Boost::headers
+        Eigen3::Eigen
+        pybind11::embed
 )
 
 add_library(CommonRoadReachFlow::cr_reach_flow ALIAS cr_reach_flow)

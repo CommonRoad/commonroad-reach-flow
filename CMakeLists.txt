@@ -230,6 +230,7 @@ if (CR_REACH_FLOW_SYSTEM_PACKAGES_FORCE)
             "If this fails, consider disabling CR_REACH_FLOW_SYSTEM_PACKAGES_FORCE and "
             "trying again.")
 
+    find_package(Eigen3 3.3.7 REQUIRED)
     find_package(spdlog 1.8.0 REQUIRED)
     find_package(GTest)
     find_package(yaml-cpp 0.6.0 REQUIRED)
@@ -242,6 +243,7 @@ else ()
     # Normal path: We try to use find_package via FetchContent, otherwise we fall
     # back to normal FetchContent
 
+    include(ExternalEigen)
     include(ExternalSpdlog)
     include(ExternalGoogleTest)
     include(ExternalYamlCpp)
