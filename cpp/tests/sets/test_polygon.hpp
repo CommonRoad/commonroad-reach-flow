@@ -10,7 +10,8 @@ class PolygonTest : public testing::Test {
     void SetUp() override;
 
   protected:
-    reach_flow::Polygon polygon_halfspace_special;
+    reach_flow::sets::Polygon polygon_halfspace_special;
 
-    [[nodiscard]] static bool vertex_in_vertices(reach_flow::Vertex const &vertex, std::vector<reach_flow::Vertex> const &vertices) ;
+    [[nodiscard]] static bool vertex_in_vertices(reach_flow::sets::Vertex const &vertex,
+                                                 std::vector<reach_flow::sets::Vertex> const &vertices);
 };

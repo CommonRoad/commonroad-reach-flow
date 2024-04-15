@@ -1,6 +1,6 @@
 #include "cr_reach_flow/sets/vertex.hpp"
 
-using namespace reach_flow;
+using namespace reach_flow::sets;
 
 bool Vertex::compare_angle(const Vertex &vertex1, const Vertex &vertex2) {
     int sign1, sign2;

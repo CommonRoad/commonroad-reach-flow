@@ -4,7 +4,7 @@
 
 #include "polygon.hpp"
 
-namespace reach_flow {
+namespace reach_flow::sets {
 class BaseSet {
   private:
     std::shared_ptr<Polygon> polygon_lon;
@@ -72,4 +72,4 @@ class BaseSet {
 
     void clamp_v_lat_max(double max_value);
 };
-} // namespace reach_flow
+} // namespace reach_flow::sets

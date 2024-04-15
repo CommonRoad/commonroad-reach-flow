@@ -2,7 +2,7 @@
 
 #include <tuple>
 
-namespace reach_flow {
+namespace reach_flow::sets {
 /// Struct representing a vertex.
 struct Vertex {
     double x{};
@@ -23,4 +23,4 @@ struct Vertex {
     /// Compares the angles of two vertices.
     static bool compare_angle(Vertex const &vertex1, Vertex const &vertex2);
 };
-} // namespace reach_flow
+} // namespace reach_flow::sets

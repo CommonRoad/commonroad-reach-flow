@@ -9,5 +9,5 @@ class BaseSetTest : public testing::Test {
     void SetUp() override;
 
   protected:
-    reach_flow::BaseSet base_set;
+    reach_flow::sets::BaseSet base_set;
 };

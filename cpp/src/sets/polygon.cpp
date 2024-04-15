@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <stdexcept>
 
-using namespace reach_flow;
+using namespace reach_flow::sets;
 
 Polygon::Polygon() : sorting_state(unsorted) {}
 

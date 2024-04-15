@@ -8,7 +8,7 @@
 #include <tuple>
 #include <vector>
 
-namespace reach_flow {
+namespace reach_flow::sets {
 /// Polygon class that constitutes reachset nodes and position rectangles.
 /// When used to represent a reachset node, it is defined in the position-velocity domain, and can be used to represent
 /// a polygon in either the longitudinal or the lateral direction; When used to represent a position, it is defined in
@@ -102,4 +102,4 @@ class Polygon {
     /// Examines axis-aligned intersection
     [[nodiscard]] bool bb_intersects(std::shared_ptr<Polygon> const &other) const;
 };
-} // namespace reach_flow
+} // namespace reach_flow::sets

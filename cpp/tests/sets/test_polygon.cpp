@@ -1,9 +1,11 @@
 #include "test_polygon.hpp"
 
-void PolygonTest::SetUp() { polygon_halfspace_special = reach_flow::Polygon{-10, -10, 10, 10}; }
+using namespace reach_flow::sets;
 
-bool PolygonTest::vertex_in_vertices(const reach_flow::Vertex &vertex,
-                                     const std::vector<reach_flow::Vertex> &vertices) {
+void PolygonTest::SetUp() { polygon_halfspace_special = Polygon{-10, -10, 10, 10}; }
+
+bool PolygonTest::vertex_in_vertices(const Vertex &vertex,
+                                     const std::vector<Vertex> &vertices) {
     auto result = std::find(vertices.begin(), vertices.end(), vertex) != vertices.end();
 
     if (!result) {
@@ -14,23 +16,23 @@ bool PolygonTest::vertex_in_vertices(const reach_flow::Vertex &vertex,
 
 TEST_F(PolygonTest, ConstructorThrows) {
     // creating polygons with less than three vertices throws exception
-    std::vector<reach_flow::Vertex> vec_vertices = {{0, 0}, {10, 10}};
-    ASSERT_THROW(reach_flow::Polygon{vec_vertices}, std::invalid_argument);
+    std::vector<Vertex> vec_vertices = {{0, 0}, {10, 10}};
+    ASSERT_THROW(Polygon{vec_vertices}, std::invalid_argument);
 }
 
 TEST_F(PolygonTest, InitBoundingBox) {
     // has correct bounding box upon initialization
-    std::vector<reach_flow::Vertex> vec_vertices = {{0, 0}, {5, -5}, {10, 10}};
-    auto polygon = reach_flow::Polygon{vec_vertices};
+    std::vector<Vertex> vec_vertices = {{0, 0}, {5, -5}, {10, 10}};
+    auto polygon = Polygon{vec_vertices};
     ASSERT_EQ(polygon.bounding_box(), std::tuple(0, -5, 10, 10));
 }
 
 TEST_F(PolygonTest, Convexification) {
-    std::vector<reach_flow::Vertex> vec_vertices = {{0, 0}, {5, -5}, {10, 10}, {5, 2}, {5, -2}};
-    auto polygon = reach_flow::Polygon{vec_vertices};
+    std::vector<Vertex> vec_vertices = {{0, 0}, {5, -5}, {10, 10}, {5, 2}, {5, -2}};
+    auto polygon = Polygon{vec_vertices};
     polygon.convexify();
 
-    std::vector<reach_flow::Vertex> vec_vertices_expected = {{0, 0}, {5, -5}, {10, 10}};
+    std::vector<Vertex> vec_vertices_expected = {{0, 0}, {5, -5}, {10, 10}};
     for (auto &vertex_expected : vec_vertices_expected) {
         ASSERT_TRUE(vertex_in_vertices(vertex_expected, polygon.vertices()));
     }
@@ -38,20 +40,20 @@ TEST_F(PolygonTest, Convexification) {
 }
 
 TEST_F(PolygonTest, LinearMapping) {
-    std::vector<reach_flow::Vertex> vec_vertices = {{10, 0}, {30, 0}, {30, 20}, {10, 20}};
-    auto polygon = reach_flow::Polygon{vec_vertices};
+    std::vector<Vertex> vec_vertices = {{10, 0}, {30, 0}, {30, 20}, {10, 20}};
+    auto polygon = Polygon{vec_vertices};
 
     polygon.linear_mapping(1, 0.1, 0, 1);
 
-    std::vector<reach_flow::Vertex> vec_vertices_expected = {{10, 0}, {30, 0}, {32, 20}, {12, 20}};
+    std::vector<Vertex> vec_vertices_expected = {{10, 0}, {30, 0}, {32, 20}, {12, 20}};
     for (auto &vertex_expected : vec_vertices_expected) {
         ASSERT_TRUE(vertex_in_vertices(vertex_expected, polygon.vertices()));
     }
 }
 
 TEST_F(PolygonTest, MinkowskiSum1) {
-    std::vector<reach_flow::Vertex> vec_vertices = {{-1, -1}, {1, -1}, {0, 1}};
-    auto poly1 = std::make_shared<reach_flow::Polygon>(vec_vertices);
+    std::vector<Vertex> vec_vertices = {{-1, -1}, {1, -1}, {0, 1}};
+    auto poly1 = std::make_shared<Polygon>(vec_vertices);
     poly1->convexify();
 
     vec_vertices = {{3, -1},
@@ -61,35 +63,35 @@ TEST_F(PolygonTest, MinkowskiSum1) {
                         1,
                     },
                     {3, 1}};
-    auto poly2 = reach_flow::Polygon(vec_vertices);
+    auto poly2 = Polygon(vec_vertices);
     poly2.convexify();
 
     poly2.minkowski_sum(poly1);
 
-    std::vector<reach_flow::Vertex> vec_vertices_expected = {{2, -2}, {6, -2}, {6, 0}, {5, 2}, {3, 2}, {2, 0}, {2, -2}};
+    std::vector<Vertex> vec_vertices_expected = {{2, -2}, {6, -2}, {6, 0}, {5, 2}, {3, 2}, {2, 0}, {2, -2}};
     for (auto &vertex_expected : vec_vertices_expected) {
         ASSERT_TRUE(vertex_in_vertices(vertex_expected, poly2.vertices()));
     }
 }
 
 TEST_F(PolygonTest, MinkowskiSum2) {
-    std::vector<reach_flow::Vertex> vec_vertices = {{10, 0},
+    std::vector<Vertex> vec_vertices = {{10, 0},
                                                     {30, 0},
                                                     {
                                                         70,
                                                         20,
                                                     },
                                                     {50, 20}};
-    auto poly1 = std::make_shared<reach_flow::Polygon>(vec_vertices);
+    auto poly1 = std::make_shared<Polygon>(vec_vertices);
     poly1->convexify();
 
     vec_vertices = {{4, 4}, {4, 2}, {0, -2}, {-4, -4}, {-4, -2}, {0, 2}};
-    auto poly2 = reach_flow::Polygon(vec_vertices);
+    auto poly2 = Polygon(vec_vertices);
     poly2.convexify();
 
     poly2.minkowski_sum(poly1);
 
-    std::vector<reach_flow::Vertex> vec_vertices_expected = {{6, -4},   {26, -4},  {70, 18.}, {74, 22.},
+    std::vector<Vertex> vec_vertices_expected = {{6, -4},   {26, -4},  {70, 18.}, {74, 22.},
                                                              {74, 24.}, {54, 24.}, {10, 2.},  {6, -2}};
     for (auto &vertex_expected : vec_vertices_expected) {
         ASSERT_TRUE(vertex_in_vertices(vertex_expected, poly2.vertices()));
@@ -97,11 +99,11 @@ TEST_F(PolygonTest, MinkowskiSum2) {
 }
 
 TEST_F(PolygonTest, IntersectHalfspaceGeneralCase) {
-    std::vector<reach_flow::Vertex> vec_vertices = {{10, 0}, {30, 0}, {30, 20}, {10, 20}};
-    auto p = reach_flow::Polygon{vec_vertices};
+    std::vector<Vertex> vec_vertices = {{10, 0}, {30, 0}, {30, 20}, {10, 20}};
+    auto p = Polygon{vec_vertices};
     // first cut
     p.intersect_halfspace(1, -1, 20);
-    std::vector<reach_flow::Vertex> vec_vertices_expected = {{20, 0}, {30, 10}};
+    std::vector<Vertex> vec_vertices_expected = {{20, 0}, {30, 10}};
     for (auto &vertex_expected : vec_vertices_expected) {
         ASSERT_TRUE(vertex_in_vertices(vertex_expected, p.vertices()));
     }
@@ -131,7 +133,7 @@ TEST_F(PolygonTest, IntersectHalfspaceVertical1) {
     // vertical halfspace: ax <= c, b = 0 and a > 0
     // first cut
     polygon_halfspace_special.intersect_halfspace(2, 0, 10);
-    std::vector<reach_flow::Vertex> vec_vertices_expected = {{5, -10}, {-10, -10}, {-10, 10}, {5, 10}};
+    std::vector<Vertex> vec_vertices_expected = {{5, -10}, {-10, -10}, {-10, 10}, {5, 10}};
     for (auto &vertex_expected : vec_vertices_expected) {
         ASSERT_TRUE(vertex_in_vertices(vertex_expected, polygon_halfspace_special.vertices()));
     }
@@ -155,7 +157,7 @@ TEST_F(PolygonTest, IntersectHalfspaceVertical2) {
     // vertical halfspace: ax <= c, b = 0 and a < 0
     // first cut
     polygon_halfspace_special.intersect_halfspace(-2, 0, 10);
-    std::vector<reach_flow::Vertex> vec_vertices_expected = {{10, -10}, {-5, -10}, {-5, 10}, {10, 10}};
+    std::vector<Vertex> vec_vertices_expected = {{10, -10}, {-5, -10}, {-5, 10}, {10, 10}};
     for (auto &vertex_expected : vec_vertices_expected) {
         ASSERT_TRUE(vertex_in_vertices(vertex_expected, polygon_halfspace_special.vertices()));
     }
@@ -179,7 +181,7 @@ TEST_F(PolygonTest, IntersectHalfspaceHorizontal1) {
     // horizontal halfspace: by <= c, a = 0 and b > 0
     // first cut
     polygon_halfspace_special.intersect_halfspace(0, 2, 10);
-    std::vector<reach_flow::Vertex> vec_vertices_expected = {{-10, -10}, {-10, 5}, {-10, 5}, {10, -10}};
+    std::vector<Vertex> vec_vertices_expected = {{-10, -10}, {-10, 5}, {-10, 5}, {10, -10}};
     for (auto &vertex_expected : vec_vertices_expected) {
         ASSERT_TRUE(vertex_in_vertices(vertex_expected, polygon_halfspace_special.vertices()));
     }
@@ -203,7 +205,7 @@ TEST_F(PolygonTest, IntersectHalfspaceHorizontal2) {
     // horizontal halfspace: by <= c, a = 0 and b < 0
     // first cut
     polygon_halfspace_special.intersect_halfspace(0, -2, 10);
-    std::vector<reach_flow::Vertex> vec_vertices_expected = {{-10, -5}, {-10, 10}, {10, 10}, {10, -5}};
+    std::vector<Vertex> vec_vertices_expected = {{-10, -5}, {-10, 10}, {10, 10}, {10, -5}};
     for (auto &vertex_expected : vec_vertices_expected) {
         ASSERT_TRUE(vertex_in_vertices(vertex_expected, polygon_halfspace_special.vertices()));
     }

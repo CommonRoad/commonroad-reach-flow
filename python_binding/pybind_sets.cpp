@@ -7,7 +7,7 @@
 
 #include <ranges>
 
-using namespace reach_flow;
+using namespace reach_flow::sets;
 
 void export_sets(py::module &module) {
     auto sets = module.def_submodule("sets", "Set representations for reachability analysis.");

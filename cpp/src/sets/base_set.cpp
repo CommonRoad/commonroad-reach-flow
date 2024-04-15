@@ -1,6 +1,6 @@
 #include "cr_reach_flow/sets/base_set.hpp"
 
-using namespace reach_flow;
+using namespace reach_flow::sets;
 
 BaseSet::BaseSet(std::shared_ptr<Polygon> polygon_lon, std::shared_ptr<Polygon> polygon_lat)
     : polygon_lon(std::move(polygon_lon)), polygon_lat(std::move(polygon_lat)) {}
