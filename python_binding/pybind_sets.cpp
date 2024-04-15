@@ -1,38 +1,38 @@
 #include "pybind_sets.hpp"
 
+#include "cr_reach_flow/sets/base_set.hpp"
 #include "cr_reach_flow/sets/polygon.hpp"
 
 #include <pybind11/stl.h>
+
+#include <ranges>
 
 using namespace reach_flow;
 
 void export_sets(py::module &module) {
     auto sets = module.def_submodule("sets", "Set representations for reachability analysis.");
     export_polygon(sets);
+    export_base_set(sets);
 }
 
 void export_polygon(py::module &module) {
     py::class_<Polygon, std::shared_ptr<Polygon>>(module, "Polygon")
         .def(py::init([](std::vector<std::tuple<double, double>> const &vertices) {
-                 std::vector<Vertex> vertices_{};
-                 vertices_.reserve(vertices.size());
-                 std::transform(vertices.begin(), vertices.end(), std::back_inserter(vertices_),
-                                [](std::tuple<double, double> const &vertex) {
-                                    return Vertex{std::get<0>(vertex), std::get<1>(vertex)};
-                                });
-                 return Polygon{vertices_};
+                 auto vertices_ = vertices | std::ranges::views::transform([](auto const &vertex) {
+                                      return Vertex{std::get<0>(vertex), std::get<1>(vertex)};
+                                  });
+                 return Polygon{std::vector<Vertex>{vertices_.begin(), vertices_.end()}};
              }),
              py::arg("vertices"))
         .def(py::init<double, double, double, double>(), py::arg("x_min"), py::arg("y_min"), py::arg("x_max"),
              py::arg("y_max"))
-        .def("vertices", [](Polygon const &polygon) {
-            auto vertices_ = polygon.vertices();
-            std::vector<std::tuple<double, double>> vertices{};
-            vertices.reserve(vertices_.size());
-            std::transform(vertices_.begin(), vertices_.end(), std::back_inserter(vertices),
-                           [](Vertex const &vertex) { return std::make_tuple(vertex.x, vertex.y); });
-            return vertices;
-        })
+        .def("vertices",
+             [](Polygon const &polygon) {
+                 auto vertices_ = polygon.vertices() | std::ranges::views::transform([](Vertex const &vertex) {
+                                      return std::make_tuple(vertex.x, vertex.y);
+                                  });
+                 return std::vector<std::tuple<double, double>>{vertices_.begin(), vertices_.end()};
+             })
         .def("bounding_box", &Polygon::bounding_box)
         .def("empty", &Polygon::empty)
         .def("convexify", &Polygon::convexify)
@@ -40,4 +40,46 @@ void export_polygon(py::module &module) {
         .def("minkowski_sum", &Polygon::minkowski_sum, py::arg("polygon_other"))
         .def("linear_mapping", &Polygon::linear_mapping, py::arg("a11"), py::arg("a12"), py::arg("a21"), py::arg("a22"))
         .def("bb_intersects", &Polygon::bb_intersects, py::arg("other"));
+}
+
+void export_base_set(py::module &module) {
+    py::class_<BaseSet, std::shared_ptr<BaseSet>>(module, "BaseSet")
+        .def(py::init<std::shared_ptr<Polygon>, std::shared_ptr<Polygon>>(), py::arg("polygon_lon"),
+             py::arg("polygon_lat"))
+        .def("lon_polygon", &BaseSet::lon_polygon)
+        .def("lat_polygon", &BaseSet::lat_polygon)
+        .def("position_rectangle", &BaseSet::position_rectangle)
+        .def("p_lon_min", &BaseSet::p_lon_min)
+        .def("p_lon_max", &BaseSet::p_lon_max)
+        .def("v_lon_min", &BaseSet::v_lon_min)
+        .def("v_lon_max", &BaseSet::v_lon_max)
+        .def("p_lat_min", &BaseSet::p_lat_min)
+        .def("p_lat_max", &BaseSet::p_lat_max)
+        .def("v_lat_min", &BaseSet::v_lat_min)
+        .def("v_lat_max", &BaseSet::v_lat_max)
+        .def("empty", &BaseSet::empty)
+        .def(
+            "clamp_positions",
+            [](BaseSet &base_set, double p_lon_min, double p_lat_min, double p_lon_max, double p_lat_max) {
+                base_set.clamp_p_lon_min(p_lon_min);
+                base_set.clamp_p_lat_min(p_lat_min);
+                base_set.clamp_p_lon_max(p_lon_max);
+                base_set.clamp_p_lat_max(p_lat_max);
+            },
+            py::arg_v("p_lon_min", -std::numeric_limits<double>::infinity(), "-float(\"inf\")"),
+            py::arg_v("p_lat_min", -std::numeric_limits<double>::infinity(), "-float(\"inf\")"),
+            py::arg_v("p_lon_max", std::numeric_limits<double>::infinity(), "float(\"inf\")"),
+            py::arg_v("p_lat_max", std::numeric_limits<double>::infinity(), "float(\"inf\")"))
+        .def(
+            "clamp_velocities",
+            [](BaseSet &base_set, double v_lon_min, double v_lat_min, double v_lon_max, double v_lat_max) {
+                base_set.clamp_v_lon_min(v_lon_min);
+                base_set.clamp_v_lat_min(v_lat_min);
+                base_set.clamp_v_lon_max(v_lon_max);
+                base_set.clamp_v_lat_max(v_lat_max);
+            },
+            py::arg_v("v_lon_min", -std::numeric_limits<double>::infinity(), "-float(\"inf\")"),
+            py::arg_v("v_lat_min", -std::numeric_limits<double>::infinity(), "-float(\"inf\")"),
+            py::arg_v("v_lon_max", std::numeric_limits<double>::infinity(), "float(\"inf\")"),
+            py::arg_v("v_lat_max", std::numeric_limits<double>::infinity(), "float(\"inf\")"));
 }

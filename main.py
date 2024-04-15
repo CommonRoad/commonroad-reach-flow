@@ -9,6 +9,14 @@ def main():
     print(p.empty())
     p.intersect_halfspace(1, 0, -1)
     print(p.empty())
+
+    poly_lon = core.sets.Polygon([(0, 0), (4, 0), (4, 4), (0, 4)])
+    poly_lat = core.sets.Polygon([(1, 1), (5, 1), (5, 5), (1, 5)])
+    base_set = core.sets.BaseSet(poly_lon, poly_lat)
+    print(base_set.position_rectangle())
+    base_set.clamp_positions(p_lat_max=3)
+    print(base_set.position_rectangle())
+
     print(hello.hello())
     print(hello.hello_cpp())
 
