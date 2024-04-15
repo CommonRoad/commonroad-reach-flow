@@ -22,6 +22,8 @@ class BaseSet {
   public:
     // Constructors
 
+    BaseSet() = default;
+
     BaseSet(std::shared_ptr<Polygon> polygon_lon, std::shared_ptr<Polygon> polygon_lat);
 
     // Getters

@@ -1,6 +1,7 @@
 set(CR_REACH_FLOW_TEST_SRC_FILES
         test_hello.cpp
 
+        sets/test_base_set.cpp
         sets/test_polygon.cpp
 )
 
