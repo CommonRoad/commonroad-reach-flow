@@ -29,7 +29,7 @@ void ReachSet::compute(int time_step) {
 }
 
 void ReachSet::compute(int from, int to) {
-    for (int i = from; i < to; ++i) {
+    for (int i = from; i <= to; ++i) {
         compute(i);
     }
 }
