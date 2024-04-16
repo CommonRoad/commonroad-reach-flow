@@ -3,6 +3,7 @@
 #include "cr_reach_flow/layers/layer.hpp"
 
 #include <memory>
+#include <ranges>
 #include <vector>
 
 namespace reach_flow::layers::meta {
@@ -24,7 +25,7 @@ template <typename T> std::vector<T> Sequential<T>::process(T &set) {
     auto new_sets = std::vector<T>{set};
 
     for (auto &layer : layers) {
-        auto processed = std::vector<reach_flow::sets::BaseSet>{};
+        auto processed = std::vector<T>{};
         std::ranges::move(new_sets | transform([&layer](auto &set) { return layer->process(set); }) | join,
                           std::back_inserter(processed));
         new_sets = std::move(processed);
