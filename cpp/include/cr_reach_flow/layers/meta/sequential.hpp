@@ -11,12 +11,12 @@ template <typename T> class Sequential : public reach_flow::layers::Layer<T> {
     std::vector<std::unique_ptr<reach_flow::layers::Layer<T>>> layers;
 
   public:
-    explicit Sequential(std::vector<std::unique_ptr<reach_flow::layers::Layer<T>>> &layers);
+    explicit Sequential(std::vector<std::unique_ptr<reach_flow::layers::Layer<T>>> layers);
 
     std::vector<T> process(T &set) override;
 };
 
-template <typename T> Sequential<T>::Sequential(std::vector<std::unique_ptr<reach_flow::layers::Layer<T>>> &layers)
+template <typename T> Sequential<T>::Sequential(std::vector<std::unique_ptr<reach_flow::layers::Layer<T>>> layers)
     : layers(std::move(layers)) {}
 
 template <typename T> std::vector<T> Sequential<T>::process(T &set) {

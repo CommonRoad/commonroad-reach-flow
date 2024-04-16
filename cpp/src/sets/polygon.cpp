@@ -7,10 +7,8 @@ using namespace reach_flow::sets;
 
 Polygon::Polygon() : sorting_state(unsorted) {}
 
-Polygon::Polygon(std::vector<Vertex> const &vec_vertices) : Polygon(std::vector<Vertex>{vec_vertices}) {}
-
-Polygon::Polygon(std::vector<Vertex> &&vec_vertices) : sorting_state(unsorted), vec_vertices(vec_vertices) {
-    if (vec_vertices.size() < 3) {
+Polygon::Polygon(std::vector<Vertex> vec_vertices) : sorting_state(unsorted), vec_vertices(std::move(vec_vertices)) {
+    if (this->vec_vertices.size() < 3) {
         throw std::invalid_argument("A polygon requires at least 3 vertices.");
     }
     compute_bounding_box();

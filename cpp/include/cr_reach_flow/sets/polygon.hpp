@@ -60,9 +60,7 @@ class Polygon {
 
     Polygon();
 
-    explicit Polygon(std::vector<Vertex> const &vec_vertices);
-
-    explicit Polygon(std::vector<Vertex> &&vec_vertices);
+    explicit Polygon(std::vector<Vertex> vec_vertices);
 
     explicit Polygon(std::tuple<double, double, double, double> const &rectangle);
 
