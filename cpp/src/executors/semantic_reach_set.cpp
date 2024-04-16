@@ -1,0 +1,18 @@
+#include "cr_reach_flow/executors/semantic_reach_set.hpp"
+
+#include "cr_reach_flow/layers/meta/sequential.hpp"
+#include "cr_reach_flow/layers/propagation/point_mass_propagator.hpp"
+
+using namespace reach_flow;
+using namespace reach_flow::executors;
+
+SemanticReachSet::SemanticReachSet(double dt, layers::propagation::PointMassParameters const &point_mass_params)
+    : ReachSet(create_processing_layer(dt, point_mass_params)) {}
+
+std::unique_ptr<layers::Layer<sets::BaseSet>> executors::SemanticReachSet::create_processing_layer(
+    double dt, layers::propagation::PointMassParameters const &point_mass_params) {
+    auto layers = std::vector<std::unique_ptr<layers::Layer<sets::BaseSet>>>{};
+    layers.emplace_back(
+        std::make_unique<layers::propagation::PointMassPropagator<sets::BaseSet>>(dt, point_mass_params));
+    return std::make_unique<layers::meta::Sequential<sets::BaseSet>>(std::move(layers));
+}

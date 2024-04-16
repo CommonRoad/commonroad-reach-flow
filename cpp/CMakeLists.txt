@@ -1,6 +1,9 @@
 set(CR_REACH_FLOW_SRC_FILES
         src/hello.cpp
 
+        src/executors/reach_set.cpp
+        src/executors/semantic_reach_set.cpp
+
         src/layers/propagation/point_mass_propagator.cpp
 
         src/sets/base_set.cpp
@@ -11,6 +14,8 @@ set(CR_REACH_FLOW_SRC_FILES
 set(CR_REACH_FLOW_HDR_FILES
         include/cr_reach_flow/hello.hpp
 
+        include/cr_reach_flow/executors/reach_set.hpp
+        include/cr_reach_flow/executors/semantic_reach_set.hpp
 
         include/cr_reach_flow/layers/layer.hpp
         include/cr_reach_flow/layers/meta/sequential.hpp
