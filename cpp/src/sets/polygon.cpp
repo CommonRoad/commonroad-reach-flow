@@ -17,7 +17,8 @@ Polygon::Polygon(std::vector<Vertex> &&vec_vertices) : sorting_state(unsorted), 
 }
 
 Polygon::Polygon(double x_min, double y_min, double x_max, double y_max)
-    : sorting_state(ccw), vec_vertices({{x_min, y_min}, {x_max, y_min}, {x_max, y_max}, {x_min, y_max}}) {
+    : sorting_state(ccw_bottom_left_first),
+      vec_vertices({{x_min, y_min}, {x_max, y_min}, {x_max, y_max}, {x_min, y_max}}) {
     compute_bounding_box();
 }
 
@@ -138,7 +139,6 @@ void Polygon::convexify() {
         }
         hull[k++] = vertex;
     }
-
 
     // Build upper hull
     size_t t = k + 1;
@@ -263,8 +263,8 @@ void Polygon::intersect_halfspace(double a, double b, double c) {
     compute_bounding_box();
 }
 
-void Polygon::minkowski_sum(std::shared_ptr<Polygon> const &polygon_other) {
-    if (this->empty() or polygon_other->empty()) {
+void Polygon::minkowski_sum(Polygon &polygon_other) {
+    if (this->empty() or polygon_other.empty()) {
         return;
     }
 
@@ -272,9 +272,10 @@ void Polygon::minkowski_sum(std::shared_ptr<Polygon> const &polygon_other) {
     std::vector<std::tuple<double, double>> vec_vertices_sum;
     // prepare for summation by convexify and sorting the vertices of the polygons
     sort_vertices_bottom_left_first();
+    polygon_other.sort_vertices_bottom_left_first();
 
     auto vertices_self = this->vertices();
-    auto vertices_other = polygon_other->vertices();
+    auto vertices_other = polygon_other.vertices();
     auto const num_vertices_self = vertices_self.size();
     auto const num_vertices_other = vertices_other.size();
     bool reach_end_self = false, reach_end_other = false;
@@ -283,10 +284,10 @@ void Polygon::minkowski_sum(std::shared_ptr<Polygon> const &polygon_other) {
     Vertex vector_self, vector_other;
     while (true) {
         polygon_sum->add_vertex(get_vertex_with_cyclic_index(idx_self) +
-                                polygon_other->get_vertex_with_cyclic_index(idx_other));
+                                polygon_other.get_vertex_with_cyclic_index(idx_other));
         vector_self = get_vertex_with_cyclic_index(idx_self + 1) - get_vertex_with_cyclic_index(idx_self);
-        vector_other = polygon_other->get_vertex_with_cyclic_index(idx_other + 1) -
-                       polygon_other->get_vertex_with_cyclic_index(idx_other);
+        vector_other = polygon_other.get_vertex_with_cyclic_index(idx_other + 1) -
+                       polygon_other.get_vertex_with_cyclic_index(idx_other);
 
         if (reach_end_self)
             idx_other++;
@@ -336,11 +337,12 @@ void Polygon::linear_mapping(double a11, double a12, double a21, double a22) {
         vertex.y = a21 * vertex.x + a22 * vertex.y;
         vertex.x = tmp;
     }
-    sorting_state = unsorted; // FIXME: previously, this was set to ccw, but I don't think the order is preserved by a linear mapping
+    sorting_state = unsorted; // FIXME: previously, this was set to ccw, but I don't think the order is preserved by a
+                              // linear mapping
     compute_bounding_box();
 }
 
-bool Polygon::bb_intersects(std::shared_ptr<Polygon> const &other) const {
-    return !(x_min() >= other->x_max() || x_max() <= other->x_min() || y_min() >= other->y_max() ||
-             y_max() <= other->y_min());
+bool Polygon::bb_intersects(const Polygon &other) const {
+    return !(x_min() >= other.x_max() || x_max() <= other.x_min() || y_min() >= other.y_max() ||
+             y_max() <= other.y_min());
 }

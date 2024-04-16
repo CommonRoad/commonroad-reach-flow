@@ -34,6 +34,11 @@ class Polygon {
 
     void sort_vertices_left_to_right();
 
+    /**
+     * Sort the vertices counterclockwise, starting with the bottom-left vertex.
+     *
+     * This is a preparation step for the Minkowski sum.
+     */
     void sort_vertices_bottom_left_first();
 
     /// Removes an element if it is equal to its predecessor is equal. The first element is compared with the last
@@ -89,8 +94,12 @@ class Polygon {
     /// Intersects with the halfspace specified in the form of ax + by <= c.
     void intersect_halfspace(double a, double b, double c);
 
-    /// Computes the minkowski sum with the input polygon.
-    void minkowski_sum(const std::shared_ptr<Polygon> &polygon_other);
+    /**
+     * Compute the Minkowski sum with the given polygon in-place.
+     *
+     * @param polygon_other second summand (must be sorted counterclockwise with the bottom-left vertex first)
+     */
+    void minkowski_sum(Polygon &polygon_other);
 
     /// Linear mapping in two dimensional plane.
     /// Computes the zero-input response of the system.
@@ -100,6 +109,6 @@ class Polygon {
     void linear_mapping(double a11, double a12, double a21, double a22);
 
     /// Examines axis-aligned intersection
-    [[nodiscard]] bool bb_intersects(std::shared_ptr<Polygon> const &other) const;
+    [[nodiscard]] bool bb_intersects(const Polygon &other) const;
 };
 } // namespace reach_flow::sets

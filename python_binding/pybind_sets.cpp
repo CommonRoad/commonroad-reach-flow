@@ -44,8 +44,7 @@ void export_polygon(py::module &module) {
 
 void export_base_set(py::module &module) {
     py::class_<BaseSet, std::shared_ptr<BaseSet>>(module, "BaseSet")
-        .def(py::init<std::shared_ptr<Polygon>, std::shared_ptr<Polygon>>(), py::arg("polygon_lon"),
-             py::arg("polygon_lat"))
+        .def(py::init<Polygon, Polygon>(), py::arg("polygon_lon"), py::arg("polygon_lat"))
         .def("lon_polygon", &BaseSet::lon_polygon)
         .def("lat_polygon", &BaseSet::lat_polygon)
         .def("position_rectangle", &BaseSet::position_rectangle)

@@ -3,9 +3,7 @@
 using namespace reach_flow::sets;
 
 void BaseSetTest::SetUp() {
-    auto polygon_lon = std::make_shared<Polygon>(0, 0, 5, 10);
-    auto polygon_lat = std::make_shared<Polygon>(7, -5, 15, 5);
-    base_set = BaseSet(polygon_lon, polygon_lat);
+    base_set = BaseSet(Polygon{0, 0, 5, 10}, Polygon{7, -5, 15, 5});
 }
 
 TEST_F(BaseSetTest, PositionRectangle) {

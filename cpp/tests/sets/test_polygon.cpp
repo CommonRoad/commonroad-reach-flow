@@ -4,8 +4,7 @@ using namespace reach_flow::sets;
 
 void PolygonTest::SetUp() { polygon_halfspace_special = Polygon{-10, -10, 10, 10}; }
 
-bool PolygonTest::vertex_in_vertices(const Vertex &vertex,
-                                     const std::vector<Vertex> &vertices) {
+bool PolygonTest::vertex_in_vertices(const Vertex &vertex, const std::vector<Vertex> &vertices) {
     auto result = std::find(vertices.begin(), vertices.end(), vertex) != vertices.end();
 
     if (!result) {
@@ -53,17 +52,11 @@ TEST_F(PolygonTest, LinearMapping) {
 
 TEST_F(PolygonTest, MinkowskiSum1) {
     std::vector<Vertex> vec_vertices = {{-1, -1}, {1, -1}, {0, 1}};
-    auto poly1 = std::make_shared<Polygon>(vec_vertices);
-    poly1->convexify();
+    Polygon poly1{std::move(vec_vertices)};
+    poly1.convexify();
 
-    vec_vertices = {{3, -1},
-                    {5, -1},
-                    {
-                        5,
-                        1,
-                    },
-                    {3, 1}};
-    auto poly2 = Polygon(vec_vertices);
+    vec_vertices = {{3, -1}, {5, -1}, {5, 1}, {3, 1}};
+    Polygon poly2{std::move(vec_vertices)};
     poly2.convexify();
 
     poly2.minkowski_sum(poly1);
@@ -75,24 +68,18 @@ TEST_F(PolygonTest, MinkowskiSum1) {
 }
 
 TEST_F(PolygonTest, MinkowskiSum2) {
-    std::vector<Vertex> vec_vertices = {{10, 0},
-                                                    {30, 0},
-                                                    {
-                                                        70,
-                                                        20,
-                                                    },
-                                                    {50, 20}};
-    auto poly1 = std::make_shared<Polygon>(vec_vertices);
-    poly1->convexify();
+    std::vector<Vertex> vec_vertices = {{10, 0}, {30, 0}, {70, 20}, {50, 20}};
+    Polygon poly1{std::move(vec_vertices)};
+    poly1.convexify();
 
     vec_vertices = {{4, 4}, {4, 2}, {0, -2}, {-4, -4}, {-4, -2}, {0, 2}};
-    auto poly2 = Polygon(vec_vertices);
+    Polygon poly2{std::move(vec_vertices)};
     poly2.convexify();
 
     poly2.minkowski_sum(poly1);
 
     std::vector<Vertex> vec_vertices_expected = {{6, -4},   {26, -4},  {70, 18.}, {74, 22.},
-                                                             {74, 24.}, {54, 24.}, {10, 2.},  {6, -2}};
+                                                 {74, 24.}, {54, 24.}, {10, 2.},  {6, -2}};
     for (auto &vertex_expected : vec_vertices_expected) {
         ASSERT_TRUE(vertex_in_vertices(vertex_expected, poly2.vertices()));
     }
