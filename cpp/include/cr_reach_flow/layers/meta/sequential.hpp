@@ -14,24 +14,24 @@ template <typename T> class Sequential : public reach_flow::layers::Layer<T> {
   public:
     explicit Sequential(std::vector<std::unique_ptr<reach_flow::layers::Layer<T>>> layers);
 
-    std::vector<T> process(T &set) override;
+    std::vector<T> process(T &node) override;
 };
 
 template <typename T> Sequential<T>::Sequential(std::vector<std::unique_ptr<reach_flow::layers::Layer<T>>> layers)
     : layers(std::move(layers)) {}
 
-template <typename T> std::vector<T> Sequential<T>::process(T &set) {
+template <typename T> std::vector<T> Sequential<T>::process(T &node) {
     using namespace std::ranges::views;
-    auto new_sets = std::vector<T>{set};
+    auto new_nodes = std::vector<T>{node};
 
     for (auto &layer : layers) {
         auto processed = std::vector<T>{};
-        std::ranges::move(new_sets | transform([&layer](auto &set) { return layer->process(set); }) | join,
+        std::ranges::move(new_nodes | transform([&layer](auto &node) { return layer->process(node); }) | join,
                           std::back_inserter(processed));
-        new_sets = std::move(processed);
+        new_nodes = std::move(processed);
     }
 
-    return new_sets;
+    return new_nodes;
 }
 
 } // namespace reach_flow::layers::meta

@@ -1,7 +1,8 @@
 #pragma once
 
 #include "cr_reach_flow/layers/layer.hpp"
-#include "cr_reach_flow/sets/base_set.hpp"
+#include "cr_reach_flow/layers/propagation/propagatable.hpp"
+#include "cr_reach_flow/nodes/semantic_reach_node.hpp"
 #include "cr_reach_flow/sets/polygon.hpp"
 
 #include <algorithm>
@@ -38,22 +39,23 @@ class PointMassPropagatorBase {
     void propagate_polygon(reach_flow::sets::Polygon &polygon, bool lateral);
 };
 
-template <typename T> class PointMassPropagator : public Layer<T>, private PointMassPropagatorBase {
+template <Propagatable T> class PointMassPropagator : public Layer<T>, private PointMassPropagatorBase {
   public:
     explicit PointMassPropagator(double dt = 0.1, PointMassParameters const &params = PointMassParameters{});
 
-    std::vector<T> process(T &set) override;
+    std::vector<T> process(T &node) override;
 };
 
-template <typename T> PointMassPropagator<T>::PointMassPropagator(double dt, PointMassParameters const &params)
+template <Propagatable T> PointMassPropagator<T>::PointMassPropagator(double dt, PointMassParameters const &params)
     : PointMassPropagatorBase(dt, params) {}
 
-template <typename T> std::vector<T> PointMassPropagator<T>::process(T &set) {
+template <Propagatable T> std::vector<T> PointMassPropagator<T>::process(T &node) {
+    auto &set = node.get_set();
     propagate_polygon(set.lon_polygon(), false);
     propagate_polygon(set.lat_polygon(), true);
-    return {set};
+    return {node};
 }
 
-template class PointMassPropagator<reach_flow::sets::BaseSet>;
+template class PointMassPropagator<reach_flow::nodes::SemanticReachNode>;
 
 } // namespace reach_flow::layers::propagation

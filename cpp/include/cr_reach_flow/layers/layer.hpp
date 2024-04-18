@@ -9,6 +9,6 @@ class Layer {
     Layer() = default;
     virtual ~Layer() = default;
 
-    virtual std::vector<T> process(T &set) = 0;
+    virtual std::vector<T> process(T &node) = 0;
 };
 } // namespace reach_flow::layers
