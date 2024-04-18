@@ -65,10 +65,10 @@ void export_base_set(py::module &module) {
                 base_set.clamp_p_lon_max(p_lon_max);
                 base_set.clamp_p_lat_max(p_lat_max);
             },
-            py::arg_v("p_lon_min", -std::numeric_limits<double>::infinity(), "-float(\"inf\")"),
-            py::arg_v("p_lat_min", -std::numeric_limits<double>::infinity(), "-float(\"inf\")"),
-            py::arg_v("p_lon_max", std::numeric_limits<double>::infinity(), "float(\"inf\")"),
-            py::arg_v("p_lat_max", std::numeric_limits<double>::infinity(), "float(\"inf\")"))
+            py::arg("p_lon_min") = -std::numeric_limits<double>::infinity(),
+            py::arg("p_lat_min") = -std::numeric_limits<double>::infinity(),
+            py::arg("p_lon_max") = std::numeric_limits<double>::infinity(),
+            py::arg("p_lat_max") = std::numeric_limits<double>::infinity())
         .def(
             "clamp_velocities",
             [](BaseSet &base_set, double v_lon_min, double v_lat_min, double v_lon_max, double v_lat_max) {
@@ -77,8 +77,8 @@ void export_base_set(py::module &module) {
                 base_set.clamp_v_lon_max(v_lon_max);
                 base_set.clamp_v_lat_max(v_lat_max);
             },
-            py::arg_v("v_lon_min", -std::numeric_limits<double>::infinity(), "-float(\"inf\")"),
-            py::arg_v("v_lat_min", -std::numeric_limits<double>::infinity(), "-float(\"inf\")"),
-            py::arg_v("v_lon_max", std::numeric_limits<double>::infinity(), "float(\"inf\")"),
-            py::arg_v("v_lat_max", std::numeric_limits<double>::infinity(), "float(\"inf\")"));
+            py::arg("v_lon_min") = -std::numeric_limits<double>::infinity(),
+            py::arg("v_lat_min") = -std::numeric_limits<double>::infinity(),
+            py::arg("v_lon_max") = std::numeric_limits<double>::infinity(),
+            py::arg("v_lat_max") = std::numeric_limits<double>::infinity());
 }
