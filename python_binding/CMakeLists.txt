@@ -30,11 +30,14 @@ add_library(cr_reach_flow_python OBJECT
         pybind_executors.hpp
         pybind_executors.cpp
 
-        pybind_sets.hpp
-        pybind_sets.cpp
-
         pybind_layers.hpp
         pybind_layers.cpp
+
+        pybind_nodes.hpp
+        pybind_nodes.cpp
+
+        pybind_sets.hpp
+        pybind_sets.cpp
 )
 target_link_libraries(cr_reach_flow_python PRIVATE cr_reach_flow pybind11::module)
 set_property(TARGET cr_reach_flow_python PROPERTY POSITION_INDEPENDENT_CODE ON)

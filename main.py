@@ -20,6 +20,15 @@ def main():
     print(hello.hello())
     print(hello.hello_cpp())
 
+    params = core.layers.propagation.PointMassParameters()
+    rs = core.executors.SemanticReachSet(0.1, params)
+    initial_node = core.nodes.SemanticReachNode(base_set)
+    rs.set_nodes(0, [initial_node])
+    rs.compute(1, 4)
+    for i in range(5):
+        for bset in rs.get_nodes(i):
+            print(bset.set.position_rectangle(), bset.parent_ids)
+
 
 if __name__ == "__main__":
     main()

@@ -13,7 +13,7 @@ class SemanticReachNode {
     std::vector<size_t> parent_ids;
 
   public:
-    explicit SemanticReachNode(reach_flow::sets::BaseSet set);
+    explicit SemanticReachNode(reach_flow::sets::BaseSet set, std::vector<size_t> parent_ids = {});
 
     [[nodiscard]] inline reach_flow::sets::BaseSet &get_set() { return set; }
 

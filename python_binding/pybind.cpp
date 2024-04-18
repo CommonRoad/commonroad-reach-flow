@@ -1,6 +1,7 @@
 #include "pybind.hpp"
 #include "pybind_executors.hpp"
 #include "pybind_layers.hpp"
+#include "pybind_nodes.hpp"
 #include "pybind_sets.hpp"
 
 #include "cr_reach_flow/hello.hpp"
@@ -10,7 +11,8 @@ PYBIND11_MODULE(cr_reach_flow_core, module) {
 
     module.def("hello", &reach_flow::hello);
 
-    export_executors(module);
     export_sets(module);
+    export_nodes(module);
+    export_executors(module);
     export_layers(module);
 }
