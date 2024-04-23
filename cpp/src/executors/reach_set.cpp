@@ -6,7 +6,7 @@ ReachSet::ReachSet(std::unique_ptr<reach_flow::layers::Layer<Node>> processing_l
     : layer(std::move(processing_layer)) {}
 
 void ReachSet::compute(int time_step) {
-    using namespace std::ranges::views;
+    using namespace std::views;
 
     if (nodes_over_time.find(time_step - 1) == nodes_over_time.end()) {
         throw std::invalid_argument("Reachable sets for the previous time time_step (" + std::to_string(time_step - 1) +

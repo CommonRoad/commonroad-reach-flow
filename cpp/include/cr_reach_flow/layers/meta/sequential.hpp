@@ -21,7 +21,7 @@ template <typename T> Sequential<T>::Sequential(std::vector<std::unique_ptr<reac
     : layers(std::move(layers)) {}
 
 template <typename T> std::vector<T> Sequential<T>::process(T &node) {
-    using namespace std::ranges::views;
+    using namespace std::views;
     auto new_nodes = std::vector<T>{node};
 
     for (auto &layer : layers) {

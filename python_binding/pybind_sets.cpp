@@ -18,7 +18,7 @@ void export_sets(py::module &module) {
 void export_polygon(py::module &module) {
     py::class_<Polygon, std::shared_ptr<Polygon>>(module, "Polygon")
         .def(py::init([](std::vector<std::tuple<double, double>> const &vertices) {
-                 auto vertices_ = vertices | std::ranges::views::transform([](auto const &vertex) {
+                 auto vertices_ = vertices | std::views::transform([](auto const &vertex) {
                                       return Vertex{std::get<0>(vertex), std::get<1>(vertex)};
                                   });
                  return Polygon{std::vector<Vertex>{vertices_.begin(), vertices_.end()}};
@@ -28,7 +28,7 @@ void export_polygon(py::module &module) {
              py::arg("y_max"))
         .def("vertices",
              [](Polygon const &polygon) {
-                 auto vertices_ = polygon.vertices() | std::ranges::views::transform([](Vertex const &vertex) {
+                 auto vertices_ = polygon.vertices() | std::views::transform([](Vertex const &vertex) {
                                       return std::make_tuple(vertex.x, vertex.y);
                                   });
                  return std::vector<std::tuple<double, double>>{vertices_.begin(), vertices_.end()};
