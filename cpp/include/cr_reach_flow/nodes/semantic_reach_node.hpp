@@ -1,5 +1,6 @@
 #pragma once
 
+#include "cr_reach_flow/layers/collision/collision_checkable.hpp"
 #include "cr_reach_flow/layers/propagation/propagatable.hpp"
 #include "cr_reach_flow/sets/base_set.hpp"
 
@@ -15,10 +16,16 @@ class SemanticReachNode {
   public:
     explicit SemanticReachNode(reach_flow::sets::BaseSet set, std::vector<size_t> parent_ids = {});
 
+    [[nodiscard]] SemanticReachNode copy_with_set(reach_flow::sets::BaseSet set_replacement) const;
+
     [[nodiscard]] inline reach_flow::sets::BaseSet &get_set() { return set; }
 
     [[nodiscard]] inline std::vector<size_t> &get_parent_ids() { return parent_ids; }
 };
+
 static_assert(reach_flow::layers::propagation::Propagatable<SemanticReachNode>,
               "SemanticReachNode must be Propagatable");
+static_assert(reach_flow::layers::collision::CollisionCheckable<SemanticReachNode>,
+              "SemanticReachNode must be CollisionCheckable");
+
 } // namespace reach_flow::nodes

@@ -4,6 +4,7 @@ set(CR_REACH_FLOW_SRC_FILES
         src/executors/reach_set.cpp
         src/executors/semantic_reach_set.cpp
 
+        src/layers/collision/collision_filter.cpp
         src/layers/propagation/point_mass_propagator.cpp
 
         src/nodes/semantic_reach_node.cpp
@@ -20,6 +21,8 @@ set(CR_REACH_FLOW_HDR_FILES
         include/cr_reach_flow/executors/semantic_reach_set.hpp
 
         include/cr_reach_flow/layers/layer.hpp
+        include/cr_reach_flow/layers/collision/collision_checkable.hpp
+        include/cr_reach_flow/layers/collision/collision_filter.hpp
         include/cr_reach_flow/layers/meta/sequential.hpp
         include/cr_reach_flow/layers/propagation/point_mass_propagator.hpp
         include/cr_reach_flow/layers/propagation/propagatable.hpp
