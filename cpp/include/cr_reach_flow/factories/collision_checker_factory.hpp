@@ -3,12 +3,7 @@
 #include "collision/collision_checker.h"
 #include "collision/narrowphase/polygon.h"
 #include "collision/narrowphase/rectangle_aabb.h"
-#include "collision/narrowphase/rectangle_obb.h"
-#include "collision/time_variant_collision_object.h"
 #include "geometry/curvilinear_coordinate_system.h"
-
-#include <Eigen/Dense>
-#include <omp.h>
 
 namespace reach {
 
