@@ -5,25 +5,26 @@
 
 #include <Eigen/Dense>
 
-using namespace reach;
+using namespace reach_flow::factories;
 using namespace collision;
 using namespace geometry;
+namespace bg = boost::geometry;
 using CurvilinearCoordinateSystemPtr = std::shared_ptr<geometry::CurvilinearCoordinateSystem>;
 
-BufferConfig::BufferConfig(double const &buffer_distance)
+CollisionCheckerFactory::BufferConfig::BufferConfig(double const &buffer_distance)
     : buffer_distance(buffer_distance),
       distance_strategy(bg::strategy::buffer::distance_symmetric<double>(buffer_distance)),
       join_strategy(bg::strategy::buffer::join_round(points_per_circle)),
       end_strategy(bg::strategy::buffer::end_round(points_per_circle)),
       circle_strategy(bg::strategy::buffer::point_circle(points_per_circle)) {}
 
-CollisionCheckerPtr
-reach::create_cartesian_collision_checker(std::vector<Polyline> const &vec_polylines_static,
-                                          std::map<int, std::vector<Polyline>> const &map_step_to_vec_polylines_dynamic,
-                                          double const &radius_disc_vehicle, int const &num_omp_threads) {
+CollisionCheckerPtr CollisionCheckerFactory::create_cartesian_collision_checker(
+    std::vector<Polyline> const &vec_polylines_static,
+    std::map<int, std::vector<Polyline>> const &map_step_to_vec_polylines_dynamic, double const &radius_disc_vehicle,
+    int const &num_omp_threads) {
 
     // set up buffer config for inflation (Minkwoski sum)
-    auto buffer_config = reach::BufferConfig(radius_disc_vehicle);
+    auto buffer_config = CollisionCheckerFactory::BufferConfig(radius_disc_vehicle);
 
     // shape group for all static obstacles
     auto shape_group_static = std::make_shared<ShapeGroup>();
@@ -60,14 +61,14 @@ reach::create_cartesian_collision_checker(std::vector<Polyline> const &vec_polyl
     return collision_checker;
 }
 
-CollisionCheckerPtr reach::create_curvilinear_collision_checker(
+CollisionCheckerPtr CollisionCheckerFactory::create_curvilinear_collision_checker(
     std::vector<Polyline> const &vec_polylines_static,
     std::map<int, std::vector<Polyline>> const &map_step_to_vec_polylines_dynamic,
     CurvilinearCoordinateSystemPtr const &CLCS, double const &radius_disc_vehicle, int const &num_omp_threads,
     bool const &rasterize_obstacles, bool const &rasterize_exclude_static) {
 
     // set up buffer config for inflation (Minkwoski sum)
-    auto buffer_config = reach::BufferConfig(radius_disc_vehicle);
+    auto buffer_config = CollisionCheckerFactory::BufferConfig(radius_disc_vehicle);
 
     // shape group for all static obstacles
     auto shape_group_static = std::make_shared<ShapeGroup>();
@@ -130,9 +131,8 @@ CollisionCheckerPtr reach::create_curvilinear_collision_checker(
     return collision_checker;
 }
 
-std::vector<collision::PolygonPtr>
-reach::create_cartesian_polygons_from_polylines(std::vector<Polyline> const &vec_polylines, int const &num_threads,
-                                                BufferConfig const &buffer_config) {
+std::vector<collision::PolygonPtr> CollisionCheckerFactory::create_cartesian_polygons_from_polylines(
+    std::vector<Polyline> const &vec_polylines, int const &num_threads, BufferConfig const &buffer_config) {
 
     // initialize output vector of collision Polygons
     std::vector<PolygonPtr> vec_polygons;
@@ -161,7 +161,7 @@ reach::create_cartesian_polygons_from_polylines(std::vector<Polyline> const &vec
     return vec_polygons;
 }
 
-PolygonPtr reach::create_polygon_from_polyline(Polyline const &polyline) {
+PolygonPtr CollisionCheckerFactory::create_polygon_from_polyline(Polyline const &polyline) {
     std::vector<Eigen::Vector2d> outer_vertices;
     std::vector<std::vector<Eigen::Vector2d>> hole_vertices;
     // std::vector<collision::TriangleConstPtr> mesh_triangles;
@@ -175,7 +175,7 @@ PolygonPtr reach::create_polygon_from_polyline(Polyline const &polyline) {
 }
 
 std::tuple<std::vector<RectangleAABBPtr>, std::map<int, std::vector<RectangleAABBPtr>>>
-reach::create_curvilinear_aabbs_from_cartesian_polylines_rasterized(
+CollisionCheckerFactory::create_curvilinear_aabbs_from_cartesian_polylines_rasterized(
     std::vector<Polyline> const &vec_polylines_static,
     std::map<int, std::vector<Polyline>> const &map_step_to_vec_polylines_dynamic,
     CurvilinearCoordinateSystemPtr const &CLCS, int const &num_threads, BufferConfig const &buffer_config,
@@ -284,10 +284,9 @@ reach::create_curvilinear_aabbs_from_cartesian_polylines_rasterized(
     return {vec_aabbs_static, map_step_to_vec_aabbs_dynamic};
 }
 
-std::vector<RectangleAABBPtr>
-reach::create_curvilinear_aabbs_from_cartesian_polylines(std::vector<Polyline> const &vec_polylines,
-                                                         CurvilinearCoordinateSystemPtr const &CLCS,
-                                                         int const &num_threads, BufferConfig const &buffer_config) {
+std::vector<RectangleAABBPtr> CollisionCheckerFactory::create_curvilinear_aabbs_from_cartesian_polylines(
+    std::vector<Polyline> const &vec_polylines, CurvilinearCoordinateSystemPtr const &CLCS, int const &num_threads,
+    BufferConfig const &buffer_config) {
 
     std::vector<RectangleAABBPtr> vec_aabbs;
     vec_aabbs.reserve(vec_polylines.size());
@@ -316,7 +315,8 @@ reach::create_curvilinear_aabbs_from_cartesian_polylines(std::vector<Polyline> c
     return vec_aabbs;
 }
 
-GeometryPolygon reach::convert_polyline_to_geometry_polygon(Polyline const &polyline) {
+CollisionCheckerFactory::GeometryPolygon
+CollisionCheckerFactory::convert_polyline_to_geometry_polygon(Polyline const &polyline) {
     // prepare a vector of Boost.Geometry points
     std::vector<GeometryPoint> vec_points_geometry;
     vec_points_geometry.reserve(polyline.size());
@@ -332,7 +332,8 @@ GeometryPolygon reach::convert_polyline_to_geometry_polygon(Polyline const &poly
     return polygon_geometry;
 }
 
-GeometryPolygon reach::inflate_polygon(GeometryPolygon const &polygon, BufferConfig const &buffer_config) {
+CollisionCheckerFactory::GeometryPolygon CollisionCheckerFactory::inflate_polygon(GeometryPolygon const &polygon,
+                                                                                  BufferConfig const &buffer_config) {
     // declare the input and the output
     bg::model::multi_polygon<GeometryPolygon> multi_polygon_input;
     multi_polygon_input.emplace_back(polygon);
@@ -350,7 +351,8 @@ GeometryPolygon reach::inflate_polygon(GeometryPolygon const &polygon, BufferCon
     return multi_polygon_output[0];
 }
 
-Polyline reach::convert_geometry_polygon_to_polyline(GeometryPolygon const &polygon) {
+CollisionCheckerFactory::Polyline
+CollisionCheckerFactory::convert_geometry_polygon_to_polyline(GeometryPolygon const &polygon) {
     Polyline polyline;
 
     for (auto &vertex : polygon.outer()) {
@@ -360,12 +362,13 @@ Polyline reach::convert_geometry_polygon_to_polyline(GeometryPolygon const &poly
     return polyline;
 }
 
-RectangleAABBPtr reach::create_aabb_from_polyline(Polyline const &polyline) {
+RectangleAABBPtr CollisionCheckerFactory::create_aabb_from_polyline(Polyline const &polyline) {
     auto [p_lon_min, p_lat_min, p_lon_max, p_lat_max] = obtain_extremum_coordinates_of_polyline(polyline);
     return create_aabb_from_coordinates(p_lon_min, p_lat_min, p_lon_max, p_lat_max);
 }
 
-std::tuple<double, double, double, double> reach::obtain_extremum_coordinates_of_polyline(Polyline const &polyline) {
+std::tuple<double, double, double, double>
+CollisionCheckerFactory::obtain_extremum_coordinates_of_polyline(Polyline const &polyline) {
     std::vector<double> vec_p_lon;
     std::vector<double> vec_p_lat;
 
@@ -382,8 +385,9 @@ std::tuple<double, double, double, double> reach::obtain_extremum_coordinates_of
     return {*p_lon_min, *p_lat_min, *p_lon_max, *p_lat_max};
 }
 
-RectangleAABBPtr reach::create_aabb_from_coordinates(double const &p_lon_min, double const &p_lat_min,
-                                                     double const &p_lon_max, double const &p_lat_max) {
+RectangleAABBPtr CollisionCheckerFactory::create_aabb_from_coordinates(double const &p_lon_min, double const &p_lat_min,
+                                                                       double const &p_lon_max,
+                                                                       double const &p_lat_max) {
     auto length = p_lon_max - p_lon_min;
     auto width = p_lat_max - p_lat_min;
     auto center_lon = (p_lon_min + p_lon_max) / 2.0;
