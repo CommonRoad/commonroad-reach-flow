@@ -2,7 +2,6 @@
 
 #include "cr_reach_flow/layers/collision/collision_checkable.hpp"
 #include "cr_reach_flow/layers/layer.hpp"
-#include "cr_reach_flow/nodes/semantic_reach_node.hpp"
 
 #include <collision/collision_checker.h>
 #include <geometry/curvilinear_coordinate_system.h>
@@ -14,7 +13,7 @@ namespace reach_flow::layers::collision {
 
 class CollisionFilterBase {
   private:
-    double terminal_radius_squared;
+    double terminal_radius_squared{};
     ::collision::CollisionChecker collision_checker;
 
     /**
@@ -81,13 +80,12 @@ class CollisionFilterBase {
 };
 
 template <CollisionCheckable T> class CollisionFilter : public Layer<T>, private CollisionFilterBase {
-    std::vector<T> process(T &node) override;
+    std::vector<T> process(int time_step, T &node) override;
 };
 
-template <CollisionCheckable T> std::vector<T> CollisionFilter<T>::process(T &node) {
+template <CollisionCheckable T> std::vector<T> CollisionFilter<T>::process(int time_step, T &node) {
     auto &set = node.get_set();
-    // TODO: Get time step from outside
-    std::vector<reach_flow::sets::BaseSet> collision_free_sets = filterCollidingStates(0, set);
+    std::vector<reach_flow::sets::BaseSet> collision_free_sets = filterCollidingStates(time_step, set);
     auto new_nodes =
         collision_free_sets | std::views::transform([&node](auto &set) { return node.copy_with_set(std::move(set)); });
     return std::vector<T>{new_nodes.begin(), new_nodes.end()};

@@ -43,13 +43,13 @@ template <Propagatable T> class PointMassPropagator : public Layer<T>, private P
   public:
     explicit PointMassPropagator(double dt = 0.1, PointMassParameters const &params = PointMassParameters{});
 
-    std::vector<T> process(T &node) override;
+    std::vector<T> process([[maybe_unused]] int time_step, T &node) override;
 };
 
 template <Propagatable T> PointMassPropagator<T>::PointMassPropagator(double dt, PointMassParameters const &params)
     : PointMassPropagatorBase(dt, params) {}
 
-template <Propagatable T> std::vector<T> PointMassPropagator<T>::process(T &node) {
+template <Propagatable T> std::vector<T> PointMassPropagator<T>::process([[maybe_unused]] int time_step, T &node) {
     auto &set = node.get_set();
     propagate_polygon(set.lon_polygon(), false);
     propagate_polygon(set.lat_polygon(), true);

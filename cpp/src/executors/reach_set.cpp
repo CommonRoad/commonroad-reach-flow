@@ -28,7 +28,8 @@ void ReachSet::compute(int time_step) {
     }
 
     nodes_over_time[time_step].clear(); // Overwrite previously computed sets, if any
-    std::ranges::move(new_nodes | transform([this](auto &node) { return layer->process(node); }) | join |
+    std::ranges::move(new_nodes |
+                          transform([this, time_step](auto &node) { return layer->process(time_step, node); }) | join |
                           transform([](const auto &node) { return std::make_shared<Node>(node); }),
                       std::back_inserter(nodes_over_time[time_step]));
 }
