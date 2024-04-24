@@ -2,7 +2,6 @@
 
 #include "cr_reach_flow/layers/layer.hpp"
 #include "cr_reach_flow/layers/propagation/propagatable.hpp"
-#include "cr_reach_flow/nodes/semantic_reach_node.hpp"
 #include "cr_reach_flow/sets/polygon.hpp"
 
 #include <algorithm>
@@ -23,7 +22,7 @@ struct PointMassParameters {
 };
 
 class PointMassPropagatorBase {
-  protected:
+  private:
     reach_flow::sets::Polygon zero_state_lon;
     reach_flow::sets::Polygon zero_state_lat;
     double dt;
@@ -34,6 +33,7 @@ class PointMassPropagatorBase {
     static std::tuple<double, double, double> compute_zero_state_halfspace(double dt, double a_min, double a_max,
                                                                            double gamma);
 
+  protected:
     explicit PointMassPropagatorBase(double dt = 0.1, PointMassParameters const &params = PointMassParameters{});
 
     void propagate_polygon(reach_flow::sets::Polygon &polygon, bool lateral);
@@ -55,7 +55,5 @@ template <Propagatable T> std::vector<T> PointMassPropagator<T>::process(T &node
     propagate_polygon(set.lat_polygon(), true);
     return {node};
 }
-
-template class PointMassPropagator<reach_flow::nodes::SemanticReachNode>;
 
 } // namespace reach_flow::layers::propagation
