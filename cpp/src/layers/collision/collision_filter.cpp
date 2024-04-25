@@ -1,28 +1,11 @@
 #include "cr_reach_flow/layers/collision/collision_filter.hpp"
 
+#include "cr_reach_flow/collision_checker/conversion.hpp"
+
 #include <cmath>
 
 using namespace reach_flow::layers::collision;
-
-std::unique_ptr<::collision::RectangleAABB> CollisionFilterBase::aabb_from_bounds(double lon_min, double lat_min,
-                                                                                  double lon_max, double lat_max) {
-    auto length = lon_max - lon_min;
-    auto width = lat_max - lat_min;
-    auto center_lon = (lon_max + lon_min) / 2;
-    auto center_lat = (lat_max + lat_min) / 2;
-
-    return std::make_unique<::collision::RectangleAABB>(length / 2, width / 2, Eigen::Vector2d(center_lon, center_lat));
-}
-
-std::tuple<double, double, double, double>
-CollisionFilterBase::get_aabb_bounds(const ::collision::RectangleAABB &aabb) {
-    auto lon_min = aabb.center_x() - aabb.r_x();
-    auto lon_max = aabb.center_x() + aabb.r_x();
-    auto lat_min = aabb.center_y() - aabb.r_y();
-    auto lat_max = aabb.center_y() + aabb.r_y();
-
-    return {lon_min, lat_min, lon_max, lat_max};
-}
+namespace conversion = reach_flow::collision_checker::conversion;
 
 double CollisionFilterBase::diagonal_squared(const ::collision::RectangleAABB &rectangle) {
     return 4 * pow(rectangle.r_x(), 2) + 4 * pow(rectangle.r_y(), 2);
@@ -77,9 +60,7 @@ CollisionFilterBase::create_collision_free_rectangles(const ::collision::Collisi
 
 std::vector<reach_flow::sets::BaseSet> CollisionFilterBase::filterCollidingStates(int step,
                                                                                   reach_flow::sets::BaseSet &set) {
-    auto [p_lon_min, p_lat_min, p_lon_max, p_lat_max] = set.position_rectangle();
-
-    ::collision::RectangleAABBPtr aabb = aabb_from_bounds(p_lon_min, p_lat_min, p_lon_max, p_lat_max);
+    ::collision::RectangleAABBPtr aabb = conversion::rect_to_aabb(set.position_rectangle());
 
     // make a window query w.r.t rectangles to speed up the collision check
     auto sliced_collision_checker = collision_checker.timeSlice(step)->windowQuery(*aabb);
@@ -88,7 +69,7 @@ std::vector<reach_flow::sets::BaseSet> CollisionFilterBase::filterCollidingState
 
     // convert collision-free rectangles back to ReachPolygons
     auto rectangles_split = vec_aabbs_split | std::views::transform([&set](auto &aabb) {
-                                auto [lon_min, lat_min, lon_max, lat_max] = get_aabb_bounds(*aabb);
+                                auto [lon_min, lat_min, lon_max, lat_max] = conversion::aabb_to_rect(*aabb);
                                 auto set_copy = set;
                                 set.clamp_p_lon_min(lon_min);
                                 set.clamp_p_lon_max(lon_max);

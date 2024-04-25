@@ -1,11 +1,11 @@
-#include "cr_reach_flow/factories/collision_checker_factory.hpp"
+#include "cr_reach_flow/collision_checker/collision_checker_factory.hpp"
 
 #include "collision/narrowphase/rectangle_obb.h"
 #include "collision/time_variant_collision_object.h"
 
 #include <Eigen/Dense>
 
-using namespace reach_flow::factories;
+using namespace reach_flow::collision_checker;
 using namespace collision;
 using namespace geometry;
 namespace bg = boost::geometry;

@@ -17,27 +17,6 @@ class CollisionFilterBase {
     ::collision::CollisionChecker collision_checker;
 
     /**
-     * Create an axis-aligned bounding box (AABB) from the given bounds.
-     *
-     * @param lon_min The minimum longitudinal position.
-     * @param lat_min The minimum lateral position.
-     * @param lon_max The maximum longitudinal position.
-     * @param lat_max The maximum lateral position.
-     * @return The AABB.
-     */
-    [[nodiscard]] static std::unique_ptr<::collision::RectangleAABB> aabb_from_bounds(double lon_min, double lat_min,
-                                                                                      double lon_max, double lat_max);
-
-    /**
-     * Get the bounds of the given axis-aligned bounding box (AABB).
-     *
-     * @param aabb The AABB.
-     * @return Tuple of the minimum longitudinal, minimum lateral, maximum longitudinal, and maximum lateral positions.
-     */
-    [[nodiscard]] static std::tuple<double, double, double, double>
-    get_aabb_bounds(const ::collision::RectangleAABB &aabb);
-
-    /**
      * Compute the squared diagonal of the given rectangle.
      *
      * @param rectangle The rectangle.

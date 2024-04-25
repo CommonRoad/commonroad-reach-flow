@@ -5,7 +5,7 @@
 #include "collision/narrowphase/rectangle_aabb.h"
 #include "geometry/curvilinear_coordinate_system.h"
 
-namespace reach_flow::factories {
+namespace reach_flow::collision_checker {
 class CollisionCheckerFactory {
   public:
     using Polyline = std::vector<Eigen::Vector2d, Eigen::aligned_allocator<Eigen::Vector2d>>;
