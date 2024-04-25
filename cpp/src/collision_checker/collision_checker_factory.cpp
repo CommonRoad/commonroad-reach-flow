@@ -20,11 +20,7 @@ CollisionCheckerFactory::BufferConfig::BufferConfig(double const &buffer_distanc
 
 CollisionCheckerPtr CollisionCheckerFactory::create_cartesian_collision_checker(
     std::vector<Polyline> const &vec_polylines_static,
-    std::map<int, std::vector<Polyline>> const &map_step_to_vec_polylines_dynamic, double const &radius_disc_vehicle,
-    int const &num_omp_threads) {
-
-    // set up buffer config for inflation (Minkwoski sum)
-    auto buffer_config = CollisionCheckerFactory::BufferConfig(radius_disc_vehicle);
+    std::map<int, std::vector<Polyline>> const &map_step_to_vec_polylines_dynamic) {
 
     // shape group for all static obstacles
     auto shape_group_static = std::make_shared<ShapeGroup>();
@@ -32,8 +28,7 @@ CollisionCheckerPtr CollisionCheckerFactory::create_cartesian_collision_checker(
     auto tvo_dynamic = std::make_shared<TimeVariantCollisionObject>(map_step_to_vec_polylines_dynamic.cbegin()->first);
 
     // 1. process static obstacles - inflate each polyline and convert to collision Polygon
-    auto vec_polygons_CART_static =
-        create_cartesian_polygons_from_polylines(vec_polylines_static, num_omp_threads, buffer_config);
+    auto vec_polygons_CART_static = create_cartesian_polygons_from_polylines(vec_polylines_static);
 
     // add the static polygons to a static shape group
     for (auto const &polygon : vec_polygons_CART_static) {
@@ -43,8 +38,7 @@ CollisionCheckerPtr CollisionCheckerFactory::create_cartesian_collision_checker(
     // 2. process dynamic obstacles - create a shape group for each time step and add inflated Polygons (from polylines)
     // into it
     for (auto const &[step, vec_polylines_dynamic] : map_step_to_vec_polylines_dynamic) {
-        auto vec_polygons_CART_dynamic =
-            create_cartesian_polygons_from_polylines(vec_polylines_dynamic, num_omp_threads, buffer_config);
+        auto vec_polygons_CART_dynamic = create_cartesian_polygons_from_polylines(vec_polylines_dynamic);
 
         auto shape_group = std::make_shared<ShapeGroup>();
         for (auto const &polygon : vec_polygons_CART_dynamic) {
@@ -64,63 +58,30 @@ CollisionCheckerPtr CollisionCheckerFactory::create_cartesian_collision_checker(
 CollisionCheckerPtr CollisionCheckerFactory::create_curvilinear_collision_checker(
     std::vector<Polyline> const &vec_polylines_static,
     std::map<int, std::vector<Polyline>> const &map_step_to_vec_polylines_dynamic,
-    CurvilinearCoordinateSystemPtr const &CLCS, double const &radius_disc_vehicle, int const &num_omp_threads,
-    bool const &rasterize_obstacles, bool const &rasterize_exclude_static) {
-
-    // set up buffer config for inflation (Minkwoski sum)
-    auto buffer_config = CollisionCheckerFactory::BufferConfig(radius_disc_vehicle);
+    CurvilinearCoordinateSystemPtr const &CLCS) {
 
     // shape group for all static obstacles
     auto shape_group_static = std::make_shared<ShapeGroup>();
     // TVO for all dynamic obstacles: at each step, the TVO contains a shape group of all dynamic AABBs
     auto tvo_dynamic = std::make_shared<TimeVariantCollisionObject>(map_step_to_vec_polylines_dynamic.cbegin()->first);
 
-    if (not rasterize_obstacles) {
-        // no rasterization: obstacles are overapproximated by one AABB after conversion to CVLN
+    // 1. process static obstacles - convert each polyline into an aabb
+    auto vec_aabb_CVLN_static = create_curvilinear_aabbs_from_cartesian_polylines(vec_polylines_static, CLCS);
 
-        // 1. process static obstacles - convert each polyline into an aabb
-        auto vec_aabb_CVLN_static = create_curvilinear_aabbs_from_cartesian_polylines(vec_polylines_static, CLCS,
-                                                                                      num_omp_threads, buffer_config);
+    // add the static aabbs to a static shape group
+    for (auto const &aabb : vec_aabb_CVLN_static) {
+        shape_group_static->addToGroup(aabb);
+    }
 
-        // add the static aabbs to a static shape group
-        for (auto const &aabb : vec_aabb_CVLN_static) {
-            shape_group_static->addToGroup(aabb);
+    // 2. process dynamic obstacles - create a shape group for each time step and add aabbs (from polylines) into it
+    for (auto const &[step, vec_polylines_dynamic] : map_step_to_vec_polylines_dynamic) {
+        auto vec_aabb_CVLN_dynamic = create_curvilinear_aabbs_from_cartesian_polylines(vec_polylines_dynamic, CLCS);
+
+        auto shape_group = std::make_shared<ShapeGroup>();
+        for (auto const &aabb : vec_aabb_CVLN_dynamic) {
+            shape_group->addToGroup(aabb);
         }
-
-        // 2. process dynamic obstacles - create a shape group for each time step and add aabbs (from polylines) into it
-        for (auto const &[step, vec_polylines_dynamic] : map_step_to_vec_polylines_dynamic) {
-            auto vec_aabb_CVLN_dynamic = create_curvilinear_aabbs_from_cartesian_polylines(
-                vec_polylines_dynamic, CLCS, num_omp_threads, buffer_config);
-
-            auto shape_group = std::make_shared<ShapeGroup>();
-            for (auto const &aabb : vec_aabb_CVLN_dynamic) {
-                shape_group->addToGroup(aabb);
-            }
-            tvo_dynamic->appendObstacle(shape_group);
-        }
-    } else {
-        // rasterization: obstacles are rasterized in CVLN with multiple AABBs -> less overapproximation
-        // rasterization of static obstacles can be excluded by setting rasterize_exclude_static=True
-
-        // process static and dynamic obstacles - convert, rasterize and return rasterized AABBs (static and dynamic)
-        auto const &[vec_aabb_CVLN_static, map_step_to_vec_aabb_CVLN_dynamic] =
-            create_curvilinear_aabbs_from_cartesian_polylines_rasterized(
-                vec_polylines_static, map_step_to_vec_polylines_dynamic, CLCS, num_omp_threads, buffer_config,
-                rasterize_exclude_static);
-
-        // add the static AABBs to a static shape group
-        for (auto const &aabb : vec_aabb_CVLN_static) {
-            shape_group_static->addToGroup(aabb);
-        }
-
-        // add dynamic AABBs to dynamic shape group
-        for (auto const &[step, vec_aabb_CVLN_dynamic] : map_step_to_vec_aabb_CVLN_dynamic) {
-            auto shape_group = std::make_shared<ShapeGroup>();
-            for (auto const &aabb : vec_aabb_CVLN_dynamic) {
-                shape_group->addToGroup(aabb);
-            }
-            tvo_dynamic->appendObstacle(shape_group);
-        }
+        tvo_dynamic->appendObstacle(shape_group);
     }
 
     // create the collision checker
@@ -131,14 +92,54 @@ CollisionCheckerPtr CollisionCheckerFactory::create_curvilinear_collision_checke
     return collision_checker;
 }
 
-std::vector<collision::PolygonPtr> CollisionCheckerFactory::create_cartesian_polygons_from_polylines(
-    std::vector<Polyline> const &vec_polylines, int const &num_threads, BufferConfig const &buffer_config) {
+collision::CollisionCheckerPtr CollisionCheckerFactory::create_rasterized_curvilinear_collision_checker(
+    std::vector<Polyline> const &vec_polylines_static,
+    std::map<int, std::vector<Polyline>> const &map_step_to_vec_polylines_dynamic,
+    std::shared_ptr<geometry::CurvilinearCoordinateSystem> const &CLCS, bool rasterize_exclude_static) {
+
+    // shape group for all static obstacles
+    auto shape_group_static = std::make_shared<ShapeGroup>();
+    // TVO for all dynamic obstacles: at each step, the TVO contains a shape group of all dynamic AABBs
+    auto tvo_dynamic = std::make_shared<TimeVariantCollisionObject>(map_step_to_vec_polylines_dynamic.cbegin()->first);
+
+    // rasterization: obstacles are rasterized in CVLN with multiple AABBs -> less overapproximation
+    // rasterization of static obstacles can be excluded by setting rasterize_exclude_static=True
+
+    // process static and dynamic obstacles - convert, rasterize and return rasterized AABBs (static and dynamic)
+    auto const &[vec_aabb_CVLN_static, map_step_to_vec_aabb_CVLN_dynamic] =
+        create_curvilinear_aabbs_from_cartesian_polylines_rasterized(
+            vec_polylines_static, map_step_to_vec_polylines_dynamic, CLCS, rasterize_exclude_static);
+
+    // add the static AABBs to a static shape group
+    for (auto const &aabb : vec_aabb_CVLN_static) {
+        shape_group_static->addToGroup(aabb);
+    }
+
+    // add dynamic AABBs to dynamic shape group
+    for (auto const &[step, vec_aabb_CVLN_dynamic] : map_step_to_vec_aabb_CVLN_dynamic) {
+        auto shape_group = std::make_shared<ShapeGroup>();
+        for (auto const &aabb : vec_aabb_CVLN_dynamic) {
+            shape_group->addToGroup(aabb);
+        }
+        tvo_dynamic->appendObstacle(shape_group);
+    }
+
+    // create the collision checker
+    auto collision_checker = std::make_shared<collision::CollisionChecker>();
+    collision_checker->addCollisionObject(shape_group_static);
+    collision_checker->addCollisionObject(tvo_dynamic);
+
+    return collision_checker;
+}
+
+std::vector<collision::PolygonPtr>
+CollisionCheckerFactory::create_cartesian_polygons_from_polylines(std::vector<Polyline> const &vec_polylines) {
 
     // initialize output vector of collision Polygons
     std::vector<PolygonPtr> vec_polygons;
     vec_polygons.reserve(vec_polylines.size());
 
-#pragma omp parallel num_threads(num_threads) default(none) shared(vec_polylines, buffer_config, vec_polygons)
+#pragma omp parallel num_threads(num_omp_threads) default(none) shared(vec_polylines, buffer_config, vec_polygons)
     {
         std::vector<PolygonPtr> vec_polygons_thread;
         vec_polygons_thread.reserve(vec_polylines.size());
@@ -146,7 +147,7 @@ std::vector<collision::PolygonPtr> CollisionCheckerFactory::create_cartesian_pol
 #pragma omp for nowait
         for (auto const &polyline : vec_polylines) {
             auto polygon_geometry = convert_polyline_to_geometry_polygon(polyline);
-            auto polygon_inflated = inflate_polygon(polygon_geometry, buffer_config);
+            auto polygon_inflated = inflate_polygon(polygon_geometry);
             auto polyline_inflated = convert_geometry_polygon_to_polyline(polygon_inflated);
 
             if (polyline_inflated.size() >= 2) {
@@ -178,8 +179,7 @@ std::tuple<std::vector<RectangleAABBPtr>, std::map<int, std::vector<RectangleAAB
 CollisionCheckerFactory::create_curvilinear_aabbs_from_cartesian_polylines_rasterized(
     std::vector<Polyline> const &vec_polylines_static,
     std::map<int, std::vector<Polyline>> const &map_step_to_vec_polylines_dynamic,
-    CurvilinearCoordinateSystemPtr const &CLCS, int const &num_threads, BufferConfig const &buffer_config,
-    bool const &rasterize_exclude_static) {
+    CurvilinearCoordinateSystemPtr const &CLCS, bool rasterize_exclude_static) {
 
     // boost geometry polygon for projection domain for pre-filtering
     auto proj_domain_polyline = CLCS->projectionDomainBorder();
@@ -199,8 +199,7 @@ CollisionCheckerFactory::create_curvilinear_aabbs_from_cartesian_polylines_raste
     // static obstacle polylines
     if (rasterize_exclude_static) {
         // do not rasterize static obstacles, only convert to CVLN AABBs
-        auto vec_aabbs_CVLN_static =
-            create_curvilinear_aabbs_from_cartesian_polylines(vec_polylines_static, CLCS, num_threads, buffer_config);
+        auto vec_aabbs_CVLN_static = create_curvilinear_aabbs_from_cartesian_polylines(vec_polylines_static, CLCS);
 
         // add the static aabbs to static output vector
         for (auto aabb : vec_aabbs_CVLN_static) {
@@ -216,7 +215,7 @@ CollisionCheckerFactory::create_curvilinear_aabbs_from_cartesian_polylines_raste
         for (auto const &polyline : vec_polylines_static) {
             auto polygon_geometry = convert_polyline_to_geometry_polygon(polyline);
             if (bg::intersects(polygon_geometry, proj_domain_geometry_polygon)) {
-                auto polygon_inflated = inflate_polygon(polygon_geometry, buffer_config);
+                auto polygon_inflated = inflate_polygon(polygon_geometry);
                 auto polyline_inflated = convert_geometry_polygon_to_polyline(polygon_inflated);
 
                 // add to polylines list and group
@@ -235,7 +234,7 @@ CollisionCheckerFactory::create_curvilinear_aabbs_from_cartesian_polylines_raste
         for (auto const &polyline : vec_polylines_dynamic) {
             auto polygon_geometry = convert_polyline_to_geometry_polygon(polyline);
             if (bg::intersects(polygon_geometry, proj_domain_geometry_polygon)) {
-                auto polygon_inflated = inflate_polygon(polygon_geometry, buffer_config);
+                auto polygon_inflated = inflate_polygon(polygon_geometry);
                 auto polyline_inflated = convert_geometry_polygon_to_polyline(polygon_inflated);
                 // add to dynamic polylines list and group
                 polylines_list_out_dynamic.emplace_back(polyline_inflated);
@@ -259,7 +258,7 @@ CollisionCheckerFactory::create_curvilinear_aabbs_from_cartesian_polylines_raste
 
     // convert to CVLN and rasterize
     CLCS->convertListOfPolygonsToCurvilinearCoordsAndRasterize(polylines_list_out, polygon_groups_out, group_count + 1,
-                                                               num_threads, transformed_polygon,
+                                                               num_omp_threads, transformed_polygon,
                                                                transformed_polygon_rasterized);
 
     // add rasterized static AABBs to output (if static should be rasterized)
@@ -284,14 +283,14 @@ CollisionCheckerFactory::create_curvilinear_aabbs_from_cartesian_polylines_raste
     return {vec_aabbs_static, map_step_to_vec_aabbs_dynamic};
 }
 
-std::vector<RectangleAABBPtr> CollisionCheckerFactory::create_curvilinear_aabbs_from_cartesian_polylines(
-    std::vector<Polyline> const &vec_polylines, CurvilinearCoordinateSystemPtr const &CLCS, int const &num_threads,
-    BufferConfig const &buffer_config) {
+std::vector<RectangleAABBPtr>
+CollisionCheckerFactory::create_curvilinear_aabbs_from_cartesian_polylines(std::vector<Polyline> const &vec_polylines,
+                                                                           CurvilinearCoordinateSystemPtr const &CLCS) {
 
     std::vector<RectangleAABBPtr> vec_aabbs;
     vec_aabbs.reserve(vec_polylines.size());
 
-#pragma omp parallel num_threads(num_threads) default(none) shared(vec_polylines, buffer_config, CLCS, vec_aabbs)
+#pragma omp parallel num_threads(num_omp_threads) default(none) shared(vec_polylines, buffer_config, CLCS, vec_aabbs)
     {
         std::vector<RectangleAABBPtr> vec_aabbs_thread;
         vec_aabbs_thread.reserve(vec_polylines.size());
@@ -299,7 +298,7 @@ std::vector<RectangleAABBPtr> CollisionCheckerFactory::create_curvilinear_aabbs_
 #pragma omp for nowait
         for (auto const &polyline : vec_polylines) {
             auto polygon_geometry = convert_polyline_to_geometry_polygon(polyline);
-            auto polygon_inflated = inflate_polygon(polygon_geometry, buffer_config);
+            auto polygon_inflated = inflate_polygon(polygon_geometry);
             auto polyline_inflated = convert_geometry_polygon_to_polyline(polygon_inflated);
 
             auto polyline_CVLN = CLCS->convertListOfPointsToCurvilinearCoords(polyline_inflated, 1);
@@ -332,8 +331,7 @@ CollisionCheckerFactory::convert_polyline_to_geometry_polygon(Polyline const &po
     return polygon_geometry;
 }
 
-CollisionCheckerFactory::GeometryPolygon CollisionCheckerFactory::inflate_polygon(GeometryPolygon const &polygon,
-                                                                                  BufferConfig const &buffer_config) {
+CollisionCheckerFactory::GeometryPolygon CollisionCheckerFactory::inflate_polygon(GeometryPolygon const &polygon) {
     // declare the input and the output
     bg::model::multi_polygon<GeometryPolygon> multi_polygon_input;
     multi_polygon_input.emplace_back(polygon);
