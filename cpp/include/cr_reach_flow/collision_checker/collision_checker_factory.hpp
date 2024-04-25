@@ -99,24 +99,24 @@ class CollisionCheckerFactory {
         std::shared_ptr<geometry::CurvilinearCoordinateSystem> const &CLCS, bool rasterize_exclude_static);
 
     /// Converts an Eigen polyline into a Boost.Geometry polygon.
-    GeometryPolygon convert_polyline_to_geometry_polygon(Polyline const &polyline);
+    static GeometryPolygon convert_polyline_to_geometry_polygon(Polyline const &polyline);
 
     /// Dilates the input polygon with the given buffer config.
     GeometryPolygon inflate_polygon(GeometryPolygon const &polygon);
 
     /// Converts a Boost.Geometry polygon into an Eigen polyline.
-    Polyline convert_geometry_polygon_to_polyline(GeometryPolygon const &polygon);
+    static Polyline convert_geometry_polygon_to_polyline(GeometryPolygon const &polygon);
 
     /// Creates an axis-aligned bounding box from the input polyline.
-    collision::RectangleAABBPtr create_aabb_from_polyline(Polyline const &polyline);
+    static collision::RectangleAABBPtr create_aabb_from_polyline(Polyline const &polyline);
 
     /// Returns a tuple of the minimum/maximum coordinates of the input polyline in the longitudinal and lateral
     /// directions.
-    std::tuple<double, double, double, double> obtain_extremum_coordinates_of_polyline(Polyline const &polyline);
+    static std::tuple<double, double, double, double> obtain_extremum_coordinates_of_polyline(Polyline const &polyline);
 
     /// Creates an axis-aligned bounding box from the input coordinates.
-    collision::RectangleAABBPtr create_aabb_from_coordinates(double const &p_lon_min, double const &p_lat_min,
-                                                             double const &p_lon_max, double const &p_lat_max);
+    static collision::RectangleAABBPtr create_aabb_from_coordinates(double const &p_lon_min, double const &p_lat_min,
+                                                                    double const &p_lon_max, double const &p_lat_max);
 
     /// creates Cartesian collision polygons from a given polyline. The input polyline is inflated (Minkowski Sum) using
     /// Boost.Geometry's Buffer functions
@@ -125,6 +125,6 @@ class CollisionCheckerFactory {
     create_cartesian_polygons_from_polylines(std::vector<Polyline> const &vec_polylines);
 
     /// Creates a collision Polygon from the input Polyline.
-    collision::PolygonPtr create_polygon_from_polyline(Polyline const &polyline);
+    static collision::PolygonPtr create_polygon_from_polyline(Polyline const &polyline);
 };
 } // namespace reach_flow::collision_checker

@@ -9,7 +9,6 @@ using namespace reach_flow::collision_checker;
 using namespace collision;
 using namespace geometry;
 namespace bg = boost::geometry;
-using CurvilinearCoordinateSystemPtr = std::shared_ptr<geometry::CurvilinearCoordinateSystem>;
 
 CollisionCheckerFactory::BufferConfig::BufferConfig(double const &buffer_distance)
     : buffer_distance(buffer_distance),
@@ -58,7 +57,7 @@ CollisionCheckerPtr CollisionCheckerFactory::create_cartesian_collision_checker(
 CollisionCheckerPtr CollisionCheckerFactory::create_curvilinear_collision_checker(
     std::vector<Polyline> const &vec_polylines_static,
     std::map<int, std::vector<Polyline>> const &map_step_to_vec_polylines_dynamic,
-    CurvilinearCoordinateSystemPtr const &CLCS) {
+    std::shared_ptr<geometry::CurvilinearCoordinateSystem> const &CLCS) {
 
     // shape group for all static obstacles
     auto shape_group_static = std::make_shared<ShapeGroup>();
@@ -168,7 +167,7 @@ PolygonPtr CollisionCheckerFactory::create_polygon_from_polyline(Polyline const 
     // std::vector<collision::TriangleConstPtr> mesh_triangles;
 
     for (auto const &vertex : polyline) {
-        outer_vertices.push_back(Eigen::Vector2d(vertex[0], vertex[1]));
+        outer_vertices.emplace_back(vertex[0], vertex[1]);
     }
 
     return std::make_shared<Polygon>(outer_vertices, hole_vertices, 0,
@@ -179,7 +178,7 @@ std::tuple<std::vector<RectangleAABBPtr>, std::map<int, std::vector<RectangleAAB
 CollisionCheckerFactory::create_curvilinear_aabbs_from_cartesian_polylines_rasterized(
     std::vector<Polyline> const &vec_polylines_static,
     std::map<int, std::vector<Polyline>> const &map_step_to_vec_polylines_dynamic,
-    CurvilinearCoordinateSystemPtr const &CLCS, bool rasterize_exclude_static) {
+    std::shared_ptr<geometry::CurvilinearCoordinateSystem> const &CLCS, bool rasterize_exclude_static) {
 
     // boost geometry polygon for projection domain for pre-filtering
     auto proj_domain_polyline = CLCS->projectionDomainBorder();
@@ -202,7 +201,7 @@ CollisionCheckerFactory::create_curvilinear_aabbs_from_cartesian_polylines_raste
         auto vec_aabbs_CVLN_static = create_curvilinear_aabbs_from_cartesian_polylines(vec_polylines_static, CLCS);
 
         // add the static aabbs to static output vector
-        for (auto aabb : vec_aabbs_CVLN_static) {
+        for (const auto &aabb : vec_aabbs_CVLN_static) {
             vec_aabbs_static.emplace_back(aabb);
         }
 
@@ -264,16 +263,16 @@ CollisionCheckerFactory::create_curvilinear_aabbs_from_cartesian_polylines_raste
     // add rasterized static AABBs to output (if static should be rasterized)
     if (not rasterize_exclude_static) {
         vec_aabbs_static.reserve(transformed_polygon_rasterized[0].size());
-        for (auto polyline_CVLN : transformed_polygon_rasterized[0]) {
+        for (const auto &polyline_CVLN : transformed_polygon_rasterized[0]) {
             vec_aabbs_static.emplace_back(create_aabb_from_polyline(polyline_CVLN));
         }
     }
 
     // add rasterized dynamic AABBs to output
-    for (int i = 1; i < transformed_polygon_rasterized.size(); i++) {
+    for (size_t i = 1; i < transformed_polygon_rasterized.size(); i++) {
         std::vector<RectangleAABBPtr> vec_aabbs_dynamic;
         vec_aabbs_dynamic.reserve(transformed_polygon_rasterized[i].size());
-        for (auto polyline_CVLN : transformed_polygon_rasterized[i]) {
+        for (const auto &polyline_CVLN : transformed_polygon_rasterized[i]) {
             vec_aabbs_dynamic.emplace_back(create_aabb_from_polyline(polyline_CVLN));
         }
         map_step_to_vec_aabbs_dynamic.insert({i, vec_aabbs_dynamic});
@@ -283,9 +282,8 @@ CollisionCheckerFactory::create_curvilinear_aabbs_from_cartesian_polylines_raste
     return {vec_aabbs_static, map_step_to_vec_aabbs_dynamic};
 }
 
-std::vector<RectangleAABBPtr>
-CollisionCheckerFactory::create_curvilinear_aabbs_from_cartesian_polylines(std::vector<Polyline> const &vec_polylines,
-                                                                           CurvilinearCoordinateSystemPtr const &CLCS) {
+std::vector<RectangleAABBPtr> CollisionCheckerFactory::create_curvilinear_aabbs_from_cartesian_polylines(
+    std::vector<Polyline> const &vec_polylines, std::shared_ptr<geometry::CurvilinearCoordinateSystem> const &CLCS) {
 
     std::vector<RectangleAABBPtr> vec_aabbs;
     vec_aabbs.reserve(vec_polylines.size());
@@ -320,7 +318,7 @@ CollisionCheckerFactory::convert_polyline_to_geometry_polygon(Polyline const &po
     std::vector<GeometryPoint> vec_points_geometry;
     vec_points_geometry.reserve(polyline.size());
     for (auto const &vertex : polyline) {
-        vec_points_geometry.emplace_back(GeometryPoint{vertex.x(), vertex.y()});
+        vec_points_geometry.emplace_back(vertex.x(), vertex.y());
     }
 
     // create Boost.Geometry polygon
@@ -354,7 +352,7 @@ CollisionCheckerFactory::convert_geometry_polygon_to_polyline(GeometryPolygon co
     Polyline polyline;
 
     for (auto &vertex : polygon.outer()) {
-        polyline.emplace_back(Eigen::Vector2d(vertex.x(), vertex.y()));
+        polyline.emplace_back(vertex.x(), vertex.y());
     }
 
     return polyline;
