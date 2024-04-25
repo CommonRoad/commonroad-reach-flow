@@ -3,6 +3,7 @@ set(CR_REACH_FLOW_TEST_SRC_FILES
 
         sets/test_base_set.cpp
         sets/test_polygon.cpp
+        sets/test_rectangle.cpp
 )
 
 add_executable(cr_reach_flow_test

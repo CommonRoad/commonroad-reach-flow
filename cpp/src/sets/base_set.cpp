@@ -5,7 +5,7 @@ using namespace reach_flow::sets;
 BaseSet::BaseSet(Polygon polygon_lon, Polygon polygon_lat)
     : polygon_lon(std::move(polygon_lon)), polygon_lat(std::move(polygon_lat)) {}
 
-std::tuple<double, double, double, double> BaseSet::position_rectangle() const {
+Rectangle BaseSet::position_rectangle() const {
     return {p_lon_min(), p_lat_min(), p_lon_max(), p_lat_max()};
 }
 

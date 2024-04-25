@@ -1,5 +1,6 @@
 #pragma once
 
+#include "cr_reach_flow/sets/rectangle.hpp"
 #include "cr_reach_flow/sets/vertex.hpp"
 
 #include <cassert>
@@ -22,9 +23,8 @@ class Polygon {
     std::vector<Vertex> vec_vertices;
 
     // axis-aligned box enclosing the polygon
-    std::tuple<double, double, double, double> box{
-        std::numeric_limits<double>::infinity(), std::numeric_limits<double>::infinity(),
-        -std::numeric_limits<double>::infinity(), -std::numeric_limits<double>::infinity()};
+    Rectangle box{std::numeric_limits<double>::infinity(), std::numeric_limits<double>::infinity(),
+                  -std::numeric_limits<double>::infinity(), -std::numeric_limits<double>::infinity()};
 
     // Vertex operations
 
@@ -68,15 +68,15 @@ class Polygon {
 
     // Getters
 
-    [[nodiscard]] inline std::tuple<double, double, double, double> bounding_box() const { return this->box; }
+    [[nodiscard]] inline Rectangle bounding_box() const { return this->box; }
 
-    [[nodiscard]] inline double x_min() const { return std::get<0>(this->box); }
+    [[nodiscard]] inline double x_min() const { return this->box.x_min; }
 
-    [[nodiscard]] inline double y_min() const { return std::get<1>(this->box); }
+    [[nodiscard]] inline double y_min() const { return this->box.y_min; }
 
-    [[nodiscard]] inline double x_max() const { return std::get<2>(this->box); }
+    [[nodiscard]] inline double x_max() const { return this->box.x_max; }
 
-    [[nodiscard]] inline double y_max() const { return std::get<3>(this->box); }
+    [[nodiscard]] inline double y_max() const { return this->box.y_max; }
 
     [[nodiscard]] inline bool empty() const { return vec_vertices.empty(); }
 

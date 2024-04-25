@@ -1,8 +1,9 @@
 #pragma once
 
-#include <utility>
+#include "cr_reach_flow/sets/polygon.hpp"
+#include "cr_reach_flow/sets/rectangle.hpp"
 
-#include "polygon.hpp"
+#include <utility>
 
 namespace reach_flow::sets {
 class BaseSet {
@@ -33,7 +34,7 @@ class BaseSet {
 
     [[nodiscard]] inline Polygon& lat_polygon() { return polygon_lat; };
 
-    [[nodiscard]] std::tuple<double, double, double, double> position_rectangle() const;
+    [[nodiscard]] Rectangle position_rectangle() const;
 
     [[nodiscard]] inline double p_lon_min() const { return polygon_lon.x_min(); }
 

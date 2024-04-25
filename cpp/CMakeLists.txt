@@ -13,6 +13,7 @@ set(CR_REACH_FLOW_SRC_FILES
 
         src/sets/base_set.cpp
         src/sets/polygon.cpp
+        src/sets/rectangle.cpp
         src/sets/vertex.cpp
 )
 
@@ -35,6 +36,7 @@ set(CR_REACH_FLOW_HDR_FILES
 
         include/cr_reach_flow/sets/base_set.hpp
         include/cr_reach_flow/sets/polygon.hpp
+        include/cr_reach_flow/sets/rectangle.hpp
         include/cr_reach_flow/sets/vertex.hpp
 )
 

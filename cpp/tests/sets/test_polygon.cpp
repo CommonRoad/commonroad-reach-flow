@@ -1,5 +1,7 @@
 #include "test_polygon.hpp"
 
+#include "cr_reach_flow/sets/rectangle.hpp"
+
 using namespace reach_flow::sets;
 
 void PolygonTest::SetUp() { polygon_halfspace_special = Polygon{-10, -10, 10, 10}; }
@@ -23,7 +25,7 @@ TEST_F(PolygonTest, InitBoundingBox) {
     // has correct bounding box upon initialization
     std::vector<Vertex> vec_vertices = {{0, 0}, {5, -5}, {10, 10}};
     auto polygon = Polygon{vec_vertices};
-    ASSERT_EQ(polygon.bounding_box(), std::tuple(0, -5, 10, 10));
+    ASSERT_EQ(polygon.bounding_box(), Rectangle(0, -5, 10, 10));
 }
 
 TEST_F(PolygonTest, Convexification) {

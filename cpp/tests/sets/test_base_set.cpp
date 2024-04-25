@@ -1,5 +1,7 @@
 #include "test_base_set.hpp"
 
+#include "cr_reach_flow/sets/rectangle.hpp"
+
 using namespace reach_flow::sets;
 
 void BaseSetTest::SetUp() {
@@ -7,7 +9,7 @@ void BaseSetTest::SetUp() {
 }
 
 TEST_F(BaseSetTest, PositionRectangle) {
-    ASSERT_EQ(base_set.position_rectangle(), std::make_tuple(0, 7, 5, 15));
+    ASSERT_EQ(base_set.position_rectangle(), Rectangle(0, 7, 5, 15));
 }
 
 TEST_F(BaseSetTest, Limits) {
@@ -23,13 +25,13 @@ TEST_F(BaseSetTest, Limits) {
 
 TEST_F(BaseSetTest, Clamps) {
     base_set.clamp_p_lon_min(1);
-    ASSERT_EQ(base_set.position_rectangle(), std::make_tuple(1, 7, 5, 15));
+    ASSERT_EQ(base_set.position_rectangle(), Rectangle(1, 7, 5, 15));
     base_set.clamp_p_lon_max(4);
-    ASSERT_EQ(base_set.position_rectangle(), std::make_tuple(1, 7, 4, 15));
+    ASSERT_EQ(base_set.position_rectangle(), Rectangle(1, 7, 4, 15));
     base_set.clamp_p_lat_min(8);
-    ASSERT_EQ(base_set.position_rectangle(), std::make_tuple(1, 8, 4, 15));
+    ASSERT_EQ(base_set.position_rectangle(), Rectangle(1, 8, 4, 15));
     base_set.clamp_p_lat_max(20);
-    ASSERT_EQ(base_set.position_rectangle(), std::make_tuple(1, 8, 4, 15));
+    ASSERT_EQ(base_set.position_rectangle(), Rectangle(1, 8, 4, 15));
 
     base_set.clamp_v_lon_min(1);
     ASSERT_EQ(base_set.v_lon_min(), 1);
