@@ -7,6 +7,12 @@
 using namespace reach_flow::layers::collision;
 namespace conversion = reach_flow::collision_checker::conversion;
 
+CollisionFilterBase::CollisionFilterBase(double terminal_radius)
+    : terminal_radius_squared(terminal_radius * terminal_radius) {}
+
+CollisionFilterBase::CollisionFilterBase(::collision::CollisionChecker collision_checker, double terminal_radius)
+    : terminal_radius_squared(terminal_radius * terminal_radius), collision_checker(std::move(collision_checker)) {}
+
 double CollisionFilterBase::diagonal_squared(const ::collision::RectangleAABB &rectangle) {
     return 4 * pow(rectangle.r_x(), 2) + 4 * pow(rectangle.r_y(), 2);
 }

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "cr_reach_flow/collision_checker/collision_checker_factory.hpp"
 #include "cr_reach_flow/layers/collision/collision_checkable.hpp"
 #include "cr_reach_flow/layers/layer.hpp"
 
@@ -13,7 +14,7 @@ namespace reach_flow::layers::collision {
 
 class CollisionFilterBase {
   private:
-    double terminal_radius_squared{};
+    double terminal_radius_squared{default_terminal_radius * default_terminal_radius};
     ::collision::CollisionChecker collision_checker;
 
     /**
@@ -48,6 +49,23 @@ class CollisionFilterBase {
                                      const ::collision::RectangleAABBPtr &rectangle);
 
   protected:
+    static constexpr double default_terminal_radius{0.7};
+
+    /**
+     * Create a collision filter layer with an empty collision checker.
+     *
+     * @param terminal_radius Stop splitting rectangles when the diagonal is smaller than this value.
+     */
+    explicit CollisionFilterBase(double terminal_radius);
+
+    /**
+     * Create a collision filter layer with the given collision checker.
+     *
+     * @param collision_checker The collision checker.
+     * @param terminal_radius Stop splitting rectangles when the diagonal is smaller than this value.
+     */
+    explicit CollisionFilterBase(::collision::CollisionChecker collision_checker, double terminal_radius);
+
     /**
      * Remove colliding states from the given base set.
      *
@@ -59,8 +77,39 @@ class CollisionFilterBase {
 };
 
 template <CollisionCheckable T> class CollisionFilter : public Layer<T>, private CollisionFilterBase {
+  public:
+    /**
+     * Create a collision filter layer with an empty collision checker.
+     *
+     * @param terminal_radius Stop splitting rectangles when the diagonal is smaller than this value.
+     */
+    explicit CollisionFilter(double terminal_radius = default_terminal_radius);
+
+    /**
+     * Create a collision filter layer with the given collision checker.
+     *
+     * @param collision_checker The collision checker.
+     * @param terminal_radius Stop splitting rectangles when the diagonal is smaller than this value.
+     */
+    explicit CollisionFilter(::collision::CollisionChecker collision_checker,
+                             double terminal_radius = default_terminal_radius);
+
+    /**
+     * Remove colliding states from the given node.
+     *
+     * @param time_step The time step to consider for collision checking.
+     * @param node The node to filter.
+     * @return Vector of filtered nodes.
+     */
     std::vector<T> process(int time_step, T &node) override;
 };
+
+template <CollisionCheckable T> CollisionFilter<T>::CollisionFilter(double terminal_radius)
+    : CollisionFilterBase(terminal_radius) {}
+
+template <CollisionCheckable T>
+CollisionFilter<T>::CollisionFilter(::collision::CollisionChecker collision_checker, double terminal_radius)
+    : CollisionFilterBase(collision_checker, terminal_radius) {}
 
 template <CollisionCheckable T> std::vector<T> CollisionFilter<T>::process(int time_step, T &node) {
     auto &set = node.get_set();
