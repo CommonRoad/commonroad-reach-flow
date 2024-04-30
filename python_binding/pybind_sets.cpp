@@ -11,8 +11,24 @@ using namespace reach_flow::sets;
 
 void export_sets(py::module &module) {
     auto sets = module.def_submodule("sets", "Set representations for reachability analysis.");
+    export_rectangle(sets);
     export_polygon(sets);
     export_base_set(sets);
+}
+
+void export_rectangle(py::module &module) {
+    py::class_<Rectangle, std::shared_ptr<Rectangle>>(module, "Rectangle")
+        .def(py::init<double, double, double, double>(), py::arg("x_min"), py::arg("y_min"), py::arg("x_max"),
+             py::arg("y_max"))
+        .def_readwrite("x_min", &Rectangle::x_min)
+        .def_readwrite("y_min", &Rectangle::y_min)
+        .def_readwrite("x_max", &Rectangle::x_max)
+        .def_readwrite("y_max", &Rectangle::y_max)
+        .def_property_readonly("length", &Rectangle::length)
+        .def_property_readonly("width", &Rectangle::width)
+        .def_property_readonly("center", &Rectangle::center)
+        .def_property_readonly("diagonal", &Rectangle::diagonal)
+        .def("__eq__", &Rectangle::operator==);
 }
 
 void export_polygon(py::module &module) {
