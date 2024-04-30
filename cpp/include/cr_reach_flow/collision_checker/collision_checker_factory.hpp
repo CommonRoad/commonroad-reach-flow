@@ -2,10 +2,10 @@
 
 #include "cr_reach_flow/sets/rectangle.hpp"
 
-#include "collision/collision_checker.h"
-#include "collision/narrowphase/polygon.h"
-#include "collision/narrowphase/rectangle_aabb.h"
-#include "geometry/curvilinear_coordinate_system.h"
+#include <collision/collision_checker.h>
+#include <collision/narrowphase/polygon.h>
+#include <collision/narrowphase/rectangle_aabb.h>
+#include <geometry/curvilinear_coordinate_system.h>
 
 namespace reach_flow::collision_checker {
 class CollisionCheckerFactory {
@@ -87,7 +87,7 @@ class CollisionCheckerFactory {
      * @param shapes_dynamic mapping from time step to a list of dynamic obstacles
      * @return pointer to collision checker
      */
-    collision::CollisionCheckerPtr create_collision_checker_from_shapes(
+    static collision::CollisionCheckerPtr create_collision_checker_from_shapes(
         const std::vector<std::shared_ptr<collision::Shape>> &shapes_static,
         const std::unordered_map<int, std::vector<std::shared_ptr<collision::Shape>>> &shapes_dynamic);
 

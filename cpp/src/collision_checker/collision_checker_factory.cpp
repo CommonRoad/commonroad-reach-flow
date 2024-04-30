@@ -2,8 +2,7 @@
 
 #include "cr_reach_flow/collision_checker/conversion.hpp"
 
-#include "collision/narrowphase/rectangle_obb.h"
-#include "collision/time_variant_collision_object.h"
+#include <collision/time_variant_collision_object.h>
 
 #include <Eigen/Dense>
 

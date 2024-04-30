@@ -27,6 +27,9 @@ add_library(cr_reach_flow_python OBJECT
         pybind.hpp
         pybind.cpp
 
+        pybind_collision_checker.hpp
+        pybind_collision_checker.cpp
+
         pybind_executors.hpp
         pybind_executors.cpp
 
@@ -38,6 +41,12 @@ add_library(cr_reach_flow_python OBJECT
 
         pybind_sets.hpp
         pybind_sets.cpp
+
+        pybind_wrappers.hpp
+        pybind_wrappers.cpp
+
+        wrappers/collision_checker.hpp
+        wrappers/curvilinear_coordinate_system.hpp
 )
 target_link_libraries(cr_reach_flow_python PRIVATE cr_reach_flow pybind11::module)
 set_property(TARGET cr_reach_flow_python PROPERTY POSITION_INDEPENDENT_CODE ON)
