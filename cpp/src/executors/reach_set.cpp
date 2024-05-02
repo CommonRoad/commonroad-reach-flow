@@ -6,8 +6,6 @@ ReachSet::ReachSet(std::unique_ptr<reach_flow::layers::Layer<Node>> processing_l
     : layer(std::move(processing_layer)) {}
 
 void ReachSet::compute(int time_step) {
-    using namespace std::views;
-
     if (nodes_over_time.find(time_step - 1) == nodes_over_time.end()) {
         throw std::invalid_argument("Reachable sets for the previous time time_step (" + std::to_string(time_step - 1) +
                                     ") are not computed yet.");
@@ -28,10 +26,13 @@ void ReachSet::compute(int time_step) {
     }
 
     nodes_over_time[time_step].clear(); // Overwrite previously computed sets, if any
-    std::ranges::move(new_nodes |
-                          transform([this, time_step](auto &node) { return layer->process(time_step, node); }) | join |
-                          transform([](const auto &node) { return std::make_shared<Node>(node); }),
-                      std::back_inserter(nodes_over_time[time_step]));
+    for (auto &node : new_nodes) {
+        auto processed = layer->process(time_step, node);
+        // reserve space for the new nodes
+        nodes_over_time[time_step].reserve(nodes_over_time[time_step].size() + processed.size());
+        std::ranges::move(processed | std::views::transform([](const auto &node) { return std::make_shared<Node>(node); }),
+                          std::back_inserter(nodes_over_time[time_step]));
+    }
 }
 
 void ReachSet::compute(int from, int to) {
