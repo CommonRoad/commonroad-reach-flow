@@ -24,6 +24,9 @@ void export_rectangle(py::module &module) {
         .def_readwrite("y_min", &Rectangle::y_min)
         .def_readwrite("x_max", &Rectangle::x_max)
         .def_readwrite("y_max", &Rectangle::y_max)
+        .def_property_readonly("bounds", [](const Rectangle &rectangle) {
+            return std::make_tuple(rectangle.x_min, rectangle.y_min, rectangle.x_max, rectangle.y_max);
+        })
         .def_property_readonly("length", &Rectangle::length)
         .def_property_readonly("width", &Rectangle::width)
         .def_property_readonly("center", &Rectangle::center)
@@ -42,15 +45,15 @@ void export_polygon(py::module &module) {
              py::arg("vertices"))
         .def(py::init<double, double, double, double>(), py::arg("x_min"), py::arg("y_min"), py::arg("x_max"),
              py::arg("y_max"))
-        .def("vertices",
+        .def_property_readonly("vertices",
              [](Polygon const &polygon) {
                  auto vertices_ = polygon.vertices() | std::views::transform([](Vertex const &vertex) {
                                       return std::make_tuple(vertex.x, vertex.y);
                                   });
                  return std::vector<std::tuple<double, double>>{vertices_.begin(), vertices_.end()};
              })
-        .def("bounding_box", &Polygon::bounding_box)
-        .def("empty", &Polygon::empty)
+        .def_property_readonly("bounding_box", &Polygon::bounding_box)
+        .def_property_readonly("empty", &Polygon::empty)
         .def("convexify", &Polygon::convexify)
         .def("intersect_halfspace", &Polygon::intersect_halfspace, py::arg("a"), py::arg("b"), py::arg("c"))
         .def("minkowski_sum", &Polygon::minkowski_sum, py::arg("polygon_other"))
@@ -61,18 +64,18 @@ void export_polygon(py::module &module) {
 void export_base_set(py::module &module) {
     py::class_<BaseSet, std::shared_ptr<BaseSet>>(module, "BaseSet")
         .def(py::init<Polygon, Polygon>(), py::arg("polygon_lon"), py::arg("polygon_lat"))
-        .def("lon_polygon", &BaseSet::lon_polygon)
-        .def("lat_polygon", &BaseSet::lat_polygon)
-        .def("position_rectangle", &BaseSet::position_rectangle)
-        .def("p_lon_min", &BaseSet::p_lon_min)
-        .def("p_lon_max", &BaseSet::p_lon_max)
-        .def("v_lon_min", &BaseSet::v_lon_min)
-        .def("v_lon_max", &BaseSet::v_lon_max)
-        .def("p_lat_min", &BaseSet::p_lat_min)
-        .def("p_lat_max", &BaseSet::p_lat_max)
-        .def("v_lat_min", &BaseSet::v_lat_min)
-        .def("v_lat_max", &BaseSet::v_lat_max)
-        .def("empty", &BaseSet::empty)
+        .def_property_readonly("lon_polygon", &BaseSet::lon_polygon)
+        .def_property_readonly("lat_polygon", &BaseSet::lat_polygon)
+        .def_property_readonly("position_rectangle", &BaseSet::position_rectangle)
+        .def_property_readonly("p_lon_min", &BaseSet::p_lon_min)
+        .def_property_readonly("p_lon_max", &BaseSet::p_lon_max)
+        .def_property_readonly("v_lon_min", &BaseSet::v_lon_min)
+        .def_property_readonly("v_lon_max", &BaseSet::v_lon_max)
+        .def_property_readonly("p_lat_min", &BaseSet::p_lat_min)
+        .def_property_readonly("p_lat_max", &BaseSet::p_lat_max)
+        .def_property_readonly("v_lat_min", &BaseSet::v_lat_min)
+        .def_property_readonly("v_lat_max", &BaseSet::v_lat_max)
+        .def_property_readonly("empty", &BaseSet::empty)
         .def(
             "clamp_positions",
             [](BaseSet &base_set, double p_lon_min, double p_lat_min, double p_lon_max, double p_lat_max) {
