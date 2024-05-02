@@ -17,7 +17,9 @@ keywords = [
     "temporal logic",
 ]
 dependencies = [
-
+    "commonroad-io>=2023.2",
+    "commonroad-route-planner>=2024.1",
+    "more-itertools~=10.2.0",
 ]
 
 classifiers = [
