@@ -4,7 +4,6 @@
 #include "pybind_layers.hpp"
 #include "pybind_nodes.hpp"
 #include "pybind_sets.hpp"
-#include "pybind_wrappers.hpp"
 
 #include "cr_reach_flow/hello.hpp"
 
@@ -13,7 +12,6 @@ PYBIND11_MODULE(cr_reach_flow_core, module) {
 
     module.def("hello", &reach_flow::hello);
 
-    export_wrappers(module);
     export_sets(module);
     export_collision_checker(module);
     export_nodes(module);
