@@ -18,6 +18,7 @@ keywords = [
 ]
 dependencies = [
     "commonroad-io>=2023.2",
+    "commonroad-drivability-checker>=2024.1",
     "commonroad-route-planner>=2024.1",
     "more-itertools~=10.2.0",
 ]
