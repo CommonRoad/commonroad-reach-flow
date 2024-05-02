@@ -194,6 +194,7 @@ void Polygon::intersect_halfspace(double a, double b, double c) {
         else {
             vec_vertices.clear();
             sorting_state = ccw;
+            compute_bounding_box();
             return;
         }
     }
@@ -233,6 +234,7 @@ void Polygon::intersect_halfspace(double a, double b, double c) {
             // polyhedron is empty
             vec_vertices.clear();
             sorting_state = ccw;
+            compute_bounding_box();
             return;
         }
     }
