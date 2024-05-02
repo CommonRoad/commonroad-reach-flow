@@ -74,13 +74,13 @@ std::vector<reach_flow::sets::BaseSet> CollisionFilterBase::filterCollidingState
     auto vec_aabbs_split = create_collision_free_rectangles(*sliced_collision_checker, aabb);
 
     // convert collision-free rectangles back to ReachPolygons
-    auto rectangles_split = vec_aabbs_split | std::views::transform([&set](auto &aabb) {
+    auto rectangles_split = vec_aabbs_split | std::views::transform([&set = std::as_const(set)](auto &aabb) {
                                 auto [lon_min, lat_min, lon_max, lat_max] = conversion::aabb_to_rect(*aabb);
                                 auto set_copy = set;
-                                set.clamp_p_lon_min(lon_min);
-                                set.clamp_p_lon_max(lon_max);
-                                set.clamp_p_lat_min(lat_min);
-                                set.clamp_p_lat_max(lat_max);
+                                set_copy.clamp_p_lon_min(lon_min);
+                                set_copy.clamp_p_lon_max(lon_max);
+                                set_copy.clamp_p_lat_min(lat_min);
+                                set_copy.clamp_p_lat_max(lat_max);
                                 return set_copy;
                             });
 
