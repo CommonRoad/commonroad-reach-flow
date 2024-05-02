@@ -1,5 +1,6 @@
 #include "test_hello.hpp"
 
+#include "cr_reach_flow/collision_checker/collision_checker_factory.hpp"
 #include "cr_reach_flow/executors/reach_set.hpp"
 #include "cr_reach_flow/executors/semantic_reach_set.hpp"
 #include "cr_reach_flow/hello.hpp"
@@ -50,7 +51,8 @@ TEST_F(HelloTest, Propagate) {
 }
 
 TEST_F(HelloTest, SemanticReachSet) {
-    auto rs = reach_flow::executors::SemanticReachSet{0.1, reach_flow::layers::propagation::PointMassParameters{}};
+    auto cc = reach_flow::collision_checker::CollisionCheckerFactory{0.2}.create_cartesian_collision_checker({}, {});
+    auto rs = reach_flow::executors::SemanticReachSet{0.1, reach_flow::layers::propagation::PointMassParameters{}, cc};
     auto initial_sets = std::vector<std::shared_ptr<reach_flow::nodes::SemanticReachNode>>{};
     initial_sets.emplace_back(std::make_shared<reach_flow::nodes::SemanticReachNode>(
         reach_flow::sets::BaseSet{reach_flow::sets::Polygon{0, 0, 1, 1}, reach_flow::sets::Polygon{0, 0, 1, 1}}));

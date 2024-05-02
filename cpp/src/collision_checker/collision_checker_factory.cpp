@@ -270,27 +270,32 @@ CollisionCheckerFactory::create_curvilinear_aabbs_from_cartesian_polylines_raste
 CollisionCheckerPtr CollisionCheckerFactory::create_collision_checker_from_shapes(
     const std::vector<std::shared_ptr<Shape>> &shapes_static,
     const std::unordered_map<int, std::vector<std::shared_ptr<Shape>>> &shapes_dynamic) {
+    // create the collision checker
+    auto collision_checker = std::make_shared<collision::CollisionChecker>();
+
     // static obstacles
-    auto shape_group_static = std::make_shared<ShapeGroup>();
-    for (const auto &shape : shapes_static) {
-        shape_group_static->addToGroup(shape);
+    if (!shapes_static.empty()) {
+        auto shape_group_static = std::make_shared<ShapeGroup>();
+        for (const auto &shape : shapes_static) {
+            shape_group_static->addToGroup(shape);
+        }
+        collision_checker->addCollisionObject(shape_group_static);
     }
 
     // dynamic obstacles
-    auto start_time = std::ranges::min_element(shapes_dynamic, {}, [](const auto &pair) { return pair.first; })->first;
-    auto tvo_dynamic = std::make_shared<TimeVariantCollisionObject>(start_time);
-    for (const auto &[step, shapes] : shapes_dynamic) {
-        auto shape_group = std::make_shared<ShapeGroup>();
-        for (const auto &shape : shapes) {
-            shape_group->addToGroup(shape);
+    if (!shapes_dynamic.empty()) {
+        auto start_time =
+            std::ranges::min_element(shapes_dynamic, {}, [](const auto &pair) { return pair.first; })->first;
+        auto tvo_dynamic = std::make_shared<TimeVariantCollisionObject>(start_time);
+        for (const auto &[step, shapes] : shapes_dynamic) {
+            auto shape_group = std::make_shared<ShapeGroup>();
+            for (const auto &shape : shapes) {
+                shape_group->addToGroup(shape);
+            }
+            tvo_dynamic->appendObstacle(shape_group);
         }
-        tvo_dynamic->appendObstacle(shape_group);
+        collision_checker->addCollisionObject(tvo_dynamic);
     }
-
-    // create the collision checker
-    auto collision_checker = std::make_shared<collision::CollisionChecker>();
-    collision_checker->addCollisionObject(shape_group_static);
-    collision_checker->addCollisionObject(tvo_dynamic);
 
     return collision_checker;
 }
