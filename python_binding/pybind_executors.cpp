@@ -4,9 +4,9 @@
 #include "cr_reach_flow/executors/semantic_reach_set.hpp"
 #include "cr_reach_flow/layers/layer.hpp"
 
-#include <pybind11/stl.h>
+#include <collision/collision_checker.h>
 
-#include <ranges>
+#include <pybind11/stl.h>
 
 using namespace reach_flow::executors;
 
@@ -22,6 +22,6 @@ void export_executors(py::module &module) {
         .def("compute", py::overload_cast<int, int>(&ReachSet::compute), py::arg("from"), py::arg("to"));
 
     py::class_<SemanticReachSet, std::shared_ptr<SemanticReachSet>, ReachSet>(executors, "SemanticReachSet")
-        .def(py::init<double, reach_flow::layers::propagation::PointMassParameters>(), py::arg("dt"),
-             py::arg("point_mass_parameters"));
+        .def(py::init<double, reach_flow::layers::propagation::PointMassParameters, collision::CollisionCheckerPtr>(),
+             py::arg("dt"), py::arg("point_mass_parameters"), py::arg("collision_checker"));
 }

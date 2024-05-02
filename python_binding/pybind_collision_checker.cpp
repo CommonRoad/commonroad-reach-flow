@@ -11,10 +11,6 @@ void export_collision_checker(py::module &m) {
     auto collision_checker = m.def_submodule(
         "collision_checker", "Utility classes for handling the collision checker of commonroad-drivability-checker.");
 
-    // Import the Python bindings of the collision checker to ensure that the necessary types are bound
-    py::module_::import("commonroad_dc.pycrcc");
-    py::module_::import("commonroad_dc.pycrccosy");
-
     py::class_<CollisionCheckerFactory, std::shared_ptr<CollisionCheckerFactory>>(collision_checker,
                                                                                   "CollisionCheckerFactory")
         .def(py::init<double, int>(), py::arg("inflation_radius"), py::arg("num_threads") = 4)

@@ -10,7 +10,7 @@ namespace conversion = reach_flow::collision_checker::conversion;
 CollisionFilterBase::CollisionFilterBase(double terminal_radius)
     : terminal_radius_squared(terminal_radius * terminal_radius) {}
 
-CollisionFilterBase::CollisionFilterBase(::collision::CollisionChecker collision_checker, double terminal_radius)
+CollisionFilterBase::CollisionFilterBase(::collision::CollisionCheckerPtr collision_checker, double terminal_radius)
     : terminal_radius_squared(terminal_radius * terminal_radius), collision_checker(std::move(collision_checker)) {}
 
 double CollisionFilterBase::diagonal_squared(const ::collision::RectangleAABB &rectangle) {
@@ -69,7 +69,7 @@ std::vector<reach_flow::sets::BaseSet> CollisionFilterBase::filterCollidingState
     ::collision::RectangleAABBPtr aabb = conversion::rect_to_aabb(set.position_rectangle());
 
     // make a window query w.r.t rectangles to speed up the collision check
-    auto sliced_collision_checker = collision_checker.timeSlice(step)->windowQuery(*aabb);
+    auto sliced_collision_checker = collision_checker->timeSlice(step)->windowQuery(*aabb);
 
     auto vec_aabbs_split = create_collision_free_rectangles(*sliced_collision_checker, aabb);
 

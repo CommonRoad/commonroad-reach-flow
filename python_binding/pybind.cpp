@@ -8,6 +8,10 @@
 #include "cr_reach_flow/hello.hpp"
 
 PYBIND11_MODULE(cr_reach_flow_core, module) {
+    // Import the Python bindings of the collision checker to ensure that the necessary types are bound
+    py::module_::import("commonroad_dc.pycrcc");
+    py::module_::import("commonroad_dc.pycrccosy");
+
     module.doc() = "C++ extension for commonroad-reach-flow.";
 
     module.def("hello", &reach_flow::hello);

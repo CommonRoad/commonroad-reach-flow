@@ -15,7 +15,7 @@ namespace reach_flow::layers::collision {
 class CollisionFilterBase {
   private:
     double terminal_radius_squared{default_terminal_radius * default_terminal_radius};
-    ::collision::CollisionChecker collision_checker;
+    ::collision::CollisionCheckerPtr collision_checker;
 
     /**
      * Compute the squared diagonal of the given rectangle.
@@ -64,7 +64,7 @@ class CollisionFilterBase {
      * @param collision_checker The collision checker.
      * @param terminal_radius Stop splitting rectangles when the diagonal is smaller than this value.
      */
-    explicit CollisionFilterBase(::collision::CollisionChecker collision_checker, double terminal_radius);
+    explicit CollisionFilterBase(::collision::CollisionCheckerPtr collision_checker, double terminal_radius);
 
     /**
      * Remove colliding states from the given base set.
@@ -91,7 +91,7 @@ template <CollisionCheckable T> class CollisionFilter : public Layer<T>, private
      * @param collision_checker The collision checker.
      * @param terminal_radius Stop splitting rectangles when the diagonal is smaller than this value.
      */
-    explicit CollisionFilter(::collision::CollisionChecker collision_checker,
+    explicit CollisionFilter(::collision::CollisionCheckerPtr collision_checker,
                              double terminal_radius = default_terminal_radius);
 
     /**
@@ -108,7 +108,7 @@ template <CollisionCheckable T> CollisionFilter<T>::CollisionFilter(double termi
     : CollisionFilterBase(terminal_radius) {}
 
 template <CollisionCheckable T>
-CollisionFilter<T>::CollisionFilter(::collision::CollisionChecker collision_checker, double terminal_radius)
+CollisionFilter<T>::CollisionFilter(::collision::CollisionCheckerPtr collision_checker, double terminal_radius)
     : CollisionFilterBase(collision_checker, terminal_radius) {}
 
 template <CollisionCheckable T> std::vector<T> CollisionFilter<T>::process(int time_step, T &node) {
