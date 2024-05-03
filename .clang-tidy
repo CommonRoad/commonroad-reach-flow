@@ -18,7 +18,7 @@ Checks:          '-*,
                   -readability-identifier-naming,
                   -readability-function-size'
 HeaderFilterRegex: 'elsa/elsa'
-AnalyzeTemporaryDtors: false
+#AnalyzeTemporaryDtors: false
 CheckOptions:
   - key:             llvm-namespace-comment.ShortNamespaceLines
     value:           '10'

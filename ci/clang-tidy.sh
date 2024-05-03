@@ -5,7 +5,7 @@
 
 exit_flag=false
 
-clang_tidy="clang-tidy-13"
+clang_tidy="/snap/clion/275/bin/clang/linux/x64/clang-tidy"
 
 target_branch="main"
 
@@ -53,16 +53,21 @@ for f in ${filelist[*]}; do
 
         # decide if error or warning fail
         if [[ -n $(grep "warning: " output.txt) ]] || [[ -n $(grep "error: " output.txt) ]]; then
-            echo ""
-            echo "You must pass the clang tidy checks before submitting a pull request"
-            echo ""
-            grep --color -E '^|warning: |error: ' output.txt
-            if [[ -n $(grep "error: " output.txt) ]]; then
-                exit_flag=true
-                filesWithErrors=( "${filesWithErrors[@]}" $f )
-                echo -e "\033[1;31m\xE2\x9C\x98 failed file $f\033[0m $1";
+            if [[ -n $(grep "error: use of undeclared identifier '__builtin_ia32_addss'" output.txt) ]]; then
+                grep --color -E '^|warning: |error: ' output.txt
+                echo -e "\033[1;33m\xE2\x9C\x93 ignored file $f due to clang errors caused by spot\033[0m $1"
             else
-                echo -e "\033[1;33m\xE2\x9C\x93 passed file $f with warnings\033[0m $1";
+                echo ""
+                echo "You must pass the clang tidy checks before submitting a pull request"
+                echo ""
+                grep --color -E '^|warning: |error: ' output.txt
+                if [[ -n $(grep "error: " output.txt) ]]; then
+                    exit_flag=true
+                    filesWithErrors=( "${filesWithErrors[@]}" $f )
+                    echo -e "\033[1;31m\xE2\x9C\x98 failed file $f\033[0m $1";
+                else
+                    echo -e "\033[1;33m\xE2\x9C\x93 passed file $f with warnings\033[0m $1";
+                fi
             fi
         else
             echo -e "\033[1;32m\xE2\x9C\x93 passed file $f\033[0m $1";
