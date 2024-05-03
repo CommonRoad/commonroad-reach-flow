@@ -61,10 +61,11 @@ build-backend = "scikit_build_core.build"
 
 [tool.scikit-build]
 build-dir = "build/{build_type}_{wheel_tag}"
-#install.components = ["pycrreachsem"]
 
 minimum-version = "0.8"
 cmake.version = ">=3.24"
 
-[tool.scikit-build.cmake.define]
-ADD_TESTS = "OFF"
+[tool.cibuildwheel]
+# use our own Docker images where spot is installed as static library
+manylinux-x86_64-image = "gitlab.lrz.de:5005/cps/commonroad/commonroad-reach-flow/manylinux2014_x86_64:1.0"
+musllinux-x86_64-image = "gitlab.lrz.de:5005/cps/commonroad/commonroad-reach-flow/musllinux_1_1_x86_64:1.0"
