@@ -30,7 +30,8 @@ void ReachSet::compute(int time_step) {
         auto processed = layer->process(time_step, node);
         // reserve space for the new nodes
         nodes_over_time[time_step].reserve(nodes_over_time[time_step].size() + processed.size());
-        std::ranges::move(processed | std::views::transform([](const auto &node) { return std::make_shared<Node>(node); }),
+        std::ranges::move(processed |
+                              std::views::transform([](const auto &node) { return std::make_shared<Node>(node); }),
                           std::back_inserter(nodes_over_time[time_step]));
     }
 }

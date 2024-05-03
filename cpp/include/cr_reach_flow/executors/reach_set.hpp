@@ -22,9 +22,7 @@ class ReachSet {
   public:
     explicit ReachSet(std::unique_ptr<reach_flow::layers::Layer<Node>> processing_layer);
 
-    inline void set_nodes(int time_step, NodeVector nodes) {
-        nodes_over_time.emplace(time_step, std::move(nodes));
-    }
+    inline void set_nodes(int time_step, NodeVector nodes) { nodes_over_time.emplace(time_step, std::move(nodes)); }
 
     inline const NodeVector &get_nodes(int time_step) const { return nodes_over_time.at(time_step); }
 

@@ -24,9 +24,11 @@ void export_rectangle(py::module &module) {
         .def_readwrite("y_min", &Rectangle::y_min)
         .def_readwrite("x_max", &Rectangle::x_max)
         .def_readwrite("y_max", &Rectangle::y_max)
-        .def_property_readonly("bounds", [](const Rectangle &rectangle) {
-            return std::make_tuple(rectangle.x_min, rectangle.y_min, rectangle.x_max, rectangle.y_max);
-        })
+        .def_property_readonly("bounds",
+                               [](const Rectangle &rectangle) {
+                                   return std::make_tuple(rectangle.x_min, rectangle.y_min, rectangle.x_max,
+                                                          rectangle.y_max);
+                               })
         .def_property_readonly("length", &Rectangle::length)
         .def_property_readonly("width", &Rectangle::width)
         .def_property_readonly("center", &Rectangle::center)
@@ -46,12 +48,13 @@ void export_polygon(py::module &module) {
         .def(py::init<double, double, double, double>(), py::arg("x_min"), py::arg("y_min"), py::arg("x_max"),
              py::arg("y_max"))
         .def_property_readonly("vertices",
-             [](Polygon const &polygon) {
-                 auto vertices_ = polygon.vertices() | std::views::transform([](Vertex const &vertex) {
-                                      return std::make_tuple(vertex.x, vertex.y);
-                                  });
-                 return std::vector<std::tuple<double, double>>{vertices_.begin(), vertices_.end()};
-             })
+                               [](Polygon const &polygon) {
+                                   auto vertices_ =
+                                       polygon.vertices() | std::views::transform([](Vertex const &vertex) {
+                                           return std::make_tuple(vertex.x, vertex.y);
+                                       });
+                                   return std::vector<std::tuple<double, double>>{vertices_.begin(), vertices_.end()};
+                               })
         .def_property_readonly("bounding_box", &Polygon::bounding_box)
         .def_property_readonly("empty", &Polygon::empty)
         .def("convexify", &Polygon::convexify)

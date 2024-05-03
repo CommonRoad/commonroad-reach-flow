@@ -30,9 +30,9 @@ class BaseSet {
     // Getters
 
     // TODO: Is returning a reference to class member considered bad practice?
-    [[nodiscard]] inline Polygon& lon_polygon() { return polygon_lon; };
+    [[nodiscard]] inline Polygon &lon_polygon() { return polygon_lon; };
 
-    [[nodiscard]] inline Polygon& lat_polygon() { return polygon_lat; };
+    [[nodiscard]] inline Polygon &lat_polygon() { return polygon_lat; };
 
     [[nodiscard]] Rectangle position_rectangle() const;
 

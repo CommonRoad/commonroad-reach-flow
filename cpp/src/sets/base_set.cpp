@@ -5,9 +5,7 @@ using namespace reach_flow::sets;
 BaseSet::BaseSet(Polygon polygon_lon, Polygon polygon_lat)
     : polygon_lon(std::move(polygon_lon)), polygon_lat(std::move(polygon_lat)) {}
 
-Rectangle BaseSet::position_rectangle() const {
-    return {p_lon_min(), p_lat_min(), p_lon_max(), p_lat_max()};
-}
+Rectangle BaseSet::position_rectangle() const { return {p_lon_min(), p_lat_min(), p_lon_max(), p_lat_max()}; }
 
 void BaseSet::clamp_p_lon_min(double min_value) {
     if (_is_halfspace_intersection_necessary(p_lon_min(), min_value, false)) {

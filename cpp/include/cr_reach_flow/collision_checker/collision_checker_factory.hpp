@@ -29,9 +29,9 @@ class CollisionCheckerFactory {
      * @param map_step_to_vec_polylines_dynamic map from step to vector of polylines describing dynamic obstacles
      * @return pointer to collision checker
      */
-    collision::CollisionCheckerPtr
-    create_cartesian_collision_checker(std::vector<Polyline> const &vec_polylines_static,
-                                       std::unordered_map<int, std::vector<Polyline>> const &map_step_to_vec_polylines_dynamic);
+    collision::CollisionCheckerPtr create_cartesian_collision_checker(
+        std::vector<Polyline> const &vec_polylines_static,
+        std::unordered_map<int, std::vector<Polyline>> const &map_step_to_vec_polylines_dynamic);
 
     /**
      * Creates a collision checker with obstacles converted into curvilinear coordinate system.
@@ -41,10 +41,10 @@ class CollisionCheckerFactory {
      * @param CLCS a curvilinear coordinate system object
      * @return pointer to collision checker
      */
-    collision::CollisionCheckerPtr
-    create_curvilinear_collision_checker(std::vector<Polyline> const &vec_polylines_static,
-                                         std::unordered_map<int, std::vector<Polyline>> const &map_step_to_vec_polylines_dynamic,
-                                         std::shared_ptr<geometry::CurvilinearCoordinateSystem> const &CLCS);
+    collision::CollisionCheckerPtr create_curvilinear_collision_checker(
+        std::vector<Polyline> const &vec_polylines_static,
+        std::unordered_map<int, std::vector<Polyline>> const &map_step_to_vec_polylines_dynamic,
+        std::shared_ptr<geometry::CurvilinearCoordinateSystem> const &CLCS);
 
     /**
      * Creates a collision checker with obstacles rasterized and converted into curvilinear coordinate system.
@@ -106,7 +106,8 @@ class CollisionCheckerFactory {
     /// @param CLCS a curvilinear coordinate system object
     /// @param rasterize_exclude_static if true, static obstacles are excluded from rasterization
     /// @return vector of pointers to rectangles
-    std::tuple<std::vector<collision::RectangleAABBPtr>, std::unordered_map<int, std::vector<collision::RectangleAABBPtr>>>
+    std::tuple<std::vector<collision::RectangleAABBPtr>,
+               std::unordered_map<int, std::vector<collision::RectangleAABBPtr>>>
     create_curvilinear_aabbs_from_cartesian_polylines_rasterized(
         std::vector<Polyline> const &vec_polylines_static,
         std::unordered_map<int, std::vector<Polyline>> const &map_step_to_vec_polylines_dynamic,

@@ -4,13 +4,9 @@
 
 using namespace reach_flow::sets;
 
-void BaseSetTest::SetUp() {
-    base_set = BaseSet(Polygon{0, 0, 5, 10}, Polygon{7, -5, 15, 5});
-}
+void BaseSetTest::SetUp() { base_set = BaseSet(Polygon{0, 0, 5, 10}, Polygon{7, -5, 15, 5}); }
 
-TEST_F(BaseSetTest, PositionRectangle) {
-    ASSERT_EQ(base_set.position_rectangle(), Rectangle(0, 7, 5, 15));
-}
+TEST_F(BaseSetTest, PositionRectangle) { ASSERT_EQ(base_set.position_rectangle(), Rectangle(0, 7, 5, 15)); }
 
 TEST_F(BaseSetTest, Limits) {
     ASSERT_EQ(base_set.p_lon_min(), 0);

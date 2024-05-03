@@ -5,8 +5,8 @@
 #include <geometry/curvilinear_coordinate_system.h>
 
 // Environment model
-#include <commonroad_cpp/world.h>
 #include <commonroad_cpp/roadNetwork/road_network.h>
+#include <commonroad_cpp/world.h>
 
 // Spot
 #include <spot/tl/formula.hh>
