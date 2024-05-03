@@ -198,3 +198,30 @@ run-pytest:
   parallel:
     matrix:
       - JOB_PYTHON_VERSION: *python-versions
+
+### deploy wheels ###
+upload-wheel-internal:
+  stage: deploy
+  image: $CI_REGISTRY/cps/rapid-prototyping-setup/wheelenv:1.0
+  variables:
+    TWINE_USERNAME: gitlab-ci-token
+    TWINE_PASSWORD: ${CI_JOB_TOKEN}
+    TWINE_REPOSITORY_URL: ${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/pypi
+    UPLOAD_WHEELS: "0"
+    # We only use the artifacts (sdist/wheels) from previous jobs, so skip all Git operations
+    GIT_STRATEGY: none
+  script:
+    - twine upload dist/*.tar.gz wheelhouse/*.whl
+  needs:
+    - job: build-sdist
+      artifacts: true
+    - job: build-wheel
+      artifacts: true
+  rules:
+    # Disable job for merge request pipelines (imitate default job behaviour)
+    - *skip_merge_request_pipeline
+    - if: $CI_COMMIT_BRANCH == "development"
+      when: manual
+    # Also upload wheels if the UPLOAD_WHEELS was manually set to true
+    # For example, use git push -o ci.variable="UPLOAD_WHEELS=1" to test this
+    - if: $UPLOAD_WHEELS == "1"
