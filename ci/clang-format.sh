@@ -17,7 +17,7 @@ fi
 echo
 
 # preference list
-clang_format_tool_candiates=(clang-format-10 clang-format)
+clang_format_tool_candiates=(clang-format-13 clang-format)
 
 for candidate in ${clang_format_tool_candiates[@]}; do
 

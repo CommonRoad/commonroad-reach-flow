@@ -1,8 +1,8 @@
-FROM quay.io/pypa/manylinux2014_x86_64
+FROM quay.io/pypa/musllinux_1_1_x86_64
 
-RUN yum update -y && \
-    yum install -y wget tar && \
-    yum clean all
+RUN apk update && \
+    # eigen3 is a header only library, so we can install it here instead of always pulling it during the build
+    apk add eigen-dev
 
 WORKDIR /spot
 

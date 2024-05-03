@@ -7,7 +7,7 @@ RUN apt-get update && \
     apt-get install -y \
         wget git pkg-config \
         build-essential clang ninja-build \
-        clang-format clang-tidy \
+        clang-format-13 clang-tidy-13 \
         ca-certificates wget \
         gcovr doxygen graphviz cppcheck \
         libomp-dev \
@@ -16,7 +16,7 @@ RUN apt-get update && \
         libcgal-dev \
         libblas3 liblapack3 liblapack-dev libblas-dev gfortran \
         libyaml-cpp-dev \
-        # libspdlog-dev \ # this specific version seems to cause issues in the CI, thus, we rather build it ourselves via FetchContent
+        libspdlog-dev \
         libgtest-dev \
         librange-v3-dev \
         libgl1 \

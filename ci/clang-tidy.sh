@@ -5,7 +5,7 @@
 
 exit_flag=false
 
-clang_tidy="clang-tidy"
+clang_tidy="clang-tidy-13"
 
 target_branch="main"
 
