@@ -33,7 +33,6 @@ pre_commit:
   before_script:
     - apt-get update && apt-get install -y git
   script:
-    - apt-get update && apt-get install -y git
     - pip install pre-commit
     - pre-commit run --all-files --show-diff-on-failure
 
@@ -146,6 +145,7 @@ build-wheel:
     # We only use the artifacts (sdist/wheels) from previous jobs, so skip all Git operations
     GIT_STRATEGY: none
   script:
+    - echo "$CI_JOB_TOKEN" | docker login $CI_REGISTRY -u $CI_REGISTRY_USER --password-stdin
     - cibuildwheel dist/*.tar.gz
   needs:
     - job: build-sdist
