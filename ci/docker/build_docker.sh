@@ -20,13 +20,13 @@ docker login $REGISTRY
 cd ci
 build_and_push_docker $IMAGE_BASE/ci $TAG
 
-# manylinux image for cibuildwheel
-cd ../manylinux
-build_and_push_docker $IMAGE_BASE/manylinux2014_x86_64 $TAG
-
-# musllinux image for cibuildwheel
-cd ../musllinux
-build_and_push_docker $IMAGE_BASE/musllinux_1_1_x86_64 $TAG
+# images for cibuildwheel
+cd ../wheel
+for image in *; do
+  cd $image
+  build_and_push_docker $IMAGE_BASE/$image $TAG
+  cd ..
+done
 
 # restore working directory
 cd ..

@@ -12,6 +12,7 @@ stages:
   - compile
   - build-wheels
   - test
+  - deploy
 
 .update-git-config: &update-git-config
   - git config --global url."https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.lrz.de/".insteadOf "git@gitlab.lrz.de:"
@@ -141,7 +142,7 @@ build-wheel:
     # For example, use git push -o ci.variable="CIBW_BUILD_VERBOSITY=1"
     # to make cibuildwheel verbose in the pipeline created for the pushed commit.
     CIBW_BUILD_VERBOSITY: 1
-    CIBW_TEST_SKIP: "*i686 *-musllinux*"
+    CIBW_TEST_SKIP: "*-musllinux*"
     # We only use the artifacts (sdist/wheels) from previous jobs, so skip all Git operations
     GIT_STRATEGY: none
   script:
