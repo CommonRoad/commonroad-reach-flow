@@ -57,6 +57,9 @@ if (CMAKE_VERSION VERSION_GREATER_EQUAL 3.23.0)
     )
 endif ()
 
+# select C++ standard for this target and all dependent targets
+target_compile_features(cr_reach_flow PUBLIC cxx_std_20)
+
 # build position independent code so that we can link this in the Python bindings (builds shared lib)
 set_property(TARGET cr_reach_flow PROPERTY POSITION_INDEPENDENT_CODE ON)
 
