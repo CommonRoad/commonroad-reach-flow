@@ -1,13 +1,14 @@
-from typing import Tuple, List, Dict, Union
+from typing import Dict, List, Tuple, Union
 
 import commonroad_dc.pycrcc as pycrcc
 import commonroad_dc.pycrccosy as pycrccosy
-import cr_reach_flow.cr_reach_flow_core as core
 import more_itertools
 import numpy as np
-from commonroad.geometry.shape import Shape, Rectangle, Circle, Polygon, ShapeGroup
+from commonroad.geometry.shape import Circle, Polygon, Rectangle, Shape, ShapeGroup
 from commonroad.scenario.scenario import Scenario
 from commonroad_dc.boundary import boundary
+
+import cr_reach_flow.cr_reach_flow_core as core
 
 
 class CollisionCheckerFactory:
@@ -37,8 +38,9 @@ class CollisionCheckerFactory:
         static_polylines, dynamic_polylines = self._extract_polylines_from_scenario(scenario)
         return self._cpp_factory.create_cartesian_collision_checker(static_polylines, dynamic_polylines)
 
-    def create_curvilinear_collision_checker(self, scenario: Scenario,
-                                             clcs: pycrccosy.CurvilinearCoordinateSystem) -> pycrcc.CollisionChecker:
+    def create_curvilinear_collision_checker(
+        self, scenario: Scenario, clcs: pycrccosy.CurvilinearCoordinateSystem
+    ) -> pycrcc.CollisionChecker:
         """Create a collision checker with obstacles converted into curvilinear coordinate system.
 
         :param scenario: The scenario containing the obstacles to consider
@@ -48,8 +50,9 @@ class CollisionCheckerFactory:
         static_polylines, dynamic_polylines = self._extract_polylines_from_scenario(scenario)
         return self._cpp_factory.create_curvilinear_collision_checker(static_polylines, dynamic_polylines, clcs)
 
-    def create_rasterized_collision_checker(self, scenario: Scenario, clcs: pycrccosy.CurvilinearCoordinateSystem,
-                                            rasterize_exclude_static: bool = True) -> pycrcc.CollisionChecker:
+    def create_rasterized_collision_checker(
+        self, scenario: Scenario, clcs: pycrccosy.CurvilinearCoordinateSystem, rasterize_exclude_static: bool = True
+    ) -> pycrcc.CollisionChecker:
         """Create a collision checker with obstacles rasterized and converted into curvilinear coordinate system.
 
         :param scenario: The scenario containing the obstacles to consider
@@ -58,11 +61,13 @@ class CollisionCheckerFactory:
         :return: The collision checker
         """
         static_polylines, dynamic_polylines = self._extract_polylines_from_scenario(scenario)
-        return self._cpp_factory.create_rasterized_collision_checker(static_polylines, dynamic_polylines, clcs,
-                                                                     rasterize_exclude_static)
+        return self._cpp_factory.create_rasterized_collision_checker(
+            static_polylines, dynamic_polylines, clcs, rasterize_exclude_static
+        )
 
-    def _extract_polylines_from_scenario(self, scenario: Scenario) -> Tuple[
-        List[np.ndarray], Dict[int, List[np.ndarray]]]:
+    def _extract_polylines_from_scenario(
+        self, scenario: Scenario
+    ) -> Tuple[List[np.ndarray], Dict[int, List[np.ndarray]]]:
         """Extract polylines of static and dynamic obstacles from a given scenario.
 
         :param scenario: The scenario containing the obstacles to consider
@@ -73,18 +78,21 @@ class CollisionCheckerFactory:
         # magic numbers are taken from previous implementation
         road_boundary, _ = boundary.create_road_boundary_obstacle(scenario, method="obb_rectangles", width=2e-3)
         static_obstacles = scenario.static_obstacles + [road_boundary]
-        static_polylines = list(more_itertools.flatten(
-            self._vertices_from_shape(obstacle.occupancy_at_time(0).shape)
-            for obstacle in static_obstacles
-        ))
+        static_polylines = list(
+            more_itertools.flatten(
+                self._vertices_from_shape(obstacle.occupancy_at_time(0).shape) for obstacle in static_obstacles
+            )
+        )
 
         # dynamic obstacles
         dynamic_polylines = {
-            step: list(more_itertools.flatten(
-                self._vertices_from_shape(obstacle.occupancy_at_time(step).shape)
-                for obstacle in scenario.dynamic_obstacles
-                if obstacle.occupancy_at_time(step) is not None
-            ))
+            step: list(
+                more_itertools.flatten(
+                    self._vertices_from_shape(obstacle.occupancy_at_time(step).shape)
+                    for obstacle in scenario.dynamic_obstacles
+                    if obstacle.occupancy_at_time(step) is not None
+                )
+            )
             for step in range(self._step_start, self._step_end + 1)
         }
         return static_polylines, dynamic_polylines
@@ -105,7 +113,10 @@ class CollisionCheckerFactory:
             case Polygon() as poly:
                 return [poly.vertices]
             case ShapeGroup() as group:
-                return list(more_itertools.flatten(
-                    CollisionCheckerFactory._vertices_from_shape(shape) for shape in group.shapes))
+                return list(
+                    more_itertools.flatten(
+                        CollisionCheckerFactory._vertices_from_shape(shape) for shape in group.shapes
+                    )
+                )
             case _:
                 raise ValueError(f"Unsupported shape type: {type(shape)}")

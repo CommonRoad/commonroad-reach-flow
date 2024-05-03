@@ -1,3 +1,17 @@
+## Using Pre-Commit Hooks
+
+This project uses [pre-commit](https://pre-commit.com/) to ensure that formatters and linters automatically run when committing files.
+To use pre-commit, install it via pip:
+```bash
+pip install pre-commit
+```
+Alternatively, pre-commit is also included in the optional `dev` dependencies of this project.
+
+To run the pre-commit hooks manually, use
+```bash
+pre-commit run --all-files
+```
+
 ## Editable Install (experimental)
 
 1. Install the C++ dependencies as described [above](#third-party-dependencies).

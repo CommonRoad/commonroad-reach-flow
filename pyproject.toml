@@ -51,6 +51,9 @@ build = [
     "pyproject-metadata>=0.7.1",
     "cmake>=3.24",
 ]
+dev = [
+    "pre-commit>=3.7.0",
+]
 
 [build-system]
 requires = [
@@ -69,3 +72,14 @@ cmake.version = ">=3.24"
 # use our own Docker images where spot is installed as static library
 manylinux-x86_64-image = "gitlab.lrz.de:5005/cps/commonroad/commonroad-reach-flow/manylinux2014_x86_64:1.0"
 musllinux-x86_64-image = "gitlab.lrz.de:5005/cps/commonroad/commonroad-reach-flow/musllinux_1_1_x86_64:1.0"
+
+# Formatting
+[tool.black]
+line-length = 120
+target-version = ["py310"]
+
+[tool.isort]
+profile = "black"
+line_length = 120
+
+# flake8 linting defined in .flake8

@@ -1,7 +1,6 @@
-from typing import Tuple, List
+from typing import List, Tuple
 
 import commonroad_dc.pycrccosy as pycrccosy
-import cr_reach_flow.cr_reach_flow_core as core
 import numpy as np
 from commonroad.common.file_reader import CommonRoadFileReader
 from commonroad.geometry.shape import Polygon
@@ -12,6 +11,7 @@ from commonroad_dc.geometry.util import compute_orientation_from_polyline, compu
 from commonroad_route_planner.route_planner import RoutePlanner
 from matplotlib import pyplot as plt
 
+import cr_reach_flow.cr_reach_flow_core as core
 from cr_reach_flow.collision_checker.collision_checker_factory import CollisionCheckerFactory
 
 
@@ -37,10 +37,18 @@ def main():
     # compute initial set
     initial_state = compute_initial_state_cvln(planning_problem, clcs)
     uncertainty = 0.01
-    initial_lon = core.sets.Polygon(initial_state[0] - uncertainty, initial_state[2] - uncertainty,
-                                    initial_state[0] + uncertainty, initial_state[2] + uncertainty)
-    initial_lat = core.sets.Polygon(initial_state[1] - uncertainty, initial_state[3] - uncertainty,
-                                    initial_state[1] + uncertainty, initial_state[3] + uncertainty)
+    initial_lon = core.sets.Polygon(
+        initial_state[0] - uncertainty,
+        initial_state[2] - uncertainty,
+        initial_state[0] + uncertainty,
+        initial_state[2] + uncertainty,
+    )
+    initial_lat = core.sets.Polygon(
+        initial_state[1] - uncertainty,
+        initial_state[3] - uncertainty,
+        initial_state[1] + uncertainty,
+        initial_state[3] + uncertainty,
+    )
     initial_set = core.sets.BaseSet(initial_lon, initial_lat)
     initial_node = core.nodes.SemanticReachNode(initial_set)
     rs.set_nodes(0, [initial_node])
@@ -64,10 +72,12 @@ def main():
         plt.show()
 
 
-def compute_initial_state_cvln(planning_problem: PlanningProblem, clcs: pycrccosy.CurvilinearCoordinateSystem) -> Tuple[
-    float, float, float, float]:
+def compute_initial_state_cvln(
+    planning_problem: PlanningProblem, clcs: pycrccosy.CurvilinearCoordinateSystem
+) -> Tuple[float, float, float, float]:
     """
-    Computes the initial state of the ego vehicle given a planning problem or a state in a curvilinear coordinate system.
+    Computes the initial state of the ego vehicle given a planning problem or a state in a curvilinear coordinate
+    system.
 
     .. note::
         For the transformation of the ego vehicle's velocity to the curvilinear coordinate system, it is assumed
@@ -76,7 +86,8 @@ def compute_initial_state_cvln(planning_problem: PlanningProblem, clcs: pycrccos
 
     :param planning_problem: The planning problem
     :param clcs: The curvilinear coordinate system
-    :return: The initial state in the curvilinear coordinate system: longitudinal position, lateral position, longitudinal velocity, lateral velocity
+    :return: The initial state in the curvilinear coordinate system: longitudinal position, lateral position,
+        longitudinal velocity, lateral velocity
     """
     initial_state = planning_problem.initial_state
 
@@ -97,8 +108,9 @@ def compute_initial_state_cvln(planning_problem: PlanningProblem, clcs: pycrccos
     return p_lon, p_lat, v_lon, v_lat
 
 
-def convert_to_cartesian_polygons(rectangle_cvln, CLCS: pycrccosy.CurvilinearCoordinateSystem, split_wrt_angle: bool) \
-        -> List[Polygon]:
+def convert_to_cartesian_polygons(
+    rectangle_cvln, CLCS: pycrccosy.CurvilinearCoordinateSystem, split_wrt_angle: bool
+) -> List[Polygon]:
     """
     Returns a list of rectangles converted to Cartesian coordinate system.
 
@@ -108,8 +120,9 @@ def convert_to_cartesian_polygons(rectangle_cvln, CLCS: pycrccosy.CurvilinearCoo
     return convert_to_cartesian_polygon(rectangle_cvln.bounds, CLCS, split_wrt_angle)
 
 
-def convert_to_cartesian_polygon(tuple_vertices, CLCS: pycrccosy.CurvilinearCoordinateSystem, split_wrt_angle) \
-        -> List[Polygon]:
+def convert_to_cartesian_polygon(
+    tuple_vertices, CLCS: pycrccosy.CurvilinearCoordinateSystem, split_wrt_angle
+) -> List[Polygon]:
     """Converts a curvilinear polygon into list of cartesian polygons.
 
     If split_wrt_angle is set to True, the converted rectangle will be recursively split if its upper and lower edges
@@ -137,10 +150,12 @@ def convert_to_cartesian_polygon(tuple_vertices, CLCS: pycrccosy.CurvilinearCoor
         if split_wrt_angle and np.abs(angle) > 0.2:
             p_lon_mid = (p_lon_min + p_lon_max) / 2
 
-            list_polygons_p_lon_min = convert_to_cartesian_polygon((p_lon_min, p_lat_min, p_lon_mid, p_lat_max), CLCS,
-                                                                   True)
-            list_polygon_p_lon_max = convert_to_cartesian_polygon((p_lon_mid, p_lat_min, p_lon_max, p_lat_max), CLCS,
-                                                                  True)
+            list_polygons_p_lon_min = convert_to_cartesian_polygon(
+                (p_lon_min, p_lat_min, p_lon_mid, p_lat_max), CLCS, True
+            )
+            list_polygon_p_lon_max = convert_to_cartesian_polygon(
+                (p_lon_mid, p_lat_min, p_lon_max, p_lat_max), CLCS, True
+            )
 
             return list_polygons_p_lon_min + list_polygon_p_lon_max
 
