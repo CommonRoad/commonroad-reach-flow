@@ -14,3 +14,19 @@ TEST_F(RectangleTest, Diagonal) {
     ASSERT_DOUBLE_EQ(rectangle.diagonal_squared(), 25);
     ASSERT_DOUBLE_EQ(rectangle.diagonal(), 5);
 }
+
+TEST_F(RectangleTest, Intersects) {
+    // this contained
+    ASSERT_TRUE(rectangle.intersects(Rectangle{0, 0, 5, 6}));
+    // other contained
+    ASSERT_TRUE(rectangle.intersects(Rectangle{2, 2, 3, 4}));
+    // touching side
+    ASSERT_TRUE(rectangle.intersects(Rectangle{0, 1, 1, 7}));
+    // touching corner
+    ASSERT_TRUE(rectangle.intersects(Rectangle{4, 5, 6, 7}));
+    // overlap
+    ASSERT_TRUE(rectangle.intersects(Rectangle{3, 4, 6, 6}));
+
+    // not intersecting
+    ASSERT_FALSE(rectangle.intersects(Rectangle{5, 5, 6, 6}));
+}

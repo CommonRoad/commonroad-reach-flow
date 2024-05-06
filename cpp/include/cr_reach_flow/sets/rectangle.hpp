@@ -9,11 +9,11 @@ struct Rectangle {
     double x_max;
     double y_max;
 
-    [[nodiscard]] inline double length() const { return x_max - x_min; };
+    [[nodiscard]] double length() const { return x_max - x_min; };
 
-    [[nodiscard]] inline double width() const { return y_max - y_min; };
+    [[nodiscard]] double width() const { return y_max - y_min; };
 
-    [[nodiscard]] inline Vertex center() const {
+    [[nodiscard]] Vertex center() const {
         auto x = (x_max + x_min) / 2;
         auto y = (y_max + y_min) / 2;
         return {x, y};
@@ -23,7 +23,11 @@ struct Rectangle {
 
     [[nodiscard]] double diagonal_squared() const;
 
-    inline bool operator==(const Rectangle &other) const {
+    [[nodiscard]] bool intersects(const Rectangle &other) const {
+        return x_max >= other.x_min && x_min <= other.x_max && y_max >= other.y_min && y_min <= other.y_max;
+    }
+
+    bool operator==(const Rectangle &other) const {
         return x_min == other.x_min && y_min == other.y_min && x_max == other.x_max && y_max == other.y_max;
     }
 };
