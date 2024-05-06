@@ -22,18 +22,15 @@ void ReachSet::compute(int time_step) {
         auto &parents = new_node.get_parent_ids();
         parents.clear();
         parents.emplace_back(i);
-        new_nodes.push_back(new_node);
+        new_nodes.emplace_back(std::move(new_node));
     }
 
+    auto processed = layer->process_all(time_step, new_nodes);
     nodes_over_time[time_step].clear(); // Overwrite previously computed sets, if any
-    for (auto &node : new_nodes) {
-        auto processed = layer->process(time_step, node);
-        // reserve space for the new nodes
-        nodes_over_time[time_step].reserve(nodes_over_time[time_step].size() + processed.size());
-        std::ranges::move(processed |
-                              std::views::transform([](const auto &node) { return std::make_shared<Node>(node); }),
-                          std::back_inserter(nodes_over_time[time_step]));
-    }
+    nodes_over_time[time_step].reserve(processed.size());
+    std::ranges::move(processed |
+                          std::views::transform([](auto node) { return std::make_shared<Node>(std::move(node)); }),
+                      std::back_inserter(nodes_over_time[time_step]));
 }
 
 void ReachSet::compute(int start, int end) {
