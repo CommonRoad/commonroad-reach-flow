@@ -9,6 +9,9 @@ set(CR_REACH_FLOW_SRC_FILES
 
         src/layers/collision/collision_filter.cpp
         src/layers/propagation/point_mass_propagator.cpp
+        src/layers/repartition/position_repartitioner.cpp
+        src/layers/repartition/helper/segment_tree.cpp
+        src/layers/repartition/helper/sweep_line.cpp
 
         src/nodes/semantic_reach_node.cpp
 
@@ -33,6 +36,10 @@ set(CR_REACH_FLOW_HDR_FILES
         include/cr_reach_flow/layers/meta/sequential.hpp
         include/cr_reach_flow/layers/propagation/point_mass_propagator.hpp
         include/cr_reach_flow/layers/propagation/propagatable.hpp
+        include/cr_reach_flow/layers/repartition/repartitionable.hpp
+        include/cr_reach_flow/layers/repartition/position_repartitioner.hpp
+        include/cr_reach_flow/layers/repartition/helper/segment_tree.hpp
+        include/cr_reach_flow/layers/repartition/helper/sweep_line.hpp
 
         include/cr_reach_flow/nodes/semantic_reach_node.hpp
 

@@ -15,6 +15,8 @@ template <typename T> class Sequential : public reach_flow::layers::Layer<T> {
     explicit Sequential(std::vector<std::unique_ptr<reach_flow::layers::Layer<T>>> layers);
 
     std::vector<T> process(int time_step, T &node) override;
+
+    std::vector<T> process_all(int time_step, std::vector<T> &nodes) override;
 };
 
 template <typename T> Sequential<T>::Sequential(std::vector<std::unique_ptr<reach_flow::layers::Layer<T>>> layers)
@@ -32,6 +34,14 @@ template <typename T> std::vector<T> Sequential<T>::process(int time_step, T &no
     }
 
     return new_nodes;
+}
+
+template <typename T> std::vector<T> Sequential<T>::process_all(int time_step, std::vector<T> &nodes) {
+    for (auto &layer : layers) {
+        nodes = layer->process_all(time_step, nodes);
+    }
+
+    return nodes;
 }
 
 } // namespace reach_flow::layers::meta
