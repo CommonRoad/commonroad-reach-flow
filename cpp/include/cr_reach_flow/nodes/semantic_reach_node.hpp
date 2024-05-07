@@ -2,6 +2,7 @@
 
 #include "cr_reach_flow/layers/collision/collision_checkable.hpp"
 #include "cr_reach_flow/layers/propagation/propagatable.hpp"
+#include "cr_reach_flow/layers/repartition/repartitionable.hpp"
 #include "cr_reach_flow/sets/base_set.hpp"
 
 #include <unordered_set>
@@ -18,7 +19,10 @@ class SemanticReachNode {
 
     [[nodiscard]] SemanticReachNode copy_with_set(reach_flow::sets::BaseSet set_replacement) const;
 
-    [[nodiscard]] inline reach_flow::sets::BaseSet &get_set() { return set; }
+    [[nodiscard]] SemanticReachNode copy_with_set_and_parents(reach_flow::sets::BaseSet set_replacement,
+                                                              std::unordered_set<size_t> parent_replacement) const;
+
+    [[nodiscard]] reach_flow::sets::BaseSet &get_set() { return set; }
 
     [[nodiscard]] std::unordered_set<size_t> &get_parent_ids() { return parent_ids; }
 };
@@ -27,5 +31,7 @@ static_assert(reach_flow::layers::propagation::Propagatable<SemanticReachNode>,
               "SemanticReachNode must be Propagatable");
 static_assert(reach_flow::layers::collision::CollisionCheckable<SemanticReachNode>,
               "SemanticReachNode must be CollisionCheckable");
+static_assert(reach_flow::layers::repartition::Repartitionable<SemanticReachNode>,
+              "SemanticReachNode must be Repartitionable");
 
 } // namespace reach_flow::nodes
