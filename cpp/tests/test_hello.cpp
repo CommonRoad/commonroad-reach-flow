@@ -46,7 +46,7 @@ TEST_F(HelloTest, Propagate) {
         auto node = rs.get_nodes(i)[0];
         const auto &[a, b, c, d] = node->get_set().position_rectangle();
         std::cout << a << ", " << b << ", " << c << ", " << d << std::endl;
-        std::cout << node->get_parent_ids()[0] << std::endl;
+        //        std::cout << node->get_parent_ids() << std::endl;
     }
 }
 
@@ -63,6 +63,6 @@ TEST_F(HelloTest, SemanticReachSet) {
         auto node = rs.get_nodes(i)[0];
         const auto &[a, b, c, d] = node->get_set().position_rectangle();
         std::cout << a << ", " << b << ", " << c << ", " << d << std::endl;
-        std::cout << node->get_parent_ids()[0] << std::endl;
+        //        std::cout << node->get_parent_ids()[0] << std::endl;
     }
 }

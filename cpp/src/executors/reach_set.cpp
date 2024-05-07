@@ -21,7 +21,7 @@ void ReachSet::compute(int time_step) {
         auto new_node = *previous_nodes[i];
         auto &parents = new_node.get_parent_ids();
         parents.clear();
-        parents.emplace_back(i);
+        parents.emplace(i);
         new_nodes.emplace_back(std::move(new_node));
     }
 

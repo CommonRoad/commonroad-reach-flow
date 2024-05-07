@@ -2,7 +2,7 @@
 
 using namespace reach_flow::nodes;
 
-SemanticReachNode::SemanticReachNode(reach_flow::sets::BaseSet set, std::vector<size_t> parent_ids)
+SemanticReachNode::SemanticReachNode(reach_flow::sets::BaseSet set, std::unordered_set<size_t> parent_ids)
     : set(std::move(set)), parent_ids(std::move(parent_ids)) {}
 
 SemanticReachNode SemanticReachNode::copy_with_set(reach_flow::sets::BaseSet set_replacement) const {
