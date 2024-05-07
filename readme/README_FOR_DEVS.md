@@ -6,6 +6,10 @@ To use pre-commit, install it via pip:
 pip install pre-commit
 ```
 Alternatively, pre-commit is also included in the optional `dev` dependencies of this project.
+Then install the pre-commit hooks so that they automatically run before each commit:
+```bash
+pre-commit install
+```
 
 To run the pre-commit hooks manually, use
 ```bash
