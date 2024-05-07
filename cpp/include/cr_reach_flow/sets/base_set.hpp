@@ -16,7 +16,7 @@ class BaseSet {
     /// @param target target bound of the polygon
     /// @param is_max if true, current and target bound are treated as maximal bounds, otherwise as minimal bounds.
     /// @returns true iff the halfspace intersection is necessary.
-    [[nodiscard]] static inline bool _is_halfspace_intersection_necessary(double current, double target, bool is_max) {
+    [[nodiscard]] static bool _is_halfspace_intersection_necessary(double current, double target, bool is_max) {
         return is_max ? target < current : target > current;
     };
 
@@ -27,32 +27,39 @@ class BaseSet {
 
     BaseSet(Polygon polygon_lon, Polygon polygon_lat);
 
+    /**
+     * Compute the convex union (union then convex hull) of the given base sets.
+     *
+     * @param sets The base sets to unify.
+     * @return The base set representing the convex union of the given base sets.
+     */
+    static BaseSet convex_union(std::vector<BaseSet> sets);
+
     // Getters
 
-    // TODO: Is returning a reference to class member considered bad practice?
-    [[nodiscard]] inline Polygon &lon_polygon() { return polygon_lon; };
+    [[nodiscard]] Polygon &lon_polygon() { return polygon_lon; };
 
-    [[nodiscard]] inline Polygon &lat_polygon() { return polygon_lat; };
+    [[nodiscard]] Polygon &lat_polygon() { return polygon_lat; };
 
     [[nodiscard]] Rectangle position_rectangle() const;
 
-    [[nodiscard]] inline double p_lon_min() const { return polygon_lon.x_min(); }
+    [[nodiscard]] double p_lon_min() const { return polygon_lon.x_min(); }
 
-    [[nodiscard]] inline double p_lon_max() const { return polygon_lon.x_max(); }
+    [[nodiscard]] double p_lon_max() const { return polygon_lon.x_max(); }
 
-    [[nodiscard]] inline double v_lon_min() const { return polygon_lon.y_min(); }
+    [[nodiscard]] double v_lon_min() const { return polygon_lon.y_min(); }
 
-    [[nodiscard]] inline double v_lon_max() const { return polygon_lon.y_max(); }
+    [[nodiscard]] double v_lon_max() const { return polygon_lon.y_max(); }
 
-    [[nodiscard]] inline double p_lat_min() const { return polygon_lat.x_min(); }
+    [[nodiscard]] double p_lat_min() const { return polygon_lat.x_min(); }
 
-    [[nodiscard]] inline double p_lat_max() const { return polygon_lat.x_max(); }
+    [[nodiscard]] double p_lat_max() const { return polygon_lat.x_max(); }
 
-    [[nodiscard]] inline double v_lat_min() const { return polygon_lat.y_min(); }
+    [[nodiscard]] double v_lat_min() const { return polygon_lat.y_min(); }
 
-    [[nodiscard]] inline double v_lat_max() const { return polygon_lat.y_max(); }
+    [[nodiscard]] double v_lat_max() const { return polygon_lat.y_max(); }
 
-    [[nodiscard]] inline bool empty() const { return polygon_lon.empty() || polygon_lat.empty(); }
+    [[nodiscard]] bool empty() const { return polygon_lon.empty() || polygon_lat.empty(); }
 
     // Clamps in longitudinal direction
 

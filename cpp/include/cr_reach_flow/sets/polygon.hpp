@@ -17,7 +17,7 @@ namespace reach_flow::sets {
 class Polygon {
   private:
     // ccw = counterclockwise
-    enum SortingState { unsorted, left_to_right, ccw, ccw_bottom_left_first };
+    enum class SortingState : uint8_t { unsorted, left_to_right, ccw, ccw_bottom_left_first };
     SortingState sorting_state;
 
     std::vector<Vertex> vec_vertices;
@@ -48,7 +48,7 @@ class Polygon {
     // Bounding box operations
 
     /// Updates the bounding box of the polygon to consider a new vertex.
-    inline void update_bounding_box(Vertex const &vertex) {
+    void update_bounding_box(Vertex const &vertex) {
         box = {std::min(x_min(), vertex.x), std::min(y_min(), vertex.y), std::max(x_max(), vertex.x),
                std::max(y_max(), vertex.y)};
     };
@@ -66,21 +66,29 @@ class Polygon {
 
     Polygon(double x_min, double y_min, double x_max, double y_max);
 
+    /**
+     * Compute the convex union (union then convex hull) of the given polygons.
+     *
+     * @param polygons The polygons to unify.
+     * @return The polygon representing the convex union of the given polygons.
+     */
+    static Polygon convex_union(std::vector<Polygon> polygons);
+
     // Getters
 
-    [[nodiscard]] inline Rectangle bounding_box() const { return this->box; }
+    [[nodiscard]] Rectangle bounding_box() const { return this->box; }
 
-    [[nodiscard]] inline double x_min() const { return this->box.x_min; }
+    [[nodiscard]] double x_min() const { return this->box.x_min; }
 
-    [[nodiscard]] inline double y_min() const { return this->box.y_min; }
+    [[nodiscard]] double y_min() const { return this->box.y_min; }
 
-    [[nodiscard]] inline double x_max() const { return this->box.x_max; }
+    [[nodiscard]] double x_max() const { return this->box.x_max; }
 
-    [[nodiscard]] inline double y_max() const { return this->box.y_max; }
+    [[nodiscard]] double y_max() const { return this->box.y_max; }
 
-    [[nodiscard]] inline bool empty() const { return vec_vertices.empty(); }
+    [[nodiscard]] bool empty() const { return vec_vertices.empty(); }
 
-    [[nodiscard]] inline std::vector<Vertex> const &vertices() const { return vec_vertices; }
+    [[nodiscard]] const std::vector<Vertex> &vertices() const { return vec_vertices; }
 
     // High-level operations
 

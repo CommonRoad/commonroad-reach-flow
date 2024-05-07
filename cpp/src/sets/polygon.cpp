@@ -1,13 +1,15 @@
 #include "cr_reach_flow/sets/polygon.hpp"
 
 #include <algorithm>
+#include <numeric>
 #include <stdexcept>
 
 using namespace reach_flow::sets;
 
-Polygon::Polygon() : sorting_state(unsorted) {}
+Polygon::Polygon() : sorting_state(SortingState::unsorted), vec_vertices({}) {}
 
-Polygon::Polygon(std::vector<Vertex> vec_vertices) : sorting_state(unsorted), vec_vertices(std::move(vec_vertices)) {
+Polygon::Polygon(std::vector<Vertex> vec_vertices)
+    : sorting_state(SortingState::unsorted), vec_vertices(std::move(vec_vertices)) {
     if (this->vec_vertices.size() < 3) {
         throw std::invalid_argument("A polygon requires at least 3 vertices.");
     }
@@ -15,13 +17,32 @@ Polygon::Polygon(std::vector<Vertex> vec_vertices) : sorting_state(unsorted), ve
 }
 
 Polygon::Polygon(double x_min, double y_min, double x_max, double y_max)
-    : sorting_state(ccw_bottom_left_first),
+    : sorting_state(SortingState::ccw_bottom_left_first),
       vec_vertices({{x_min, y_min}, {x_max, y_min}, {x_max, y_max}, {x_min, y_max}}) {
     compute_bounding_box();
 }
 
 Polygon::Polygon(std::tuple<double, double, double, double> const &rectangle)
     : Polygon(std::get<0>(rectangle), std::get<1>(rectangle), std::get<2>(rectangle), std::get<3>(rectangle)) {}
+
+Polygon Polygon::convex_union(std::vector<Polygon> polygons) {
+    if (polygons.empty()) {
+        return {};
+    }
+
+    std::vector<Vertex> joined_vertices;
+    joined_vertices.reserve(
+        std::accumulate(polygons.begin(), polygons.end(), 0UL,
+                        [](size_t sum, const Polygon &polygon) { return sum + polygon.vec_vertices.size(); }));
+
+    for (auto &polygon : polygons) {
+        std::ranges::move(polygon.vec_vertices, std::back_inserter(joined_vertices));
+    }
+
+    Polygon unified{joined_vertices};
+    unified.convexify();
+    return unified;
+}
 
 Vertex const &Polygon::get_vertex_with_cyclic_index(size_t i) const {
     assert(i >= 0);
@@ -31,11 +52,11 @@ Vertex const &Polygon::get_vertex_with_cyclic_index(size_t i) const {
 void Polygon::add_vertex(Vertex vertex) {
     vec_vertices.emplace_back(vertex);
     update_bounding_box(vertex);
-    sorting_state = unsorted;
+    sorting_state = SortingState::unsorted;
 }
 
 void Polygon::sort_vertices_left_to_right() {
-    if (sorting_state == left_to_right) {
+    if (sorting_state == SortingState::left_to_right) {
         return;
     }
 
@@ -47,15 +68,15 @@ void Polygon::sort_vertices_left_to_right() {
         }
     });
 
-    sorting_state = left_to_right;
+    sorting_state = SortingState::left_to_right;
 }
 
 void Polygon::sort_vertices_bottom_left_first() {
-    if (sorting_state == ccw_bottom_left_first) {
+    if (sorting_state == SortingState::ccw_bottom_left_first) {
         return;
     }
     convexify();
-    assert(sorting_state == ccw);
+    assert(sorting_state == SortingState::ccw);
 
     // find bottom left element
     size_t min_i = 0;
@@ -77,7 +98,7 @@ void Polygon::sort_vertices_bottom_left_first() {
     }
 
     vec_vertices = vertices_swap;
-    sorting_state = ccw_bottom_left_first;
+    sorting_state = SortingState::ccw_bottom_left_first;
 }
 
 void Polygon::remove_duplicated_vertices() {
@@ -111,7 +132,7 @@ void Polygon::compute_bounding_box() {
 }
 
 void Polygon::convexify() {
-    if (sorting_state == ccw || sorting_state == ccw_bottom_left_first) {
+    if (sorting_state == SortingState::ccw || sorting_state == SortingState::ccw_bottom_left_first) {
         return;
     }
 
@@ -119,7 +140,7 @@ void Polygon::convexify() {
     remove_duplicated_vertices();
 
     if (vec_vertices.size() < 3) {
-        sorting_state = ccw;
+        sorting_state = SortingState::ccw;
         return;
     }
 
@@ -150,7 +171,7 @@ void Polygon::convexify() {
 
     hull.resize(k - 1); // modified from original version
     vec_vertices = hull;
-    sorting_state = ccw;
+    sorting_state = SortingState::ccw;
     compute_bounding_box();
 }
 
@@ -193,7 +214,7 @@ void Polygon::intersect_halfspace(double a, double b, double c) {
             return;
         else {
             vec_vertices.clear();
-            sorting_state = ccw;
+            sorting_state = SortingState::ccw;
             compute_bounding_box();
             return;
         }
@@ -233,7 +254,7 @@ void Polygon::intersect_halfspace(double a, double b, double c) {
         else {
             // polyhedron is empty
             vec_vertices.clear();
-            sorting_state = ccw;
+            sorting_state = SortingState::ccw;
             compute_bounding_box();
             return;
         }
@@ -258,7 +279,7 @@ void Polygon::intersect_halfspace(double a, double b, double c) {
     vertices_new.emplace_back(intersection(vec_vertices[q], vec_vertices[qq]));
 
     vec_vertices = vertices_new;
-    sorting_state = ccw;
+    sorting_state = SortingState::ccw;
     remove_duplicated_vertices();
     compute_bounding_box();
 }
@@ -327,7 +348,7 @@ void Polygon::minkowski_sum(Polygon &polygon_other) {
 
     vec_vertices.clear();
     vec_vertices = polygon_sum->vertices();
-    sorting_state = ccw_bottom_left_first;
+    sorting_state = SortingState::ccw_bottom_left_first;
     compute_bounding_box();
 }
 
@@ -337,12 +358,11 @@ void Polygon::linear_mapping(double a11, double a12, double a21, double a22) {
         vertex.y = a21 * vertex.x + a22 * vertex.y;
         vertex.x = tmp;
     }
-    sorting_state = unsorted; // FIXME: previously, this was set to ccw, but I don't think the order is preserved by a
-                              // linear mapping
+    sorting_state = SortingState::unsorted; // FIXME: previously, this was set to ccw, but I don't think the order is
+                                            // preserved by a linear mapping
     compute_bounding_box();
 }
 
 bool Polygon::bb_intersects(const Polygon &other) const {
-    return !(x_min() >= other.x_max() || x_max() <= other.x_min() || y_min() >= other.y_max() ||
-             y_max() <= other.y_min());
+    return x_min() <= other.x_max() && x_max() >= other.x_min() && y_min() <= other.y_max() && y_max() >= other.y_min();
 }

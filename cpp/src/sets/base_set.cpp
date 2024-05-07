@@ -7,6 +7,24 @@ BaseSet::BaseSet(Polygon polygon_lon, Polygon polygon_lat)
 
 Rectangle BaseSet::position_rectangle() const { return {p_lon_min(), p_lat_min(), p_lon_max(), p_lat_max()}; }
 
+BaseSet BaseSet::convex_union(std::vector<BaseSet> sets) {
+    if (sets.empty()) {
+        return {};
+    }
+
+    std::vector<Polygon> lon_polygons;
+    lon_polygons.reserve(sets.size());
+    std::ranges::move(sets | std::views::transform([](const BaseSet &set) { return set.polygon_lon; }),
+                      std::back_inserter(lon_polygons));
+
+    std::vector<Polygon> lat_polygons;
+    lat_polygons.reserve(sets.size());
+    std::ranges::move(sets | std::views::transform([](const BaseSet &set) { return set.polygon_lat; }),
+                      std::back_inserter(lat_polygons));
+
+    return {Polygon::convex_union(lon_polygons), Polygon::convex_union(lat_polygons)};
+}
+
 void BaseSet::clamp_p_lon_min(double min_value) {
     if (_is_halfspace_intersection_necessary(p_lon_min(), min_value, false)) {
         polygon_lon.intersect_halfspace(-1, 0, -min_value);

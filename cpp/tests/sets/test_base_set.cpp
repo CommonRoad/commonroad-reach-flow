@@ -6,6 +6,14 @@ using namespace reach_flow::sets;
 
 void BaseSetTest::SetUp() { base_set = BaseSet(Polygon{0, 0, 5, 10}, Polygon{7, -5, 15, 5}); }
 
+TEST_F(BaseSetTest, ConvexUnion) {
+    auto base_set_2 = BaseSet(Polygon{-1, 3, 6, 16}, Polygon{8, -4, 14, 4});
+    auto unified = BaseSet::convex_union({base_set, base_set_2});
+    ASSERT_EQ(unified.position_rectangle(), Rectangle(-1, 7, 6, 15));
+    ASSERT_EQ(unified.lon_polygon().bounding_box(), Rectangle(-1, 0, 6, 16));
+    ASSERT_EQ(unified.lat_polygon().bounding_box(), Rectangle(7, -5, 15, 5));
+}
+
 TEST_F(BaseSetTest, PositionRectangle) { ASSERT_EQ(base_set.position_rectangle(), Rectangle(0, 7, 5, 15)); }
 
 TEST_F(BaseSetTest, Limits) {

@@ -28,6 +28,26 @@ TEST_F(PolygonTest, InitBoundingBox) {
     ASSERT_EQ(polygon.bounding_box(), Rectangle(0, -5, 10, 10));
 }
 
+TEST_F(PolygonTest, ConvexUnion) {
+    auto polygon_a = Polygon{{{0, 0}, {5, -5}, {10, 10}}};
+    auto polygon_b = Polygon{{{0, 10}, {5, 10}, {2, 15}}};
+    auto polygon_c = Polygon{{{1, 1}, {4, -4}, {9, 9}}};
+
+    auto unified_ab = Polygon::convex_union({polygon_a, polygon_b});
+    std::vector<Vertex> expected_vertices_ab = {{0, 0}, {5, -5}, {10, 10}, {0, 10}, {2, 15}};
+    ASSERT_EQ(unified_ab.vertices().size(), expected_vertices_ab.size());
+    for (const auto &vertex : expected_vertices_ab) {
+        ASSERT_TRUE(vertex_in_vertices(vertex, unified_ab.vertices()));
+    }
+
+    auto unified_ac = Polygon::convex_union({polygon_a, polygon_c});
+    std::vector<Vertex> expected_vertices_ac = {{0, 0}, {5, -5}, {10, 10}};
+    ASSERT_EQ(unified_ac.vertices().size(), expected_vertices_ac.size());
+    for (const auto &vertex : expected_vertices_ac) {
+        ASSERT_TRUE(vertex_in_vertices(vertex, unified_ac.vertices()));
+    }
+}
+
 TEST_F(PolygonTest, Convexification) {
     std::vector<Vertex> vec_vertices = {{0, 0}, {5, -5}, {10, 10}, {5, 2}, {5, -2}};
     auto polygon = Polygon{vec_vertices};
