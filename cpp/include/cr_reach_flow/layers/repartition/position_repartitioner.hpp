@@ -46,7 +46,7 @@ class PositionRepartitionerBase {
     /// 1. Obtain a list of vertical segments representing the contour of the union of the rectangles.
     /// 2. Create repartitioned rectangles from the list of vertical segments using sweep line algorithm.
     static std::vector<reach_flow::sets::Rectangle>
-    repartition_rectangle(std::vector<reach_flow::sets::Rectangle> const &vec_rectangles);
+    repartition_rectangle(const std::vector<reach_flow::sets::Rectangle> &vec_rectangles);
 
   protected:
     static constexpr double default_grid_size{0.2};

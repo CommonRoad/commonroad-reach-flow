@@ -8,14 +8,15 @@
 #include <vector>
 
 namespace reach_flow::layers::repartition::helper {
-struct SweepLine {
-    /// Representation of a vertical line
-    struct Line {
-        double x_pos;
-        double y_low;
-        double y_high;
-    };
+/// Representation of a vertical line
+struct Line {
+    double x_pos;
+    double y_low;
+    double y_high;
+};
 
+class SweepLine {
+  private:
     /// Possible types of events in the sweep line algorithm.
     enum class EventType : uint8_t {
         /// Entering (left edge)
@@ -35,46 +36,46 @@ struct SweepLine {
 
         Event(EventType event_type, double x_pos, double y_low, double y_high);
 
-        bool operator==(Event const &other) const;
+        /**
+         * Compares two events according to the lexicographical order of (x_pos, type, y_low, y_high).
+         *
+         * @param other Other event
+         * @return Comparison result
+         */
+        // older clang-format versions do not support the <=> operator
+        // clang-format off
+        std::partial_ordering operator<=> (const Event &other) const;
+        // clang-format on
     };
 
-    inline static CounterSegmentTree tree_counter = CounterSegmentTree();
-    inline static ToggleSegmentTree tree_toggle = ToggleSegmentTree();
-
-    /// Returns a vector of vertical segments for the input rectangles.
-    static std::vector<Line>
-    obtain_vertical_segments_from_rectangles(std::vector<reach_flow::sets::Rectangle> const &vec_rectangles);
-
-    /// Creates a vector of sorted events with the given vector of rectangles.
-    static std::vector<Event> create_events(std::vector<reach_flow::sets::Rectangle> const &vec_rectangles);
-
-    /// Sorts events.
-    static void sort_events(std::vector<Event> &vec_events);
+    CounterSegmentTree tree_counter;
+    ToggleSegmentTree tree_toggle;
 
     /// Creates a vector of vertical segments from vector of events.
-    static std::vector<Line> create_vertical_segments_from_events(std::vector<Event> const &vec_events);
+    std::vector<Line> create_vertical_segments_from_events(std::vector<Event> const &vec_events);
 
     /// Returns a vector of vertical segments with the tree and event.
-    static std::vector<Line> create_vertical_segments_from_event(Event const &event);
-
-    /// Returns a vector of rectangles from the given vertical segments.
-    static std::vector<reach_flow::sets::Rectangle>
-    create_rectangles_from_vertical_segments(std::vector<Line> const &vec_rectangles);
-
-    /// Computes the extremum lateral positions of a vector of segments.
-    static std::tuple<double, double>
-    compute_extremum_lateral_positions_of_segments(std::vector<Line> const &vec_segments);
+    std::vector<Line> create_vertical_segments_from_event(Event const &event);
 
     /// Create a map that maps x to a vector of rectangles whose left edge is aligned with x.
-    static std::map<double, std::vector<reach_flow::sets::Rectangle>>
-    create_p_lon_to_rectangles_map(std::vector<Line> const &vec_segments);
+    std::map<double, std::vector<reach_flow::sets::Rectangle>>
+    create_x_pos_to_rectangles_map(std::vector<Line> const &segments);
 
     /// Return a vector of rectangles with possible merging.
-    static std::vector<reach_flow::sets::Rectangle> merge_rectangles_with_same_lateral_coordinates(
-        std::map<double, std::vector<reach_flow::sets::Rectangle>> &map_p_lon_to_vec_rectangles);
+    static std::vector<reach_flow::sets::Rectangle> merge_rectangles_with_same_y_position(
+        std::map<double, std::vector<reach_flow::sets::Rectangle>> &x_pos_to_rectangles);
 
     /// Returns true of the two rectangles have the same lateral positions.
-    static bool rectangles_have_same_p_lat(reach_flow::sets::Rectangle const &rectangle1,
-                                           reach_flow::sets::Rectangle const &rectangle2);
+    static bool rectangles_have_same_y_position(reach_flow::sets::Rectangle const &rectangle1,
+                                                reach_flow::sets::Rectangle const &rectangle2);
+
+  public:
+    /// Returns a vector of vertical segments for the input rectangles.
+    std::vector<Line>
+    obtain_vertical_segments_from_rectangles(std::vector<reach_flow::sets::Rectangle> const &vec_rectangles);
+
+    /// Returns a vector of rectangles from the given vertical segments.
+    std::vector<reach_flow::sets::Rectangle>
+    create_rectangles_from_vertical_segments(std::vector<Line> const &vec_segments);
 };
 } // namespace reach_flow::layers::repartition::helper
