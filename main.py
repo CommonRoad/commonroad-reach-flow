@@ -1,3 +1,4 @@
+import time
 from typing import List, Tuple
 
 import commonroad_dc.pycrccosy as pycrccosy
@@ -54,8 +55,11 @@ def main():
     rs.set_nodes(0, [initial_node])
 
     # compute reachable sets
-    step_end = 13
+    step_end = 30
+    tic = time.perf_counter()
     rs.compute(1, step_end + 1)
+    toc = time.perf_counter()
+    print(f"Reachable set computation took {toc - tic:3f} seconds")
 
     for step in range(0, step_end + 1):
         draw_params = MPDrawParams()
