@@ -50,7 +50,7 @@ class CollisionCheckerFactory:
         static_polylines, dynamic_polylines = self._extract_polylines_from_scenario(scenario)
         return self._cpp_factory.create_curvilinear_collision_checker(static_polylines, dynamic_polylines, clcs)
 
-    def create_rasterized_collision_checker(
+    def create_rasterized_curvilinear_collision_checker(
         self, scenario: Scenario, clcs: pycrccosy.CurvilinearCoordinateSystem, rasterize_exclude_static: bool = True
     ) -> pycrcc.CollisionChecker:
         """Create a collision checker with obstacles rasterized and converted into curvilinear coordinate system.
@@ -61,7 +61,7 @@ class CollisionCheckerFactory:
         :return: The collision checker
         """
         static_polylines, dynamic_polylines = self._extract_polylines_from_scenario(scenario)
-        return self._cpp_factory.create_rasterized_collision_checker(
+        return self._cpp_factory.create_rasterized_curvilinear_collision_checker(
             static_polylines, dynamic_polylines, clcs, rasterize_exclude_static
         )
 

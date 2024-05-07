@@ -7,6 +7,9 @@
 #include <collision/narrowphase/rectangle_aabb.h>
 #include <geometry/curvilinear_coordinate_system.h>
 
+#include <map>
+#include <vector>
+
 namespace reach_flow::collision_checker {
 class CollisionCheckerFactory {
   public:
@@ -29,9 +32,9 @@ class CollisionCheckerFactory {
      * @param map_step_to_vec_polylines_dynamic map from step to vector of polylines describing dynamic obstacles
      * @return pointer to collision checker
      */
-    collision::CollisionCheckerPtr create_cartesian_collision_checker(
-        std::vector<Polyline> const &vec_polylines_static,
-        std::unordered_map<int, std::vector<Polyline>> const &map_step_to_vec_polylines_dynamic);
+    collision::CollisionCheckerPtr
+    create_cartesian_collision_checker(std::vector<Polyline> const &vec_polylines_static,
+                                       std::map<int, std::vector<Polyline>> const &map_step_to_vec_polylines_dynamic);
 
     /**
      * Creates a collision checker with obstacles converted into curvilinear coordinate system.
@@ -41,10 +44,10 @@ class CollisionCheckerFactory {
      * @param CLCS a curvilinear coordinate system object
      * @return pointer to collision checker
      */
-    collision::CollisionCheckerPtr create_curvilinear_collision_checker(
-        std::vector<Polyline> const &vec_polylines_static,
-        std::unordered_map<int, std::vector<Polyline>> const &map_step_to_vec_polylines_dynamic,
-        std::shared_ptr<geometry::CurvilinearCoordinateSystem> const &CLCS);
+    collision::CollisionCheckerPtr
+    create_curvilinear_collision_checker(std::vector<Polyline> const &vec_polylines_static,
+                                         std::map<int, std::vector<Polyline>> const &map_step_to_vec_polylines_dynamic,
+                                         std::shared_ptr<geometry::CurvilinearCoordinateSystem> const &CLCS);
 
     /**
      * Creates a collision checker with obstacles rasterized and converted into curvilinear coordinate system.
@@ -57,7 +60,7 @@ class CollisionCheckerFactory {
      */
     collision::CollisionCheckerPtr create_rasterized_curvilinear_collision_checker(
         std::vector<Polyline> const &vec_polylines_static,
-        std::unordered_map<int, std::vector<Polyline>> const &map_step_to_vec_polylines_dynamic,
+        std::map<int, std::vector<Polyline>> const &map_step_to_vec_polylines_dynamic,
         std::shared_ptr<geometry::CurvilinearCoordinateSystem> const &CLCS, bool rasterize_exclude_static = true);
 
   private:
@@ -89,7 +92,7 @@ class CollisionCheckerFactory {
      */
     static collision::CollisionCheckerPtr create_collision_checker_from_shapes(
         const std::vector<std::shared_ptr<collision::Shape>> &shapes_static,
-        const std::unordered_map<int, std::vector<std::shared_ptr<collision::Shape>>> &shapes_dynamic);
+        const std::map<int, std::vector<std::shared_ptr<collision::Shape>>> &shapes_dynamic);
 
     /// Creates axis-aligned bounding boxes in curvilinear coordinate system from polylines in Cartesian coordinate
     /// system. The converted polygons are overapproximated with one AABB in CVLN frame.
@@ -106,11 +109,10 @@ class CollisionCheckerFactory {
     /// @param CLCS a curvilinear coordinate system object
     /// @param rasterize_exclude_static if true, static obstacles are excluded from rasterization
     /// @return vector of pointers to rectangles
-    std::tuple<std::vector<collision::RectangleAABBPtr>,
-               std::unordered_map<int, std::vector<collision::RectangleAABBPtr>>>
+    std::tuple<std::vector<collision::RectangleAABBPtr>, std::map<int, std::vector<collision::RectangleAABBPtr>>>
     create_curvilinear_aabbs_from_cartesian_polylines_rasterized(
         std::vector<Polyline> const &vec_polylines_static,
-        std::unordered_map<int, std::vector<Polyline>> const &map_step_to_vec_polylines_dynamic,
+        std::map<int, std::vector<Polyline>> const &map_step_to_vec_polylines_dynamic,
         std::shared_ptr<geometry::CurvilinearCoordinateSystem> const &CLCS, bool rasterize_exclude_static);
 
     /// Converts an Eigen polyline into a Boost.Geometry polygon.
