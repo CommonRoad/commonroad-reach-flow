@@ -10,11 +10,6 @@ using namespace reach_flow::layers::repartition;
 PositionRepartitionerBase::PositionRepartitionerBase(double grid_size, int num_threads)
     : grid_size(grid_size), num_threads(num_threads) {}
 
-/// *Steps*:
-/// 1. obtain the minimum lon/lat positions of the list of rectangles.
-/// 2. discretize rectangles
-/// 3. repartition the rectangles into a new list of rectangles.
-/// 4. restore the rectangles back to undiscretized ones.
 std::vector<reach_flow::sets::Rectangle> PositionRepartitionerBase::create_repartitioned_rectangles(
     const std::vector<reach_flow::sets::Rectangle> &vec_rectangles) const {
     if (vec_rectangles.size() <= 1) {
@@ -35,8 +30,6 @@ std::vector<reach_flow::sets::Rectangle> PositionRepartitionerBase::create_repar
     return vec_rectangles_undiscretized;
 }
 
-/// p_discretized = (p_undiscretized - p_min) / size_grid
-/// floor for min values, and ceil for max values for over-approximation.
 std::vector<reach_flow::sets::Rectangle>
 PositionRepartitionerBase::discretize_rectangles(const std::vector<reach_flow::sets::Rectangle> &vec_rectangles,
                                                  double global_x_min, double global_y_min) const {
@@ -55,7 +48,17 @@ PositionRepartitionerBase::discretize_rectangles(const std::vector<reach_flow::s
     return vec_rectangles_discretized;
 }
 
-/// p_undiscretized = p_discretized * size_grid + p_min
+std::vector<reach_flow::sets::Rectangle>
+PositionRepartitionerBase::repartition_rectangle(const std::vector<reach_flow::sets::Rectangle> &vec_rectangles) {
+    helper::SweepLine sweep_line{};
+
+    // Obtain a list of vertical segments representing the contour of the union of the rectangles.
+    auto segments = sweep_line.obtain_vertical_segments_from_rectangles(vec_rectangles);
+
+    // Create repartitioned rectangles from the list of vertical segments using sweep line algorithm.
+    return sweep_line.create_rectangles_from_vertical_segments(segments);
+}
+
 std::vector<reach_flow::sets::Rectangle>
 PositionRepartitionerBase::undiscretize_rectangles(const std::vector<reach_flow::sets::Rectangle> &vec_rectangles,
                                                    double global_x_min, double global_y_min) const {
@@ -72,17 +75,6 @@ PositionRepartitionerBase::undiscretize_rectangles(const std::vector<reach_flow:
     }
 
     return vec_rectangles_undiscretized;
-}
-
-std::vector<reach_flow::sets::Rectangle>
-PositionRepartitionerBase::repartition_rectangle(const std::vector<reach_flow::sets::Rectangle> &vec_rectangles) {
-    helper::SweepLine sweep_line{};
-
-    // Obtain a list of vertical segments representing the contour of the union of the rectangles.
-    auto segments = sweep_line.obtain_vertical_segments_from_rectangles(vec_rectangles);
-
-    // Create repartitioned rectangles from the list of vertical segments using sweep line algorithm.
-    return sweep_line.create_rectangles_from_vertical_segments(segments);
 }
 
 std::unordered_map<size_t, std::vector<size_t>>
