@@ -2,6 +2,8 @@
 
 #include "cr_reach_flow/sets/vertex.hpp"
 
+#include <ostream>
+
 namespace reach_flow::sets {
 struct Rectangle {
     double x_min;
@@ -31,4 +33,10 @@ struct Rectangle {
         return x_min == other.x_min && y_min == other.y_min && x_max == other.x_max && y_max == other.y_max;
     }
 };
+
+inline std::ostream &operator<<(std::ostream &os, const Rectangle &rectangle) {
+    os << "Rectangle{" << rectangle.x_min << ", " << rectangle.y_min << ", " << rectangle.x_max << ", "
+       << rectangle.y_max << "}";
+    return os;
+}
 } // namespace reach_flow::sets
