@@ -84,6 +84,12 @@ class PositionRepartitionerBase {
     static constexpr int default_num_threads{4};
 
   public:
+    /**
+     * Constructor.
+     *
+     * @param grid_size The size of the discrete grid used for repartitioning.
+     * @param num_threads The number of OpenMP threads to use.
+     */
     explicit PositionRepartitionerBase(double grid_size, int num_threads);
 
     /**
@@ -111,6 +117,12 @@ class PositionRepartitionerBase {
 
 template <Repartitionable T> class PositionRepartitioner : public Layer<T>, private PositionRepartitionerBase {
   public:
+    /**
+     * Constructor.
+     *
+     * @param grid_size The size of the discrete grid used for repartitioning.
+     * @param num_threads The number of OpenMP threads to use.
+     */
     explicit PositionRepartitioner(double grid_size = default_grid_size, int num_threads = default_num_threads);
 
     /**
