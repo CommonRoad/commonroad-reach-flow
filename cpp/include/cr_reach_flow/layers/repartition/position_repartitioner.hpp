@@ -83,6 +83,11 @@ class PositionRepartitionerBase {
     static constexpr double default_grid_size{0.2};
     static constexpr int default_num_threads{4};
 
+    /**
+     * Emit a warning that processing a single node has no effect.
+     */
+    static void warn_single_node();
+
   public:
     /**
      * Constructor.
@@ -148,6 +153,7 @@ template <Repartitionable T> PositionRepartitioner<T>::PositionRepartitioner(dou
     : PositionRepartitionerBase(grid_size, num_threads) {}
 
 template <Repartitionable T> std::vector<T> PositionRepartitioner<T>::process([[maybe_unused]] int time_step, T &node) {
+    warn_single_node();
     return {node};
 }
 

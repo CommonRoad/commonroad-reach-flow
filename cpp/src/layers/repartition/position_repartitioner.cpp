@@ -2,6 +2,8 @@
 
 #include "cr_reach_flow/layers/repartition/helper/sweep_line.hpp"
 
+#include <spdlog/spdlog.h>
+
 #include <algorithm>
 #include <cmath>
 
@@ -161,4 +163,8 @@ PositionRepartitionerBase::create_base_sets_with_parents(
     }
 
     return new_base_sets_with_parents;
+}
+
+void PositionRepartitionerBase::warn_single_node() {
+    spdlog::warn("PositionRepartitioner::process() was called for a single node, which has no effect.");
 }
