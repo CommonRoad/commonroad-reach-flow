@@ -1,5 +1,6 @@
 #pragma once
 
+#include <ostream>
 #include <tuple>
 
 namespace reach_flow::sets {
@@ -49,4 +50,9 @@ struct Vertex {
      */
     static bool compare_angle(Vertex const &vertex1, Vertex const &vertex2);
 };
+
+inline std::ostream &operator<<(std::ostream &os, const Vertex &vertex) {
+    os << "Vertex(" << vertex.x << ", " << vertex.y << ")";
+    return os;
+}
 } // namespace reach_flow::sets
