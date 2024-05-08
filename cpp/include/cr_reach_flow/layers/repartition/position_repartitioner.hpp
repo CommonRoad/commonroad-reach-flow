@@ -83,6 +83,7 @@ class PositionRepartitionerBase {
     static constexpr double default_grid_size{0.2};
     static constexpr int default_num_threads{4};
 
+  public:
     explicit PositionRepartitionerBase(double grid_size, int num_threads);
 
     /**

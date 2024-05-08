@@ -1,6 +1,7 @@
 set(CR_REACH_FLOW_TEST_SRC_FILES
         test_hello.cpp
 
+        layers/repartition/test_position_repartitioner.cpp
         layers/repartition/helper/test_segment_tree.cpp
         layers/repartition/helper/test_sweep_line.cpp
 
