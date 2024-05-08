@@ -1,6 +1,8 @@
 set(CR_REACH_FLOW_TEST_SRC_FILES
         test_hello.cpp
 
+        layers/repartition/helper/test_segment_tree.cpp
+
         sets/test_base_set.cpp
         sets/test_polygon.cpp
         sets/test_rectangle.cpp
@@ -15,6 +17,7 @@ add_executable(cr_reach_flow_test
 target_link_libraries(cr_reach_flow_test PRIVATE
         cr_reach_flow
         GTest::gtest
+        GTest::gmock
 )
 
 target_precompile_headers(cr_reach_flow_test PRIVATE
