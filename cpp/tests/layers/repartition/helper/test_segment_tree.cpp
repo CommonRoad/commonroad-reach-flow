@@ -2,7 +2,8 @@
 
 #include <gmock/gmock.h>
 
-using namespace testing;
+using testing::Pointee;
+using testing::UnorderedElementsAre;
 using namespace reach_flow::layers::repartition::helper;
 
 void SegmentTreeTest::SetUp() {
