@@ -3,13 +3,13 @@
 
 using namespace reach_flow::layers::repartition::helper;
 
-SweepLine::Event::Event(EventType event_type, double x_pos, double y_low, double y_high)
+Event::Event(EventType event_type, double x_pos, double y_low, double y_high)
     : type(event_type), x_pos(x_pos), y_low(y_low), y_high(y_high) {}
 
 // older clang-format versions do not support the <=> operator
 // clang-format off
 std::partial_ordering
-SweepLine::Event::operator<=>(const reach_flow::layers::repartition::helper::SweepLine::Event &other) const {
+Event::operator<=>(const Event &other) const {
     if (auto cmp = this->x_pos <=> other.x_pos; cmp != 0) {
         return cmp;
     }

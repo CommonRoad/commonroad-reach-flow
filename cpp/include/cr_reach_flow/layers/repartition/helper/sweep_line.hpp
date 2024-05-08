@@ -13,41 +13,45 @@ struct Line {
     double x_pos;
     double y_low;
     double y_high;
+
+    bool operator==(const Line &other) const = default;
+};
+
+/// Possible types of events in the sweep line algorithm.
+enum class EventType : uint8_t {
+    /// Entering (left edge)
+    ENTER,
+    /// Exiting (right edge)
+    EXIT
+};
+
+/// Event in the sweep line algorithm.
+/// It is assumed that the line is swept from left to right. The left edge of a rectangle is typed 'ENTER',
+/// and the right edge 'EXIT'.
+struct Event {
+    EventType type;
+    double x_pos;
+    double y_low;
+    double y_high;
+
+    Event(EventType event_type, double x_pos, double y_low, double y_high);
+
+    /**
+     * Compares two events according to the lexicographical order of (x_pos, type, y_low, y_high).
+     *
+     * @param other Other event
+     * @return Comparison result
+     */
+    // older clang-format versions do not support the <=> operator
+    // clang-format off
+    std::partial_ordering operator<=>(const Event &other) const;
+    // clang-format on
+
+    bool operator==(const Event &other) const = default;
 };
 
 class SweepLine {
   private:
-    /// Possible types of events in the sweep line algorithm.
-    enum class EventType : uint8_t {
-        /// Entering (left edge)
-        ENTER,
-        /// Exiting (right edge)
-        EXIT
-    };
-
-    /// Event in the sweep line algorithm.
-    /// It is assumed that the line is swept from left to right. The left edge of a rectangle is typed 'ENTER',
-    /// and the right edge 'EXIT'.
-    struct Event {
-        EventType type;
-        double x_pos;
-        double y_low;
-        double y_high;
-
-        Event(EventType event_type, double x_pos, double y_low, double y_high);
-
-        /**
-         * Compares two events according to the lexicographical order of (x_pos, type, y_low, y_high).
-         *
-         * @param other Other event
-         * @return Comparison result
-         */
-        // older clang-format versions do not support the <=> operator
-        // clang-format off
-        std::partial_ordering operator<=> (const Event &other) const;
-        // clang-format on
-    };
-
     CounterSegmentTree tree_counter;
     ToggleSegmentTree tree_toggle;
 
