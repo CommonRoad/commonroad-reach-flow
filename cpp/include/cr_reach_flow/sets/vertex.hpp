@@ -3,7 +3,9 @@
 #include <tuple>
 
 namespace reach_flow::sets {
-/// Struct representing a vertex.
+/**
+ * Representation of a vertex in the 2D-plane.
+ */
 struct Vertex {
     double x{};
     double y{};
@@ -14,13 +16,37 @@ struct Vertex {
 
     Vertex(double x, double y) : x(x), y(y){};
 
-    inline Vertex operator-(Vertex const &other) const { return Vertex{x - other.x, y - other.y}; }
+    /**
+     * Coordinate-wise subtraction of two vertices.
+     *
+     * @param other Minuend
+     * @return Difference of the two vertices.
+     */
+    Vertex operator-(Vertex const &other) const { return Vertex{x - other.x, y - other.y}; }
 
-    inline Vertex operator+(Vertex const &other) const { return Vertex{x + other.x, y + other.y}; }
+    /**
+     * Coordinate-wise addition of two vertices.
+     *
+     * @param other Summand
+     * @return Sum of the two vertices.
+     */
+    Vertex operator+(Vertex const &other) const { return Vertex{x + other.x, y + other.y}; }
 
-    inline bool operator==(Vertex const &other) const { return x == other.x && y == other.y; }
+    /**
+     * Coordinate-wise comparison of two vertices.
+     *
+     * @param other Other vertex
+     * @return True iff both vertices have the same coordinates.
+     */
+    bool operator==(Vertex const &other) const { return x == other.x && y == other.y; }
 
-    /// Compares the angles of two vertices.
+    /**
+     * Compare the counter-clockwise polar angle of two vertices with respect to the positive x-axis.
+     *
+     * @param vertex1 First vertex
+     * @param vertex2 Second vertex
+     * @return True iff the polar angle of vertex1 is larger than the polar angle of vertex2
+     */
     static bool compare_angle(Vertex const &vertex1, Vertex const &vertex2);
 };
 } // namespace reach_flow::sets
