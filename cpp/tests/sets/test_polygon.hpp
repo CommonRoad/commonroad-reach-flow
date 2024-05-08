@@ -11,7 +11,4 @@ class PolygonTest : public testing::Test {
 
   protected:
     reach_flow::sets::Polygon polygon_halfspace_special;
-
-    [[nodiscard]] static bool vertex_in_vertices(reach_flow::sets::Vertex const &vertex,
-                                                 std::vector<reach_flow::sets::Vertex> const &vertices);
 };

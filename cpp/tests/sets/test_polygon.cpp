@@ -2,30 +2,25 @@
 
 #include "cr_reach_flow/sets/rectangle.hpp"
 
+#include <gmock/gmock.h>
+
+using testing::UnorderedElementsAre;
+using testing::UnorderedElementsAreArray;
 using namespace reach_flow::sets;
 
 void PolygonTest::SetUp() { polygon_halfspace_special = Polygon{-10, -10, 10, 10}; }
 
-bool PolygonTest::vertex_in_vertices(const Vertex &vertex, const std::vector<Vertex> &vertices) {
-    auto result = std::find(vertices.begin(), vertices.end(), vertex) != vertices.end();
-
-    if (!result) {
-        std::cout << "Vertex (" << vertex.x << ", " << vertex.y << ") is not included!" << std::endl;
-    }
-    return result;
-}
-
 TEST_F(PolygonTest, ConstructorThrows) {
     // creating polygons with less than three vertices throws exception
     std::vector<Vertex> vec_vertices = {{0, 0}, {10, 10}};
-    ASSERT_THROW(Polygon{vec_vertices}, std::invalid_argument);
+    EXPECT_THROW(Polygon{vec_vertices}, std::invalid_argument);
 }
 
 TEST_F(PolygonTest, InitBoundingBox) {
     // has correct bounding box upon initialization
     std::vector<Vertex> vec_vertices = {{0, 0}, {5, -5}, {10, 10}};
     auto polygon = Polygon{vec_vertices};
-    ASSERT_EQ(polygon.bounding_box(), Rectangle(0, -5, 10, 10));
+    EXPECT_EQ(polygon.bounding_box(), Rectangle(0, -5, 10, 10));
 }
 
 TEST_F(PolygonTest, ConvexUnion) {
@@ -35,17 +30,11 @@ TEST_F(PolygonTest, ConvexUnion) {
 
     auto unified_ab = Polygon::convex_union({polygon_a, polygon_b});
     std::vector<Vertex> expected_vertices_ab = {{0, 0}, {5, -5}, {10, 10}, {0, 10}, {2, 15}};
-    ASSERT_EQ(unified_ab.vertices().size(), expected_vertices_ab.size());
-    for (const auto &vertex : expected_vertices_ab) {
-        ASSERT_TRUE(vertex_in_vertices(vertex, unified_ab.vertices()));
-    }
+    EXPECT_THAT(unified_ab.vertices(), UnorderedElementsAreArray(expected_vertices_ab));
 
     auto unified_ac = Polygon::convex_union({polygon_a, polygon_c});
     std::vector<Vertex> expected_vertices_ac = {{0, 0}, {5, -5}, {10, 10}};
-    ASSERT_EQ(unified_ac.vertices().size(), expected_vertices_ac.size());
-    for (const auto &vertex : expected_vertices_ac) {
-        ASSERT_TRUE(vertex_in_vertices(vertex, unified_ac.vertices()));
-    }
+    EXPECT_THAT(unified_ac.vertices(), UnorderedElementsAreArray(expected_vertices_ac));
 }
 
 TEST_F(PolygonTest, Convexification) {
@@ -54,10 +43,7 @@ TEST_F(PolygonTest, Convexification) {
     polygon.convexify();
 
     std::vector<Vertex> vec_vertices_expected = {{0, 0}, {5, -5}, {10, 10}};
-    for (auto &vertex_expected : vec_vertices_expected) {
-        ASSERT_TRUE(vertex_in_vertices(vertex_expected, polygon.vertices()));
-    }
-    ASSERT_EQ(polygon.vertices().size(), 3);
+    EXPECT_THAT(polygon.vertices(), UnorderedElementsAreArray(vec_vertices_expected));
 }
 
 TEST_F(PolygonTest, LinearMapping) {
@@ -67,9 +53,7 @@ TEST_F(PolygonTest, LinearMapping) {
     polygon.linear_mapping(1, 0.1, 0, 1);
 
     std::vector<Vertex> vec_vertices_expected = {{10, 0}, {30, 0}, {32, 20}, {12, 20}};
-    for (auto &vertex_expected : vec_vertices_expected) {
-        ASSERT_TRUE(vertex_in_vertices(vertex_expected, polygon.vertices()));
-    }
+    EXPECT_THAT(polygon.vertices(), UnorderedElementsAreArray(vec_vertices_expected));
 }
 
 TEST_F(PolygonTest, MinkowskiSum1) {
@@ -83,10 +67,8 @@ TEST_F(PolygonTest, MinkowskiSum1) {
 
     poly2.minkowski_sum(poly1);
 
-    std::vector<Vertex> vec_vertices_expected = {{2, -2}, {6, -2}, {6, 0}, {5, 2}, {3, 2}, {2, 0}, {2, -2}};
-    for (auto &vertex_expected : vec_vertices_expected) {
-        ASSERT_TRUE(vertex_in_vertices(vertex_expected, poly2.vertices()));
-    }
+    std::vector<Vertex> vec_vertices_expected = {{2, -2}, {6, -2}, {6, 0}, {5, 2}, {3, 2}, {2, 0}};
+    EXPECT_THAT(poly2.vertices(), UnorderedElementsAreArray(vec_vertices_expected));
 }
 
 TEST_F(PolygonTest, MinkowskiSum2) {
@@ -102,40 +84,28 @@ TEST_F(PolygonTest, MinkowskiSum2) {
 
     std::vector<Vertex> vec_vertices_expected = {{6, -4},   {26, -4},  {70, 18.}, {74, 22.},
                                                  {74, 24.}, {54, 24.}, {10, 2.},  {6, -2}};
-    for (auto &vertex_expected : vec_vertices_expected) {
-        ASSERT_TRUE(vertex_in_vertices(vertex_expected, poly2.vertices()));
-    }
+    EXPECT_THAT(poly2.vertices(), UnorderedElementsAreArray(vec_vertices_expected));
 }
 
 TEST_F(PolygonTest, IntersectHalfspaceGeneralCase) {
+    // Rectangle polygon
     std::vector<Vertex> vec_vertices = {{10, 0}, {30, 0}, {30, 20}, {10, 20}};
-    auto p = Polygon{vec_vertices};
-    // first cut
-    p.intersect_halfspace(1, -1, 20);
-    std::vector<Vertex> vec_vertices_expected = {{20, 0}, {30, 10}};
-    for (auto &vertex_expected : vec_vertices_expected) {
-        ASSERT_TRUE(vertex_in_vertices(vertex_expected, p.vertices()));
-    }
+    auto polygon = Polygon{vec_vertices};
 
-    // second cut
-    p.intersect_halfspace(0.5, 1, 25);
-    vec_vertices_expected = {{10, 20}};
-    for (auto &vertex_expected : vec_vertices_expected) {
-        ASSERT_TRUE(vertex_in_vertices(vertex_expected, p.vertices()));
-    }
+    // first cut: remove bottom right corner
+    polygon.intersect_halfspace(1, -1, 20);
+    std::vector<Vertex> vec_vertices_expected = {{10, 0}, {30, 20}, {10, 20}, {20, 0}, {30, 10}};
+    ASSERT_THAT(polygon.vertices(), UnorderedElementsAreArray(vec_vertices_expected));
 
-    // third cut
-    p.intersect_halfspace(-2, -1, -30);
-    vec_vertices_expected = {{10, 10}, {15, 0}};
-    for (auto &vertex_expected : vec_vertices_expected) {
-        ASSERT_TRUE(vertex_in_vertices(vertex_expected, p.vertices()));
-    }
+    // second cut: remove top right corner
+    polygon.intersect_halfspace(0.5, 1, 25);
+    vec_vertices_expected = {{10, 0}, {10, 20}, {20, 0}, {30, 10}};
+    ASSERT_THAT(polygon.vertices(), UnorderedElementsAreArray(vec_vertices_expected));
 
-    // final result
-    vec_vertices_expected = {{15, 0}, {20, 0}, {30, 10}, {10, 20}, {10, 10}};
-    for (auto &vertex_expected : vec_vertices_expected) {
-        ASSERT_TRUE(vertex_in_vertices(vertex_expected, p.vertices()));
-    }
+    // third cut: remove bottom left corner
+    polygon.intersect_halfspace(-2, -1, -30);
+    vec_vertices_expected = {{{10, 20}, {20, 0}, {30, 10}, {15, 0}, {10, 10}}};
+    ASSERT_THAT(polygon.vertices(), UnorderedElementsAreArray(vec_vertices_expected));
 }
 
 TEST_F(PolygonTest, IntersectHalfspaceVertical1) {
@@ -143,23 +113,17 @@ TEST_F(PolygonTest, IntersectHalfspaceVertical1) {
     // first cut
     polygon_halfspace_special.intersect_halfspace(2, 0, 10);
     std::vector<Vertex> vec_vertices_expected = {{5, -10}, {-10, -10}, {-10, 10}, {5, 10}};
-    for (auto &vertex_expected : vec_vertices_expected) {
-        ASSERT_TRUE(vertex_in_vertices(vertex_expected, polygon_halfspace_special.vertices()));
-    }
+    ASSERT_THAT(polygon_halfspace_special.vertices(), UnorderedElementsAreArray(vec_vertices_expected));
 
     // second cut
     polygon_halfspace_special.intersect_halfspace(2, 0, 0);
     vec_vertices_expected = {{0, -10}, {-10, -10}, {-10, 10}, {0, 10}};
-    for (auto &vertex_expected : vec_vertices_expected) {
-        ASSERT_TRUE(vertex_in_vertices(vertex_expected, polygon_halfspace_special.vertices()));
-    }
+    ASSERT_THAT(polygon_halfspace_special.vertices(), UnorderedElementsAreArray(vec_vertices_expected));
 
     // third cut
     polygon_halfspace_special.intersect_halfspace(2, 0, -10);
     vec_vertices_expected = {{-5, -10}, {-10, -10}, {-10, 10}, {-5, 10}};
-    for (auto &vertex_expected : vec_vertices_expected) {
-        ASSERT_TRUE(vertex_in_vertices(vertex_expected, polygon_halfspace_special.vertices()));
-    }
+    ASSERT_THAT(polygon_halfspace_special.vertices(), UnorderedElementsAreArray(vec_vertices_expected));
 }
 
 TEST_F(PolygonTest, IntersectHalfspaceVertical2) {
@@ -167,47 +131,35 @@ TEST_F(PolygonTest, IntersectHalfspaceVertical2) {
     // first cut
     polygon_halfspace_special.intersect_halfspace(-2, 0, 10);
     std::vector<Vertex> vec_vertices_expected = {{10, -10}, {-5, -10}, {-5, 10}, {10, 10}};
-    for (auto &vertex_expected : vec_vertices_expected) {
-        ASSERT_TRUE(vertex_in_vertices(vertex_expected, polygon_halfspace_special.vertices()));
-    }
+    ASSERT_THAT(polygon_halfspace_special.vertices(), UnorderedElementsAreArray(vec_vertices_expected));
 
     // second cut
     polygon_halfspace_special.intersect_halfspace(-2, 0, 0);
     vec_vertices_expected = {{10, -10}, {0, -10}, {0, 10}, {10, 10}};
-    for (auto &vertex_expected : vec_vertices_expected) {
-        ASSERT_TRUE(vertex_in_vertices(vertex_expected, polygon_halfspace_special.vertices()));
-    }
+    ASSERT_THAT(polygon_halfspace_special.vertices(), UnorderedElementsAreArray(vec_vertices_expected));
 
     // third cut
     polygon_halfspace_special.intersect_halfspace(-2, 0, -10);
     vec_vertices_expected = {{10, -10}, {5, -10}, {5, 10}, {10, 10}};
-    for (auto &vertex_expected : vec_vertices_expected) {
-        ASSERT_TRUE(vertex_in_vertices(vertex_expected, polygon_halfspace_special.vertices()));
-    }
+    ASSERT_THAT(polygon_halfspace_special.vertices(), UnorderedElementsAreArray(vec_vertices_expected));
 }
 
 TEST_F(PolygonTest, IntersectHalfspaceHorizontal1) {
     // horizontal halfspace: by <= c, a = 0 and b > 0
     // first cut
     polygon_halfspace_special.intersect_halfspace(0, 2, 10);
-    std::vector<Vertex> vec_vertices_expected = {{-10, -10}, {-10, 5}, {-10, 5}, {10, -10}};
-    for (auto &vertex_expected : vec_vertices_expected) {
-        ASSERT_TRUE(vertex_in_vertices(vertex_expected, polygon_halfspace_special.vertices()));
-    }
+    std::vector<Vertex> vec_vertices_expected = {{-10, -10}, {-10, 5}, {10, 5}, {10, -10}};
+    ASSERT_THAT(polygon_halfspace_special.vertices(), UnorderedElementsAreArray(vec_vertices_expected));
 
     // second cut
     polygon_halfspace_special.intersect_halfspace(0, 2, 0);
     vec_vertices_expected = {{-10, -10}, {-10, 0}, {10, 0}, {10, -10}};
-    for (auto &vertex_expected : vec_vertices_expected) {
-        ASSERT_TRUE(vertex_in_vertices(vertex_expected, polygon_halfspace_special.vertices()));
-    }
+    ASSERT_THAT(polygon_halfspace_special.vertices(), UnorderedElementsAreArray(vec_vertices_expected));
 
     // third cut
     polygon_halfspace_special.intersect_halfspace(0, 2, -10);
     vec_vertices_expected = {{-10, -10}, {-10, -5}, {10, -5}, {10, -10}};
-    for (auto &vertex_expected : vec_vertices_expected) {
-        ASSERT_TRUE(vertex_in_vertices(vertex_expected, polygon_halfspace_special.vertices()));
-    }
+    ASSERT_THAT(polygon_halfspace_special.vertices(), UnorderedElementsAreArray(vec_vertices_expected));
 }
 
 TEST_F(PolygonTest, IntersectHalfspaceHorizontal2) {
@@ -215,21 +167,15 @@ TEST_F(PolygonTest, IntersectHalfspaceHorizontal2) {
     // first cut
     polygon_halfspace_special.intersect_halfspace(0, -2, 10);
     std::vector<Vertex> vec_vertices_expected = {{-10, -5}, {-10, 10}, {10, 10}, {10, -5}};
-    for (auto &vertex_expected : vec_vertices_expected) {
-        ASSERT_TRUE(vertex_in_vertices(vertex_expected, polygon_halfspace_special.vertices()));
-    }
+    ASSERT_THAT(polygon_halfspace_special.vertices(), UnorderedElementsAreArray(vec_vertices_expected));
 
     // second cut
     polygon_halfspace_special.intersect_halfspace(0, -2, 0);
     vec_vertices_expected = {{-10, 0}, {-10, 10}, {10, 10}, {10, 0}};
-    for (auto &vertex_expected : vec_vertices_expected) {
-        ASSERT_TRUE(vertex_in_vertices(vertex_expected, polygon_halfspace_special.vertices()));
-    }
+    ASSERT_THAT(polygon_halfspace_special.vertices(), UnorderedElementsAreArray(vec_vertices_expected));
 
     // third cut
     polygon_halfspace_special.intersect_halfspace(0, -2, -10);
     vec_vertices_expected = {{-10, 5}, {-10, 10}, {10, 10}, {10, 5}};
-    for (auto &vertex_expected : vec_vertices_expected) {
-        ASSERT_TRUE(vertex_in_vertices(vertex_expected, polygon_halfspace_special.vertices()));
-    }
+    ASSERT_THAT(polygon_halfspace_special.vertices(), UnorderedElementsAreArray(vec_vertices_expected));
 }
