@@ -103,17 +103,15 @@ class CollisionCheckerFactory {
         std::vector<Polyline> const &vec_polylines, std::shared_ptr<geometry::CurvilinearCoordinateSystem> const &CLCS);
 
     /// Creates axis-aligned bounding boxes in curvilinear coordinate system from polylines in Cartesian coordinate
-    /// system. With Rasterization: The converted polygons are rasterized and approximated with multiple AABBs in CVLN
-    /// frame. This reduces overapproximation of converted polygons.
-    /// @param vec_polylines vector of polylines to be considered
+    /// system. The converted polygons are rasterized and approximated with multiple AABBs in CVLN frame.
+    /// This reduces overapproximation of converted polygons.
+    /// @param time_step_to_polylines map from time step to vector of polylines to be considered
     /// @param CLCS a curvilinear coordinate system object
-    /// @param rasterize_exclude_static if true, static obstacles are excluded from rasterization
-    /// @return vector of pointers to rectangles
-    std::tuple<std::vector<collision::RectangleAABBPtr>, std::map<int, std::vector<collision::RectangleAABBPtr>>>
+    /// @return map from time steps to vector of pointers to rectangles
+    std::map<int, std::vector<collision::RectangleAABBPtr>>
     create_curvilinear_aabbs_from_cartesian_polylines_rasterized(
-        std::vector<Polyline> const &vec_polylines_static,
-        std::map<int, std::vector<Polyline>> const &map_step_to_vec_polylines_dynamic,
-        std::shared_ptr<geometry::CurvilinearCoordinateSystem> const &CLCS, bool rasterize_exclude_static);
+        std::map<int, std::vector<Polyline>> const &time_step_to_polylines,
+        std::shared_ptr<geometry::CurvilinearCoordinateSystem> const &CLCS);
 
     /// Converts an Eigen polyline into a Boost.Geometry polygon.
     static GeometryPolygon convert_polyline_to_geometry_polygon(Polyline const &polyline);
@@ -126,9 +124,6 @@ class CollisionCheckerFactory {
 
     /// Creates an axis-aligned bounding box from the input polyline.
     static collision::RectangleAABBPtr create_aabb_from_polyline(Polyline const &polyline);
-
-    /// Returns a bounding box of the input polyline in the longitudinal and lateral directions.
-    static reach_flow::sets::Rectangle obtain_polyline_bounding_box(Polyline const &polyline);
 
     /// creates Cartesian collision polygons from a given polyline. The input polyline is inflated (Minkowski Sum) using
     /// Boost.Geometry's Buffer functions

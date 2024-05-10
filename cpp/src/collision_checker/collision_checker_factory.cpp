@@ -137,12 +137,23 @@ collision::CollisionCheckerPtr CollisionCheckerFactory::create_rasterized_curvil
     // rasterization: obstacles are rasterized in CVLN with multiple AABBs -> less overapproximation
     // rasterization of static obstacles can be excluded by setting rasterize_exclude_static=True
 
-    // process static and dynamic obstacles - convert, rasterize and return rasterized AABBs (static and dynamic)
-    auto const &[vec_aabb_CVLN_static, map_step_to_vec_aabb_CVLN_dynamic] =
-        create_curvilinear_aabbs_from_cartesian_polylines_rasterized(
-            vec_polylines_static, map_step_to_vec_polylines_dynamic, CLCS, rasterize_exclude_static);
-    std::vector<std::shared_ptr<Shape>> shapes_static{std::make_move_iterator(vec_aabb_CVLN_static.begin()),
-                                                      std::make_move_iterator(vec_aabb_CVLN_static.end())};
+    // static obstacles are only rasterized if rasterize_exclude_static is false,
+    // otherwise they are overapproximated with just one AABB
+    std::vector<collision::RectangleAABBPtr> aabbs_static;
+    if (rasterize_exclude_static) {
+        aabbs_static = create_curvilinear_aabbs_from_cartesian_polylines(vec_polylines_static, CLCS);
+    } else {
+        constexpr int static_time_step = -1;
+        auto static_polyline_map = std::map<int, std::vector<Polyline>>{{static_time_step, vec_polylines_static}};
+        aabbs_static = create_curvilinear_aabbs_from_cartesian_polylines_rasterized(static_polyline_map, CLCS)
+                           .at(static_time_step);
+    }
+    std::vector<std::shared_ptr<Shape>> shapes_static{std::make_move_iterator(aabbs_static.begin()),
+                                                      std::make_move_iterator(aabbs_static.end())};
+
+    // dynamic obstacles are always rasterized
+    auto map_step_to_vec_aabb_CVLN_dynamic =
+        create_curvilinear_aabbs_from_cartesian_polylines_rasterized(map_step_to_vec_polylines_dynamic, CLCS);
     auto _shapes_dynamic =
         map_step_to_vec_aabb_CVLN_dynamic | std::views::transform([](const auto &pair) {
             return std::make_pair(pair.first,
@@ -154,112 +165,70 @@ collision::CollisionCheckerPtr CollisionCheckerFactory::create_rasterized_curvil
     return create_collision_checker_from_shapes(shapes_static, shapes_dynamic);
 }
 
-std::tuple<std::vector<RectangleAABBPtr>, std::map<int, std::vector<RectangleAABBPtr>>>
+std::map<int, std::vector<RectangleAABBPtr>>
 CollisionCheckerFactory::create_curvilinear_aabbs_from_cartesian_polylines_rasterized(
-    std::vector<Polyline> const &vec_polylines_static,
-    std::map<int, std::vector<Polyline>> const &map_step_to_vec_polylines_dynamic,
-    std::shared_ptr<geometry::CurvilinearCoordinateSystem> const &CLCS, bool rasterize_exclude_static) {
+    std::map<int, std::vector<Polyline>> const &time_step_to_polylines,
+    std::shared_ptr<geometry::CurvilinearCoordinateSystem> const &CLCS) {
 
     // boost geometry polygon for projection domain for pre-filtering
     auto proj_domain_polyline = CLCS->projectionDomainBorder();
     auto proj_domain_geometry_polygon = convert_polyline_to_geometry_polygon(proj_domain_polyline);
 
-    // create output vector / map
-    std::vector<RectangleAABBPtr> vec_aabbs_static;
-    std::map<int, std::vector<RectangleAABBPtr>> map_step_to_vec_aabbs_dynamic;
+    // reserve memory for inflated polylines
+    auto expected_polylines = std::accumulate(time_step_to_polylines.begin(), time_step_to_polylines.end(), 0UL,
+                                              [](auto sum, const auto &pair) { return sum + pair.second.size(); });
+    std::vector<Polyline> inflated_polylines;
+    inflated_polylines.reserve(expected_polylines);
+    std::vector<int> polyline_groups;
+    polyline_groups.reserve(expected_polylines);
+    std::vector<int> time_steps;
+    time_steps.reserve(time_step_to_polylines.size());
 
-    // inputs/outputs for rasterization function
-    std::vector<Polyline> polylines_list_out;
-    std::vector<int> polygon_groups_out;
-    int group_count = 0;
-    std::vector<std::vector<EigenPolyline>> transformed_polygon;
-    std::vector<std::vector<EigenPolyline>> transformed_polygon_rasterized;
-
-    // static obstacle polylines
-    if (rasterize_exclude_static) {
-        // do not rasterize static obstacles, only convert to CVLN AABBs
-        auto vec_aabbs_CVLN_static = create_curvilinear_aabbs_from_cartesian_polylines(vec_polylines_static, CLCS);
-
-        // add the static aabbs to static output vector
-        for (const auto &aabb : vec_aabbs_CVLN_static) {
-            vec_aabbs_static.emplace_back(aabb);
-        }
-
-        // hack: create fake empty polyline for static input
-        Polyline empty_polyline_static;
-        polylines_list_out.emplace_back(empty_polyline_static);
-        polygon_groups_out.push_back(0);
-    } else {
-        // rasterize static obstacles after conversion to CVLN
-        for (auto const &polyline : vec_polylines_static) {
-            auto polygon_geometry = convert_polyline_to_geometry_polygon(polyline);
-            if (bg::intersects(polygon_geometry, proj_domain_geometry_polygon)) {
-                auto polygon_inflated = inflate_polygon(polygon_geometry);
-                auto polyline_inflated = convert_geometry_polygon_to_polyline(polygon_inflated);
-
-                // add to polylines list and group
-                polylines_list_out.emplace_back(polyline_inflated);
-                polygon_groups_out.push_back(0);
-            }
-        }
-    }
-
-    // dynamic obstacle polylines
-    group_count++;
-    for (auto const &[step, vec_polylines_dynamic] : map_step_to_vec_polylines_dynamic) {
-        std::vector<Polyline> polylines_list_out_dynamic;
-        std::vector<int> polygon_groups_out_dynamic;
-
+    // inflate polylines that are within the projection domain
+    int group_id = 0;
+    for (auto const &[step, vec_polylines_dynamic] : time_step_to_polylines) {
+        auto added_group = false;
         for (auto const &polyline : vec_polylines_dynamic) {
             auto polygon_geometry = convert_polyline_to_geometry_polygon(polyline);
             if (bg::intersects(polygon_geometry, proj_domain_geometry_polygon)) {
                 auto polygon_inflated = inflate_polygon(polygon_geometry);
                 auto polyline_inflated = convert_geometry_polygon_to_polyline(polygon_inflated);
-                // add to dynamic polylines list and group
-                polylines_list_out_dynamic.emplace_back(polyline_inflated);
-                polygon_groups_out_dynamic.push_back(group_count);
+
+                // add polyline to output with the current group_id id
+                inflated_polylines.emplace_back(std::move(polyline_inflated));
+                polyline_groups.push_back(group_id);
+                added_group = true;
             }
         }
-
-        if (!polygon_groups_out_dynamic.empty()) {
-            polylines_list_out.insert(polylines_list_out.end(), polylines_list_out_dynamic.begin(),
-                                      polylines_list_out_dynamic.end());
-            polygon_groups_out.insert(polygon_groups_out.end(), polygon_groups_out_dynamic.begin(),
-                                      polygon_groups_out_dynamic.end());
-            group_count++;
-        } else {
-            Polyline empty_polyline;
-            polylines_list_out.push_back(empty_polyline);
-            polygon_groups_out.push_back(group_count);
-            group_count++;
+        // if we added a new group, increment the group id and store the time step for later restoration
+        if (added_group) {
+            ++group_id;
+            time_steps.push_back(step);
         }
     }
 
     // convert to CVLN and rasterize
-    CLCS->convertListOfPolygonsToCurvilinearCoordsAndRasterize(polylines_list_out, polygon_groups_out, group_count + 1,
+    std::vector<std::vector<EigenPolyline>> transformed_polygon;
+    std::vector<std::vector<EigenPolyline>> transformed_polygon_rasterized;
+    // ATTENTION: This function pretends to take arbitrary group ids,
+    // however, the group ids must be between 0 and n - 1 (where n is the third argument),
+    // since they are apparently used as indices somewhere
+    CLCS->convertListOfPolygonsToCurvilinearCoordsAndRasterize(inflated_polylines, polyline_groups, group_id,
                                                                num_omp_threads, transformed_polygon,
                                                                transformed_polygon_rasterized);
 
-    // add rasterized static AABBs to output (if static should be rasterized)
-    if (!rasterize_exclude_static) {
-        vec_aabbs_static.reserve(transformed_polygon_rasterized[0].size());
-        for (const auto &polyline_CVLN : transformed_polygon_rasterized[0]) {
-            vec_aabbs_static.emplace_back(create_aabb_from_polyline(polyline_CVLN));
-        }
-    }
-
-    // add rasterized dynamic AABBs to output
-    for (size_t i = 1; i < transformed_polygon_rasterized.size(); i++) {
+    // create a map from time step to vector of rasterized AABBs
+    std::map<int, std::vector<RectangleAABBPtr>> map_step_to_vec_aabbs_dynamic;
+    for (size_t i = 0; i < transformed_polygon_rasterized.size(); ++i) {
         std::vector<RectangleAABBPtr> vec_aabbs_dynamic;
         vec_aabbs_dynamic.reserve(transformed_polygon_rasterized[i].size());
         for (const auto &polyline_CVLN : transformed_polygon_rasterized[i]) {
             vec_aabbs_dynamic.emplace_back(create_aabb_from_polyline(polyline_CVLN));
         }
-        map_step_to_vec_aabbs_dynamic.insert({i, vec_aabbs_dynamic});
+        map_step_to_vec_aabbs_dynamic.insert({time_steps[i], vec_aabbs_dynamic});
     }
 
-    // return (rasterized or unrasterized) static AABBs vector and rasterized dynamic AABBs map
-    return {vec_aabbs_static, map_step_to_vec_aabbs_dynamic};
+    return map_step_to_vec_aabbs_dynamic;
 }
 
 // ========= Common Helper Functions =========
@@ -374,15 +343,9 @@ CollisionCheckerFactory::convert_geometry_polygon_to_polyline(GeometryPolygon co
 }
 
 RectangleAABBPtr CollisionCheckerFactory::create_aabb_from_polyline(Polyline const &polyline) {
-    auto bounding_box = obtain_polyline_bounding_box(polyline);
-    return conversion::rect_to_aabb(bounding_box);
-}
-
-reach_flow::sets::Rectangle CollisionCheckerFactory::obtain_polyline_bounding_box(Polyline const &polyline) {
     auto [lon_min, lon_max] =
         std::ranges::minmax(polyline | std::views::transform([](const auto &vertex) { return vertex.x(); }));
     auto [lat_min, lat_max] =
         std::ranges::minmax(polyline | std::views::transform([](const auto &vertex) { return vertex.y(); }));
-
-    return {lon_min, lat_min, lon_max, lat_max};
+    return conversion::rect_to_aabb({lon_min, lat_min, lon_max, lat_max});
 }
