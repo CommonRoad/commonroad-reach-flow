@@ -22,11 +22,11 @@ class CollisionCheckerFactoryTest : public testing::Test {
     std::shared_ptr<collision::RectangleAABB> should_not_collide_0_0;
     std::shared_ptr<collision::RectangleAABB> ccs_should_not_collide_0_0;
 
-    reach_flow::collision_checker::CollisionCheckerFactory::Polyline polyline_10_10;
-    std::shared_ptr<collision::RectangleAABB> should_collide_10_10;
-    std::shared_ptr<collision::RectangleAABB> ccs_should_collide_10_10;
-    std::shared_ptr<collision::RectangleAABB> should_not_collide_10_10;
-    std::shared_ptr<collision::RectangleAABB> ccs_should_not_collide_10_10;
+    reach_flow::collision_checker::CollisionCheckerFactory::Polyline polyline_10_100;
+    std::shared_ptr<collision::RectangleAABB> should_collide_10_100;
+    std::shared_ptr<collision::RectangleAABB> ccs_should_collide_10_100;
+    std::shared_ptr<collision::RectangleAABB> should_not_collide_10_100;
+    std::shared_ptr<collision::RectangleAABB> ccs_should_not_collide_10_100;
 
     reach_flow::collision_checker::CollisionCheckerFactory::Polyline bad_for_ccs;
     std::shared_ptr<collision::RectangleAABB> should_collide_bad_for_ccs;
