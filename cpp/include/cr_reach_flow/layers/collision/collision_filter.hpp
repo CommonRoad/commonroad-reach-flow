@@ -51,6 +51,7 @@ class CollisionFilterBase {
   protected:
     static constexpr double default_terminal_radius{0.7};
 
+  public:
     /**
      * Create a collision filter layer with an empty collision checker.
      *
