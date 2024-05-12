@@ -14,6 +14,8 @@ class PositionRepartitionerTest : public testing::Test {
     void SetUp() override;
 
   protected:
+    std::ostringstream logger_oss;
+
     reach_flow::layers::repartition::PositionRepartitionerBase repartitioner_base{0.2, 1};
     reach_flow::layers::repartition::PositionRepartitioner<reach_flow::nodes::SemanticReachNode> repartitioner{0.2, 1};
 

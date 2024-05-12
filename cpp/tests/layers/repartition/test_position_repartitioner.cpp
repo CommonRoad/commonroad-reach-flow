@@ -3,16 +3,29 @@
 #include "cr_reach_flow/sets/polygon.hpp"
 
 #include <gmock/gmock.h>
+#include <spdlog/sinks/ostream_sink.h>
+#include <spdlog/spdlog.h>
 
 #include <ranges>
 
 using reach_flow::sets::BaseSet;
 using reach_flow::sets::Polygon;
 using reach_flow::sets::Rectangle;
+using testing::HasSubstr;
 using testing::UnorderedElementsAre;
 using testing::UnorderedElementsAreArray;
 
 void PositionRepartitionerTest::SetUp() {
+    // Redirect logging output to a string stream
+    // See https://stackoverflow.com/a/66490155
+    auto ostream_logger = spdlog::get("gtest_logger");
+    if (!ostream_logger) {
+        auto ostream_sink = std::make_shared<spdlog::sinks::ostream_sink_st>(logger_oss);
+        ostream_logger = std::make_shared<spdlog::logger>("gtest_logger", ostream_sink);
+        ostream_logger->set_level(spdlog::level::trace);
+    }
+    spdlog::set_default_logger(ostream_logger);
+
     base_sets = {{Polygon{4, 10, 8, 20}, Polygon{0, -20, 4, -10}},
                  {Polygon{4, 20, 8, 30}, Polygon{6, -30, 10, -20}},
                  {Polygon{1, 17, 5, 27}, Polygon{3, -13, 7, -3}},
@@ -24,7 +37,7 @@ void PositionRepartitionerTest::SetUp() {
                         {Polygon{1, 20, 2, 30}, Polygon{0, -30, 2, -20}}};
     original_rectangles_simple = {{0, 0, 1, 2}, {1, 0, 2, 2}};
     repartitioned_rectangles_simple = {{0, 0, 2, 2}};
-    reach_flow::nodes::SemanticReachNode node0{base_sets_simple[0], std::unordered_set<size_t>{0, 1}};
+    reach_flow::nodes::SemanticReachNode node0{base_sets_simple[0], {0, 1}};
     reach_flow::nodes::SemanticReachNode node1{base_sets_simple[1], {3}};
     nodes_simple = {node0, node1};
 }
@@ -83,6 +96,20 @@ TEST_F(PositionRepartitionerTest, CreateBaseSetsVelocity) {
     EXPECT_EQ(base_set.lon_polygon().bounding_box(), (Rectangle{0, 10, 2, 30}));
     EXPECT_EQ(base_set.lat_polygon().bounding_box(), (Rectangle{0, -30, 2, -10}));
     EXPECT_THAT(parents, UnorderedElementsAre(0, 1));
+}
+
+TEST_F(PositionRepartitionerTest, Process) {
+    auto processed = repartitioner.process(0, nodes_simple[0]);
+    ASSERT_EQ(processed.size(), 1);
+    auto &node = processed[0];
+    EXPECT_EQ(node.get_set().position_rectangle(), (Rectangle{0, 0, 1, 2}));
+    EXPECT_THAT(node.get_parent_ids(), UnorderedElementsAre(0, 1));
+
+    // Expect that a warning was logged
+    auto logged = logger_oss.str();
+    EXPECT_THAT(logged, HasSubstr("warning"));
+    EXPECT_THAT(logged, HasSubstr("PositionRepartitioner::process()"));
+    EXPECT_THAT(logged, HasSubstr("has no effect"));
 }
 
 TEST_F(PositionRepartitionerTest, ProcessAll) {

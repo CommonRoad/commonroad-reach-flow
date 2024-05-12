@@ -23,6 +23,7 @@ target_link_libraries(cr_reach_flow_test PRIVATE
         cr_reach_flow
         GTest::gtest
         GTest::gmock
+        spdlog::spdlog
 )
 
 target_precompile_headers(cr_reach_flow_test PRIVATE
