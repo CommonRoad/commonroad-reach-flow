@@ -50,6 +50,7 @@ TEST_F(SequentialTest, Initialize) {
     InSequence seq;
     EXPECT_CALL(*layer1, process(time_step, testing::_, true)).WillOnce(Return(std::vector<SemanticReachNode>{node}));
     EXPECT_CALL(*layer2, process(time_step, testing::_, true)).WillOnce(Return(std::vector<SemanticReachNode>{}));
+    EXPECT_CALL(*layer3, process(testing::_, testing::_, testing::_)).Times(0);
 
     auto sequential = make_sequential();
 
@@ -89,6 +90,7 @@ TEST_F(SequentialTest, InitializeAll) {
     EXPECT_CALL(*layer1, process_all(time_step, testing::_, true))
         .WillOnce(Return(std::vector<SemanticReachNode>{node3}));
     EXPECT_CALL(*layer2, process_all(time_step, testing::_, true)).WillOnce(Return(std::vector<SemanticReachNode>{}));
+    EXPECT_CALL(*layer3, process_all(testing::_, testing::_, testing::_)).Times(0);
 
     auto sequential = make_sequential();
 

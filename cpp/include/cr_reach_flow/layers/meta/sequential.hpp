@@ -54,6 +54,9 @@ template <typename T> std::vector<T> Sequential<T>::process(int time_step, T &no
 
 template <typename T> std::vector<T> Sequential<T>::process_all(int time_step, std::vector<T> &nodes, bool initialize) {
     for (auto &layer : layers) {
+        if (nodes.empty()) {
+            break;
+        }
         nodes = layer->process_all(time_step, nodes, initialize);
     }
 
