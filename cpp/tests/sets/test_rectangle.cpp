@@ -2,8 +2,6 @@
 
 using namespace reach_flow::sets;
 
-void RectangleTest::SetUp() { rectangle = Rectangle{1, 1, 4, 5}; }
-
 TEST_F(RectangleTest, Center) {
     auto center = rectangle.center();
     EXPECT_DOUBLE_EQ(center.x, 2.5);

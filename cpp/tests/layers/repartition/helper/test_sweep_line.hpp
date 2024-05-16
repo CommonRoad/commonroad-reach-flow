@@ -7,17 +7,13 @@
 #include <vector>
 
 class EventTest : public testing::Test {
-  private:
-    void SetUp() override;
-
   protected:
+    EventTest();
+
     std::vector<reach_flow::layers::repartition::helper::Event> events;
 };
 
 class SweepLineTest : public testing::Test {
-  private:
-    void SetUp() override;
-
   protected:
-    reach_flow::layers::repartition::helper::SweepLine sweep_line;
+    reach_flow::layers::repartition::helper::SweepLine sweep_line{};
 };

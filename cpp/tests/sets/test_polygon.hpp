@@ -6,9 +6,6 @@
 #include <gtest/gtest.h>
 
 class PolygonTest : public testing::Test {
-  private:
-    void SetUp() override;
-
   protected:
-    reach_flow::sets::Polygon polygon_halfspace_special;
+    reach_flow::sets::Polygon polygon_halfspace_special{-10, -10, 10, 10};
 };

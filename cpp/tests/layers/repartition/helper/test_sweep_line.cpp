@@ -12,10 +12,9 @@ using testing::Pointee;
 using testing::UnorderedElementsAre;
 using namespace reach_flow::layers::repartition::helper;
 
-void EventTest::SetUp() {
-    events = {Event{EventType::EXIT, 5, 5, 10}, Event{EventType::EXIT, 3, 2, 10}, Event{EventType::EXIT, 10, 2, 10},
-              Event{EventType::ENTER, 10, 3, 10}, Event{EventType::ENTER, 10, 2, 10}};
-}
+EventTest::EventTest()
+    : events({Event{EventType::EXIT, 5, 5, 10}, Event{EventType::EXIT, 3, 2, 10}, Event{EventType::EXIT, 10, 2, 10},
+              Event{EventType::ENTER, 10, 3, 10}, Event{EventType::ENTER, 10, 2, 10}}) {}
 
 TEST_F(EventTest, Ordering) {
     std::sort(events.begin(), events.end());
@@ -23,8 +22,6 @@ TEST_F(EventTest, Ordering) {
                                     Event{EventType::ENTER, 10, 2, 10}, Event{EventType::ENTER, 10, 3, 10},
                                     Event{EventType::EXIT, 10, 2, 10}));
 }
-
-void SweepLineTest::SetUp() { sweep_line = SweepLine{}; }
 
 TEST_F(SweepLineTest, VerticalSegmentsFromRectangles1) {
     std::vector<Rectangle> rectangles{{1, 1, 3, 3}, {2, 2, 4, 4}};

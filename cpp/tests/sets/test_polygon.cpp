@@ -8,8 +8,6 @@ using testing::UnorderedElementsAre;
 using testing::UnorderedElementsAreArray;
 using namespace reach_flow::sets;
 
-void PolygonTest::SetUp() { polygon_halfspace_special = Polygon{-10, -10, 10, 10}; }
-
 TEST_F(PolygonTest, ConstructorThrows) {
     // creating polygons with less than three vertices throws exception
     std::vector<Vertex> vec_vertices = {{0, 0}, {10, 10}};

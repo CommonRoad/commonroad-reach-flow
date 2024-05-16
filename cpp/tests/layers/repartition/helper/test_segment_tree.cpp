@@ -6,11 +6,6 @@ using testing::Pointee;
 using testing::UnorderedElementsAre;
 using namespace reach_flow::layers::repartition::helper;
 
-void SegmentTreeTest::SetUp() {
-    counter_tree = CounterSegmentTree(0, 20);
-    toggle_tree = ToggleSegmentTree(0, 20);
-}
-
 TEST_F(SegmentTreeTest, CounterActivateJoint) {
     counter_tree.activate(0, 10);
     counter_tree.activate(5, 15);

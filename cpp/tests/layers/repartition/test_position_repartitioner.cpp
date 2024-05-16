@@ -15,7 +15,7 @@ using testing::HasSubstr;
 using testing::UnorderedElementsAre;
 using testing::UnorderedElementsAreArray;
 
-void PositionRepartitionerTest::SetUp() {
+PositionRepartitionerTest::PositionRepartitionerTest() {
     // Redirect logging output to a string stream
     // See https://stackoverflow.com/a/66490155
     auto ostream_logger = spdlog::get("gtest_logger");
@@ -26,17 +26,6 @@ void PositionRepartitionerTest::SetUp() {
     }
     spdlog::set_default_logger(ostream_logger);
 
-    base_sets = {{Polygon{4, 10, 8, 20}, Polygon{0, -20, 4, -10}},
-                 {Polygon{4, 20, 8, 30}, Polygon{6, -30, 10, -20}},
-                 {Polygon{1, 17, 5, 27}, Polygon{3, -13, 7, -3}},
-                 {Polygon{7, 17, 11, 27}, Polygon{3, -13, 7, -3}}};
-    original_rectangles = {{4, 0, 8, 4}, {4, 6, 8, 10}, {1, 3, 5, 7}, {7, 3, 11, 7}};
-    repartitioned_rectangles = {{1, 3, 4, 7}, {4, 0, 5, 10}, {5, 6, 7, 10}, {5, 0, 7, 4}, {7, 0, 8, 10}, {8, 3, 11, 7}};
-
-    base_sets_simple = {{Polygon{0, 10, 1, 20}, Polygon{0, -20, 2, -10}},
-                        {Polygon{1, 20, 2, 30}, Polygon{0, -30, 2, -20}}};
-    original_rectangles_simple = {{0, 0, 1, 2}, {1, 0, 2, 2}};
-    repartitioned_rectangles_simple = {{0, 0, 2, 2}};
     reach_flow::nodes::SemanticReachNode node0{base_sets_simple[0], {0, 1}};
     reach_flow::nodes::SemanticReachNode node1{base_sets_simple[1], {3}};
     nodes_simple = {node0, node1};
@@ -62,12 +51,6 @@ TEST_F(PositionRepartitionerTest, Repartition) {
 }
 
 TEST_F(PositionRepartitionerTest, CreateBaseSetsParents) {
-    base_sets = {{Polygon{4, 10, 8, 20}, Polygon{0, -20, 4, -10}},
-                 {Polygon{4, 20, 8, 30}, Polygon{6, -30, 10, -20}},
-                 {Polygon{1, 17, 5, 27}, Polygon{3, -13, 7, -3}},
-                 {Polygon{7, 17, 11, 27}, Polygon{3, -13, 7, -3}}};
-    original_rectangles = {{4, 0, 8, 4}, {4, 6, 8, 10}, {1, 3, 5, 7}, {7, 3, 11, 7}};
-    repartitioned_rectangles = {{1, 3, 4, 7}, {4, 0, 5, 10}, {5, 6, 7, 10}, {5, 0, 7, 4}, {7, 0, 8, 10}, {8, 3, 11, 7}};
     auto position_rectangles =
         base_sets | std::views::transform([](const auto &base_set) { return base_set.position_rectangle(); });
     ASSERT_THAT(original_rectangles, UnorderedElementsAreArray(position_rectangles.begin(), position_rectangles.end()));

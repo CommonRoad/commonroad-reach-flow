@@ -2,23 +2,6 @@
 
 using namespace reach_flow::sets;
 
-void VertexTest::SetUp() {
-    origin = Vertex{0, 0};
-
-    vertex10 = Vertex{1, 0};
-    vertex11 = Vertex{1, 1};
-    vertex01 = Vertex{0, 1};
-    vertex_11 = Vertex{-1, 1};
-    vertex_10 = Vertex{-1, 0};
-    vertex_1_1 = Vertex{-1, -1};
-    vertex0_1 = Vertex{0, -1};
-    vertex1_1 = Vertex{1, -1};
-
-    vertex22 = Vertex{2, 2};
-    vertex12 = Vertex{1, 2};
-    vertex21 = Vertex{2, 1};
-}
-
 TEST_F(VertexTest, Equality) {
     EXPECT_EQ(origin, origin);
     EXPECT_EQ(origin, (Vertex{0, 0}));

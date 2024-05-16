@@ -38,7 +38,7 @@ TEST_F(PointMassPropagatorTest, PropagatePolygonLat) {
 TEST_F(PointMassPropagatorTest, Process) {
     auto node = reach_flow::nodes::SemanticReachNode(base_set_unlimited, {0, 1});
     auto nodes = propagator.process(0, node);
-    EXPECT_EQ(nodes.size(), 1);
+    ASSERT_EQ(nodes.size(), 1);
     EXPECT_THAT(nodes[0].get_parent_ids(), UnorderedElementsAreArray({0, 1}));
     EXPECT_EQ(nodes[0].get_set().position_rectangle(), (Rectangle{6, 8, 54, 42}));
     EXPECT_EQ(nodes[0].get_set().lon_polygon().bounding_box(), (Rectangle{6, -4, 54, 14}));
@@ -50,7 +50,7 @@ TEST_F(PointMassPropagatorTest, ProcessAll) {
     auto node2 = reach_flow::nodes::SemanticReachNode(base_set_velocity_limited, {3});
     auto nodes = std::vector<reach_flow::nodes::SemanticReachNode>{node1, node2};
     auto nodes_processed = propagator.process_all(0, nodes);
-    EXPECT_EQ(nodes_processed.size(), 2);
+    ASSERT_EQ(nodes_processed.size(), 2);
     EXPECT_THAT(nodes_processed[0].get_parent_ids(), UnorderedElementsAreArray({0, 1}));
     EXPECT_THAT(nodes_processed[1].get_parent_ids(), UnorderedElementsAreArray({3}));
 }

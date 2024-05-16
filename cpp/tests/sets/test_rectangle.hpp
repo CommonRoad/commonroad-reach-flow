@@ -5,9 +5,6 @@
 #include <gtest/gtest.h>
 
 class RectangleTest : public testing::Test {
-  private:
-    void SetUp() override;
-
   protected:
-    reach_flow::sets::Rectangle rectangle;
+    const reach_flow::sets::Rectangle rectangle{1, 1, 4, 5};
 };
