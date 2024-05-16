@@ -45,6 +45,19 @@ TEST_F(PointMassPropagatorTest, Process) {
     EXPECT_EQ(nodes[0].get_set().lat_polygon().bounding_box(), (Rectangle{8, -2, 42, 7}));
 }
 
+TEST_F(PointMassPropagatorTest, Initialize) {
+    auto node = reach_flow::nodes::SemanticReachNode(base_set_unlimited, {0, 1});
+    auto base_set_copy = base_set_unlimited;
+    auto nodes = propagator.process(0, node, true);
+    ASSERT_EQ(nodes.size(), 1);
+    EXPECT_THAT(nodes[0].get_parent_ids(), UnorderedElementsAreArray({0, 1}));
+
+    // Base set should not be modified
+    EXPECT_EQ(nodes[0].get_set().position_rectangle(), base_set_copy.position_rectangle());
+    EXPECT_EQ(nodes[0].get_set().lon_polygon().bounding_box(), base_set_copy.lon_polygon().bounding_box());
+    EXPECT_EQ(nodes[0].get_set().lat_polygon().bounding_box(), base_set_copy.lat_polygon().bounding_box());
+}
+
 TEST_F(PointMassPropagatorTest, ProcessAll) {
     auto node1 = reach_flow::nodes::SemanticReachNode(base_set_unlimited, {0, 1});
     auto node2 = reach_flow::nodes::SemanticReachNode(base_set_velocity_limited, {3});
@@ -53,4 +66,24 @@ TEST_F(PointMassPropagatorTest, ProcessAll) {
     ASSERT_EQ(nodes_processed.size(), 2);
     EXPECT_THAT(nodes_processed[0].get_parent_ids(), UnorderedElementsAreArray({0, 1}));
     EXPECT_THAT(nodes_processed[1].get_parent_ids(), UnorderedElementsAreArray({3}));
+}
+
+TEST_F(PointMassPropagatorTest, InitializeAll) {
+    auto node1 = reach_flow::nodes::SemanticReachNode(base_set_unlimited, {0, 1});
+    auto node2 = reach_flow::nodes::SemanticReachNode(base_set_velocity_limited, {3});
+    auto nodes = std::vector<reach_flow::nodes::SemanticReachNode>{node1, node2};
+    auto nodes_copy = nodes;
+    auto nodes_processed = propagator.process_all(0, nodes, true);
+    ASSERT_EQ(nodes_processed.size(), 2);
+    EXPECT_THAT(nodes_processed[0].get_parent_ids(), UnorderedElementsAreArray({0, 1}));
+    EXPECT_THAT(nodes_processed[1].get_parent_ids(), UnorderedElementsAreArray({3}));
+
+    // Base sets should not be modified
+    for (size_t i = 0; i < nodes.size(); ++i) {
+        EXPECT_EQ(nodes_processed[i].get_set().position_rectangle(), nodes_copy[i].get_set().position_rectangle());
+        EXPECT_EQ(nodes_processed[i].get_set().lon_polygon().bounding_box(),
+                  nodes_copy[i].get_set().lon_polygon().bounding_box());
+        EXPECT_EQ(nodes_processed[i].get_set().lat_polygon().bounding_box(),
+                  nodes_copy[i].get_set().lat_polygon().bounding_box());
+    }
 }

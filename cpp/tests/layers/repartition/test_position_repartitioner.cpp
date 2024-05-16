@@ -95,9 +95,32 @@ TEST_F(PositionRepartitionerTest, Process) {
     EXPECT_THAT(logged, HasSubstr("has no effect"));
 }
 
+TEST_F(PositionRepartitionerTest, Initialize) {
+    auto processed = repartitioner.process(0, nodes_simple[0], true);
+    ASSERT_EQ(processed.size(), 1);
+    auto &node = processed[0];
+    EXPECT_EQ(node.get_set().position_rectangle(), (Rectangle{0, 0, 1, 2}));
+    EXPECT_THAT(node.get_parent_ids(), UnorderedElementsAre(0, 1));
+
+    // Expect that a warning was logged
+    auto logged = logger_oss.str();
+    EXPECT_THAT(logged, HasSubstr("warning"));
+    EXPECT_THAT(logged, HasSubstr("PositionRepartitioner::process()"));
+    EXPECT_THAT(logged, HasSubstr("has no effect"));
+}
+
 TEST_F(PositionRepartitionerTest, ProcessAll) {
     // Time step does not matter for repartitioning
     auto processed = repartitioner.process_all(0, nodes_simple, false);
+    ASSERT_EQ(processed.size(), 1);
+    auto &node = processed[0];
+    EXPECT_EQ(node.get_set().position_rectangle(), (Rectangle{0, 0, 2, 2}));
+    EXPECT_THAT(node.get_parent_ids(), UnorderedElementsAre(0, 1, 3));
+}
+
+TEST_F(PositionRepartitionerTest, InitializeAll) {
+    // Time step does not matter for repartitioning
+    auto processed = repartitioner.process_all(0, nodes_simple, true);
     ASSERT_EQ(processed.size(), 1);
     auto &node = processed[0];
     EXPECT_EQ(node.get_set().position_rectangle(), (Rectangle{0, 0, 2, 2}));

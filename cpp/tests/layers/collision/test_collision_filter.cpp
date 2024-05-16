@@ -93,8 +93,35 @@ TEST_F(CollisionFilterTest, Process) {
                 Each(UnorderedElementsAre(0, 1)));
 }
 
+TEST_F(CollisionFilterTest, Initialize) {
+    auto collision_free = collision_filter->process(dynamic_obstacle_time_step, nodes[0], true);
+
+    // Sets are collision free
+    auto sets = collision_free | std::views::transform([](auto &node) { return node.get_set(); });
+    EXPECT_THAT((std::vector<BaseSet>{sets.begin(), sets.end()}), UnorderedPointwise(EqBoundingBox(), filtered_static));
+
+    // Parents are unchanged
+    auto parents = collision_free | std::views::transform([](auto &node) { return node.get_parent_ids(); });
+    EXPECT_THAT((std::vector<std::unordered_set<size_t>>{parents.begin(), parents.end()}),
+                Each(UnorderedElementsAre(0, 1)));
+}
+
 TEST_F(CollisionFilterTest, ProcessAll) {
     auto collision_free = collision_filter->process_all(dynamic_obstacle_time_step, nodes, false);
+
+    // Both nodes were processed
+    EXPECT_EQ(collision_free.size(), 4);
+
+    // Each node was split into 2 new nodes
+    auto parents = collision_free | std::views::transform([](auto &node) { return node.get_parent_ids(); });
+    std::unordered_set<size_t> parents1{0, 1};
+    std::unordered_set<size_t> parents2{3};
+    EXPECT_THAT((std::vector<std::unordered_set<size_t>>{parents.begin(), parents.end()}),
+                UnorderedElementsAre(parents1, parents1, parents2, parents2));
+}
+
+TEST_F(CollisionFilterTest, InitializeAll) {
+    auto collision_free = collision_filter->process_all(dynamic_obstacle_time_step, nodes, true);
 
     // Both nodes were processed
     EXPECT_EQ(collision_free.size(), 4);
