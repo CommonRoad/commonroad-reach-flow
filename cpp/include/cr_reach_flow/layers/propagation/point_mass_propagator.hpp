@@ -33,7 +33,7 @@ class PointMassPropagatorBase {
     static std::tuple<double, double, double> compute_zero_state_halfspace(double dt, double a_min, double a_max,
                                                                            double gamma);
 
-  protected:
+  public:
     explicit PointMassPropagatorBase(double dt = 0.1, PointMassParameters const &params = PointMassParameters{});
 
     void propagate_polygon(reach_flow::sets::Polygon &polygon, bool lateral);
