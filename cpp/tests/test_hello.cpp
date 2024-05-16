@@ -38,7 +38,7 @@ TEST_F(HelloTest, Propagate) {
     initial_sets.emplace_back(std::make_shared<reach_flow::nodes::SemanticReachNode>(
         reach_flow::sets::BaseSet{reach_flow::sets::Polygon{0, 0, 1, 1}, reach_flow::sets::Polygon{0, 0, 1, 1}}));
     rs.set_nodes(0, std::move(initial_sets));
-    rs.compute(1, 4);
+    rs.compute(0, 4);
     for (int i = 1; i < 4; ++i) {
         ASSERT_EQ(rs.get_nodes(i).size(), 1);
         auto node = rs.get_nodes(i)[0];
@@ -55,7 +55,7 @@ TEST_F(HelloTest, SemanticReachSet) {
     initial_sets.emplace_back(std::make_shared<reach_flow::nodes::SemanticReachNode>(
         reach_flow::sets::BaseSet{reach_flow::sets::Polygon{0, 0, 1, 1}, reach_flow::sets::Polygon{0, 0, 1, 1}}));
     rs.set_nodes(0, std::move(initial_sets));
-    rs.compute(1, 4);
+    rs.compute(0, 4);
     for (int i = 1; i < 4; ++i) {
         ASSERT_EQ(rs.get_nodes(i).size(), 1);
         auto node = rs.get_nodes(i)[0];

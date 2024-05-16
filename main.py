@@ -57,7 +57,7 @@ def main():
     # compute reachable sets
     step_end = 30
     tic = time.perf_counter()
-    rs.compute(1, step_end + 1)
+    rs.compute(0, step_end + 1)
     toc = time.perf_counter()
     print(f"Reachable set computation took {toc - tic:3f} seconds")
 

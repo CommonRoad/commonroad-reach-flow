@@ -6,23 +6,29 @@ ReachSet::ReachSet(std::unique_ptr<reach_flow::layers::Layer<Node>> processing_l
     : layer(std::move(processing_layer)) {}
 
 void ReachSet::compute(int time_step, bool initialize) {
-    if (nodes_over_time.find(time_step - 1) == nodes_over_time.end()) {
-        throw std::invalid_argument("Reachable sets for the previous time time_step (" + std::to_string(time_step - 1) +
-                                    ") are not computed yet.");
-    }
-
-    const auto &previous_nodes = nodes_over_time.at(time_step - 1);
-
-    // Deep copy of the previous sets
     std::vector<Node> new_nodes;
-    new_nodes.reserve(previous_nodes.size());
-    for (size_t i = 0; i < previous_nodes.size(); ++i) {
-        // Copy node
-        auto new_node = *previous_nodes[i];
-        auto &parents = new_node.get_parent_ids();
-        parents.clear();
-        parents.emplace(i);
-        new_nodes.emplace_back(std::move(new_node));
+    if (initialize) {
+        auto &nodes = nodes_over_time.at(time_step);
+        new_nodes.reserve(nodes.size());
+        std::transform(nodes.begin(), nodes.end(), std::back_inserter(new_nodes), [](auto node) { return *node; });
+    } else {
+        if (nodes_over_time.find(time_step - 1) == nodes_over_time.end()) {
+            throw std::invalid_argument("Reachable sets for the previous time time_step (" +
+                                        std::to_string(time_step - 1) + ") are not computed yet.");
+        }
+
+        const auto &previous_nodes = nodes_over_time.at(time_step - 1);
+
+        // Deep copy of the previous sets
+        new_nodes.reserve(previous_nodes.size());
+        for (size_t i = 0; i < previous_nodes.size(); ++i) {
+            // Copy node
+            auto new_node = *previous_nodes[i];
+            auto &parents = new_node.get_parent_ids();
+            parents.clear();
+            parents.emplace(i);
+            new_nodes.emplace_back(std::move(new_node));
+        }
     }
 
     auto processed = layer->process_all(time_step, new_nodes, initialize);
