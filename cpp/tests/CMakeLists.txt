@@ -5,6 +5,7 @@ set(CR_REACH_FLOW_TEST_SRC_FILES
         collision_checker/test_conversion.cpp
 
         layers/collision/test_collision_filter.cpp
+        layers/meta/test_sequential.cpp
         layers/propagation/test_point_mass_propagator.cpp
         layers/repartition/test_position_repartitioner.cpp
         layers/repartition/helper/test_segment_tree.cpp
