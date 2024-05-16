@@ -1,5 +1,6 @@
 #pragma once
 
+#include "cr_reach_flow/initializers/base_set/base_set_initializable.hpp"
 #include "cr_reach_flow/layers/collision/collision_checkable.hpp"
 #include "cr_reach_flow/layers/propagation/propagatable.hpp"
 #include "cr_reach_flow/layers/repartition/repartitionable.hpp"
@@ -27,6 +28,8 @@ class SemanticReachNode {
     [[nodiscard]] std::unordered_set<size_t> &get_parent_ids() { return parent_ids; }
 };
 
+static_assert(reach_flow::initializers::base_set::BaseSetInitializable<SemanticReachNode>,
+              "SemanticReachNode must be BaseSetInitializable");
 static_assert(reach_flow::layers::propagation::Propagatable<SemanticReachNode>,
               "SemanticReachNode must be Propagatable");
 static_assert(reach_flow::layers::collision::CollisionCheckable<SemanticReachNode>,
