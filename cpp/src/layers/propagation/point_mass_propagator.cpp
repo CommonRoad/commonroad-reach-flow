@@ -11,7 +11,7 @@ PointMassPropagatorBase::PointMassPropagatorBase(double dt, const PointMassParam
 reach_flow::sets::Polygon PointMassPropagatorBase::compute_zero_state_polygon(double dt, double a_min, double a_max) {
     reach_flow::sets::Polygon polygon{0.5 * a_min * pow(dt, 2), a_min * dt, 0.5 * a_max * pow(dt, 2), a_max * dt};
 
-    for (auto &gamma : {0.0, 0.5, 1.0}) {
+    for (auto gamma : {0.0, 0.5, 1.0}) {
         // Upper half-space
         auto [a, b, c] = compute_zero_state_halfspace(dt, a_min, a_max, gamma);
         polygon.intersect_halfspace(a, b, c);
@@ -26,13 +26,13 @@ reach_flow::sets::Polygon PointMassPropagatorBase::compute_zero_state_polygon(do
     return polygon;
 }
 
-std::tuple<double, double, double> PointMassPropagatorBase::compute_zero_state_halfspace(double dt, double a_min,
-                                                                                         double a_max, double gamma) {
-    auto x =
-        a_max * pow(dt, 2) * (0.5 - gamma + 0.5 * pow(gamma, 2)) + a_min * pow(dt, 2) * (gamma - 0.5 * pow(gamma, 2));
-    auto v = a_min * gamma * dt + a_max * dt * (1 - gamma);
-    auto dx = a_max * pow(dt, 2) * (-1 + gamma) + a_min * pow(dt, 2) * (1 - gamma);
-    auto dv = a_min * dt - a_max * dt;
+std::tuple<double, double, double>
+PointMassPropagatorBase::compute_zero_state_halfspace(double dt, double a_first, double a_second, double gamma) {
+    auto x = a_second * pow(dt, 2) * (0.5 - gamma + 0.5 * pow(gamma, 2)) +
+             a_first * pow(dt, 2) * (gamma - 0.5 * pow(gamma, 2));
+    auto v = a_first * gamma * dt + a_second * dt * (1 - gamma);
+    auto dx = a_second * pow(dt, 2) * (-1 + gamma) + a_first * pow(dt, 2) * (1 - gamma);
+    auto dv = a_first * dt - a_second * dt;
 
     return {dv, -dx, dv * x - dx * v};
 }

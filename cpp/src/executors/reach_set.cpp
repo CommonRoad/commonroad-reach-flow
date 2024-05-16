@@ -5,7 +5,7 @@ using namespace reach_flow::executors;
 ReachSet::ReachSet(std::unique_ptr<reach_flow::layers::Layer<Node>> processing_layer)
     : layer(std::move(processing_layer)) {}
 
-void ReachSet::compute(int time_step) {
+void ReachSet::compute(int time_step, bool initialize) {
     if (nodes_over_time.find(time_step - 1) == nodes_over_time.end()) {
         throw std::invalid_argument("Reachable sets for the previous time time_step (" + std::to_string(time_step - 1) +
                                     ") are not computed yet.");
@@ -14,7 +14,7 @@ void ReachSet::compute(int time_step) {
     const auto &previous_nodes = nodes_over_time.at(time_step - 1);
 
     // Deep copy of the previous sets
-    auto new_nodes = std::vector<Node>{};
+    std::vector<Node> new_nodes;
     new_nodes.reserve(previous_nodes.size());
     for (size_t i = 0; i < previous_nodes.size(); ++i) {
         // Copy node
@@ -25,7 +25,7 @@ void ReachSet::compute(int time_step) {
         new_nodes.emplace_back(std::move(new_node));
     }
 
-    auto processed = layer->process_all(time_step, new_nodes);
+    auto processed = layer->process_all(time_step, new_nodes, initialize);
     nodes_over_time[time_step].clear(); // Overwrite previously computed sets, if any
     nodes_over_time[time_step].reserve(processed.size());
     std::ranges::move(processed |
@@ -34,7 +34,8 @@ void ReachSet::compute(int time_step) {
 }
 
 void ReachSet::compute(int start, int end) {
-    for (int i = start; i <= end; ++i) {
+    compute(start, true);
+    for (auto i = start + 1; i <= end; ++i) {
         compute(i);
     }
 }

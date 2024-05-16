@@ -28,14 +28,49 @@ class PointMassPropagatorBase {
     double dt;
     PointMassParameters params;
 
+    /**
+     * Compute a polygon overapproximating the zero state response for the given minimal and maximal acceleration.
+     *
+     * @param dt The time step size.
+     * @param a_min The minimal acceleration.
+     * @param a_max The maximal acceleration.
+     * @return Polygon overapproximating the zero state response.
+     */
     static reach_flow::sets::Polygon compute_zero_state_polygon(double dt, double a_min, double a_max);
 
-    static std::tuple<double, double, double> compute_zero_state_halfspace(double dt, double a_min, double a_max,
+    /**
+     * Compute the half-space ax + by <= c for the zero state response of a bang-bang controller with the given
+     * parameters. First, a_first is applied until switching time dt * gamma, then a_second is applied until dt.
+     *
+     * See also Appendix A of "Using Reachable Sets for Trajectory Planning of Automated Vehicles" by Manzinger et al.
+     *
+     * @param dt The time step size.
+     * @param a_first The minimal acceleration.
+     * @param a_second The maximal acceleration.
+     * @param gamma The switching time of the bang-bang control.
+     * @return Half-space parameters a, b, and c.
+     */
+    static std::tuple<double, double, double> compute_zero_state_halfspace(double dt, double a_first, double a_second,
                                                                            double gamma);
 
   public:
+    /**
+     * Create a point mass propagator layer with the given time step size and parameters.
+     *
+     * @param dt The time step size.
+     * @param params The parameters of the point-mass model (maximal/minimal longitudinal/lateral accelerations and
+     * velocities).
+     */
     explicit PointMassPropagatorBase(double dt = 0.1, PointMassParameters const &params = PointMassParameters{});
 
+    /**
+     * Propagate the given polygon using the point mass model.
+     *
+     * The polygon will be modified in place.
+     *
+     * @param polygon The polygon to propagate.
+     * @param lateral Propagate in the lateral direction if true, otherwise in the longitudinal direction.
+     */
     void propagate_polygon(reach_flow::sets::Polygon &polygon, bool lateral);
 };
 
@@ -43,13 +78,27 @@ template <Propagatable T> class PointMassPropagator : public Layer<T>, private P
   public:
     explicit PointMassPropagator(double dt = 0.1, PointMassParameters const &params = PointMassParameters{});
 
-    std::vector<T> process([[maybe_unused]] int time_step, T &node) override;
+    /**
+     * Propagate the given node using the point mass model.
+     *
+     * @param time_step The current time step (irrelevant for this layer).
+     * @param node The node to propagate.
+     * @param initialize If true, propagation is skipped and the node is returned unchanged.
+     * @return Vector containing the propagated node (size will always be 1).
+     */
+    std::vector<T> process([[maybe_unused]] int time_step, T &node, bool initialize = false) override;
 };
 
 template <Propagatable T> PointMassPropagator<T>::PointMassPropagator(double dt, PointMassParameters const &params)
     : PointMassPropagatorBase(dt, params) {}
 
-template <Propagatable T> std::vector<T> PointMassPropagator<T>::process([[maybe_unused]] int time_step, T &node) {
+template <Propagatable T>
+std::vector<T> PointMassPropagator<T>::process([[maybe_unused]] int time_step, T &node, bool initialize) {
+    if (initialize) {
+        // The reach nodes of the initial time step should not be propagated
+        return {node};
+    }
+
     auto &set = node.get_set();
     propagate_polygon(set.lon_polygon(), false);
     propagate_polygon(set.lat_polygon(), true);

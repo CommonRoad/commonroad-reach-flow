@@ -123,7 +123,7 @@ class PositionRepartitionerBase {
 template <Repartitionable T> class PositionRepartitioner : public Layer<T>, private PositionRepartitionerBase {
   public:
     /**
-     * Constructor.
+     * Create a position repartitioner layer with the given grid size and number of threads.
      *
      * @param grid_size The size of the discrete grid used for repartitioning.
      * @param num_threads The number of OpenMP threads to use.
@@ -133,32 +133,37 @@ template <Repartitionable T> class PositionRepartitioner : public Layer<T>, priv
     /**
      * Repartition the input node in the position domain. As this method takes only one node, it has no effect.
      *
-     * @param time_step The current time step.
+     * @param time_step The current time step (irrelevant for this layer).
      * @param node The node to repartition.
-     * @return Vector with the input node
+     * @param initialize Irrelevant for this layer.
+     * @return Vector with the repartitioned nodes.
      */
-    std::vector<T> process([[maybe_unused]] int time_step, T &node) override;
+    std::vector<T> process([[maybe_unused]] int time_step, T &node, [[maybe_unused]] bool initialize = false) override;
 
     /**
      * Repartition the input nodes in the position domain to reduce the number of nodes needed.
      *
-     * @param time_step The current time step.
+     * @param time_step The current time step (irrelevant for this layer).
      * @param nodes The nodes to repartition.
-     * @return Vector with the input nodes
+     * @param initialize Irrelevant for this layer.
+     * @return Vector with the repartitioned nodes.
      */
-    std::vector<T> process_all([[maybe_unused]] int time_step, std::vector<T> &nodes) override;
+    std::vector<T> process_all([[maybe_unused]] int time_step, std::vector<T> &nodes,
+                               [[maybe_unused]] bool initialize = false) override;
 };
 
 template <Repartitionable T> PositionRepartitioner<T>::PositionRepartitioner(double grid_size, int num_threads)
     : PositionRepartitionerBase(grid_size, num_threads) {}
 
-template <Repartitionable T> std::vector<T> PositionRepartitioner<T>::process([[maybe_unused]] int time_step, T &node) {
+template <Repartitionable T> std::vector<T> PositionRepartitioner<T>::process([[maybe_unused]] int time_step, T &node,
+                                                                              [[maybe_unused]] bool initialize) {
     warn_single_node();
     return {node};
 }
 
-template <Repartitionable T>
-std::vector<T> PositionRepartitioner<T>::process_all([[maybe_unused]] int time_step, std::vector<T> &nodes) {
+template <Repartitionable T> std::vector<T> PositionRepartitioner<T>::process_all([[maybe_unused]] int time_step,
+                                                                                  std::vector<T> &nodes,
+                                                                                  [[maybe_unused]] bool initialize) {
     using namespace std::views;
     auto _sets = nodes | transform([](auto &node) { return node.get_set(); });
     std::vector<reach_flow::sets::BaseSet> sets{_sets.begin(), _sets.end()};

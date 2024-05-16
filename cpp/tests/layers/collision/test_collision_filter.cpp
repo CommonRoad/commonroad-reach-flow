@@ -81,7 +81,7 @@ TEST_F(CollisionFilterTest, CreateCollisionFreeRectangles) {
 }
 
 TEST_F(CollisionFilterTest, Process) {
-    auto collision_free = collision_filter->process(dynamic_obstacle_time_step, nodes[0]);
+    auto collision_free = collision_filter->process(dynamic_obstacle_time_step, nodes[0], false);
 
     // Sets are collision free
     auto sets = collision_free | std::views::transform([](auto &node) { return node.get_set(); });
@@ -94,7 +94,7 @@ TEST_F(CollisionFilterTest, Process) {
 }
 
 TEST_F(CollisionFilterTest, ProcessAll) {
-    auto collision_free = collision_filter->process_all(dynamic_obstacle_time_step, nodes);
+    auto collision_free = collision_filter->process_all(dynamic_obstacle_time_step, nodes, false);
 
     // Both nodes were processed
     EXPECT_EQ(collision_free.size(), 4);

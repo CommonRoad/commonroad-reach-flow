@@ -18,7 +18,8 @@ void export_executors(py::module &module) {
         // py::arg("processing_layer"))
         .def("set_nodes", &ReachSet::set_nodes, py::arg("time_step"), py::arg("sets"))
         .def("get_nodes", &ReachSet::get_nodes, py::arg("time_step"))
-        .def("compute", py::overload_cast<int>(&ReachSet::compute), py::arg("time_step"))
+        .def("compute", py::overload_cast<int, bool>(&ReachSet::compute), py::arg("time_step"),
+             py::arg("initialize") = false)
         .def("compute", py::overload_cast<int, int>(&ReachSet::compute), py::arg("from"), py::arg("to"));
 
     py::class_<SemanticReachSet, std::shared_ptr<SemanticReachSet>, ReachSet>(executors, "SemanticReachSet")

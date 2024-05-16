@@ -26,7 +26,7 @@ class ReachSet {
 
     inline const NodeVector &get_nodes(int time_step) const { return nodes_over_time.at(time_step); }
 
-    void compute(int time_step);
+    void compute(int time_step, bool initialize = false);
 
     void compute(int start, int end);
 };

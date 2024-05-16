@@ -14,21 +14,37 @@ template <typename T> class Sequential : public reach_flow::layers::Layer<T> {
   public:
     explicit Sequential(std::vector<std::unique_ptr<reach_flow::layers::Layer<T>>> layers);
 
-    std::vector<T> process(int time_step, T &node) override;
+    /**
+     * Forward the processing of a single node sequentially through all layers.
+     *
+     * @param time_step The current time step.
+     * @param node The node to process.
+     * @param initialize This is true only for the first time step and allows layers to do additional initialization.
+     * @return A vector of processed nodes.
+     */
+    std::vector<T> process(int time_step, T &node, bool initialize = false) override;
 
-    std::vector<T> process_all(int time_step, std::vector<T> &nodes) override;
+    /**
+     * Forward the processing of a vector of nodes sequentially through all layers.
+     *
+     * @param time_step The current time step.
+     * @param nodes The vector of nodes to process.
+     * @param initialize This is true only for the first time step and allows layers to do additional initialization.
+     * @return A vector of processed nodes.
+     */
+    std::vector<T> process_all(int time_step, std::vector<T> &nodes, bool initialize = false) override;
 };
 
 template <typename T> Sequential<T>::Sequential(std::vector<std::unique_ptr<reach_flow::layers::Layer<T>>> layers)
     : layers(std::move(layers)) {}
 
-template <typename T> std::vector<T> Sequential<T>::process(int time_step, T &node) {
+template <typename T> std::vector<T> Sequential<T>::process(int time_step, T &node, bool initialize) {
     auto new_nodes = std::vector<T>{node};
 
     for (auto &layer : layers) {
         auto processed = std::vector<T>{};
         for (auto &new_node : new_nodes) {
-            std::ranges::move(layer->process(time_step, new_node), std::back_inserter(processed));
+            std::ranges::move(layer->process(time_step, new_node, initialize), std::back_inserter(processed));
         }
         new_nodes = std::move(processed);
     }
@@ -36,9 +52,9 @@ template <typename T> std::vector<T> Sequential<T>::process(int time_step, T &no
     return new_nodes;
 }
 
-template <typename T> std::vector<T> Sequential<T>::process_all(int time_step, std::vector<T> &nodes) {
+template <typename T> std::vector<T> Sequential<T>::process_all(int time_step, std::vector<T> &nodes, bool initialize) {
     for (auto &layer : layers) {
-        nodes = layer->process_all(time_step, nodes);
+        nodes = layer->process_all(time_step, nodes, initialize);
     }
 
     return nodes;

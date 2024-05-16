@@ -82,7 +82,7 @@ TEST_F(PositionRepartitionerTest, CreateBaseSetsVelocity) {
 }
 
 TEST_F(PositionRepartitionerTest, Process) {
-    auto processed = repartitioner.process(0, nodes_simple[0]);
+    auto processed = repartitioner.process(0, nodes_simple[0], false);
     ASSERT_EQ(processed.size(), 1);
     auto &node = processed[0];
     EXPECT_EQ(node.get_set().position_rectangle(), (Rectangle{0, 0, 1, 2}));
@@ -97,7 +97,7 @@ TEST_F(PositionRepartitionerTest, Process) {
 
 TEST_F(PositionRepartitionerTest, ProcessAll) {
     // Time step does not matter for repartitioning
-    auto processed = repartitioner.process_all(0, nodes_simple);
+    auto processed = repartitioner.process_all(0, nodes_simple, false);
     ASSERT_EQ(processed.size(), 1);
     auto &node = processed[0];
     EXPECT_EQ(node.get_set().position_rectangle(), (Rectangle{0, 0, 2, 2}));

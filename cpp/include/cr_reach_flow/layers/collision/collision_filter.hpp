@@ -100,9 +100,10 @@ template <CollisionCheckable T> class CollisionFilter : public Layer<T>, private
      *
      * @param time_step The time step to consider for collision checking.
      * @param node The node to filter.
+     * @param initialize Irrelevant for this layer.
      * @return Vector of filtered nodes.
      */
-    std::vector<T> process(int time_step, T &node) override;
+    std::vector<T> process(int time_step, T &node, [[maybe_unused]] bool initialize = false) override;
 };
 
 template <CollisionCheckable T> CollisionFilter<T>::CollisionFilter(double terminal_radius)
@@ -112,7 +113,8 @@ template <CollisionCheckable T>
 CollisionFilter<T>::CollisionFilter(::collision::CollisionCheckerPtr collision_checker, double terminal_radius)
     : CollisionFilterBase(collision_checker, terminal_radius) {}
 
-template <CollisionCheckable T> std::vector<T> CollisionFilter<T>::process(int time_step, T &node) {
+template <CollisionCheckable T>
+std::vector<T> CollisionFilter<T>::process(int time_step, T &node, [[maybe_unused]] bool initialize) {
     auto &set = node.get_set();
     std::vector<reach_flow::sets::BaseSet> collision_free_sets = filterCollidingStates(time_step, set);
     auto new_nodes =
