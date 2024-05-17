@@ -31,7 +31,7 @@ SemanticReachSet::SemanticReachSet(double dt,
 std::unique_ptr<Layer<SemanticReachNode>>
 SemanticReachSet::create_processing_layer(double dt, const layers::propagation::PointMassParameters &point_mass_params,
                                           const collision::CollisionCheckerPtr &collisionChecker) {
-    auto layers = std::vector<std::unique_ptr<layers::Layer<nodes::SemanticReachNode>>>{};
+    auto layers = std::vector<std::shared_ptr<layers::Layer<nodes::SemanticReachNode>>>{};
     layers.emplace_back(
         std::make_unique<layers::propagation::PointMassPropagator<nodes::SemanticReachNode>>(dt, point_mass_params));
     layers.emplace_back(

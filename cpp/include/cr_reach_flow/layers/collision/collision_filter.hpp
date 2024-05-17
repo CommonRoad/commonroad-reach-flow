@@ -48,10 +48,9 @@ class CollisionFilterBase {
     create_collision_free_rectangles(const ::collision::CollisionChecker &sliced_collision_checker,
                                      const ::collision::RectangleAABBPtr &rectangle);
 
-  protected:
+  public:
     static constexpr double default_terminal_radius{0.7};
 
-  public:
     /**
      * Create a collision filter layer with an empty collision checker.
      *

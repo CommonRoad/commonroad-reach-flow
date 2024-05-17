@@ -9,10 +9,10 @@
 namespace reach_flow::layers::meta {
 template <typename T> class Sequential : public reach_flow::layers::Layer<T> {
   private:
-    std::vector<std::unique_ptr<reach_flow::layers::Layer<T>>> layers;
+    std::vector<std::shared_ptr<reach_flow::layers::Layer<T>>> layers;
 
   public:
-    explicit Sequential(std::vector<std::unique_ptr<reach_flow::layers::Layer<T>>> layers);
+    explicit Sequential(std::vector<std::shared_ptr<reach_flow::layers::Layer<T>>> layers);
 
     /**
      * Forward the processing of a single node sequentially through all layers.
@@ -35,7 +35,7 @@ template <typename T> class Sequential : public reach_flow::layers::Layer<T> {
     std::vector<T> process_all(int time_step, std::vector<T> &nodes, bool initialize = false) override;
 };
 
-template <typename T> Sequential<T>::Sequential(std::vector<std::unique_ptr<reach_flow::layers::Layer<T>>> layers)
+template <typename T> Sequential<T>::Sequential(std::vector<std::shared_ptr<reach_flow::layers::Layer<T>>> layers)
     : layers(std::move(layers)) {}
 
 template <typename T> std::vector<T> Sequential<T>::process(int time_step, T &node, bool initialize) {

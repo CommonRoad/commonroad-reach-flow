@@ -15,7 +15,7 @@ SequentialTest::SequentialTest()
       layer3(std::make_unique<MockLayer<SemanticReachNode>>()) {}
 
 reach_flow::layers::meta::Sequential<reach_flow::nodes::SemanticReachNode> SequentialTest::make_sequential() {
-    auto layers = std::vector<std::unique_ptr<reach_flow::layers::Layer<SemanticReachNode>>>{};
+    auto layers = std::vector<std::shared_ptr<reach_flow::layers::Layer<SemanticReachNode>>>{};
     layers.emplace_back(std::move(layer1));
     layers.emplace_back(std::move(layer2));
     layers.emplace_back(std::move(layer3));

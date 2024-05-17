@@ -1,15 +1,46 @@
 #include "pybind_layers.hpp"
 
+#include "cr_reach_flow/layers/collision/collision_filter.hpp"
 #include "cr_reach_flow/layers/meta/sequential.hpp"
 #include "cr_reach_flow/layers/propagation/point_mass_propagator.hpp"
-#include "cr_reach_flow/sets/base_set.hpp"
+#include "cr_reach_flow/layers/repartition/position_repartitioner.hpp"
+#include "cr_reach_flow/nodes/dynamic_reach_node.hpp"
 
 using namespace reach_flow::layers;
 
+using reach_flow::nodes::DynamicReachNode;
+
 void export_layers(py::module &module) {
     auto layers = module.def_submodule("layers", "Computation layers for reachability analysis.");
-    export_propagation(layers);
+
+    py::class_<Layer<DynamicReachNode>, std::shared_ptr<Layer<DynamicReachNode>>>(layers, "Layer")
+        .def("process", &Layer<DynamicReachNode>::process, py::arg("time_step"), py::arg("node"),
+             py::arg("initialize") = false)
+        .def("process_all", &Layer<DynamicReachNode>::process_all, py::arg("time_step"), py::arg("nodes"),
+             py::arg("initialize") = false);
+
+    export_collision(layers);
     export_meta(layers);
+    export_propagation(layers);
+    export_repartition(layers);
+}
+
+void export_collision(py::module &module) {
+    auto collision = module.def_submodule("collision", "Collision detection layers.");
+
+    py::class_<reach_flow::layers::collision::CollisionFilter<DynamicReachNode>,
+               std::shared_ptr<reach_flow::layers::collision::CollisionFilter<DynamicReachNode>>,
+               Layer<DynamicReachNode>>(collision, "CollisionFilter")
+        .def(py::init<::collision::CollisionCheckerPtr, double>(), py::arg("collision_checker"),
+             py::arg("terminal_radius") = reach_flow::layers::collision::CollisionFilterBase::default_terminal_radius);
+}
+
+void export_meta(py::module &module) {
+    auto meta = module.def_submodule("meta", "Meta layers that combine other layers.");
+
+    py::class_<meta::Sequential<DynamicReachNode>, std::shared_ptr<meta::Sequential<DynamicReachNode>>,
+               Layer<DynamicReachNode>>(meta, "Sequential")
+        .def(py::init<std::vector<std::shared_ptr<Layer<DynamicReachNode>>>>(), py::arg("layers"));
 }
 
 void export_propagation(py::module &module) {
@@ -25,10 +56,19 @@ void export_propagation(py::module &module) {
         .def_readwrite("v_lon_max", &propagation::PointMassParameters::v_lon_max)
         .def_readwrite("v_lat_min", &propagation::PointMassParameters::v_lat_min)
         .def_readwrite("v_lat_max", &propagation::PointMassParameters::v_lat_max);
+
+    py::class_<propagation::PointMassPropagator<DynamicReachNode>,
+               std::shared_ptr<propagation::PointMassPropagator<DynamicReachNode>>, Layer<DynamicReachNode>>(
+        propagation, "PointMassPropagator")
+        .def(py::init<double, const propagation::PointMassParameters &>(), py::arg("dt"), py::arg("params"));
 }
 
-void export_meta(py::module &module) {
-    auto meta = module.def_submodule("meta", "Meta layers that combine other layers.");
+void export_repartition(py::module &module) {
+    auto repartition = module.def_submodule("repartition", "Repartitioning layers to merge nodes.");
 
-    //    py::class_<meta::Sequential<reach_flow::sets::BaseSet>>(meta, "Sequential")
+    py::class_<repartition::PositionRepartitioner<DynamicReachNode>,
+               std::shared_ptr<repartition::PositionRepartitioner<DynamicReachNode>>, Layer<DynamicReachNode>>(
+        repartition, "PositionRepartitioner")
+        .def(py::init<double, int>(), py::arg("grid_size") = repartition::PositionRepartitionerBase::default_grid_size,
+             py::arg("num_threads") = repartition::PositionRepartitionerBase::default_num_threads);
 }

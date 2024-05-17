@@ -80,15 +80,15 @@ class PositionRepartitionerBase {
                                      const std::vector<reach_flow::sets::BaseSet> &original_base_sets);
 
   protected:
-    static constexpr double default_grid_size{0.2};
-    static constexpr int default_num_threads{4};
-
     /**
      * Emit a warning that processing a single node has no effect.
      */
     static void warn_single_node();
 
   public:
+    static constexpr double default_grid_size{0.2};
+    static constexpr int default_num_threads{4};
+
     /**
      * Constructor.
      *

@@ -29,7 +29,7 @@ TEST_F(HelloTest, Propagate) {
         std::make_unique<reach_flow::layers::propagation::PointMassPropagator<reach_flow::nodes::SemanticReachNode>>();
     auto prop2 =
         std::make_unique<reach_flow::layers::propagation::PointMassPropagator<reach_flow::nodes::SemanticReachNode>>();
-    auto layers = std::vector<std::unique_ptr<reach_flow::layers::Layer<reach_flow::nodes::SemanticReachNode>>>{};
+    auto layers = std::vector<std::shared_ptr<reach_flow::layers::Layer<reach_flow::nodes::SemanticReachNode>>>{};
     layers.emplace_back(std::move(prop));
     layers.emplace_back(std::move(prop2));
     std::unique_ptr<reach_flow::layers::Layer<reach_flow::nodes::SemanticReachNode>> layer =
