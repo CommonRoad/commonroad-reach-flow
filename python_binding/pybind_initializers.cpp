@@ -20,10 +20,10 @@ void export_initializers(py::module &module) {
             },
             py::arg("time_step"), py::arg("x_pos"), py::arg("y_pos"), py::arg("velocity"), py::arg("orientation"));
 
-    export_base_set(initializers);
+    export_base_set_initializers(initializers);
 }
 
-void export_base_set(py::module &module) {
+void export_base_set_initializers(py::module &module) {
     auto base_set = module.def_submodule("base_set", "Initializers using base sets to represent sets.");
 
     py::class_<base_set::CartesianUncertaintyInitializer<DynamicReachNode>,
