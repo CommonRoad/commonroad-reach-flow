@@ -13,7 +13,7 @@
 namespace reach_flow::initializers::base_set {
 class CurvilinearUncertaintyInitializerBase : private UncertaintyInitializer {
   private:
-    std::shared_ptr<geometry::CurvilinearCoordinateSystem> ccs;
+    const std::shared_ptr<const geometry::CurvilinearCoordinateSystem> ccs;
 
   public:
     /**
@@ -25,7 +25,7 @@ class CurvilinearUncertaintyInitializerBase : private UncertaintyInitializer {
      * @param y_pos_uncertainty Uncertainty in the y-position.
      * @param y_v_uncertainty Uncertainty in the y-velocity.
      */
-    CurvilinearUncertaintyInitializerBase(std::shared_ptr<geometry::CurvilinearCoordinateSystem> ccs,
+    CurvilinearUncertaintyInitializerBase(std::shared_ptr<const geometry::CurvilinearCoordinateSystem> ccs,
                                           double x_pos_uncertainty, double x_v_uncertainty, double y_pos_uncertainty,
                                           double y_v_uncertainty)
         : UncertaintyInitializer(x_pos_uncertainty, x_v_uncertainty, y_pos_uncertainty, y_v_uncertainty),
@@ -38,7 +38,7 @@ class CurvilinearUncertaintyInitializerBase : private UncertaintyInitializer {
      * @param x_uncertainty Uncertainty in x-direction.
      * @param y_uncertainty Uncertainty in y-direction.
      */
-    CurvilinearUncertaintyInitializerBase(std::shared_ptr<geometry::CurvilinearCoordinateSystem> ccs,
+    CurvilinearUncertaintyInitializerBase(std::shared_ptr<const geometry::CurvilinearCoordinateSystem> ccs,
                                           double x_uncertainty, double y_uncertainty)
         : UncertaintyInitializer(x_uncertainty, y_uncertainty), ccs(std::move(ccs)) {}
 
@@ -48,7 +48,7 @@ class CurvilinearUncertaintyInitializerBase : private UncertaintyInitializer {
      * @param ccs The curvilinear coordinate system.
      * @param uncertainty Uncertainty in x- and y-direction.
      */
-    CurvilinearUncertaintyInitializerBase(std::shared_ptr<geometry::CurvilinearCoordinateSystem> ccs,
+    CurvilinearUncertaintyInitializerBase(std::shared_ptr<const geometry::CurvilinearCoordinateSystem> ccs,
                                           double uncertainty)
         : UncertaintyInitializer(uncertainty), ccs(std::move(ccs)) {}
 
@@ -57,7 +57,7 @@ class CurvilinearUncertaintyInitializerBase : private UncertaintyInitializer {
      *
      * @param ccs The curvilinear coordinate system.
      */
-    explicit CurvilinearUncertaintyInitializerBase(std::shared_ptr<geometry::CurvilinearCoordinateSystem> ccs)
+    explicit CurvilinearUncertaintyInitializerBase(std::shared_ptr<const geometry::CurvilinearCoordinateSystem> ccs)
         : ccs(std::move(ccs)) {}
 
     /**
