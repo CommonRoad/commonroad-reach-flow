@@ -9,6 +9,6 @@ UncertaintyInitializer::UncertaintyInitializer(double x_pos_uncertainty, double 
     : x_pos_uncertainty(x_pos_uncertainty), x_v_uncertainty(x_v_uncertainty), y_pos_uncertainty(y_pos_uncertainty),
       y_v_uncertainty(y_v_uncertainty) {
     if (x_pos_uncertainty <= 0 || x_v_uncertainty <= 0 || y_pos_uncertainty <= 0 || y_v_uncertainty <= 0) {
-        throw std::logic_error("Uncertainty must be larger than 0.");
+        throw std::invalid_argument("Uncertainty must be larger than 0.");
     }
 }
