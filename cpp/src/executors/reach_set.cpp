@@ -2,10 +2,28 @@
 
 using namespace reach_flow::executors;
 
-ReachSet::ReachSet(std::unique_ptr<reach_flow::layers::Layer<Node>> processing_layer)
-    : layer(std::move(processing_layer)) {}
+ReachSet::ReachSet(std::unique_ptr<reach_flow::initializers::NodeInitializer<Node>> initializer,
+                   std::unique_ptr<reach_flow::layers::Layer<Node>> processing_layer)
+    : initializer(std::move(initializer)), layer(std::move(processing_layer)) {}
 
-void ReachSet::compute(int time_step, bool initialize) {
+void ReachSet::initialize(const State &state) {
+    nodes_over_time.clear();
+
+    auto time_step = static_cast<int>(state.getTimeStep());
+    auto initial_nodes = initializer->initialize(state);
+    nodes_over_time.reserve(initial_nodes.size());
+    std::ranges::move(initial_nodes |
+                          std::views::transform([](auto node) { return std::make_shared<Node>(std::move(node)); }),
+                      std::back_inserter(nodes_over_time[time_step]));
+    initialized_time_step = time_step;
+}
+
+void ReachSet::compute(int time_step) {
+    if (!initialized_time_step.has_value()) {
+        throw std::logic_error("Executor is not initialized. Call initialize() first.");
+    }
+
+    auto initialize = initialized_time_step.value() == time_step;
     std::vector<Node> new_nodes;
     if (initialize) {
         auto &nodes = nodes_over_time.at(time_step);
@@ -40,7 +58,6 @@ void ReachSet::compute(int time_step, bool initialize) {
 }
 
 void ReachSet::compute(int start, int end) {
-    compute(start, true);
     for (auto i = start + 1; i <= end; ++i) {
         compute(i);
     }

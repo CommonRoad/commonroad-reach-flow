@@ -4,6 +4,7 @@
 #include "cr_reach_flow/executors/reach_set.hpp"
 #include "cr_reach_flow/executors/semantic_reach_set.hpp"
 #include "cr_reach_flow/hello.hpp"
+#include "cr_reach_flow/initializers/base_set/cartesian_uncertainty_initializer.hpp"
 #include "cr_reach_flow/layers/meta/sequential.hpp"
 #include "cr_reach_flow/layers/propagation/point_mass_propagator.hpp"
 
@@ -33,11 +34,13 @@ TEST_F(HelloTest, Propagate) {
     layers.emplace_back(std::move(prop2));
     std::unique_ptr<reach_flow::layers::Layer<reach_flow::nodes::SemanticReachNode>> layer =
         std::make_unique<reach_flow::layers::meta::Sequential<reach_flow::nodes::SemanticReachNode>>(std::move(layers));
-    reach_flow::executors::ReachSet rs{std::move(layer)};
-    auto initial_sets = std::vector<std::shared_ptr<reach_flow::nodes::SemanticReachNode>>{};
-    initial_sets.emplace_back(std::make_shared<reach_flow::nodes::SemanticReachNode>(
-        reach_flow::sets::BaseSet{reach_flow::sets::Polygon{0, 0, 1, 1}, reach_flow::sets::Polygon{0, 0, 1, 1}}));
-    rs.set_nodes(0, std::move(initial_sets));
+
+    auto init = std::make_unique<
+        reach_flow::initializers::base_set::CartesianUncertaintyInitializer<reach_flow::nodes::SemanticReachNode>>(1);
+
+    reach_flow::executors::ReachSet rs{std::move(init), std::move(layer)};
+
+    rs.initialize(State{0, 0, 0, 0, 0, 0});
     rs.compute(0, 4);
     for (int i = 1; i < 4; ++i) {
         ASSERT_EQ(rs.get_nodes(i).size(), 1);
@@ -50,11 +53,9 @@ TEST_F(HelloTest, Propagate) {
 
 TEST_F(HelloTest, SemanticReachSet) {
     auto cc = reach_flow::collision_checker::CollisionCheckerFactory{0.2}.create_cartesian_collision_checker({}, {});
-    auto rs = reach_flow::executors::SemanticReachSet{0.1, reach_flow::layers::propagation::PointMassParameters{}, cc};
-    auto initial_sets = std::vector<std::shared_ptr<reach_flow::nodes::SemanticReachNode>>{};
-    initial_sets.emplace_back(std::make_shared<reach_flow::nodes::SemanticReachNode>(
-        reach_flow::sets::BaseSet{reach_flow::sets::Polygon{0, 0, 1, 1}, reach_flow::sets::Polygon{0, 0, 1, 1}}));
-    rs.set_nodes(0, std::move(initial_sets));
+    auto rs =
+        reach_flow::executors::SemanticReachSet{0.1, reach_flow::layers::propagation::PointMassParameters{}, cc, 1};
+    rs.initialize(State{0, 0, 0, 0, 0, 0});
     rs.compute(0, 4);
     for (int i = 1; i < 4; ++i) {
         ASSERT_EQ(rs.get_nodes(i).size(), 1);

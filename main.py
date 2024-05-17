@@ -1,14 +1,13 @@
 import time
-from typing import List, Tuple
+from typing import List
 
 import commonroad_dc.pycrccosy as pycrccosy
 import numpy as np
 from commonroad.common.file_reader import CommonRoadFileReader
 from commonroad.geometry.shape import Polygon
-from commonroad.scenario_definition.protobuf_format.generated_scripts.planning_problem_pb2 import PlanningProblem
+from commonroad.planning.planning_problem import PlanningProblem
 from commonroad.visualization.draw_params import MPDrawParams
 from commonroad.visualization.mp_renderer import MPRenderer
-from commonroad_dc.geometry.util import compute_orientation_from_polyline, compute_pathlength_from_polyline
 from commonroad_route_planner.route_planner import RoutePlanner
 from matplotlib import pyplot as plt
 
@@ -33,30 +32,13 @@ def main():
     params.a_lon_max = 6.0
     params.v_lon_min = 0.0
     params.v_lon_max = 20.0
-    rs = core.executors.SemanticReachSet(0.1, params, cc)
-
-    # compute initial set
-    initial_state = compute_initial_state_cvln(planning_problem, clcs)
     uncertainty = 0.01
-    initial_lon = core.sets.Polygon(
-        initial_state[0] - uncertainty,
-        initial_state[2] - uncertainty,
-        initial_state[0] + uncertainty,
-        initial_state[2] + uncertainty,
-    )
-    initial_lat = core.sets.Polygon(
-        initial_state[1] - uncertainty,
-        initial_state[3] - uncertainty,
-        initial_state[1] + uncertainty,
-        initial_state[3] + uncertainty,
-    )
-    initial_set = core.sets.BaseSet(initial_lon, initial_lat)
-    initial_node = core.nodes.SemanticReachNode(initial_set)
-    rs.set_nodes(0, [initial_node])
+    rs = core.executors.SemanticReachSet(0.1, params, cc, uncertainty, clcs)
 
     # compute reachable sets
     step_end = 30
     tic = time.perf_counter()
+    initialize_from_planning_problem(rs, planning_problem)
     rs.compute(0, step_end + 1)
     toc = time.perf_counter()
     print(f"Reachable set computation took {toc - tic:3f} seconds")
@@ -76,40 +58,10 @@ def main():
         plt.show()
 
 
-def compute_initial_state_cvln(
-    planning_problem: PlanningProblem, clcs: pycrccosy.CurvilinearCoordinateSystem
-) -> Tuple[float, float, float, float]:
-    """
-    Computes the initial state of the ego vehicle given a planning problem or a state in a curvilinear coordinate
-    system.
-
-    .. note::
-        For the transformation of the ego vehicle's velocity to the curvilinear coordinate system, it is assumed
-        that d * kappa_ref << 1 holds, where d is the distance of the ego vehicle to the reference path and kappa_ref
-        is the curvature of the reference path
-
-    :param planning_problem: The planning problem
-    :param clcs: The curvilinear coordinate system
-    :return: The initial state in the curvilinear coordinate system: longitudinal position, lateral position,
-        longitudinal velocity, lateral velocity
-    """
-    initial_state = planning_problem.initial_state
-
-    x, y = initial_state.position
-    orientation = initial_state.orientation
-    v = initial_state.velocity
-
-    p_lon, p_lat = clcs.convert_to_curvilinear_coords(x, y)
-
-    reference_path = np.array(clcs.reference_path())
-    ref_orientation = compute_orientation_from_polyline(reference_path)
-    ref_path_length = compute_pathlength_from_polyline(reference_path)
-    orientation_interpolated = np.interp(p_lon, ref_path_length, ref_orientation)
-
-    v_lon = v * np.cos(orientation - orientation_interpolated)
-    v_lat = v * np.sin(orientation - orientation_interpolated)
-
-    return p_lon, p_lat, v_lon, v_lat
+def initialize_from_planning_problem(executor: core.executors.ReachSet, planning_problem: PlanningProblem):
+    """Initializes the reach set executor from a planning problem."""
+    state = planning_problem.initial_state
+    executor.initialize(state.time_step, state.position[0], state.position[1], state.velocity, state.orientation)
 
 
 def convert_to_cartesian_polygons(
