@@ -5,6 +5,7 @@ set(CR_REACH_FLOW_TEST_SRC_FILES
         collision_checker/test_conversion.cpp
 
         initializers/base_set/test_cartesian_uncertainty_initializer.cpp
+        initializers/base_set/test_curvilinear_uncertainty_initializer.cpp
 
         layers/collision/test_collision_filter.cpp
         layers/meta/test_sequential.cpp
