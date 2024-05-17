@@ -6,4 +6,6 @@ namespace py = pybind11;
 
 void export_nodes(py::module &module);
 
+void export_dynamic_reach_node(py::module &module);
+
 void export_semantic_reach_node(py::module &module);
