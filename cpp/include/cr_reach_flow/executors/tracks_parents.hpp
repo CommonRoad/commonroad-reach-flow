@@ -1,0 +1,9 @@
+#pragma once
+
+#include <unordered_set>
+
+namespace reach_flow::executors {
+template <typename T> concept TracksParents = requires(T t) {
+    { t.get_parent_ids() } -> std::convertible_to<const std::unordered_set<size_t> &>;
+};
+} // namespace reach_flow::executors

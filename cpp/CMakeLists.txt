@@ -34,6 +34,7 @@ set(CR_REACH_FLOW_HDR_FILES
 
         include/cr_reach_flow/executors/reach_set.hpp
         include/cr_reach_flow/executors/semantic_reach_set.hpp
+        include/cr_reach_flow/executors/tracks_parents.hpp
 
         include/cr_reach_flow/initializers/node_initializer.hpp
         include/cr_reach_flow/initializers/base_set/base_set_initializable.hpp

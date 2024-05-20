@@ -30,6 +30,7 @@ class SemanticReachNode {
 
 static_assert(reach_flow::initializers::base_set::BaseSetInitializable<SemanticReachNode>,
               "SemanticReachNode must be BaseSetInitializable");
+static_assert(reach_flow::executors::TracksParents<SemanticReachNode>, "SemanticReachNode must be TracksParents");
 static_assert(reach_flow::layers::propagation::Propagatable<SemanticReachNode>,
               "SemanticReachNode must be Propagatable");
 static_assert(reach_flow::layers::collision::CollisionCheckable<SemanticReachNode>,

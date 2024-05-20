@@ -73,6 +73,7 @@ class DynamicReachNode {
 
 static_assert(reach_flow::initializers::base_set::BaseSetInitializable<DynamicReachNode>,
               "DynamicReachNode must be BaseSetInitializable");
+static_assert(reach_flow::executors::TracksParents<DynamicReachNode>, "DynamicReachNode must be TracksParents");
 static_assert(reach_flow::layers::propagation::Propagatable<DynamicReachNode>, "DynamicReachNode must be Propagatable");
 static_assert(reach_flow::layers::collision::CollisionCheckable<DynamicReachNode>,
               "DynamicReachNode must be CollisionCheckable");
