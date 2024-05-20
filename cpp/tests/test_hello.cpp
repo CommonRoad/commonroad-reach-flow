@@ -41,7 +41,7 @@ TEST_F(HelloTest, Propagate) {
     reach_flow::executors::ReachExecutor<reach_flow::nodes::SemanticReachNode> rs{std::move(init), std::move(layer)};
 
     rs.initialize(State{0, 0, 0, 0, 0, 0});
-    rs.compute(0, 4);
+    rs.compute(1, 4);
     for (int i = 1; i < 4; ++i) {
         ASSERT_EQ(rs.get_nodes(i).size(), 1);
         auto node = rs.get_nodes(i)[0];
@@ -56,7 +56,7 @@ TEST_F(HelloTest, SemanticReachSet) {
     auto rs = reach_flow::executors::SemanticReachExecutor{0.1, reach_flow::layers::propagation::PointMassParameters{},
                                                            cc, 1};
     rs.initialize(State{0, 0, 0, 0, 0, 0});
-    rs.compute(0, 4);
+    rs.compute(1, 4);
     for (int i = 1; i < 4; ++i) {
         ASSERT_EQ(rs.get_nodes(i).size(), 1);
         auto node = rs.get_nodes(i)[0];
