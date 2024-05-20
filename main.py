@@ -33,7 +33,14 @@ def main():
     params.v_lon_min = 0.0
     params.v_lon_max = 20.0
     uncertainty = 0.01
-    rs = core.executors.SemanticReachExecutor(0.1, params, cc, uncertainty, clcs)
+    init = core.initializers.base_set.CurvilinearUncertaintyInitializer(clcs, *([uncertainty] * 4))
+    layers = [
+        core.layers.propagation.PointMassPropagator(0.1, params),
+        core.layers.collision.CollisionFilter(cc),
+        core.layers.repartition.PositionRepartitioner(),
+    ]
+    rs = core.executors.DynamicReachExecutor(init, core.layers.meta.Sequential(layers))
+    # rs = core.executors.SemanticReachExecutor(0.1, params, cc, uncertainty, clcs)
 
     # compute reachable sets
     step_end = 30
