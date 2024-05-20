@@ -76,6 +76,10 @@ template <TracksParents T> void ReachExecutor<T>::initialize(const State &state)
     auto time_step = static_cast<int>(state.getTimeStep());
 
     auto initial_nodes = initializer->initialize(state);
+    // The initial nodes have no parents
+    for (auto &node : initial_nodes) {
+        node.set_parent_ids(std::unordered_set<size_t>{});
+    }
     auto processed_nodes = layer->process_all(time_step, initial_nodes, true);
     nodes_over_time.clear(); // Overwrite previously computed sets, if any
     nodes_over_time.reserve(processed_nodes.size());

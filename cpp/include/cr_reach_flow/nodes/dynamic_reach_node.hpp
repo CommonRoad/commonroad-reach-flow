@@ -69,6 +69,13 @@ class DynamicReachNode {
      * @throw std::logic_error If the parent ids are not present.
      */
     [[nodiscard]] std::unordered_set<size_t> &get_parent_ids();
+
+    /**
+     * Set the parent ids of this node, populating the optional if it is not present.
+     *
+     * @param new_parent_ids The new set of parent ids.
+     */
+    void set_parent_ids(std::unordered_set<size_t> new_parent_ids);
 };
 
 static_assert(reach_flow::initializers::base_set::BaseSetInitializable<DynamicReachNode>,

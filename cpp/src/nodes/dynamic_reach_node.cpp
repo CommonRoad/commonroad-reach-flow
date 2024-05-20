@@ -31,3 +31,7 @@ std::unordered_set<size_t> &DynamicReachNode::get_parent_ids() {
     }
     return parent_ids.value();
 }
+
+void DynamicReachNode::set_parent_ids(std::unordered_set<size_t> new_parent_ids) {
+    parent_ids = std::move(new_parent_ids);
+}
