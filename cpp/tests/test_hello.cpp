@@ -1,8 +1,8 @@
 #include "test_hello.hpp"
 
 #include "cr_reach_flow/collision_checker/collision_checker_factory.hpp"
-#include "cr_reach_flow/executors/reach_set.hpp"
-#include "cr_reach_flow/executors/semantic_reach_set.hpp"
+#include "cr_reach_flow/executors/reach_executor.hpp"
+#include "cr_reach_flow/executors/semantic_reach_executor.hpp"
 #include "cr_reach_flow/hello.hpp"
 #include "cr_reach_flow/initializers/base_set/cartesian_uncertainty_initializer.hpp"
 #include "cr_reach_flow/layers/meta/sequential.hpp"
@@ -38,7 +38,7 @@ TEST_F(HelloTest, Propagate) {
     auto init = std::make_unique<
         reach_flow::initializers::base_set::CartesianUncertaintyInitializer<reach_flow::nodes::SemanticReachNode>>(1);
 
-    reach_flow::executors::ReachSet rs{std::move(init), std::move(layer)};
+    reach_flow::executors::ReachExecutor<reach_flow::nodes::SemanticReachNode> rs{std::move(init), std::move(layer)};
 
     rs.initialize(State{0, 0, 0, 0, 0, 0});
     rs.compute(0, 4);
@@ -53,8 +53,8 @@ TEST_F(HelloTest, Propagate) {
 
 TEST_F(HelloTest, SemanticReachSet) {
     auto cc = reach_flow::collision_checker::CollisionCheckerFactory{0.2}.create_cartesian_collision_checker({}, {});
-    auto rs =
-        reach_flow::executors::SemanticReachSet{0.1, reach_flow::layers::propagation::PointMassParameters{}, cc, 1};
+    auto rs = reach_flow::executors::SemanticReachExecutor{0.1, reach_flow::layers::propagation::PointMassParameters{},
+                                                           cc, 1};
     rs.initialize(State{0, 0, 0, 0, 0, 0});
     rs.compute(0, 4);
     for (int i = 1; i < 4; ++i) {

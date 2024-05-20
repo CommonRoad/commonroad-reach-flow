@@ -1,5 +1,5 @@
 import time
-from typing import List
+from typing import List, Tuple
 
 import commonroad_dc.pycrccosy as pycrccosy
 import numpy as np
@@ -33,12 +33,12 @@ def main():
     params.v_lon_min = 0.0
     params.v_lon_max = 20.0
     uncertainty = 0.01
-    rs = core.executors.SemanticReachSet(0.1, params, cc, uncertainty, clcs)
+    rs = core.executors.SemanticReachExecutor(0.1, params, cc, uncertainty, clcs)
 
     # compute reachable sets
     step_end = 30
     tic = time.perf_counter()
-    initialize_from_planning_problem(rs, planning_problem)
+    rs.initialize(*initialize_from_planning_problem(planning_problem))
     rs.compute(0, step_end + 1)
     toc = time.perf_counter()
     print(f"Reachable set computation took {toc - tic:3f} seconds")
@@ -58,10 +58,10 @@ def main():
         plt.show()
 
 
-def initialize_from_planning_problem(executor: core.executors.ReachSet, planning_problem: PlanningProblem):
-    """Initializes the reach set executor from a planning problem."""
+def initialize_from_planning_problem(planning_problem: PlanningProblem) -> Tuple[int, float, float, float, float]:
+    """Create arguments to initialize an executor from a planning problem."""
     state = planning_problem.initial_state
-    executor.initialize(state.time_step, state.position[0], state.position[1], state.velocity, state.orientation)
+    return state.time_step, state.position[0], state.position[1], state.velocity, state.orientation
 
 
 def convert_to_cartesian_polygons(

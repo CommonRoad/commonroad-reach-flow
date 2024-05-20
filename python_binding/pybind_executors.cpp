@@ -1,29 +1,41 @@
 #include "pybind_executors.hpp"
 
-#include "cr_reach_flow/executors/reach_set.hpp"
-#include "cr_reach_flow/executors/semantic_reach_set.hpp"
+#include "cr_reach_flow/executors/reach_executor.hpp"
+#include "cr_reach_flow/executors/semantic_reach_executor.hpp"
+#include "cr_reach_flow/nodes/dynamic_reach_node.hpp"
+#include "cr_reach_flow/nodes/semantic_reach_node.hpp"
 
 #include <pybind11/stl.h>
 
 using namespace reach_flow::executors;
 
-void export_executors(py::module &module) {
-    auto executors = module.def_submodule("executors", "Executors for reachability analysis.");
+using reach_flow::nodes::DynamicReachNode;
+using reach_flow::nodes::SemanticReachNode;
 
-    py::class_<ReachSet, std::shared_ptr<ReachSet>>(executors, "ReachSet")
-        // .def(py::init<std::unique_ptr<reach_flow::layers::Layer<reach_flow::sets::BaseSet>>>(),
-        // py::arg("processing_layer"))
-        .def("get_nodes", &ReachSet::get_nodes, py::arg("time_step"))
+template <typename T> void export_reach_executor(py::module &module, const char *name) {
+    py::class_<ReachExecutor<T>, std::shared_ptr<ReachExecutor<T>>>(module, name)
+        .def(py::init<std::shared_ptr<reach_flow::initializers::NodeInitializer<T>>,
+                      std::shared_ptr<reach_flow::layers::Layer<T>>>(),
+             py::arg("initializer"), py::arg("processing_layer"))
+        .def("get_nodes", &ReachExecutor<T>::get_nodes, py::arg("time_step"))
         .def(
             "initialize",
-            [](ReachSet &self, size_t step, double x, double y, double v, double orientation) {
+            [](ReachExecutor<T> &self, size_t step, double x, double y, double v, double orientation) {
                 self.initialize(State{step, x, y, v, 0, orientation});
             },
             py::arg("time_step"), py::arg("x_pos"), py::arg("y_pos"), py::arg("velocity"), py::arg("orientation"))
-        .def("compute", py::overload_cast<int>(&ReachSet::compute), py::arg("time_step"))
-        .def("compute", py::overload_cast<int, int>(&ReachSet::compute), py::arg("from"), py::arg("to"));
+        .def("compute", py::overload_cast<int>(&ReachExecutor<T>::compute), py::arg("time_step"))
+        .def("compute", py::overload_cast<int, int>(&ReachExecutor<T>::compute), py::arg("from"), py::arg("to"));
+}
 
-    py::class_<SemanticReachSet, std::shared_ptr<SemanticReachSet>, ReachSet>(executors, "SemanticReachSet")
+void export_executors(py::module &module) {
+    auto executors = module.def_submodule("executors", "Executors for reachability analysis.");
+
+    export_reach_executor<DynamicReachNode>(executors, "DynamicReachExecutor");
+
+    export_reach_executor<SemanticReachNode>(executors, "SemanticReachExecutorBase");
+    py::class_<SemanticReachExecutor, std::shared_ptr<SemanticReachExecutor>, ReachExecutor<SemanticReachNode>>(
+        executors, "SemanticReachExecutor")
         .def(py::init<double, reach_flow::layers::propagation::PointMassParameters, collision::CollisionCheckerPtr,
                       double>(),
              py::arg("dt"), py::arg("point_mass_parameters"), py::arg("collision_checker"),
