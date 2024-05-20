@@ -25,6 +25,10 @@ add_executable(cr_reach_flow_test
         all_tests.cpp
 )
 
+target_include_directories(cr_reach_flow_test PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}
+)
+
 target_link_libraries(cr_reach_flow_test PRIVATE
         cr_reach_flow
         GTest::gtest

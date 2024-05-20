@@ -1,18 +1,12 @@
 #pragma once
 
+#include "layers/mock_layer.hpp"
+
 #include "cr_reach_flow/layers/layer.hpp"
 #include "cr_reach_flow/layers/meta/sequential.hpp"
 #include "cr_reach_flow/nodes/semantic_reach_node.hpp"
 
 #include <gtest/gtest.h>
-
-#include <gmock/gmock.h>
-
-template <typename T> class MockLayer : public reach_flow::layers::Layer<T> {
-  public:
-    MOCK_METHOD(std::vector<T>, process, (int time_step, T &node, bool initialize), (override));
-    MOCK_METHOD(std::vector<T>, process_all, (int time_step, std::vector<T> &nodes, bool initialize), (override));
-};
 
 class SequentialTest : public testing::Test {
   protected:
