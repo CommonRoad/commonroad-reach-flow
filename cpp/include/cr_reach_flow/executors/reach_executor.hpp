@@ -90,7 +90,7 @@ template <TracksParents T> void ReachExecutor<T>::initialize(const State &state)
 
 template <TracksParents T> void ReachExecutor<T>::compute(int time_step) {
     if (nodes_over_time.find(time_step - 1) == nodes_over_time.end()) {
-        throw std::invalid_argument("Reachable sets for the previous time time_step (" + std::to_string(time_step - 1) +
+        throw std::invalid_argument("Reachable sets for the previous time step (" + std::to_string(time_step - 1) +
                                     ") are not computed yet. Call initialize() to compute the initial reachable sets.");
     }
 
