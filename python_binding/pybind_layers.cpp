@@ -6,6 +6,8 @@
 #include "cr_reach_flow/layers/repartition/position_repartitioner.hpp"
 #include "cr_reach_flow/nodes/dynamic_reach_node.hpp"
 
+#include <pybind11/stl.h>
+
 using namespace reach_flow::layers;
 
 using reach_flow::nodes::DynamicReachNode;
