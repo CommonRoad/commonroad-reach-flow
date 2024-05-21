@@ -18,6 +18,11 @@ class CollisionFilterBase {
     ::collision::CollisionCheckerPtr collision_checker;
 
     /**
+     * Stop creating new OpenMP tasks when the diagonal is smaller than this factor times the terminal radius.
+     */
+    double stop_omp_task_threshold_factor{8};
+
+    /**
      * Compute the squared diagonal of the given rectangle.
      *
      * @param rectangle The rectangle.
@@ -77,6 +82,9 @@ class CollisionFilterBase {
 };
 
 template <CollisionCheckable T> class CollisionFilter : public Layer<T>, private CollisionFilterBase {
+  private:
+    int num_threads{4};
+
   public:
     /**
      * Create a collision filter layer with an empty collision checker.
@@ -103,6 +111,16 @@ template <CollisionCheckable T> class CollisionFilter : public Layer<T>, private
      * @return Vector of filtered nodes.
      */
     std::vector<T> process(int time_step, T &node, [[maybe_unused]] bool initialize = false) override;
+
+    /**
+     * Remove colliding states from the given nodes.
+     *
+     * @param time_step The time step to consider for collision checking.
+     * @param nodes The vector of nodes to filter.
+     * @param initialize Irrelevant for this layer.
+     * @return Vector of filtered nodes.
+     */
+    std::vector<T> process_all(int time_step, std::vector<T> &nodes, [[maybe_unused]] bool initialize = false) override;
 };
 
 template <CollisionCheckable T> CollisionFilter<T>::CollisionFilter(double terminal_radius)
@@ -114,11 +132,26 @@ CollisionFilter<T>::CollisionFilter(::collision::CollisionCheckerPtr collision_c
 
 template <CollisionCheckable T>
 std::vector<T> CollisionFilter<T>::process(int time_step, T &node, [[maybe_unused]] bool initialize) {
-    auto &set = node.get_set();
-    std::vector<reach_flow::sets::BaseSet> collision_free_sets = filterCollidingStates(time_step, set);
-    auto new_nodes =
-        collision_free_sets | std::views::transform([&node](auto &set) { return node.copy_with_set(std::move(set)); });
+    std::vector<T> new_nodes;
+#pragma omp parallel num_threads(num_threads)
+#pragma omp single
+    {
+        auto &set = node.get_set();
+        std::vector<reach_flow::sets::BaseSet> collision_free_sets = filterCollidingStates(time_step, set);
+        auto new_nodes_ = collision_free_sets |
+                          std::views::transform([&node](auto &set) { return node.copy_with_set(std::move(set)); });
+        new_nodes = {new_nodes_.begin(), new_nodes_.end()};
+    }
     return std::vector<T>{new_nodes.begin(), new_nodes.end()};
+}
+
+template <CollisionCheckable T>
+std::vector<T> CollisionFilter<T>::process_all(int time_step, std::vector<T> &nodes, [[maybe_unused]] bool initialize) {
+    std::vector<T> new_nodes;
+#pragma omp parallel num_threads(num_threads)
+#pragma omp single
+    { new_nodes = this->Layer<T>::process_all(time_step, nodes, initialize); }
+    return new_nodes;
 }
 
 } // namespace reach_flow::layers::collision

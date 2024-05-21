@@ -50,17 +50,26 @@ CollisionFilterBase::create_collision_free_rectangles(const ::collision::Collisi
         return {};
     } else {
         // case 3: colliding but diagonal is long enough. split into two halves.
-        auto [rectangle_split_a, rectangle_split_b] = split_rectangle_into_two(rectangle);
+        auto rectangles = split_rectangle_into_two(rectangle);
+        auto rectangle_split_a = std::get<0>(rectangles);
+        auto rectangle_split_b = std::get<1>(rectangles);
 
-        auto vec_rectangles_split_a = create_collision_free_rectangles(sliced_collision_checker, rectangle_split_a);
-        auto vec_rectangles_split_b = create_collision_free_rectangles(sliced_collision_checker, rectangle_split_b);
+        auto is_final = diagonal_squared(*rectangle) < terminal_radius_squared * stop_omp_task_threshold_factor;
 
-        vec_rectangles_split_a.reserve(vec_rectangles_split_a.size() + vec_rectangles_split_b.size());
-        vec_rectangles_split_a.insert(vec_rectangles_split_a.end(),
-                                      std::make_move_iterator(vec_rectangles_split_b.begin()),
-                                      std::make_move_iterator(vec_rectangles_split_b.end()));
+        std::vector<::collision::RectangleAABBPtr> rectangles_split_a;
+#pragma omp task shared(sliced_collision_checker, rectangles_split_a) firstprivate(rectangle_split_a) final(is_final)
+        { rectangles_split_a = create_collision_free_rectangles(sliced_collision_checker, rectangle_split_a); }
 
-        return vec_rectangles_split_a;
+        std::vector<::collision::RectangleAABBPtr> rectangles_split_b;
+#pragma omp task shared(sliced_collision_checker, rectangles_split_b) firstprivate(rectangle_split_b) final(is_final)
+        { rectangles_split_b = create_collision_free_rectangles(sliced_collision_checker, rectangle_split_b); }
+
+#pragma omp taskwait
+        rectangles_split_a.reserve(rectangles_split_a.size() + rectangles_split_b.size());
+        rectangles_split_a.insert(rectangles_split_a.end(), std::make_move_iterator(rectangles_split_b.begin()),
+                                  std::make_move_iterator(rectangles_split_b.end()));
+
+        return rectangles_split_a;
     }
 }
 
