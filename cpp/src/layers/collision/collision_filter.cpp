@@ -39,38 +39,46 @@ CollisionFilterBase::split_rectangle_into_two(::collision::RectangleAABBPtr cons
     return {rectangle_split_a, rectangle_split_b};
 }
 
+void CollisionFilterBase::create_collision_free_rectangles(
+    const ::collision::CollisionChecker &sliced_collision_checker, const ::collision::RectangleAABBPtr &rectangle,
+    std::vector<::collision::RectangleAABBPtr> &output) {
+    if (!sliced_collision_checker.collide(rectangle)) {
+        // case 1: rectangle does not collide --> insert it in the output
+#pragma omp critical
+        { output.push_back(rectangle); }
+        return;
+    }
+
+    if (diagonal_squared(*rectangle) < terminal_radius_squared) {
+        // case 2: the diagonal is smaller than the terminal radius --> do nothing
+        return;
+    }
+
+    // case 3: colliding but diagonal is long enough --> split into two halves and process in sub-tasks
+    auto rectangles = split_rectangle_into_two(rectangle);
+    auto rectangle_split_a = std::get<0>(rectangles);
+    auto rectangle_split_b = std::get<1>(rectangles);
+
+    auto is_final = diagonal_squared(*rectangle) < terminal_radius_squared * stop_omp_task_threshold_factor;
+
+#pragma omp task shared(sliced_collision_checker, output) firstprivate(rectangle_split_a) final(is_final)
+    { create_collision_free_rectangles(sliced_collision_checker, rectangle_split_a, output); }
+
+#pragma omp task shared(sliced_collision_checker, output) firstprivate(rectangle_split_b) final(is_final)
+    { create_collision_free_rectangles(sliced_collision_checker, rectangle_split_b, output); }
+}
+
 std::vector<::collision::RectangleAABBPtr>
 CollisionFilterBase::create_collision_free_rectangles(const ::collision::CollisionChecker &sliced_collision_checker,
                                                       const ::collision::RectangleAABBPtr &rectangle) {
-    if (!sliced_collision_checker.collide(rectangle)) {
-        // case 1: rectangle does not collide, return itself
-        return {rectangle};
-    } else if (diagonal_squared(*rectangle) < terminal_radius_squared) {
-        // case 2: the diagonal is smaller than the terminal radius, return nothing
-        return {};
-    } else {
-        // case 3: colliding but diagonal is long enough. split into two halves.
-        auto rectangles = split_rectangle_into_two(rectangle);
-        auto rectangle_split_a = std::get<0>(rectangles);
-        auto rectangle_split_b = std::get<1>(rectangles);
-
-        auto is_final = diagonal_squared(*rectangle) < terminal_radius_squared * stop_omp_task_threshold_factor;
-
-        std::vector<::collision::RectangleAABBPtr> rectangles_split_a;
-#pragma omp task shared(sliced_collision_checker, rectangles_split_a) firstprivate(rectangle_split_a) final(is_final)
-        { rectangles_split_a = create_collision_free_rectangles(sliced_collision_checker, rectangle_split_a); }
-
-        std::vector<::collision::RectangleAABBPtr> rectangles_split_b;
-#pragma omp task shared(sliced_collision_checker, rectangles_split_b) firstprivate(rectangle_split_b) final(is_final)
-        { rectangles_split_b = create_collision_free_rectangles(sliced_collision_checker, rectangle_split_b); }
-
-#pragma omp taskwait
-        rectangles_split_a.reserve(rectangles_split_a.size() + rectangles_split_b.size());
-        rectangles_split_a.insert(rectangles_split_a.end(), std::make_move_iterator(rectangles_split_b.begin()),
-                                  std::make_move_iterator(rectangles_split_b.end()));
-
-        return rectangles_split_a;
+    std::vector<::collision::RectangleAABBPtr> output{};
+#pragma omp parallel num_threads(num_threads) default(none) shared(sliced_collision_checker, output)                   \
+    firstprivate(rectangle)
+    {
+#pragma omp single
+        create_collision_free_rectangles(sliced_collision_checker, rectangle, output);
     }
+    return output;
 }
 
 std::vector<reach_flow::sets::BaseSet> CollisionFilterBase::filterCollidingStates(int step,
