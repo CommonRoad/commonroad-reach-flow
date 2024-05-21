@@ -17,11 +17,8 @@ class CollisionFilterBase {
     double terminal_radius_squared{default_terminal_radius * default_terminal_radius};
     ::collision::CollisionCheckerPtr collision_checker;
 
-    /**
-     * Stop creating new OpenMP tasks when the diagonal is smaller than this factor times the terminal radius.
-     */
-    double stop_omp_task_threshold_factor{4};
-    int num_threads{4};
+    double stop_omp_task_threshold_factor{default_stop_omp_task_threshold_factor};
+    int num_threads{default_num_threads};
 
     /**
      * Compute the squared diagonal of the given rectangle.
@@ -69,20 +66,22 @@ class CollisionFilterBase {
   public:
     static constexpr double default_terminal_radius{0.7};
 
-    /**
-     * Create a collision filter layer with an empty collision checker.
-     *
-     * @param terminal_radius Stop splitting rectangles when the diagonal is smaller than this value.
-     */
-    explicit CollisionFilterBase(double terminal_radius);
+    static constexpr double default_stop_omp_task_threshold_factor{4};
+    static constexpr int default_num_threads{4};
 
     /**
      * Create a collision filter layer with the given collision checker.
      *
      * @param collision_checker The collision checker.
      * @param terminal_radius Stop splitting rectangles when the diagonal is smaller than this value.
+     * @param num_threads The number of OpenMP threads to use.
+     * @param stop_omp_task_threshold_factor Stop creating new OpenMP tasks when the diagonal is smaller than this
+     * factor times the terminal radius.
      */
-    explicit CollisionFilterBase(::collision::CollisionCheckerPtr collision_checker, double terminal_radius);
+    explicit CollisionFilterBase(::collision::CollisionCheckerPtr collision_checker,
+                                 double terminal_radius = default_terminal_radius,
+                                 int num_threads = default_num_threads,
+                                 double stop_omp_task_threshold_factor = default_stop_omp_task_threshold_factor);
 
     /**
      * Remove colliding states from the given base set.
@@ -97,20 +96,14 @@ class CollisionFilterBase {
 template <CollisionCheckable T> class CollisionFilter : public Layer<T>, private CollisionFilterBase {
   public:
     /**
-     * Create a collision filter layer with an empty collision checker.
-     *
-     * @param terminal_radius Stop splitting rectangles when the diagonal is smaller than this value.
-     */
-    explicit CollisionFilter(double terminal_radius = default_terminal_radius);
-
-    /**
      * Create a collision filter layer with the given collision checker.
      *
      * @param collision_checker The collision checker.
      * @param terminal_radius Stop splitting rectangles when the diagonal is smaller than this value.
      */
     explicit CollisionFilter(::collision::CollisionCheckerPtr collision_checker,
-                             double terminal_radius = default_terminal_radius);
+                             double terminal_radius = default_terminal_radius, int num_threads = default_num_threads,
+                             double stop_omp_task_threshold_factor = default_stop_omp_task_threshold_factor);
 
     /**
      * Remove colliding states from the given node.
@@ -123,12 +116,10 @@ template <CollisionCheckable T> class CollisionFilter : public Layer<T>, private
     std::vector<T> process(int time_step, T &node, [[maybe_unused]] bool initialize = false) override;
 };
 
-template <CollisionCheckable T> CollisionFilter<T>::CollisionFilter(double terminal_radius)
-    : CollisionFilterBase(terminal_radius) {}
-
 template <CollisionCheckable T>
-CollisionFilter<T>::CollisionFilter(::collision::CollisionCheckerPtr collision_checker, double terminal_radius)
-    : CollisionFilterBase(collision_checker, terminal_radius) {}
+CollisionFilter<T>::CollisionFilter(::collision::CollisionCheckerPtr collision_checker, double terminal_radius,
+                                    int num_threads, double stop_omp_task_threshold_factor)
+    : CollisionFilterBase(collision_checker, terminal_radius, num_threads, stop_omp_task_threshold_factor) {}
 
 template <CollisionCheckable T>
 std::vector<T> CollisionFilter<T>::process(int time_step, T &node, [[maybe_unused]] bool initialize) {

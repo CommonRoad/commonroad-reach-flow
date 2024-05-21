@@ -29,10 +29,10 @@ CollisionFilterTest::CollisionFilterTest() {
         {static_obstacle}, {{dynamic_obstacle_time_step, {dynamic_obstacle}}});
 
     collision_filter_base =
-        std::make_unique<reach_flow::layers::collision::CollisionFilterBase>(collision_checker, terminal_radius);
+        std::make_unique<reach_flow::layers::collision::CollisionFilterBase>(collision_checker, terminal_radius, 1);
     collision_filter =
         std::make_unique<reach_flow::layers::collision::CollisionFilter<reach_flow::nodes::SemanticReachNode>>(
-            collision_checker, terminal_radius);
+            collision_checker, terminal_radius, 1);
 
     base_set_static =
         BaseSet{{base_set_static_center - obstacle_radius, 10, base_set_static_center + obstacle_radius, 20},
