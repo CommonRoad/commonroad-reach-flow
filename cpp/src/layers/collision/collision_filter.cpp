@@ -91,15 +91,29 @@ std::vector<reach_flow::sets::BaseSet> CollisionFilterBase::filterCollidingState
     auto vec_aabbs_split = create_collision_free_rectangles(*sliced_collision_checker, aabb);
 
     // convert collision-free rectangles back to ReachPolygons
-    auto rectangles_split = vec_aabbs_split | std::views::transform([&set = std::as_const(set)](auto &aabb) {
-                                auto [lon_min, lat_min, lon_max, lat_max] = conversion::aabb_to_rect(*aabb);
-                                auto set_copy = set;
-                                set_copy.clamp_p_lon_min(lon_min);
-                                set_copy.clamp_p_lon_max(lon_max);
-                                set_copy.clamp_p_lat_min(lat_min);
-                                set_copy.clamp_p_lat_max(lat_max);
-                                return set_copy;
-                            });
+    std::vector<reach_flow::sets::BaseSet> rectangles_split;
+    rectangles_split.reserve(vec_aabbs_split.size());
 
-    return {rectangles_split.begin(), rectangles_split.end()};
+    // rough estimate for nodes processed by each thread
+    auto reserve_size = vec_aabbs_split.size() / static_cast<size_t>(num_threads);
+#pragma omp parallel num_threads(num_threads) default(none)                                                            \
+    shared(rectangles_split, vec_aabbs_split, set, std::ranges::move) firstprivate(reserve_size)
+    {
+        std::vector<reach_flow::sets::BaseSet> local_rectangles_split;
+        local_rectangles_split.reserve(reserve_size);
+#pragma omp for nowait
+        for (const auto &aabb_split : vec_aabbs_split) {
+            auto [lon_min, lat_min, lon_max, lat_max] = conversion::aabb_to_rect(*aabb_split);
+            auto set_copy = set;
+            set_copy.clamp_p_lon_min(lon_min);
+            set_copy.clamp_p_lon_max(lon_max);
+            set_copy.clamp_p_lat_min(lat_min);
+            set_copy.clamp_p_lat_max(lat_max);
+            local_rectangles_split.emplace_back(std::move(set_copy));
+        }
+#pragma omp critical
+        { std::ranges::move(local_rectangles_split, std::back_inserter(rectangles_split)); }
+    }
+
+    return rectangles_split;
 }
