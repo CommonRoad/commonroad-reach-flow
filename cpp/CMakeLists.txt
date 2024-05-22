@@ -61,9 +61,34 @@ set(CR_REACH_FLOW_HDR_FILES
         include/cr_reach_flow/sets/vertex.hpp
 )
 
-add_library(cr_reach_flow ${CR_REACH_FLOW_SRC_FILES})
+set(CR_REACH_FLOW_PREDICATES_SRC_FILES
+        src/layers/semantic/predicates/predicate.cpp
+        src/layers/semantic/predicates/predicate_factory.cpp
 
-target_sources(cr_reach_flow PRIVATE ${CR_REACH_FLOW_HDR_FILES})
+        src/layers/semantic/predicates/braking/keeps_safe_distance_prec_predicate.cpp
+
+        src/layers/semantic/predicates/position/behind_obstacle_predicate.cpp
+        src/layers/semantic/predicates/position/in_front_of_obstacle_predicate.cpp
+        src/layers/semantic/predicates/position/left_of_obstacle_predicate.cpp
+        src/layers/semantic/predicates/position/right_of_obstacle_predicate.cpp
+)
+
+set(CR_REACH_FLOW_PREDICATES_HDR_FILES
+        include/cr_reach_flow/layers/semantic/predicates/predicate.hpp
+        include/cr_reach_flow/layers/semantic/predicates/predicate_config.hpp
+        include/cr_reach_flow/layers/semantic/predicates/predicate_factory.hpp
+
+        include/cr_reach_flow/layers/semantic/predicates/braking/keeps_safe_distance_prec_predicate.hpp
+
+        include/cr_reach_flow/layers/semantic/predicates/position/behind_obstacle_predicate.hpp
+        include/cr_reach_flow/layers/semantic/predicates/position/in_front_of_obstacle_predicate.hpp
+        include/cr_reach_flow/layers/semantic/predicates/position/left_of_obstacle_predicate.hpp
+        include/cr_reach_flow/layers/semantic/predicates/position/right_of_obstacle_predicate.hpp
+)
+
+add_library(cr_reach_flow ${CR_REACH_FLOW_SRC_FILES} ${CR_REACH_FLOW_PREDICATES_SRC_FILES})
+
+target_sources(cr_reach_flow PRIVATE ${CR_REACH_FLOW_HDR_FILES} ${CR_REACH_FLOW_PREDICATES_HDR_FILES})
 
 if (CMAKE_VERSION VERSION_GREATER_EQUAL 3.23.0)
     target_sources(
