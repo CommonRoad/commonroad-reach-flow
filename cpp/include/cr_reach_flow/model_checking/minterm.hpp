@@ -10,7 +10,7 @@ namespace reach_flow::model_checking {
 using Literal = std::pair<std::string, bool>;
 using LiteralSet = std::unordered_set<Literal>;
 using Minterm = LiteralSet;
-template <typename T> using MintermMap = std::unordered_map<const Minterm, T>;
+template <typename T> using MintermMap = std::unordered_map<Minterm, T>;
 
 } // namespace reach_flow::model_checking
 
