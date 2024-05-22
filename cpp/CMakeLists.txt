@@ -15,7 +15,7 @@ set(CR_REACH_FLOW_SRC_FILES
         src/layers/repartition/position_repartitioner.cpp
         src/layers/repartition/helper/segment_tree.cpp
         src/layers/repartition/helper/sweep_line.cpp
-        src/layers/semantic/splitters/minterm_reach_node_splitter.cpp
+        src/layers/semantic/splitters/minterm_base_set_splitter.cpp
 
         src/model_checking/finite_automaton.cpp
         src/model_checking/spot_helper.cpp
@@ -55,7 +55,7 @@ set(CR_REACH_FLOW_HDR_FILES
         include/cr_reach_flow/layers/repartition/position_repartitioner.hpp
         include/cr_reach_flow/layers/repartition/helper/segment_tree.hpp
         include/cr_reach_flow/layers/repartition/helper/sweep_line.hpp
-        include/cr_reach_flow/layers/semantic/splitters/minterm_reach_node_splitter.hpp
+        include/cr_reach_flow/layers/semantic/splitters/minterm_base_set_splitter.hpp
 
         include/cr_reach_flow/model_checking/finite_automaton.hpp
         include/cr_reach_flow/model_checking/minterm.hpp

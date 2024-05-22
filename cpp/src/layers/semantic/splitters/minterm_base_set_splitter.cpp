@@ -1,4 +1,4 @@
-#include "cr_reach_flow/layers/semantic/splitters/minterm_reach_node_splitter.hpp"
+#include "cr_reach_flow/layers/semantic/splitters/minterm_base_set_splitter.hpp"
 
 #include "cr_reach_flow/layers/semantic/predicates/predicate.hpp"
 
@@ -11,13 +11,13 @@ using reach_flow::model_checking::LiteralSet;
 using reach_flow::model_checking::Minterm;
 using reach_flow::sets::BaseSet;
 
-MintermReachNodeSplitter::MintermReachNodeSplitter(std::shared_ptr<World> world,
-                                                   std::shared_ptr<geometry::CurvilinearCoordinateSystem> ego_ccs)
+MintermBaseSetSplitter::MintermBaseSetSplitter(std::shared_ptr<World> world,
+                                               std::shared_ptr<geometry::CurvilinearCoordinateSystem> ego_ccs)
     : world(std::move(world)), ego_ccs(std::move(ego_ccs)), predicate_factory(PredicateConfiguration{}) {}
 
 std::vector<std::pair<Minterm, std::vector<BaseSet>>>
-MintermReachNodeSplitter::split_to_minterms(int step, const BaseSet &reachable_set,
-                                            const std::vector<Minterm> &minterms) {
+MintermBaseSetSplitter::split_to_minterms(int step, const BaseSet &reachable_set,
+                                          const std::vector<Minterm> &minterms) {
     std::vector<std::pair<Minterm, std::vector<BaseSet>>> result{};
     LiteralSet finished_literals{};
     std::vector<BaseSet> reachable_sets{reachable_set};
@@ -25,10 +25,10 @@ MintermReachNodeSplitter::split_to_minterms(int step, const BaseSet &reachable_s
     return result;
 }
 
-void MintermReachNodeSplitter::split_to_minterms_rec(int step, std::vector<BaseSet> &reachable_sets,
-                                                     const std::vector<Minterm> &minterms,
-                                                     const LiteralSet &finished_literals,
-                                                     std::vector<std::pair<Minterm, std::vector<BaseSet>>> &result) {
+void MintermBaseSetSplitter::split_to_minterms_rec(int step, std::vector<BaseSet> &reachable_sets,
+                                                   const std::vector<Minterm> &minterms,
+                                                   const LiteralSet &finished_literals,
+                                                   std::vector<std::pair<Minterm, std::vector<BaseSet>>> &result) {
     // BASE CASE: if there are no reachable sets or no minterms, we are done
     if (reachable_sets.empty() || minterms.empty()) {
         return;
@@ -66,8 +66,8 @@ void MintermReachNodeSplitter::split_to_minterms_rec(int step, std::vector<BaseS
     split_to_minterms_rec(step, restricted_reachable_sets, has_literal, finished_literals_restricted, result);
 }
 
-std::vector<BaseSet> MintermReachNodeSplitter::restrict_to_literal(int step, std::vector<BaseSet> &reachable_sets,
-                                                                   const Literal &literal, bool clone) {
+std::vector<BaseSet> MintermBaseSetSplitter::restrict_to_literal(int step, std::vector<BaseSet> &reachable_sets,
+                                                                 const Literal &literal, bool clone) {
     auto pred = predicate_factory.predicate_from_proposition(literal.first, literal.second);
 
     std::vector<BaseSet> restricted_reachable_sets{};
@@ -81,7 +81,7 @@ std::vector<BaseSet> MintermReachNodeSplitter::restrict_to_literal(int step, std
 }
 
 std::pair<std::vector<Minterm>, std::vector<Minterm>>
-MintermReachNodeSplitter::partition_minterms(const Literal &literal, const std::vector<Minterm> &minterms) {
+MintermBaseSetSplitter::partition_minterms(const Literal &literal, const std::vector<Minterm> &minterms) {
     std::vector<Minterm> not_needs_literal{};
     std::vector<Minterm> needs_literal{};
 
@@ -91,8 +91,8 @@ MintermReachNodeSplitter::partition_minterms(const Literal &literal, const std::
     return {not_needs_literal, needs_literal};
 }
 
-std::optional<Literal> MintermReachNodeSplitter::choose_next_literal(const std::vector<Minterm> &minterms,
-                                                                     const LiteralSet &ignored_literals) {
+std::optional<Literal> MintermBaseSetSplitter::choose_next_literal(const std::vector<Minterm> &minterms,
+                                                                   const LiteralSet &ignored_literals) {
     std::unordered_map<Literal, int> literal_counts;
     for (const auto &minterm : minterms) {
         for (const auto &literal : minterm) {

@@ -8,9 +8,9 @@
 
 namespace reach_flow::layers::semantic::splitters {
 /**
- * Split reach nodes according to given minterms.
+ * Split base sets according to given minterms.
  */
-class MintermReachNodeSplitter {
+class MintermBaseSetSplitter {
   private:
     std::shared_ptr<World> world;
     std::shared_ptr<geometry::CurvilinearCoordinateSystem> ego_ccs;
@@ -85,13 +85,13 @@ class MintermReachNodeSplitter {
 
   public:
     /**
-     * Create a new minterm reach node splitter.
+     * Create a new minterm base set splitter.
      *
      * @param world A world object representing the scenario.
      * @param ego_ccs The curvilinear coordinate system of the ego vehicle.
      */
-    MintermReachNodeSplitter(std::shared_ptr<World> world,
-                             std::shared_ptr<geometry::CurvilinearCoordinateSystem> ego_ccs);
+    MintermBaseSetSplitter(std::shared_ptr<World> world,
+                           std::shared_ptr<geometry::CurvilinearCoordinateSystem> ego_ccs);
 
     /**
      * Split the given reachable sets along the given minterms.
