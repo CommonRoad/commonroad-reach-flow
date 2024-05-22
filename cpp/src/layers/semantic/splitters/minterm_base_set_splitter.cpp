@@ -74,6 +74,7 @@ std::vector<BaseSet> MintermBaseSetSplitter::restrict_to_literal(int step, std::
     for (auto &node : reachable_sets) {
         // restrict the reachable sets to the predicate
         auto restricted_sets = pred->restrict_reach_node(step, clone ? node : std::move(node), world, ego_ccs);
+        std::erase_if(restricted_sets, [](const auto &reachable_set) { return reachable_set.empty(); });
         std::ranges::move(restricted_sets, std::back_inserter(restricted_reachable_sets));
     }
 
