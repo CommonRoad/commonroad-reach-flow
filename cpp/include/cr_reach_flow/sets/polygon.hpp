@@ -116,5 +116,14 @@ class Polygon {
 
     /// Examines axis-aligned intersection
     [[nodiscard]] bool bb_intersects(const Polygon &other) const;
+
+    /**
+     * Check whether the polygon contains the given point.
+     *
+     * @param x The x-coordinate of the point.
+     * @param y The y-coordinate of the point.
+     * @return True iff the polygon contains the point.
+     */
+    [[nodiscard]] bool contains_point(double x, double y) const;
 };
 } // namespace reach_flow::sets

@@ -28,6 +28,4 @@ class KeepsSafeDistancePrecPredicateTest : public testing::Test {
     reach_flow::sets::BaseSet base_set_one;
 
     static double safe_position_world_one(double ego_velocity);
-
-    static bool contains_point(const reach_flow::sets::Polygon &polygon, double position, double velocity);
 };

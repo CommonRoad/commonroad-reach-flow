@@ -1,6 +1,7 @@
 #include "cr_reach_flow/sets/polygon.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <numeric>
 #include <stdexcept>
 
@@ -365,4 +366,31 @@ void Polygon::linear_mapping(double a11, double a12, double a21, double a22) {
 
 bool Polygon::bb_intersects(const Polygon &other) const {
     return x_min() <= other.x_max() && x_max() >= other.x_min() && y_min() <= other.y_max() && y_max() >= other.y_min();
+}
+
+bool Polygon::contains_point(double x, double y) const {
+    constexpr double tolerance = 1e-5;
+
+    // Ray casting algorithm to determine if point is inside polygon
+    int intersections = 0;
+    for (size_t i = 0; i < vec_vertices.size(); i++) {
+        auto const &cur = vec_vertices[i];
+        // If the point matches a vertex, then it is inside
+        if (std::abs(cur.x - x) < tolerance && std::abs(cur.y - y) < tolerance) {
+            return true;
+        }
+        auto const &next = vec_vertices[(i + 1) % vec_vertices.size()];
+        // If point is not between the x coordinates of the vertices, then it cannot intersect the edge
+        if (x < fmin(cur.x, next.x) || x > fmax(cur.x, next.x)) {
+            continue;
+        }
+        // Cast ray from point to top and check if it intersects the edge between cur and next
+        auto m = (next.y - cur.y) / (next.x - cur.x);
+        auto t = cur.y - m * cur.x;
+        if (m * x + t >= y) {
+            intersections++;
+        }
+    }
+    // If we intersect an edge an odd number of times, the point is inside the polygon
+    return intersections % 2 == 1;
 }
