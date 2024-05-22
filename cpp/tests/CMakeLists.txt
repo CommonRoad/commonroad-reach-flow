@@ -16,6 +16,13 @@ set(CR_REACH_FLOW_TEST_SRC_FILES
         layers/repartition/helper/test_segment_tree.cpp
         layers/repartition/helper/test_sweep_line.cpp
 
+        layers/semantic/predicates/predicate_test_setup.cpp
+        layers/semantic/predicates/braking/test_keeps_safe_distance_prec_predicate.cpp
+        layers/semantic/predicates/position/test_behind_obstacle_predicate.cpp
+        layers/semantic/predicates/position/test_in_front_of_obstacle_predicate.cpp
+        layers/semantic/predicates/position/test_left_of_obstacle_predicate.cpp
+        layers/semantic/predicates/position/test_right_of_obstacle_predicate.cpp
+
         sets/test_base_set.cpp
         sets/test_polygon.cpp
         sets/test_rectangle.cpp
