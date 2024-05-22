@@ -387,7 +387,8 @@ bool Polygon::contains_point(double x, double y) const {
         // Cast ray from point to top and check if it intersects the edge between cur and next
         auto m = (next.y - cur.y) / (next.x - cur.x);
         auto t = cur.y - m * cur.x;
-        if (m * x + t >= y) {
+        // Using > here to count points on an edge as inside
+        if (m * x + t > y) {
             intersections++;
         }
     }

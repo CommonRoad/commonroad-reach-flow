@@ -177,3 +177,16 @@ TEST_F(PolygonTest, IntersectHalfspaceHorizontal2) {
     vec_vertices_expected = {{-10, 5}, {-10, 10}, {10, 10}, {10, 5}};
     ASSERT_THAT(polygon_halfspace_special.vertices(), UnorderedElementsAreArray(vec_vertices_expected));
 }
+
+TEST_F(PolygonTest, ContainsPoint) {
+    auto polygon = Polygon{{{0, 0}, {15, 0}, {18, 3}, {12, 8}, {3, 7}}};
+
+    EXPECT_TRUE(polygon.contains_point(18, 3)); // Vertex of the polygon
+    EXPECT_TRUE(polygon.contains_point(16, 1)); // Point lies on an edge
+    EXPECT_TRUE(polygon.contains_point(10, 4)); // Point in the middle of the polygon
+    EXPECT_TRUE(polygon.contains_point(14, 6)); // Point lies close to edge
+
+    EXPECT_FALSE(polygon.contains_point(8, 9));  // Point lies far away
+    EXPECT_FALSE(polygon.contains_point(2, 5));  // Point lies close to an edge
+    EXPECT_FALSE(polygon.contains_point(8, -1)); // Point lies below the polygon
+}
