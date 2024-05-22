@@ -9,10 +9,9 @@
 #include <gtest/gtest.h>
 
 class KeepsSafeDistancePrecPredicateTest : public testing::Test {
-  private:
-    void SetUp() override;
-
   protected:
+    KeepsSafeDistancePrecPredicateTest();
+
     static constexpr double tolerance = 1e-6;
     static constexpr double overapprox_tolerance = 0.5;
 

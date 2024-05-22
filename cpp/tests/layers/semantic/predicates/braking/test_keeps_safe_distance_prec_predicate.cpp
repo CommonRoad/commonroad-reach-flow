@@ -5,15 +5,14 @@ using namespace reach_flow::layers::semantic::predicates::braking;
 using reach_flow::sets::BaseSet;
 using reach_flow::sets::Polygon;
 
-void KeepsSafeDistancePrecPredicateTest::SetUp() {
-    test_envs.set_up_environments();
-    positive_pred = std::make_unique<KeepsSafeDistancePrecPredicate>(
-        false, TestEnvironments::id_obstacle_one, ego_length, ego_reaction_time, ego_deceleration, other_deceleration);
-    negative_pred = std::make_unique<KeepsSafeDistancePrecPredicate>(
-        true, TestEnvironments::id_obstacle_one, ego_length, ego_reaction_time, ego_deceleration, other_deceleration);
-
-    base_set_one = BaseSet{Polygon{0, 0, 50, 5}, Polygon{0, 0, 4, 1}};
-}
+KeepsSafeDistancePrecPredicateTest::KeepsSafeDistancePrecPredicateTest()
+    : positive_pred(std::make_unique<KeepsSafeDistancePrecPredicate>(false, TestEnvironments::id_obstacle_one,
+                                                                     ego_length, ego_reaction_time, ego_deceleration,
+                                                                     other_deceleration)),
+      negative_pred(std::make_unique<KeepsSafeDistancePrecPredicate>(true, TestEnvironments::id_obstacle_one,
+                                                                     ego_length, ego_reaction_time, ego_deceleration,
+                                                                     other_deceleration)),
+      base_set_one{Polygon{0, 0, 50, 5}, Polygon{0, 0, 4, 1}} {}
 
 TEST_F(KeepsSafeDistancePrecPredicateTest, Positive) {
     auto restricted = positive_pred->restrict_reach_node(TestEnvironments::time_step, base_set_one, test_envs.world_one,

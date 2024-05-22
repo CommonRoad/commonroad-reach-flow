@@ -4,13 +4,10 @@ using namespace reach_flow::layers::semantic::predicates::position;
 
 using reach_flow::sets::BaseSet;
 
-void BehindObstaclePredicateTest::SetUp() {
-    test_envs.set_up_environments();
-    positive_pred = std::make_unique<BehindObstaclePredicate>(false, TestEnvironments::id_obstacle_one, ego_length);
-    negative_pred = std::make_unique<BehindObstaclePredicate>(true, TestEnvironments::id_obstacle_one, ego_length);
-
-    base_set_one = BaseSet{{0, 0, 50, 5}, {0, 0, 4, 1}};
-}
+BehindObstaclePredicateTest::BehindObstaclePredicateTest()
+    : positive_pred(std::make_unique<BehindObstaclePredicate>(false, TestEnvironments::id_obstacle_one, ego_length)),
+      negative_pred(std::make_unique<BehindObstaclePredicate>(true, TestEnvironments::id_obstacle_one, ego_length)),
+      base_set_one{{0, 0, 50, 5}, {0, 0, 4, 1}} {}
 
 TEST_F(BehindObstaclePredicateTest, Positive) {
     auto restricted = positive_pred->restrict_reach_node(TestEnvironments::time_step, base_set_one, test_envs.world_one,

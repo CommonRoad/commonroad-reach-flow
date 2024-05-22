@@ -8,10 +8,9 @@
 #include <gtest/gtest.h>
 
 class BehindObstaclePredicateTest : public testing::Test {
-  private:
-    void SetUp() override;
-
   protected:
+    BehindObstaclePredicateTest();
+
     static constexpr double tolerance = 1e-6;
 
     static constexpr double ego_length = 4.5;

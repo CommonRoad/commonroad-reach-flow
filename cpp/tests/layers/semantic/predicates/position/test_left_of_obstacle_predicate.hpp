@@ -8,10 +8,9 @@
 #include <gtest/gtest.h>
 
 class LeftOfObstaclePredicateTest : public testing::Test {
-  private:
-    void SetUp() override;
-
   protected:
+    LeftOfObstaclePredicateTest();
+
     static constexpr double tolerance = 1e-6;
 
     static constexpr double ego_width = 1.8;

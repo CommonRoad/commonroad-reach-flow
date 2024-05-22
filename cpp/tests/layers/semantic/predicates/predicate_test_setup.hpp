@@ -12,5 +12,5 @@ struct TestEnvironments {
     std::shared_ptr<World> world_one;
     std::shared_ptr<geometry::CurvilinearCoordinateSystem> ccs_one;
 
-    void set_up_environments();
+    TestEnvironments();
 };
