@@ -23,6 +23,8 @@ set(CR_REACH_FLOW_TEST_SRC_FILES
         layers/semantic/predicates/position/test_left_of_obstacle_predicate.cpp
         layers/semantic/predicates/position/test_right_of_obstacle_predicate.cpp
 
+        model_checking/test_spot_helper.cpp
+
         sets/test_base_set.cpp
         sets/test_polygon.cpp
         sets/test_rectangle.cpp
