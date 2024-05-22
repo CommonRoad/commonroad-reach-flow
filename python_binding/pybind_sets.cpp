@@ -61,7 +61,8 @@ void export_polygon(py::module &module) {
         .def("intersect_halfspace", &Polygon::intersect_halfspace, py::arg("a"), py::arg("b"), py::arg("c"))
         .def("minkowski_sum", &Polygon::minkowski_sum, py::arg("polygon_other"))
         .def("linear_mapping", &Polygon::linear_mapping, py::arg("a11"), py::arg("a12"), py::arg("a21"), py::arg("a22"))
-        .def("bb_intersects", &Polygon::bb_intersects, py::arg("other"));
+        .def("bb_intersects", &Polygon::bb_intersects, py::arg("other"))
+        .def("contains_point", &Polygon::contains_point, py::arg("x"), py::arg("y"));
 }
 
 void export_base_set(py::module &module) {
