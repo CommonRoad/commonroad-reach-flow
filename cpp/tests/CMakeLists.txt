@@ -15,6 +15,7 @@ set(CR_REACH_FLOW_TEST_SRC_FILES
         layers/repartition/test_position_repartitioner.cpp
         layers/repartition/helper/test_segment_tree.cpp
         layers/repartition/helper/test_sweep_line.cpp
+        layers/semantic/test_semantic_splitter.cpp
 
         layers/semantic/predicates/predicate_test_setup.cpp
         layers/semantic/predicates/braking/test_keeps_safe_distance_prec_predicate.cpp
