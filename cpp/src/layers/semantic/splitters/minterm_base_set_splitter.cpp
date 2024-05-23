@@ -7,6 +7,7 @@ using namespace reach_flow::layers::semantic::splitters;
 using reach_flow::layers::semantic::predicates::PredicateConfiguration;
 using reach_flow::layers::semantic::predicates::PredicateFactory;
 using reach_flow::model_checking::Literal;
+using reach_flow::model_checking::LiteralMap;
 using reach_flow::model_checking::LiteralSet;
 using reach_flow::model_checking::Minterm;
 using reach_flow::sets::BaseSet;
@@ -94,7 +95,7 @@ MintermBaseSetSplitter::partition_minterms(const Literal &literal, const std::ve
 
 std::optional<Literal> MintermBaseSetSplitter::choose_next_literal(const std::vector<Minterm> &minterms,
                                                                    const LiteralSet &ignored_literals) {
-    std::unordered_map<Literal, int> literal_counts;
+    LiteralMap<int> literal_counts;
     for (const auto &minterm : minterms) {
         for (const auto &literal : minterm) {
             ++literal_counts[literal];
@@ -110,11 +111,10 @@ std::optional<Literal> MintermBaseSetSplitter::choose_next_literal(const std::ve
 
     // TODO: we could choose a different ordering here or make this configurable
     auto best_candidate =
-        std::max_element(literal_counts.begin(), literal_counts.end(),
-                         [](const std::pair<Literal, int> &count1, const std::pair<Literal, int> &count2) {
-                             // the literals that occur most often are the best candidates for the next literal
-                             return count1.second < count2.second;
-                         });
+        std::max_element(literal_counts.begin(), literal_counts.end(), [](const auto &count1, const auto &count2) {
+            // the literals that occur most often are the best candidates for the next literal
+            return count1.second < count2.second;
+        });
 
     return best_candidate == literal_counts.end() ? std::nullopt : std::optional<Literal>{best_candidate->first};
 }

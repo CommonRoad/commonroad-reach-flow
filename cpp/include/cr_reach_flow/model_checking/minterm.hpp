@@ -2,30 +2,14 @@
 
 #include <boost/functional/hash.hpp>
 
+#include <set>
 #include <unordered_map>
-#include <unordered_set>
 #include <utility>
 
 namespace reach_flow::model_checking {
 using Literal = std::pair<std::string, bool>;
-using LiteralSet = std::unordered_set<Literal>;
+template <typename T> using LiteralMap = std::unordered_map<Literal, T, boost::hash<Literal>>;
+using LiteralSet = std::set<Literal>;
 using Minterm = LiteralSet;
-template <typename T> using MintermMap = std::unordered_map<Minterm, T>;
-
+template <typename T> using MintermMap = std::unordered_map<Minterm, T, boost::hash<Minterm>>;
 } // namespace reach_flow::model_checking
-
-namespace std {
-template <> struct hash<reach_flow::model_checking::Literal> {
-    size_t operator()(const reach_flow::model_checking::Literal &literal) const { return boost::hash_value(literal); }
-};
-
-template <> struct hash<reach_flow::model_checking::LiteralSet> {
-    size_t operator()(const reach_flow::model_checking::LiteralSet &literal_set) const {
-        size_t seed = literal_set.size();
-        for (const auto &literal : literal_set) {
-            seed ^= boost::hash_value(literal);
-        }
-        return seed;
-    }
-};
-} // namespace std

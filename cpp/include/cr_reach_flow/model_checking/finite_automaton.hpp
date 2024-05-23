@@ -10,28 +10,13 @@
 #include <spot/twaalgos/translate.hh>
 
 #include <optional>
+#include <set>
 #include <unordered_map>
-#include <unordered_set>
 
 namespace reach_flow::model_checking {
 using State = unsigned int;
-using StateSet = std::unordered_set<State>;
-template <typename T> using StateSetMap = std::unordered_map<StateSet, T>;
-} // namespace reach_flow::model_checking
-
-namespace std {
-template <> struct hash<reach_flow::model_checking::StateSet> {
-    size_t operator()(const reach_flow::model_checking::StateSet &state_set) const {
-        size_t seed = state_set.size();
-        for (const auto &state : state_set) {
-            seed ^= boost::hash_value(state);
-        }
-        return seed;
-    }
-};
-} // namespace std
-
-namespace reach_flow::model_checking {
+using StateSet = std::set<State>;
+template <typename T> using StateSetMap = std::unordered_map<StateSet, T, boost::hash<StateSet>>;
 
 /**
  * Represents a finite automaton on words over the powerset of propositions.
