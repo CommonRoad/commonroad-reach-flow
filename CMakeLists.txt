@@ -127,6 +127,12 @@ if (NOT CommonRoadReachFlow_IS_TOP_LEVEL)
     set(CR_REACH_FLOW_BUILD_EXTRAS_DEFAULT OFF)
 endif ()
 
+cmake_dependent_option(CR_REACH_FLOW_BUILD_DOXYGEN
+        "Build doxygen"
+        ${CR_REACH_FLOW_BUILD_EXTRAS_DEFAULT}
+        "NOT SKBUILD"
+        OFF)
+
 cmake_dependent_option(CR_REACH_FLOW_BUILD_TESTS
         "Build tests"
         ${CR_REACH_FLOW_BUILD_EXTRAS_DEFAULT}
@@ -270,4 +276,9 @@ endif ()
 if (CR_REACH_FLOW_BUILD_TESTS)
     enable_testing()
     add_subdirectory(cpp/tests)
+endif ()
+
+# Add documentation
+if (CR_REACH_FLOW_BUILD_DOXYGEN)
+    include(extras/Doxygen)
 endif ()
