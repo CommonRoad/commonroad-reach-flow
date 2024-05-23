@@ -25,6 +25,8 @@ class DynamicReachNode {
     std::optional<reach_flow::model_checking::StateSet> target_states;
 
   public:
+    static constexpr size_t automaton_annotation = 0;
+
     /**
      * Create a new reach node with the given optional set and parent ids.
      *
@@ -93,7 +95,8 @@ class DynamicReachNode {
     [[nodiscard]] DynamicReachNode transition_to(reach_flow::sets::BaseSet new_set,
                                                  reach_flow::model_checking::StateSet new_states) const;
 
-    template <size_t annotation_idx> requires(annotation_idx == 0) [[nodiscard]] size_t get_annotation_hash() const {
+    template <size_t annotation_idx> requires(annotation_idx == automaton_annotation) [[nodiscard]] size_t
+        get_annotation_hash() const {
         if (!source_states.has_value() || !target_states.has_value()) {
             throw std::logic_error("Source and target states are not present.");
         }
@@ -111,7 +114,7 @@ static_assert(reach_flow::layers::semantic::SemanticSplittable<DynamicReachNode>
               "DynamicReachNode must be SemanticSplittable");
 static_assert(reach_flow::layers::repartition::Repartitionable<DynamicReachNode>,
               "DynamicReachNode must be Repartitionable");
-static_assert(reach_flow::layers::meta::Annotated<DynamicReachNode, 0>,
-              "DynamicReachNode must be Annotated at index 0");
+static_assert(reach_flow::layers::meta::Annotated<DynamicReachNode, DynamicReachNode::automaton_annotation>,
+              "DynamicReachNode must be Annotated with automaton states");
 
 } // namespace reach_flow::nodes

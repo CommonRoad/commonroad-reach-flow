@@ -1,5 +1,7 @@
 #include "pybind_executors.hpp"
 
+#include "helper/world.hpp"
+
 #include "cr_reach_flow/executors/collision_reach_executor.hpp"
 #include "cr_reach_flow/executors/reach_executor.hpp"
 #include "cr_reach_flow/executors/semantic_reach_executor.hpp"
@@ -7,7 +9,6 @@
 #include "cr_reach_flow/nodes/dynamic_reach_node.hpp"
 #include "cr_reach_flow/nodes/semantic_reach_node.hpp"
 
-#include <commonroad_cpp/interfaces/commonroad/input_utils.h>
 #include <pybind11/stl.h>
 
 using namespace reach_flow::executors;
@@ -55,13 +56,7 @@ void export_executors(py::module &module) {
                          const collision::CollisionCheckerPtr &collision_checker, double initial_uncertainty,
                          const std::vector<std::string> &ltlf_specifications, const std::string &scenario_path,
                          const geometry::CurvilinearCoordinateSystemPtr &ccs) {
-                 // Create environment model
-                 const auto &[obstacles, roadNetwork, scenario_dt] = InputUtils::getDataFromCommonRoad(scenario_path);
-                 assert(dt == scenario_dt); // TODO: Resample world instead of imposing this restriction
-                 // World always starts at time 0 and we don't have any ego vehicles in the world
-                 auto world = std::make_shared<World>("reachFlowWorld", 0, roadNetwork,
-                                                      std::vector<std::shared_ptr<Obstacle>>{}, obstacles, dt);
-
+                 auto world = pybind_helper::open_world(scenario_path, dt);
                  return SemanticReachExecutor{
                      dt, point_mass_params, collision_checker, initial_uncertainty, ltlf_specifications, world, ccs};
              }),

@@ -1,6 +1,9 @@
 #include "pybind_layers.hpp"
 
+#include "helper/world.hpp"
+
 #include "cr_reach_flow/layers/collision/collision_filter.hpp"
+#include "cr_reach_flow/layers/meta/grouped.hpp"
 #include "cr_reach_flow/layers/meta/sequential.hpp"
 #include "cr_reach_flow/layers/propagation/point_mass_propagator.hpp"
 #include "cr_reach_flow/layers/repartition/position_repartitioner.hpp"
@@ -8,6 +11,8 @@
 #include "cr_reach_flow/nodes/dynamic_reach_node.hpp"
 
 #include <pybind11/stl.h>
+
+#include <utility>
 
 using namespace reach_flow::layers;
 
@@ -44,6 +49,11 @@ void export_collision(py::module &module) {
 
 void export_meta(py::module &module) {
     auto meta = module.def_submodule("meta", "Meta layers that combine other layers.");
+
+    py::class_<meta::Grouped<DynamicReachNode, DynamicReachNode::automaton_annotation>,
+               std::shared_ptr<meta::Grouped<DynamicReachNode, DynamicReachNode::automaton_annotation>>,
+               Layer<DynamicReachNode>>(meta, "GroupedByAutomatonStates")
+        .def(py::init<std::shared_ptr<Layer<DynamicReachNode>>>(), py::arg("inner_layer"));
 
     py::class_<meta::Sequential<DynamicReachNode>, std::shared_ptr<meta::Sequential<DynamicReachNode>>,
                Layer<DynamicReachNode>>(meta, "Sequential")
@@ -85,5 +95,12 @@ void export_semantic(py::module &module) {
 
     py::class_<semantic::SemanticSplitter<DynamicReachNode>,
                std::shared_ptr<semantic::SemanticSplitter<DynamicReachNode>>, Layer<DynamicReachNode>>(
-        semantic, "SemanticSplitter");
+        semantic, "SemanticSplitter")
+        .def(py::init([](const std::shared_ptr<reach_flow::model_checking::FiniteAutomaton> &automaton,
+                         const std::string &scenario_path, double dt,
+                         const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs) {
+                 auto world = pybind_helper::open_world(scenario_path, dt);
+                 return semantic::SemanticSplitter<DynamicReachNode>{automaton, std::move(world), ego_ccs};
+             }),
+             py::arg("automaton"), py::arg("scenario_path"), py::arg("dt"), py::arg("ego_ccs"));
 }
