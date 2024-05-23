@@ -21,5 +21,5 @@ namespace reach_flow::collision_checker::conversion {
  * @param aabb The AABB.
  * @return The rectangle.
  */
-[[nodiscard]] sets::Rectangle aabb_to_rect(const collision::RectangleAABB &rectangle);
+[[nodiscard]] sets::Rectangle aabb_to_rect(const collision::RectangleAABB &aabb);
 } // namespace reach_flow::collision_checker::conversion

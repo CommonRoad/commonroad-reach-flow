@@ -92,9 +92,13 @@ class Polygon {
 
     // High-level operations
 
-    /// Convexify the polygon.
-    /// @note using Andrew monotone chain, see <a
-    /// href="https://en.wikibooks.org/wiki/Algorithm_Implementation/Geometry/Convex_hull/Monotone_chain">
+    /**
+     * Convexify the polygon.
+     *
+     * @note using Andrew monotone chain, see
+     * <a href="https://en.wikibooks.org/wiki/Algorithm_Implementation/Geometry/Convex_hull/Monotone_chain">Wikipedia
+     * </a>
+     */
     void convexify();
 
     /// Intersects with the halfspace specified in the form of ax + by <= c.

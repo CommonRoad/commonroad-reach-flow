@@ -69,7 +69,8 @@ void CounterSegmentTree::activate(double const &low, double const &high) {
     activate_node(low, high, node_root);
 }
 
-void CounterSegmentTree::activate_node(double const &low, double const &high, CounterTreeNodePtr const &node) {
+void CounterSegmentTree::activate_node(double const &low, double const &high,
+                                       std::shared_ptr<CounterTreeNode> const &node) {
     if (node->enclosed_by_interval(low, high)) {
         node->activate();
     } else {
@@ -80,7 +81,7 @@ void CounterSegmentTree::activate_node(double const &low, double const &high, Co
 }
 
 void CounterSegmentTree::create_and_activate_children(double const &low, double const &high,
-                                                      CounterTreeNodePtr const &node) {
+                                                      std::shared_ptr<CounterTreeNode> const &node) {
     if (low < node->mid) {
         if (node->child_left == nullptr) {
             node->create_left_child();
@@ -98,7 +99,8 @@ void CounterSegmentTree::create_and_activate_children(double const &low, double 
 
 void CounterSegmentTree::deactivate(double const &low, double const &high) { deactivate_node(low, high, node_root); }
 
-void CounterSegmentTree::deactivate_node(double const &low, double const &high, CounterTreeNodePtr const &node) {
+void CounterSegmentTree::deactivate_node(double const &low, double const &high,
+                                         std::shared_ptr<CounterTreeNode> const &node) {
     if (node->enclosed_by_interval(low, high)) {
         node->deactivate();
     } else {
@@ -108,7 +110,8 @@ void CounterSegmentTree::deactivate_node(double const &low, double const &high, 
     node->update_status();
 }
 
-void CounterSegmentTree::deactivate_children(double const &low, double const &high, CounterTreeNodePtr const &node) {
+void CounterSegmentTree::deactivate_children(double const &low, double const &high,
+                                             std::shared_ptr<CounterTreeNode> const &node) {
     if (low < node->mid && node->child_left) {
         deactivate_node(low, high, node->child_left);
     }
@@ -118,15 +121,18 @@ void CounterSegmentTree::deactivate_children(double const &low, double const &hi
     }
 }
 
-std::vector<CounterTreeNodePtr> CounterSegmentTree::get_active_nodes() const { return get_active_nodes(node_root); }
+std::vector<std::shared_ptr<CounterTreeNode>> CounterSegmentTree::get_active_nodes() const {
+    return get_active_nodes(node_root);
+}
 
-std::vector<CounterTreeNodePtr> CounterSegmentTree::get_active_nodes(CounterTreeNodePtr const &node) const {
+std::vector<std::shared_ptr<CounterTreeNode>>
+CounterSegmentTree::get_active_nodes(std::shared_ptr<CounterTreeNode> const &node) const {
     if (node->status == TreeNodeStatus::ACTIVE) {
         return {node};
     } else if (node->status == TreeNodeStatus::NONACTIVE) {
         return {};
     } else {
-        std::vector<CounterTreeNodePtr> vec_nodes_active_left, vec_nodes_active_right;
+        std::vector<std::shared_ptr<CounterTreeNode>> vec_nodes_active_left, vec_nodes_active_right;
 
         if (node->child_left != nullptr) {
             vec_nodes_active_left = get_active_nodes(node->child_left);
@@ -164,7 +170,7 @@ std::stack<double> CounterSegmentTree::get_stack_of_active_intervals() const {
 
 void CounterSegmentTree::print_active_nodes() const { visit_node(node_root); }
 
-void CounterSegmentTree::visit_node(CounterTreeNodePtr const &node) const {
+void CounterSegmentTree::visit_node(std::shared_ptr<CounterTreeNode> const &node) const {
     if (node->status == TreeNodeStatus::ACTIVE)
         std::cout << "Active Node: [" << node->low << ", " << node->high << "]" << std::endl;
     else {
@@ -184,7 +190,7 @@ std::stack<double> CounterSegmentTree::get_stack_of_non_active_intervals(double 
 }
 
 void CounterSegmentTree::get_stack_of_non_active_intervals(double const &low, double const &high,
-                                                           CounterTreeNodePtr const &node,
+                                                           std::shared_ptr<CounterTreeNode> const &node,
                                                            std::stack<double> &stack) const {
     if (node->status == TreeNodeStatus::ACTIVE) {
         return;
@@ -206,7 +212,7 @@ void CounterSegmentTree::add_node_interval_to_stack(double const &low, double co
 }
 
 void CounterSegmentTree::non_active_intervals_in_children(double const &low, double const &high,
-                                                          CounterTreeNodePtr const &node,
+                                                          std::shared_ptr<CounterTreeNode> const &node,
                                                           std::stack<double> &stack) const {
     if (low < node->mid) {
         if (node->child_left != nullptr) {

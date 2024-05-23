@@ -100,6 +100,9 @@ template <CollisionCheckable T> class CollisionFilter : public Layer<T>, private
      *
      * @param collision_checker The collision checker.
      * @param terminal_radius Stop splitting rectangles when the diagonal is smaller than this value.
+     * @param num_threads The number of OpenMP threads to use.
+     * @param stop_omp_task_threshold_factor Stop creating new OpenMP tasks when the diagonal is smaller than this
+     * factor times the terminal radius.
      */
     explicit CollisionFilter(::collision::CollisionCheckerPtr collision_checker,
                              double terminal_radius = default_terminal_radius, int num_threads = default_num_threads,
