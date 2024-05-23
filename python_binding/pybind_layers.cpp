@@ -4,6 +4,7 @@
 #include "cr_reach_flow/layers/meta/sequential.hpp"
 #include "cr_reach_flow/layers/propagation/point_mass_propagator.hpp"
 #include "cr_reach_flow/layers/repartition/position_repartitioner.hpp"
+#include "cr_reach_flow/layers/semantic/semantic_splitter.hpp"
 #include "cr_reach_flow/nodes/dynamic_reach_node.hpp"
 
 #include <pybind11/stl.h>
@@ -25,6 +26,7 @@ void export_layers(py::module &module) {
     export_meta(layers);
     export_propagation(layers);
     export_repartition(layers);
+    export_semantic(layers);
 }
 
 void export_collision(py::module &module) {
@@ -76,4 +78,12 @@ void export_repartition(py::module &module) {
         repartition, "PositionRepartitioner")
         .def(py::init<double, int>(), py::arg("grid_size") = repartition::PositionRepartitionerBase::default_grid_size,
              py::arg("num_threads") = repartition::PositionRepartitionerBase::default_num_threads);
+}
+
+void export_semantic(py::module &module) {
+    auto semantic = module.def_submodule("semantic", "Semantic layers to consider traffic rules.");
+
+    py::class_<semantic::SemanticSplitter<DynamicReachNode>,
+               std::shared_ptr<semantic::SemanticSplitter<DynamicReachNode>>, Layer<DynamicReachNode>>(
+        semantic, "SemanticSplitter");
 }

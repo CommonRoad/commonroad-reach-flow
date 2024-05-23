@@ -13,3 +13,5 @@ void export_meta(py::module &module);
 void export_propagation(py::module &module);
 
 void export_repartition(py::module &module);
+
+void export_semantic(py::module &module);
