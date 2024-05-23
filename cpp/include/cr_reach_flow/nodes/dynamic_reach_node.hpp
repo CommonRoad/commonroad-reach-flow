@@ -2,8 +2,11 @@
 
 #include "cr_reach_flow/initializers/base_set/base_set_initializable.hpp"
 #include "cr_reach_flow/layers/collision/collision_checkable.hpp"
+#include "cr_reach_flow/layers/meta/annotated.hpp"
 #include "cr_reach_flow/layers/propagation/propagatable.hpp"
 #include "cr_reach_flow/layers/repartition/repartitionable.hpp"
+#include "cr_reach_flow/layers/semantic/semantic_splittable.hpp"
+#include "cr_reach_flow/model_checking/finite_automaton.hpp"
 #include "cr_reach_flow/sets/base_set.hpp"
 
 #include <optional>
@@ -18,6 +21,8 @@ class DynamicReachNode {
   private:
     std::optional<reach_flow::sets::BaseSet> set;
     std::optional<std::unordered_set<size_t>> parent_ids;
+    std::optional<reach_flow::model_checking::StateSet> source_states;
+    std::optional<reach_flow::model_checking::StateSet> target_states;
 
   public:
     /**
@@ -25,9 +30,13 @@ class DynamicReachNode {
      *
      * @param set The optional set of states represented by this node.
      * @param parent_ids The optional parent ids of this node.
+     * @param source_states The optional source automaton states of this node.
+     * @param target_states The optional target automaton states of this node.
      */
     explicit DynamicReachNode(std::optional<reach_flow::sets::BaseSet> set = std::nullopt,
-                              std::optional<std::unordered_set<size_t>> parent_ids = std::nullopt);
+                              std::optional<std::unordered_set<size_t>> parent_ids = std::nullopt,
+                              std::optional<reach_flow::model_checking::StateSet> source_states = std::nullopt,
+                              std::optional<reach_flow::model_checking::StateSet> target_states = std::nullopt);
 
     /**
      * Create a new reach node with the given set.
@@ -76,6 +85,20 @@ class DynamicReachNode {
      * @param new_parent_ids The new set of parent ids.
      */
     void set_parent_ids(std::unordered_set<size_t> new_parent_ids);
+
+    [[nodiscard]] const reach_flow::model_checking::StateSet &get_current_automaton_states() const;
+
+    void set_current_automaton_states(reach_flow::model_checking::StateSet new_states);
+
+    [[nodiscard]] DynamicReachNode transition_to(reach_flow::sets::BaseSet new_set,
+                                                 reach_flow::model_checking::StateSet new_states) const;
+
+    template <size_t annotation_idx> requires(annotation_idx == 0) [[nodiscard]] size_t get_annotation_hash() const {
+        if (!source_states.has_value() || !target_states.has_value()) {
+            throw std::logic_error("Source and target states are not present.");
+        }
+        return boost::hash_value(std::tuple{source_states, target_states});
+    }
 };
 
 static_assert(reach_flow::initializers::base_set::BaseSetInitializable<DynamicReachNode>,
@@ -84,7 +107,11 @@ static_assert(reach_flow::executors::TracksParents<DynamicReachNode>, "DynamicRe
 static_assert(reach_flow::layers::propagation::Propagatable<DynamicReachNode>, "DynamicReachNode must be Propagatable");
 static_assert(reach_flow::layers::collision::CollisionCheckable<DynamicReachNode>,
               "DynamicReachNode must be CollisionCheckable");
+static_assert(reach_flow::layers::semantic::SemanticSplittable<DynamicReachNode>,
+              "DynamicReachNode must be SemanticSplittable");
 static_assert(reach_flow::layers::repartition::Repartitionable<DynamicReachNode>,
               "DynamicReachNode must be Repartitionable");
+static_assert(reach_flow::layers::meta::Annotated<DynamicReachNode, 0>,
+              "DynamicReachNode must be Annotated at index 0");
 
 } // namespace reach_flow::nodes
