@@ -1,7 +1,7 @@
 #pragma once
 
-#include "cr_reach_flow/layers/semantic/predicates/predicate_factory.hpp"
 #include "cr_reach_flow/model_checking/minterm.hpp"
+#include "cr_reach_flow/model_checking/predicates/predicate_factory.hpp"
 
 #include <commonroad_cpp/world.h>
 #include <geometry/curvilinear_coordinate_system.h>
@@ -15,7 +15,7 @@ class MintermBaseSetSplitter {
     std::shared_ptr<World> world;
     std::shared_ptr<geometry::CurvilinearCoordinateSystem> ego_ccs;
 
-    const predicates::PredicateFactory predicate_factory;
+    const reach_flow::model_checking::predicates::PredicateFactory predicate_factory;
 
     /**
      * Implementation of split_to_minterms_rec.

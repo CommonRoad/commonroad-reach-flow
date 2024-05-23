@@ -80,28 +80,28 @@ set(CR_REACH_FLOW_HDR_FILES
 )
 
 set(CR_REACH_FLOW_PREDICATES_SRC_FILES
-        src/layers/semantic/predicates/predicate.cpp
-        src/layers/semantic/predicates/predicate_factory.cpp
+        src/model_checking/predicates/predicate.cpp
+        src/model_checking/predicates/predicate_factory.cpp
 
-        src/layers/semantic/predicates/braking/keeps_safe_distance_prec_predicate.cpp
+        src/model_checking/predicates/braking/keeps_safe_distance_prec_predicate.cpp
 
-        src/layers/semantic/predicates/position/behind_obstacle_predicate.cpp
-        src/layers/semantic/predicates/position/in_front_of_obstacle_predicate.cpp
-        src/layers/semantic/predicates/position/left_of_obstacle_predicate.cpp
-        src/layers/semantic/predicates/position/right_of_obstacle_predicate.cpp
+        src/model_checking/predicates/position/behind_obstacle_predicate.cpp
+        src/model_checking/predicates/position/in_front_of_obstacle_predicate.cpp
+        src/model_checking/predicates/position/left_of_obstacle_predicate.cpp
+        src/model_checking/predicates/position/right_of_obstacle_predicate.cpp
 )
 
 set(CR_REACH_FLOW_PREDICATES_HDR_FILES
-        include/cr_reach_flow/layers/semantic/predicates/predicate.hpp
-        include/cr_reach_flow/layers/semantic/predicates/predicate_config.hpp
-        include/cr_reach_flow/layers/semantic/predicates/predicate_factory.hpp
+        include/cr_reach_flow/model_checking/predicates/predicate.hpp
+        include/cr_reach_flow/model_checking/predicates/predicate_config.hpp
+        include/cr_reach_flow/model_checking/predicates/predicate_factory.hpp
 
-        include/cr_reach_flow/layers/semantic/predicates/braking/keeps_safe_distance_prec_predicate.hpp
+        include/cr_reach_flow/model_checking/predicates/braking/keeps_safe_distance_prec_predicate.hpp
 
-        include/cr_reach_flow/layers/semantic/predicates/position/behind_obstacle_predicate.hpp
-        include/cr_reach_flow/layers/semantic/predicates/position/in_front_of_obstacle_predicate.hpp
-        include/cr_reach_flow/layers/semantic/predicates/position/left_of_obstacle_predicate.hpp
-        include/cr_reach_flow/layers/semantic/predicates/position/right_of_obstacle_predicate.hpp
+        include/cr_reach_flow/model_checking/predicates/position/behind_obstacle_predicate.hpp
+        include/cr_reach_flow/model_checking/predicates/position/in_front_of_obstacle_predicate.hpp
+        include/cr_reach_flow/model_checking/predicates/position/left_of_obstacle_predicate.hpp
+        include/cr_reach_flow/model_checking/predicates/position/right_of_obstacle_predicate.hpp
 )
 
 add_library(cr_reach_flow ${CR_REACH_FLOW_SRC_FILES} ${CR_REACH_FLOW_PREDICATES_SRC_FILES})

@@ -1,0 +1,93 @@
+#pragma once
+
+#include "cr_reach_flow/model_checking/predicates/braking/keeps_safe_distance_prec_predicate.hpp"
+#include "cr_reach_flow/model_checking/predicates/position/behind_obstacle_predicate.hpp"
+#include "cr_reach_flow/model_checking/predicates/position/in_front_of_obstacle_predicate.hpp"
+#include "cr_reach_flow/model_checking/predicates/position/left_of_obstacle_predicate.hpp"
+#include "cr_reach_flow/model_checking/predicates/position/right_of_obstacle_predicate.hpp"
+#include "predicate.hpp"
+#include "predicate_config.hpp"
+
+#include <memory>
+
+namespace reach_flow::model_checking::predicates {
+/**
+ * Factory class for predicates.
+ */
+class PredicateFactory {
+  private:
+    /**
+     * Configuration that is used for all predicates.
+     */
+    PredicateConfiguration config;
+
+  public:
+    /**
+     * Constructor for predicate factory.
+     *
+     * @param config Configuration that is used for all predicates.
+     */
+    explicit PredicateFactory(PredicateConfiguration config);
+
+    /**
+     * Tries to parse a proposition into a predicate.
+     *
+     * @param proposition The proposition to parse.
+     * @param negated Whether the proposition is negated.
+     * @return The parsed predicate.
+     * @throws std::invalid_argument if the proposition could not be parsed.
+     */
+    [[nodiscard]] std::unique_ptr<Predicate> predicate_from_proposition(const std::string &proposition,
+                                                                        bool negated) const;
+
+    /**
+     * Create an in front of obstacle predicate using the factory's configuration.
+     *
+     * @param negated Whether the predicate is negated.
+     * @param obstacle_id ID of the obstacle.
+     * @return The created predicate.
+     */
+    [[nodiscard]] std::unique_ptr<position::InFrontOfObstaclePredicate>
+    make_in_front_of_obstacle_predicate(bool negated, size_t obstacle_id) const;
+
+    /**
+     * Create a behind obstacle predicate using the factory's configuration.
+     *
+     * @param negated Whether the predicate is negated.
+     * @param obstacle_id ID of the obstacle.
+     * @return The created predicate.
+     */
+    [[nodiscard]] std::unique_ptr<position::BehindObstaclePredicate>
+    make_behind_obstacle_predicate(bool negated, size_t obstacle_id) const;
+
+    /**
+     * Create a right of obstacle predicate using the factory's configuration.
+     *
+     * @param negated Whether the predicate is negated.
+     * @param obstacle_id ID of the obstacle.
+     * @return The created predicate.
+     */
+    [[nodiscard]] std::unique_ptr<position::RightOfObstaclePredicate>
+    make_right_of_obstacle_predicate(bool negated, size_t obstacle_id) const;
+
+    /**
+     * Create a left of obstacle predicate using the factory's configuration.
+     *
+     * @param negated Whether the predicate is negated.
+     * @param obstacle_id ID of the obstacle.
+     * @return The created predicate.
+     */
+    [[nodiscard]] std::unique_ptr<position::LeftOfObstaclePredicate>
+    make_left_of_obstacle_predicate(bool negated, size_t obstacle_id) const;
+
+    /**
+     * Create a safe distance predicate using the factory's configuration.
+     *
+     * @param negated Whether the predicate is negated.
+     * @param obstacle_id ID of the obstacle.
+     * @return The created predicate.
+     */
+    [[nodiscard]] std::unique_ptr<braking::KeepsSafeDistancePrecPredicate>
+    make_safe_distance_prec_predicate(bool negated, size_t obstacle_id) const;
+};
+} // namespace reach_flow::model_checking::predicates

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "layers/semantic/predicates/predicate_test_setup.hpp"
+#include "model_checking/predicates/predicate_test_setup.hpp"
 
 #include "cr_reach_flow/layers/semantic/semantic_splitter.hpp"
 #include "cr_reach_flow/nodes/semantic_reach_node.hpp"

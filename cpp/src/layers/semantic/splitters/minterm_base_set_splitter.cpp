@@ -1,15 +1,15 @@
 #include "cr_reach_flow/layers/semantic/splitters/minterm_base_set_splitter.hpp"
 
-#include "cr_reach_flow/layers/semantic/predicates/predicate.hpp"
+#include "cr_reach_flow/model_checking/predicates/predicate.hpp"
 
 using namespace reach_flow::layers::semantic::splitters;
 
-using reach_flow::layers::semantic::predicates::PredicateConfiguration;
-using reach_flow::layers::semantic::predicates::PredicateFactory;
 using reach_flow::model_checking::Literal;
 using reach_flow::model_checking::LiteralMap;
 using reach_flow::model_checking::LiteralSet;
 using reach_flow::model_checking::Minterm;
+using reach_flow::model_checking::predicates::PredicateConfiguration;
+using reach_flow::model_checking::predicates::PredicateFactory;
 using reach_flow::sets::BaseSet;
 
 MintermBaseSetSplitter::MintermBaseSetSplitter(std::shared_ptr<World> world,

@@ -7,7 +7,7 @@
 using namespace reach_flow::model_checking;
 
 void export_model_checking(py::module &module) {
-    auto model_checking = module.def_submodule("model_checking", "Utility classes for LTLf model checking with spot.");
+    auto model_checking = module.def_submodule("model_checking", "Utility classes related to LTLf model checking.");
 
     py::class_<FiniteAutomaton, std::shared_ptr<FiniteAutomaton>>(model_checking, "FiniteAutomaton")
         .def(py::init<const std::vector<std::string> &, int>(), py::arg("ltlf_formulas"), py::arg("mode") = 0)
