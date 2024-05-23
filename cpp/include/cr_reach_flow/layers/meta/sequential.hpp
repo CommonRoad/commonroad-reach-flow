@@ -12,6 +12,11 @@ template <typename T> class Sequential : public reach_flow::layers::Layer<T> {
     std::vector<std::shared_ptr<reach_flow::layers::Layer<T>>> layers;
 
   public:
+    /**
+     * Create a layer that processes nodes sequentially through all given layers.
+     *
+     * @param layers The inner layers used for processing.
+     */
     explicit Sequential(std::vector<std::shared_ptr<reach_flow::layers::Layer<T>>> layers);
 
     /**
