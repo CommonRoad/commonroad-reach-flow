@@ -1,5 +1,6 @@
 #include "pybind_nodes.hpp"
 
+#include "cr_reach_flow/nodes/collision_reach_node.hpp"
 #include "cr_reach_flow/nodes/dynamic_reach_node.hpp"
 #include "cr_reach_flow/nodes/semantic_reach_node.hpp"
 #include "cr_reach_flow/sets/base_set.hpp"
@@ -11,8 +12,21 @@ using namespace reach_flow::nodes;
 void export_nodes(py::module &module) {
     auto nodes = module.def_submodule("nodes", "Nodes for the reachability graph.");
 
+    export_collision_reach_node(nodes);
     export_dynamic_reach_node(nodes);
     export_semantic_reach_node(nodes);
+}
+
+void export_collision_reach_node(py::module &module) {
+    py::class_<CollisionReachNode, std::shared_ptr<CollisionReachNode>>(module, "CollisionReachNode")
+        .def(py::init<reach_flow::sets::BaseSet, std::unordered_set<size_t>>(), py::arg("set"),
+             py::arg("parent_ids") = std::unordered_set<size_t>{})
+        .def_property("set", &CollisionReachNode::get_set,
+                      [](CollisionReachNode &node, reach_flow::sets::BaseSet &set) { node.get_set() = set; })
+        .def_property("parent_ids", &CollisionReachNode::get_parent_ids,
+                      [](CollisionReachNode &node, std::unordered_set<size_t> &parent_ids) {
+                          node.get_parent_ids() = parent_ids;
+                      });
 }
 
 void export_dynamic_reach_node(py::module &module) {

@@ -1,7 +1,7 @@
 #include "pybind_executors.hpp"
 
+#include "cr_reach_flow/executors/collision_reach_executor.hpp"
 #include "cr_reach_flow/executors/reach_executor.hpp"
-#include "cr_reach_flow/executors/semantic_reach_executor.hpp"
 #include "cr_reach_flow/nodes/dynamic_reach_node.hpp"
 #include "cr_reach_flow/nodes/semantic_reach_node.hpp"
 
@@ -9,8 +9,8 @@
 
 using namespace reach_flow::executors;
 
+using reach_flow::nodes::CollisionReachNode;
 using reach_flow::nodes::DynamicReachNode;
-using reach_flow::nodes::SemanticReachNode;
 
 template <typename T> void export_reach_executor(py::module &module, const char *name) {
     py::class_<ReachExecutor<T>, std::shared_ptr<ReachExecutor<T>>>(module, name)
@@ -33,9 +33,9 @@ void export_executors(py::module &module) {
 
     export_reach_executor<DynamicReachNode>(executors, "DynamicReachExecutor");
 
-    export_reach_executor<SemanticReachNode>(executors, "SemanticReachExecutorBase");
-    py::class_<SemanticReachExecutor, std::shared_ptr<SemanticReachExecutor>, ReachExecutor<SemanticReachNode>>(
-        executors, "SemanticReachExecutor")
+    export_reach_executor<CollisionReachNode>(executors, "CollisionReachExecutorBase");
+    py::class_<CollisionReachExecutor, std::shared_ptr<CollisionReachExecutor>, ReachExecutor<CollisionReachNode>>(
+        executors, "CollisionReachExecutor")
         .def(py::init<double, reach_flow::layers::propagation::PointMassParameters, collision::CollisionCheckerPtr,
                       double>(),
              py::arg("dt"), py::arg("point_mass_parameters"), py::arg("collision_checker"),

@@ -40,7 +40,7 @@ def main():
         core.layers.repartition.PositionRepartitioner(),
     ]
     rs = core.executors.DynamicReachExecutor(init, core.layers.meta.Sequential(layers))
-    # rs = core.executors.SemanticReachExecutor(0.1, params, cc, uncertainty, clcs)
+    # rs = core.executors.CollisionReachExecutor(0.1, params, cc, uncertainty, clcs)
 
     # compute reachable sets
     step_end = 30

@@ -8,6 +8,7 @@ set(CR_REACH_FLOW_SRC_FILES
         src/initializers/base_set/curvilinear_uncertainty_initializer.cpp
         src/initializers/base_set/uncertainty_initializer.cpp
 
+        src/executors/collision_reach_executor.cpp
         src/executors/semantic_reach_executor.cpp
 
         src/layers/collision/collision_filter.cpp
@@ -37,6 +38,7 @@ set(CR_REACH_FLOW_HDR_FILES
         include/cr_reach_flow/collision_checker/collision_checker_factory.hpp
         include/cr_reach_flow/collision_checker/conversion.hpp
 
+        include/cr_reach_flow/executors/collision_reach_executor.hpp
         include/cr_reach_flow/executors/reach_executor.hpp
         include/cr_reach_flow/executors/semantic_reach_executor.hpp
         include/cr_reach_flow/executors/tracks_parents.hpp
