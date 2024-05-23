@@ -37,7 +37,11 @@ void export_dynamic_reach_node(py::module &module) {
                       [](DynamicReachNode &node, reach_flow::sets::BaseSet &set) { node.get_set() = set; })
         .def_property(
             "parent_ids", &DynamicReachNode::get_parent_ids,
-            [](DynamicReachNode &node, std::unordered_set<size_t> &parent_ids) { node.get_parent_ids() = parent_ids; });
+            [](DynamicReachNode &node, std::unordered_set<size_t> &parent_ids) { node.get_parent_ids() = parent_ids; })
+        .def_property("current_automaton_states", &DynamicReachNode::get_current_automaton_states,
+                      [](DynamicReachNode &node, reach_flow::model_checking::StateSet &states) {
+                          node.set_current_automaton_states(states);
+                      });
 }
 
 void export_semantic_reach_node(py::module &module) {
@@ -46,8 +50,11 @@ void export_semantic_reach_node(py::module &module) {
              py::arg("parent_ids") = std::unordered_set<size_t>{})
         .def_property("set", &SemanticReachNode::get_set,
                       [](SemanticReachNode &node, reach_flow::sets::BaseSet &set) { node.get_set() = set; })
-        .def_property("parent_ids", &SemanticReachNode::get_parent_ids,
-                      [](SemanticReachNode &node, std::unordered_set<size_t> &parent_ids) {
-                          node.get_parent_ids() = parent_ids;
+        .def_property(
+            "parent_ids", &SemanticReachNode::get_parent_ids,
+            [](SemanticReachNode &node, std::unordered_set<size_t> &parent_ids) { node.get_parent_ids() = parent_ids; })
+        .def_property("current_automaton_states", &SemanticReachNode::get_current_automaton_states,
+                      [](SemanticReachNode &node, reach_flow::model_checking::StateSet &states) {
+                          node.set_current_automaton_states(states);
                       });
 }
