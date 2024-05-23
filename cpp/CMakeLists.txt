@@ -50,6 +50,7 @@ set(CR_REACH_FLOW_HDR_FILES
         include/cr_reach_flow/layers/layer.hpp
         include/cr_reach_flow/layers/collision/collision_checkable.hpp
         include/cr_reach_flow/layers/collision/collision_filter.hpp
+        include/cr_reach_flow/layers/meta/annotated.hpp
         include/cr_reach_flow/layers/meta/sequential.hpp
         include/cr_reach_flow/layers/propagation/point_mass_propagator.hpp
         include/cr_reach_flow/layers/propagation/propagatable.hpp
