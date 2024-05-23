@@ -22,25 +22,25 @@ using reach_flow::layers::repartition::PositionRepartitioner;
 using reach_flow::nodes::CollisionReachNode;
 
 CollisionReachExecutor::CollisionReachExecutor(double dt, const PointMassParameters &point_mass_params,
-                                               const collision::CollisionCheckerPtr &collisionChecker,
+                                               const collision::CollisionCheckerPtr &collision_checker,
                                                double initial_uncertainty)
     : ReachExecutor(std::make_unique<CartesianUncertaintyInitializer<CollisionReachNode>>(initial_uncertainty),
-                    create_processing_layer(dt, point_mass_params, collisionChecker)) {}
+                    create_processing_layer(dt, point_mass_params, collision_checker)) {}
 
 CollisionReachExecutor::CollisionReachExecutor(double dt, const PointMassParameters &point_mass_params,
-                                               const collision::CollisionCheckerPtr &collisionChecker,
+                                               const collision::CollisionCheckerPtr &collision_checker,
                                                double initial_uncertainty,
                                                const geometry::CurvilinearCoordinateSystemPtr &ccs)
     : ReachExecutor(std::make_unique<CurvilinearUncertaintyInitializer<CollisionReachNode>>(ccs, initial_uncertainty),
-                    create_processing_layer(dt, point_mass_params, collisionChecker)) {}
+                    create_processing_layer(dt, point_mass_params, collision_checker)) {}
 
 std::unique_ptr<Layer<CollisionReachNode>>
 CollisionReachExecutor::create_processing_layer(double dt,
                                                 const layers::propagation::PointMassParameters &point_mass_params,
-                                                const collision::CollisionCheckerPtr &collisionChecker) {
+                                                const collision::CollisionCheckerPtr &collision_checker) {
     auto layers = std::vector<std::shared_ptr<layers::Layer<CollisionReachNode>>>{};
     layers.emplace_back(std::make_unique<PointMassPropagator<CollisionReachNode>>(dt, point_mass_params));
-    layers.emplace_back(std::make_unique<CollisionFilter<CollisionReachNode>>(collisionChecker));
+    layers.emplace_back(std::make_unique<CollisionFilter<CollisionReachNode>>(collision_checker));
     layers.emplace_back(std::make_unique<PositionRepartitioner<CollisionReachNode>>());
     return std::make_unique<Sequential<CollisionReachNode>>(std::move(layers));
 }
