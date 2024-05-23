@@ -3,6 +3,7 @@
 #include "pybind_executors.hpp"
 #include "pybind_initializers.hpp"
 #include "pybind_layers.hpp"
+#include "pybind_model_checking.hpp"
 #include "pybind_nodes.hpp"
 #include "pybind_sets.hpp"
 
@@ -19,6 +20,7 @@ PYBIND11_MODULE(cr_reach_flow_core, module) {
 
     export_sets(module);
     export_collision_checker(module);
+    export_model_checking(module);
     export_nodes(module);
     export_initializers(module);
     export_executors(module);

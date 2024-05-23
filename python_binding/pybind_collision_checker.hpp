@@ -4,4 +4,4 @@
 
 namespace py = pybind11;
 
-void export_collision_checker(py::module &m);
+void export_collision_checker(py::module &module);

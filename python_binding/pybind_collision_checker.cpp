@@ -7,8 +7,8 @@
 
 using namespace reach_flow::collision_checker;
 
-void export_collision_checker(py::module &m) {
-    auto collision_checker = m.def_submodule(
+void export_collision_checker(py::module &module) {
+    auto collision_checker = module.def_submodule(
         "collision_checker", "Utility classes for handling the collision checker of commonroad-drivability-checker.");
 
     py::class_<CollisionCheckerFactory, std::shared_ptr<CollisionCheckerFactory>>(collision_checker,

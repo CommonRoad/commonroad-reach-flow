@@ -39,6 +39,9 @@ add_library(cr_reach_flow_python OBJECT
         pybind_layers.hpp
         pybind_layers.cpp
 
+        pybind_model_checking.hpp
+        pybind_model_checking.cpp
+
         pybind_nodes.hpp
         pybind_nodes.cpp
 
