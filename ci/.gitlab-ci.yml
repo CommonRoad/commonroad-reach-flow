@@ -12,6 +12,7 @@ stages:
   - compile
   - build-wheels
   - test
+  - docs
   - deploy
 
 .update-git-config: &update-git-config
@@ -194,6 +195,19 @@ run-pytest:
     matrix:
       - JOB_PYTHON_VERSION: *python-versions
 
+### documentation ###
+build-docs:
+  stage: docs
+  script:
+    - cmake -G "Ninja Multi-Config" -S . -B build -DCR_REACH_FLOW_BUILD_DOXYGEN=ON
+    - cmake --build build --config RelWithDebInfo --target doc_doxygen
+  needs: [ ]
+  artifacts:
+    paths:
+      - build/doc_doxygen/html/
+    expose_as: 'Doxygen Documentation'
+    expire_in: 30 minutes
+
 ### deploy wheels ###
 upload-wheel-internal:
   stage: deploy
@@ -220,3 +234,24 @@ upload-wheel-internal:
     # Also upload wheels if the UPLOAD_WHEELS was manually set to true
     # For example, use git push -o ci.variable="UPLOAD_WHEELS=1" to test this
     - if: $UPLOAD_WHEELS == "1"
+
+### deploy documentation ###
+deploy-docs:
+  stage: deploy
+  variables:
+    GIT_STRATEGY: none
+  script:
+    - mv build/doc_doxygen/html/ public
+  needs:
+    - job: build-docs
+      artifacts: true
+  artifacts:
+    paths:
+      - public
+    expire_in: 30 minutes
+  environment:
+    name: Gitlab Pages
+    url: $CI_PAGES_URL
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+      when: manual
