@@ -17,7 +17,8 @@ from cr_reach_flow.collision_checker.collision_checker_factory import CollisionC
 
 def main():
     # read scenario
-    scenario, planning_problems = CommonRoadFileReader("scenarios/ZAM_Merge-1_1_T-1.xml").open()
+    scenario_path = "scenarios/ZAM_Merge-1_1_T-1.xml"
+    scenario, planning_problems = CommonRoadFileReader(scenario_path).open()
     planning_problem = list(planning_problems.planning_problem_dict.values())[0]
 
     # plan route and create clcs
@@ -33,20 +34,21 @@ def main():
     params.v_lon_min = 0.0
     params.v_lon_max = 20.0
     uncertainty = 0.01
-    init = core.initializers.base_set.CurvilinearUncertaintyInitializer(clcs, *([uncertainty] * 4))
-    layers = [
-        core.layers.propagation.PointMassPropagator(0.1, params),
-        core.layers.collision.CollisionFilter(cc),
-        core.layers.repartition.PositionRepartitioner(),
-    ]
-    rs = core.executors.DynamicReachExecutor(init, core.layers.meta.Sequential(layers))
+    # init = core.initializers.base_set.CurvilinearUncertaintyInitializer(clcs, *([uncertainty] * 4))
+    # layers = [
+    #     core.layers.propagation.PointMassPropagator(0.1, params),
+    #     core.layers.collision.CollisionFilter(cc),
+    #     core.layers.repartition.PositionRepartitioner(),
+    # ]
+    # rs = core.executors.DynamicReachExecutor(init, core.layers.meta.Sequential(layers))
     # rs = core.executors.CollisionReachExecutor(0.1, params, cc, uncertainty, clcs)
+    rs = core.executors.SemanticReachExecutor(0.1, params, cc, uncertainty, ["G LeftOf_V8"], scenario_path, clcs)
 
     # compute reachable sets
     step_end = 30
     tic = time.perf_counter()
     rs.initialize(*initialize_from_planning_problem(planning_problem))
-    rs.compute(1, step_end + 1)
+    rs.compute(1, step_end)
     toc = time.perf_counter()
     print(f"Reachable set computation took {toc - tic:3f} seconds")
 
