@@ -28,7 +28,7 @@ FiniteAutomaton::FiniteAutomaton(const std::vector<std::string> &ltlf_formulas, 
                        return spot::from_ltlf(parsed_formula.f);
                    });
 
-    auto trans{_get_translator()};
+    auto trans{get_translator()};
 
     switch (mode) {
     case 1: {
@@ -38,27 +38,27 @@ FiniteAutomaton::FiniteAutomaton(const std::vector<std::string> &ltlf_formulas, 
                             [&trans](const spot::twa_graph_ptr &acc, const spot::formula &formula) {
                                 return spot::product(acc, trans.run(formula));
                             });
-        _spot_automaton = spot::to_finite(product_automaton);
+        spot_automaton = spot::to_finite(product_automaton);
         break;
     }
     case 2: {
         auto conjunction = spot::formula::And(std::move(spot_formulas));
-        _spot_automaton = spot::to_finite(trans.run(conjunction));
+        spot_automaton = spot::to_finite(trans.run(conjunction));
         break;
     }
     default:
         throw std::runtime_error("Invalid mode for combining LTLf formulas.");
     }
 
-    _bdict = _spot_automaton->get_dict();
+    bdict = spot_automaton->get_dict();
 }
 
-State FiniteAutomaton::initial_state() const { return _spot_automaton->get_init_state_number(); }
+State FiniteAutomaton::initial_state() const { return spot_automaton->get_init_state_number(); }
 
 std::vector<std::pair<Minterm, State>> FiniteAutomaton::transitions_from(const StateSet &states) const {
     std::map<State, std::vector<bdd>> map_state_to_conditions{};
     for (const auto &state : states) {
-        for (auto &edge : _spot_automaton->out(state)) {
+        for (auto &edge : spot_automaton->out(state)) {
             map_state_to_conditions[edge.dst].emplace_back(edge.cond);
         }
     }
@@ -69,7 +69,7 @@ std::vector<std::pair<Minterm, State>> FiniteAutomaton::transitions_from(const S
         for (const auto &condition : conditions) {
             combined = bdd_or(combined, condition);
         }
-        auto minterms_to_dst = _edge_condition_to_minterms(std::move(combined));
+        auto minterms_to_dst = edge_condition_to_minterms(std::move(combined));
         for (auto &&minterm : minterms_to_dst) {
             result.emplace_back(std::move(minterm), dst_state);
         }
@@ -78,28 +78,28 @@ std::vector<std::pair<Minterm, State>> FiniteAutomaton::transitions_from(const S
 }
 
 MintermMap<StateSet> FiniteAutomaton::multi_transitions_from(const StateSet &states) {
-    if (_multi_transitions_cache.contains(states)) {
-        return _multi_transitions_cache.at(states);
+    if (multi_transitions_cache.contains(states)) {
+        return multi_transitions_cache.at(states);
     }
 
     MintermMap<StateSet> minterm_to_dst_states{};
     for (const auto &[minterm, dst_state] : transitions_from(states)) {
         minterm_to_dst_states[minterm].emplace(dst_state);
     }
-    _multi_transitions_cache.emplace(states, minterm_to_dst_states);
+    multi_transitions_cache.emplace(states, minterm_to_dst_states);
     return minterm_to_dst_states;
 }
 
-bool FiniteAutomaton::is_accepting_state(State state) const { return _spot_automaton->state_is_accepting(state); }
+bool FiniteAutomaton::is_accepting_state(State state) const { return spot_automaton->state_is_accepting(state); }
 
-std::vector<Minterm> FiniteAutomaton::_edge_condition_to_minterms(bdd cond) const {
+std::vector<Minterm> FiniteAutomaton::edge_condition_to_minterms(bdd cond) const {
     // will be in DNF --> bbd_to_formula computes an irredundant sum of products
     // https://spot.lre.epita.fr/doxygen/namespacespot.html#aba9b9efe994006c29a6d77da94897df8
-    auto formula_dnf = spot::bdd_to_formula(std::move(cond), _bdict);
+    auto formula_dnf = spot::bdd_to_formula(std::move(cond), bdict);
     return spot_helper::extract_minterms_from_dnf(formula_dnf);
 }
 
-spot::translator FiniteAutomaton::_get_translator() {
+spot::translator FiniteAutomaton::get_translator() {
     spot::option_map options{};
     // disable simulation based reductions to speed up translation
     // see https://spot.lre.epita.fr/man/spot-x.7.html

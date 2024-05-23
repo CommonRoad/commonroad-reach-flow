@@ -12,10 +12,10 @@ using reach_flow::sets::BaseSet;
 LeftOfObstaclePredicate::LeftOfObstaclePredicate(bool negated, size_t obstacle_id, double ego_width)
     : Predicate(negated), obstacle_id(obstacle_id), ego_width(ego_width) {}
 
-std::vector<BaseSet> LeftOfObstaclePredicate::_restrict_reach_node_mandatory(
-    int step, BaseSet base_set, const std::shared_ptr<World> &world,
-    const std::shared_ptr<CurvilinearCoordinateSystem> &ego_ccs) const {
-    auto obstacle_left = _get_obstacle_left(step, world, ego_ccs);
+std::vector<BaseSet> LeftOfObstaclePredicate::restrict_base_set_positive(
+    int step, reach_flow::sets::BaseSet base_set, const std::shared_ptr<World> &world,
+    const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs) const {
+    auto obstacle_left = get_obstacle_left(step, world, ego_ccs);
     if (!obstacle_left.has_value()) {
         spdlog::warn("No prediction for obstacle {} at step {}, cannot restrict reach node.", obstacle_id, step);
         return {std::move(base_set)};
@@ -26,10 +26,10 @@ std::vector<BaseSet> LeftOfObstaclePredicate::_restrict_reach_node_mandatory(
     return {std::move(base_set)};
 }
 
-std::vector<BaseSet> LeftOfObstaclePredicate::_restrict_reach_node_forbidden(
-    int step, BaseSet base_set, const std::shared_ptr<World> &world,
-    const std::shared_ptr<CurvilinearCoordinateSystem> &ego_ccs) const {
-    auto obstacle_left = _get_obstacle_left(step, world, ego_ccs);
+std::vector<BaseSet> LeftOfObstaclePredicate::restrict_reach_node_negative(
+    int step, reach_flow::sets::BaseSet base_set, const std::shared_ptr<World> &world,
+    const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs) const {
+    auto obstacle_left = get_obstacle_left(step, world, ego_ccs);
     if (!obstacle_left.has_value()) {
         spdlog::warn("No prediction for obstacle {} at step {}, cannot restrict reach node.", obstacle_id, step);
         return {std::move(base_set)};
@@ -40,9 +40,9 @@ std::vector<BaseSet> LeftOfObstaclePredicate::_restrict_reach_node_forbidden(
     return {std::move(base_set)};
 }
 
-std::optional<double>
-LeftOfObstaclePredicate::_get_obstacle_left(int step, const std::shared_ptr<World> &world,
-                                            const std::shared_ptr<CurvilinearCoordinateSystem> &ego_ccs) const {
+std::optional<double> LeftOfObstaclePredicate::get_obstacle_left(
+    int step, const std::shared_ptr<World> &world,
+    const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs) const {
     auto obstacle = world->findObstacle(obstacle_id);
     std::shared_ptr<State> obstacle_state;
     try {

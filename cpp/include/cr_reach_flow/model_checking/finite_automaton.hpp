@@ -23,10 +23,10 @@ template <typename T> using StateSetMap = std::unordered_map<StateSet, T, boost:
  */
 class FiniteAutomaton {
   private:
-    spot::twa_graph_ptr _spot_automaton;
-    spot::bdd_dict_ptr _bdict;
+    spot::twa_graph_ptr spot_automaton;
+    spot::bdd_dict_ptr bdict;
 
-    StateSetMap<MintermMap<StateSet>> _multi_transitions_cache;
+    StateSetMap<MintermMap<StateSet>> multi_transitions_cache;
 
     /**
      * Convert a condition on an automaton edge given as a BDD into a list of minterms.
@@ -38,14 +38,14 @@ class FiniteAutomaton {
      * @param cond The condition on the edge.
      * @returns A list of minterms so that their disjunction is the condition.
      */
-    std::vector<Minterm> _edge_condition_to_minterms(bdd cond) const;
+    std::vector<Minterm> edge_condition_to_minterms(bdd cond) const;
 
     /**
      * Create a configured translator for converting LTLf formulas to automata.
      *
      * @returns The translator.
      */
-    static spot::translator _get_translator();
+    static spot::translator get_translator();
 
   public:
     /**

@@ -22,16 +22,16 @@ class InFrontOfObstaclePredicate : public Predicate {
      * @throws std::logic_error If the obstacle does not exist in the world.
      */
     [[nodiscard]] std::optional<double>
-    _get_obstacle_front(int step, const std::shared_ptr<World> &world,
-                        const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs) const;
+    get_obstacle_front(int step, const std::shared_ptr<World> &world,
+                       const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs) const;
 
-    [[nodiscard]] std::vector<reach_flow::sets::BaseSet> _restrict_reach_node_mandatory(
-        int step, reach_flow::sets::BaseSet base_set, const std::shared_ptr<World> &world,
-        const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs) const override;
+    [[nodiscard]] std::vector<reach_flow::sets::BaseSet>
+    restrict_base_set_positive(int step, reach_flow::sets::BaseSet base_set, const std::shared_ptr<World> &world,
+                               const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs) const override;
 
-    [[nodiscard]] std::vector<reach_flow::sets::BaseSet> _restrict_reach_node_forbidden(
-        int step, reach_flow::sets::BaseSet base_set, const std::shared_ptr<World> &world,
-        const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs) const override;
+    [[nodiscard]] std::vector<reach_flow::sets::BaseSet>
+    restrict_reach_node_negative(int step, reach_flow::sets::BaseSet base_set, const std::shared_ptr<World> &world,
+                                 const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs) const override;
 
   public:
     /**

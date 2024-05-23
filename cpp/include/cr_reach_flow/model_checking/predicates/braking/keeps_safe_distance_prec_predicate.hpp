@@ -4,8 +4,14 @@
 
 namespace reach_flow::model_checking::predicates::braking {
 
+/**
+ * Predicate that is true if and only if the ego vehicle keeps a safe distance to the other vehicle.
+ */
 class KeepsSafeDistancePrecPredicate : public Predicate {
   private:
+    /**
+     * The number of support points to use for linearization of the safe position function.
+     */
     static constexpr int NUM_SUPPORT_POINTS = 10;
 
     size_t obstacle_id;
@@ -14,13 +20,13 @@ class KeepsSafeDistancePrecPredicate : public Predicate {
     double ego_deceleration;
     double other_deceleration; // deceleration of other vehicle specified by obstacle_id
 
-    [[nodiscard]] std::vector<reach_flow::sets::BaseSet> _restrict_reach_node_mandatory(
-        int step, reach_flow::sets::BaseSet base_set, const std::shared_ptr<World> &world,
-        const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs) const override;
+    [[nodiscard]] std::vector<reach_flow::sets::BaseSet>
+    restrict_base_set_positive(int step, reach_flow::sets::BaseSet base_set, const std::shared_ptr<World> &world,
+                               const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs) const override;
 
-    [[nodiscard]] std::vector<reach_flow::sets::BaseSet> _restrict_reach_node_forbidden(
-        int step, reach_flow::sets::BaseSet base_set, const std::shared_ptr<World> &world,
-        const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs) const override;
+    [[nodiscard]] std::vector<reach_flow::sets::BaseSet>
+    restrict_reach_node_negative(int step, reach_flow::sets::BaseSet base_set, const std::shared_ptr<World> &world,
+                                 const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs) const override;
 
     /**
      * Evaluate the safe position function at the given velocity.
@@ -30,8 +36,8 @@ class KeepsSafeDistancePrecPredicate : public Predicate {
      * @param other_velocity Velocity of the other vehicle
      * @return Maximal longitudinal position of the ego vehicle is still safe at the given velocity
      */
-    [[nodiscard]] double _determine_safe_position(double ego_velocity, double other_position,
-                                                  double other_velocity) const;
+    [[nodiscard]] double determine_safe_position(double ego_velocity, double other_position,
+                                                 double other_velocity) const;
 
     /**
      * Determine the slope (derivative) of the safe position function at the given velocity.
@@ -39,7 +45,7 @@ class KeepsSafeDistancePrecPredicate : public Predicate {
      * @param ego_velocity Velocity at which to determine the slope
      * @return Slope of the safe position function at ego_velocity
      */
-    [[nodiscard]] double _determine_slope(double ego_velocity) const;
+    [[nodiscard]] double determine_slope(double ego_velocity) const;
 
     /**
      * Determine the slope of the secant line of the safe position function between two support points.
@@ -50,8 +56,8 @@ class KeepsSafeDistancePrecPredicate : public Predicate {
      * @param upper_value Value of the safe position function at the upper support point
      * @return Slope of the secant line
      */
-    [[nodiscard]] static double _determine_secant_slope(double lower_support, double upper_support, double lower_value,
-                                                        double upper_value);
+    [[nodiscard]] static double determine_secant_slope(double lower_support, double upper_support, double lower_value,
+                                                       double upper_value);
 
     /**
      * Get the position and velocity of the other vehicle at the given time step.
@@ -64,8 +70,8 @@ class KeepsSafeDistancePrecPredicate : public Predicate {
      * @throw std::logic_error If the obstacle does not exist in the world.
      */
     [[nodiscard]] std::optional<std::pair<double, double>>
-    _get_other_position_and_velocity(int step, const std::shared_ptr<World> &world,
-                                     const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs) const;
+    get_other_position_and_velocity(int step, const std::shared_ptr<World> &world,
+                                    const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs) const;
 
     /**
      * Compute the coefficients of the halfspace that defines the safe region.
@@ -76,7 +82,7 @@ class KeepsSafeDistancePrecPredicate : public Predicate {
      * @return Halfspace coefficients (a, b, c) such that a * s + b * v <= c defines the safe region
      */
     [[nodiscard]] static std::tuple<double, double, double>
-    _compute_halfspace_coefficients(double ego_velocity_support, double slope, double safe_pos);
+    compute_halfspace_coefficients(double ego_velocity_support, double slope, double safe_pos);
 
   public:
     /**

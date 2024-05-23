@@ -10,8 +10,8 @@ InFrontOfObstaclePredicateTest::InFrontOfObstaclePredicateTest()
       base_set_one{{0, 0, 50, 5}, {0, 0, 4, 1}} {}
 
 TEST_F(InFrontOfObstaclePredicateTest, Positive) {
-    auto restricted = positive_pred->restrict_reach_node(TestEnvironments::time_step, base_set_one, test_envs.world_one,
-                                                         test_envs.ccs_one);
+    auto restricted = positive_pred->restrict_base_set(TestEnvironments::time_step, base_set_one, test_envs.world_one,
+                                                       test_envs.ccs_one);
     // Splitting is not necessary for this predicate
     ASSERT_EQ(restricted.size(), 1);
     auto restricted_node = restricted.at(0);
@@ -26,8 +26,8 @@ TEST_F(InFrontOfObstaclePredicateTest, Positive) {
 }
 
 TEST_F(InFrontOfObstaclePredicateTest, Negative) {
-    auto restricted = negative_pred->restrict_reach_node(TestEnvironments::time_step, base_set_one, test_envs.world_one,
-                                                         test_envs.ccs_one);
+    auto restricted = negative_pred->restrict_base_set(TestEnvironments::time_step, base_set_one, test_envs.world_one,
+                                                       test_envs.ccs_one);
     // Splitting is not necessary for this predicate
     ASSERT_EQ(restricted.size(), 1);
     auto restricted_node = restricted.at(0);
