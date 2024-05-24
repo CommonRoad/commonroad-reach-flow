@@ -6,16 +6,19 @@ import numpy as np
 from commonroad.common.file_reader import CommonRoadFileReader
 from commonroad.geometry.shape import Polygon
 from commonroad.planning.planning_problem import PlanningProblem
-from commonroad.visualization.draw_params import MPDrawParams
+from commonroad.scenario.scenario import Scenario
+from commonroad.visualization.draw_params import MPDrawParams, ShapeParams
 from commonroad.visualization.mp_renderer import MPRenderer
+from commonroad_dc.geometry.geometry import CurvilinearCoordinateSystem
 from commonroad_route_planner.route_planner import RoutePlanner
 from matplotlib import pyplot as plt
+from matplotlib.pyplot import Axes, Slider
 
 import cr_reach_flow.cr_reach_flow_core as core
 from cr_reach_flow.collision_checker.collision_checker_factory import CollisionCheckerFactory
 
 
-def main():
+def main() -> None:
     # read scenario
     scenario_path = "scenarios/ZAM_Merge-1_1_T-1.xml"
     scenario, planning_problems = CommonRoadFileReader(scenario_path).open()
@@ -67,25 +70,51 @@ def main():
     toc = time.perf_counter()
     print(f"Graph creation took {toc - tic:3f} seconds")
 
-    for step in range(0, step_end + 1):
-        draw_params = MPDrawParams()
-        draw_params.time_begin = step
-        rnd = MPRenderer(draw_params)
-        scenario.draw(rnd)
-        planning_problem.draw(rnd)
-        for node in graph.get_nodes_at_step(step):
-            drivable_area = node.set.position_rectangle
-            cart_polygons = convert_to_cartesian_polygons(drivable_area, clcs, split_wrt_angle=True)
-            for polygon in cart_polygons:
-                polygon.draw(rnd)
-        rnd.render()
-        plt.show()
+    fig, ax = plt.subplots()
+    step_slider = Slider(
+        fig.add_axes([0.2, 0.1, 0.65, 0.03]), "Step", 0, step_end, valinit=0, valstep=1, initcolor="none"
+    )
+    draw_with_reach_set(int(step_slider.val), scenario, planning_problem, graph, clcs, ax)
+
+    def update(val):
+        step = int(step_slider.val)
+        draw_with_reach_set(step, scenario, planning_problem, graph, clcs, ax)
+
+    step_slider.on_changed(update)
+    plt.show()
 
 
 def initialize_from_planning_problem(planning_problem: PlanningProblem) -> Tuple[int, float, float, float, float]:
     """Create arguments to initialize an executor from a planning problem."""
     state = planning_problem.initial_state
     return state.time_step, state.position[0], state.position[1], state.velocity, state.orientation
+
+
+def draw_with_reach_set(
+    step: int,
+    scenario: Scenario,
+    planning_problem: PlanningProblem,
+    graph: core.data_structure.DynamicReachGraph,
+    clcs: CurvilinearCoordinateSystem,
+    ax: Axes,
+) -> None:
+    """Draw the scenario with the reachable set."""
+    # draw scenario
+    draw_params = MPDrawParams()
+    draw_params.time_begin = step
+    rnd = MPRenderer(draw_params, ax=ax)
+    scenario.draw(rnd)
+    planning_problem.draw(rnd)
+
+    # draw reachable set
+    reach_set_params = ShapeParams(facecolor="deepskyblue", edgecolor="black")
+    for node in graph.get_nodes_at_step(step):
+        drivable_area = node.set.position_rectangle
+        cart_polygons = convert_to_cartesian_polygons(drivable_area, clcs, split_wrt_angle=True)
+        for polygon in cart_polygons:
+            polygon.draw(rnd, reach_set_params)
+
+    rnd.render()
 
 
 def convert_to_cartesian_polygons(
