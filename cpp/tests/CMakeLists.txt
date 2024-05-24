@@ -4,6 +4,8 @@ set(CR_REACH_FLOW_TEST_SRC_FILES
         collision_checker/test_collision_checker_factory.cpp
         collision_checker/test_conversion.cpp
 
+        data_structure/test_reach_graph.cpp
+
         executors/test_reach_executor.cpp
 
         initializers/base_set/test_cartesian_uncertainty_initializer.cpp

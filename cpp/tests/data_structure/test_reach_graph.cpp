@@ -1,0 +1,92 @@
+#include "test_reach_graph.hpp"
+
+#include <gmock/gmock.h>
+
+using namespace reach_flow::data_structure;
+
+using reach_flow::nodes::DynamicReachNode;
+using testing::UnorderedElementsAre;
+
+ReachGraphTest::ReachGraphTest()
+    : reach_graph({{0,
+                    {std::make_shared<DynamicReachNode>(base_set1, std::unordered_set<size_t>{}),
+                     std::make_shared<DynamicReachNode>(base_set2, std::unordered_set<size_t>{})}},
+                   {1,
+                    {std::make_shared<DynamicReachNode>(base_set1, std::unordered_set<size_t>{0}),
+                     std::make_shared<DynamicReachNode>(base_set3, std::unordered_set<size_t>{1})}},
+                   {2,
+                    {std::make_shared<DynamicReachNode>(base_set2, std::unordered_set<size_t>{0, 1}),
+                     std::make_shared<DynamicReachNode>(base_set3, std::unordered_set<size_t>{1})}}}) {}
+
+TEST_F(ReachGraphTest, ConstructorThrows) {
+    // Parents at initial time step must be empty
+    EXPECT_THROW(ReachGraph<DynamicReachNode>(
+                     {{0, {std::make_shared<DynamicReachNode>(base_set1, std::unordered_set<size_t>{0})}}}),
+                 std::invalid_argument);
+}
+
+TEST_F(ReachGraphTest, VerticesAtTimeStep) {
+    auto vertices_0 = reach_graph.get_vertices_at_time_step(0);
+    EXPECT_EQ(vertices_0.size(), 2);
+    EXPECT_EQ(reach_graph[vertices_0[0]].first, 0);
+    EXPECT_EQ(reach_graph[vertices_0[1]].first, 0);
+    EXPECT_EQ(reach_graph[vertices_0[0]].second->get_set().position_rectangle(), base_set1.position_rectangle());
+    EXPECT_EQ(reach_graph[vertices_0[1]].second->get_set().position_rectangle(), base_set2.position_rectangle());
+}
+
+TEST_F(ReachGraphTest, Successors) {
+    auto vertices_0 = reach_graph.get_vertices_at_time_step(0);
+    auto vertices_1 = reach_graph.get_vertices_at_time_step(1);
+    auto vertices_2 = reach_graph.get_vertices_at_time_step(2);
+
+    EXPECT_EQ(reach_graph.num_successors(vertices_0[0]), 1);
+    EXPECT_THAT(reach_graph.get_successors(vertices_0[0]), UnorderedElementsAre(vertices_1[0]));
+
+    EXPECT_EQ(reach_graph.num_successors(vertices_0[1]), 1);
+    EXPECT_THAT(reach_graph.get_successors(vertices_0[1]), UnorderedElementsAre(vertices_1[1]));
+
+    EXPECT_EQ(reach_graph.num_successors(vertices_1[0]), 1);
+    EXPECT_THAT(reach_graph.get_successors(vertices_1[0]), UnorderedElementsAre(vertices_2[0]));
+
+    EXPECT_EQ(reach_graph.num_successors(vertices_1[1]), 2);
+    EXPECT_THAT(reach_graph.get_successors(vertices_1[1]), UnorderedElementsAre(vertices_2[0], vertices_2[1]));
+
+    EXPECT_EQ(reach_graph.num_successors(vertices_2[0]), 0);
+    EXPECT_TRUE(reach_graph.get_successors(vertices_2[0]).empty());
+
+    EXPECT_EQ(reach_graph.num_successors(vertices_2[1]), 0);
+    EXPECT_TRUE(reach_graph.get_successors(vertices_2[1]).empty());
+}
+
+TEST_F(ReachGraphTest, Predecessors) {
+    auto vertices_0 = reach_graph.get_vertices_at_time_step(0);
+    auto vertices_1 = reach_graph.get_vertices_at_time_step(1);
+    auto vertices_2 = reach_graph.get_vertices_at_time_step(2);
+
+    EXPECT_EQ(reach_graph.num_predecessors(vertices_0[0]), 0);
+    EXPECT_TRUE(reach_graph.get_predecessors(vertices_0[0]).empty());
+
+    EXPECT_EQ(reach_graph.num_predecessors(vertices_0[1]), 0);
+    EXPECT_TRUE(reach_graph.get_predecessors(vertices_0[1]).empty());
+
+    EXPECT_EQ(reach_graph.num_predecessors(vertices_1[0]), 1);
+    EXPECT_THAT(reach_graph.get_predecessors(vertices_1[0]), UnorderedElementsAre(vertices_0[0]));
+
+    EXPECT_EQ(reach_graph.num_predecessors(vertices_1[1]), 1);
+    EXPECT_THAT(reach_graph.get_predecessors(vertices_1[1]), UnorderedElementsAre(vertices_0[1]));
+
+    EXPECT_EQ(reach_graph.num_predecessors(vertices_2[0]), 2);
+    EXPECT_THAT(reach_graph.get_predecessors(vertices_2[0]), UnorderedElementsAre(vertices_1[0], vertices_1[1]));
+
+    EXPECT_EQ(reach_graph.num_predecessors(vertices_2[1]), 1);
+    EXPECT_THAT(reach_graph.get_predecessors(vertices_2[1]), UnorderedElementsAre(vertices_1[1]));
+}
+
+TEST_F(ReachGraphTest, RemoveVertex) {
+    auto vertex = reach_graph.get_vertices_at_time_step(0)[0];
+    reach_graph.remove_vertex(vertex);
+    auto vertices_0_after = reach_graph.get_vertices_at_time_step(0);
+    EXPECT_EQ(vertices_0_after.size(), 1);
+    EXPECT_EQ(reach_graph[vertices_0_after[0]].second->get_set().position_rectangle(), base_set2.position_rectangle());
+    EXPECT_EQ(reach_graph.num_predecessors(reach_graph.get_vertices_at_time_step(1)[0]), 0);
+}
