@@ -251,7 +251,7 @@ deploy-docs:
     expire_in: 30 minutes
   environment:
     name: Gitlab Pages
-    url: $CI_PAGES_URL
+    url: https://cps.pages.gitlab.lrz.de/commonroad/commonroad-reach-flow/
   rules:
     - if: $CI_COMMIT_BRANCH == "main"
       when: manual
