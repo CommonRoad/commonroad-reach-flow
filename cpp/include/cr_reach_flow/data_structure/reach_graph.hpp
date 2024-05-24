@@ -23,22 +23,74 @@ template <reach_flow::executors::TracksParents T> class ReachGraph {
     Graph boost_graph;
 
   public:
+    /**
+     * Create a reachability graph from a map of reach nodes over time.
+     *
+     * @param nodes_over_time A map of time steps to the reach nodes representing the reachable set at that time step.
+     */
     ReachGraph(std::unordered_map<int, std::vector<std::shared_ptr<T>>> nodes_over_time);
 
+    /**
+     * Get the information stored in the vertex.
+     *
+     * @param vertex A vertex descriptor.
+     * @return A pair of the time step and the reach node.
+     */
     VProperty &operator[](Vertex vertex) { return boost_graph[vertex]; }
 
+    /**
+     * Get the information stored in the vertex.
+     *
+     * @param vertex A vertex descriptor.
+     * @return A pair of the time step and the reach node.
+     */
     VProperty &operator[](Vertex vertex) const { return boost_graph[vertex]; }
 
+    /**
+     * Get the vertex descriptors of the vertices at the given time step.
+     *
+     * @param time_step The time step.
+     * @return The vertex descriptors for the given time step.
+     */
     std::vector<Vertex> get_vertices_at_time_step(int time_step) const;
 
+    /**
+     * Remove the given vertex from the graph.
+     *
+     * @param vertex The vertex descriptor of the vertex to remove.
+     */
     void remove_vertex(Vertex vertex);
 
+    /**
+     * Get the number of successors of the given vertex.
+     *
+     * @param vertex The vertex descriptor.
+     * @return The number of successors.
+     */
     DegreeSizeType num_successors(Vertex vertex) const { return boost::out_degree(vertex, boost_graph); }
 
+    /**
+     * Get the vertex descriptors of the successors of the given vertex.
+     *
+     * @param vertex The vertex descriptor.
+     * @return The vertex descriptors of the successors.
+     */
     std::vector<Vertex> get_successors(Vertex vertex) const;
 
+    /**
+     * Get the number of predecessors of the given vertex.
+     *
+     * @param vertex The vertex descriptor.
+     * @return The number of predecessors.
+     */
     DegreeSizeType num_predecessors(Vertex vertex) const { return boost::in_degree(vertex, boost_graph); }
 
+    /**
+     * Get the vertex descriptors of the predecessors of the given vertex.
+     *
+     * @param vertex The vertex descriptor.
+     * @return The vertex descriptors of the predecessors.
+     */
     std::vector<Vertex> get_predecessors(Vertex vertex) const;
 };
 
