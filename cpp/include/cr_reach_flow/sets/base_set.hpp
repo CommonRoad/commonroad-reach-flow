@@ -39,7 +39,11 @@ class BaseSet {
 
     [[nodiscard]] Polygon &lon_polygon() { return polygon_lon; };
 
+    [[nodiscard]] const Polygon &lon_polygon() const { return polygon_lon; };
+
     [[nodiscard]] Polygon &lat_polygon() { return polygon_lat; };
+
+    [[nodiscard]] const Polygon &lat_polygon() const { return polygon_lat; };
 
     [[nodiscard]] Rectangle position_rectangle() const;
 

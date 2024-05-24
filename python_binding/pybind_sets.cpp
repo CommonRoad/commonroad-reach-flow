@@ -68,8 +68,8 @@ void export_polygon(py::module &module) {
 void export_base_set(py::module &module) {
     py::class_<BaseSet, std::shared_ptr<BaseSet>>(module, "BaseSet")
         .def(py::init<Polygon, Polygon>(), py::arg("polygon_lon"), py::arg("polygon_lat"))
-        .def_property_readonly("lon_polygon", &BaseSet::lon_polygon)
-        .def_property_readonly("lat_polygon", &BaseSet::lat_polygon)
+        .def_property_readonly("lon_polygon", py::overload_cast<>(&BaseSet::lon_polygon))
+        .def_property_readonly("lat_polygon", py::overload_cast<>(&BaseSet::lat_polygon))
         .def_property_readonly("position_rectangle", &BaseSet::position_rectangle)
         .def_property_readonly("p_lon_min", &BaseSet::p_lon_min)
         .def_property_readonly("p_lon_max", &BaseSet::p_lon_max)
