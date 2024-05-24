@@ -75,6 +75,8 @@ set(CR_REACH_FLOW_HDR_FILES
         include/cr_reach_flow/nodes/semantic_reach_node.hpp
         include/cr_reach_flow/nodes/dynamic_reach_node.hpp
 
+        include/cr_reach_flow/post_processors/post_processor.hpp
+
         include/cr_reach_flow/sets/base_set.hpp
         include/cr_reach_flow/sets/polygon.hpp
         include/cr_reach_flow/sets/rectangle.hpp

@@ -83,3 +83,15 @@ TEST_F(ReachExecutorTest, ComputeMulti) {
     EXPECT_EQ(reach_executor.get_nodes(initial_time_step + 2).size(), 2);
     EXPECT_EQ(reach_executor.get_nodes(initial_time_step + 3).size(), 3);
 }
+
+TEST_F(ReachExecutorTest, CreateReachGraph) {
+    EXPECT_CALL(*post_processor, process(testing::_));
+    auto reach_graph = reach_executor.create_reach_graph();
+    EXPECT_TRUE(reach_graph.get_vertices_at_step(0).empty());
+}
+
+TEST_F(ReachExecutorTest, IntoReachGraph) {
+    EXPECT_CALL(*post_processor, process(testing::_));
+    auto reach_graph = reach_executor.into_reach_graph();
+    EXPECT_TRUE(reach_graph.get_vertices_at_step(0).empty());
+}
