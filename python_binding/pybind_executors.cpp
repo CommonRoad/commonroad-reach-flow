@@ -31,7 +31,9 @@ template <typename T> void export_reach_executor(py::module &module, const char 
             },
             py::arg("time_step"), py::arg("x_pos"), py::arg("y_pos"), py::arg("velocity"), py::arg("orientation"))
         .def("compute", py::overload_cast<int>(&ReachExecutor<T>::compute), py::arg("time_step"))
-        .def("compute", py::overload_cast<int, int>(&ReachExecutor<T>::compute), py::arg("from"), py::arg("to"));
+        .def("compute", py::overload_cast<int, int>(&ReachExecutor<T>::compute), py::arg("from"), py::arg("to"))
+        .def("create_reach_graph", &ReachExecutor<T>::create_reach_graph)
+        .def("into_reach_graph", &ReachExecutor<T>::into_reach_graph);
 }
 
 void export_executors(py::module &module) {

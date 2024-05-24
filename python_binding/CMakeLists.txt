@@ -30,6 +30,9 @@ add_library(cr_reach_flow_python OBJECT
         pybind_collision_checker.hpp
         pybind_collision_checker.cpp
 
+        pybind_data_structure.hpp
+        pybind_data_structure.cpp
+
         pybind_executors.hpp
         pybind_executors.cpp
 

@@ -54,6 +54,10 @@ def main():
     rs.compute(1, step_end)
     toc = time.perf_counter()
     print(f"Reachable set computation took {toc - tic:3f} seconds")
+    tic = time.perf_counter()
+    graph = rs.into_reach_graph()
+    toc = time.perf_counter()
+    print(f"Graph creation took {toc - tic:3f} seconds")
 
     for step in range(0, step_end + 1):
         draw_params = MPDrawParams()
@@ -61,7 +65,7 @@ def main():
         rnd = MPRenderer(draw_params)
         scenario.draw(rnd)
         planning_problem.draw(rnd)
-        for node in rs.get_nodes(step):
+        for node in graph.get_nodes_at_step(step):
             drivable_area = node.set.position_rectangle
             cart_polygons = convert_to_cartesian_polygons(drivable_area, clcs, split_wrt_angle=True)
             for polygon in cart_polygons:

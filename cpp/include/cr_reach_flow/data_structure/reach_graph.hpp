@@ -44,7 +44,7 @@ template <reach_flow::executors::TracksParents T> class ReachGraph {
      * @param vertex A vertex descriptor.
      * @return A pair of the time step and the reach node.
      */
-    VProperty &operator[](Vertex vertex) const { return boost_graph[vertex]; }
+    const VProperty &operator[](Vertex vertex) const { return boost_graph[vertex]; }
 
     /**
      * Get the vertex descriptors of the vertices at the given time step.
@@ -52,7 +52,7 @@ template <reach_flow::executors::TracksParents T> class ReachGraph {
      * @param time_step The time step.
      * @return The vertex descriptors for the given time step.
      */
-    std::vector<Vertex> get_vertices_at_time_step(int time_step) const;
+    std::vector<Vertex> get_vertices_at_step(int time_step) const;
 
     /**
      * Get the reach nodes at the given time step.
@@ -60,7 +60,7 @@ template <reach_flow::executors::TracksParents T> class ReachGraph {
      * @param time_step
      * @return
      */
-    std::vector<std::shared_ptr<T>> get_nodes_at_time_step(int time_step) const;
+    std::vector<std::shared_ptr<T>> get_nodes_at_step(int time_step) const;
 
     /**
      * Remove the given vertex from the graph.
@@ -132,7 +132,7 @@ ReachGraph<T>::ReachGraph(std::unordered_map<int, std::vector<std::shared_ptr<T>
 }
 
 template <reach_flow::executors::TracksParents T>
-std::vector<typename ReachGraph<T>::Vertex> ReachGraph<T>::get_vertices_at_time_step(int time_step) const {
+std::vector<typename ReachGraph<T>::Vertex> ReachGraph<T>::get_vertices_at_step(int time_step) const {
     auto [begin, end] = boost::vertices(boost_graph);
     std::vector<Vertex> vertices{};
     for (auto it = begin; it != end; ++it) {
@@ -144,8 +144,8 @@ std::vector<typename ReachGraph<T>::Vertex> ReachGraph<T>::get_vertices_at_time_
 }
 
 template <reach_flow::executors::TracksParents T>
-std::vector<std::shared_ptr<T>> ReachGraph<T>::get_nodes_at_time_step(int time_step) const {
-    auto vertices = get_vertices_at_time_step(time_step);
+std::vector<std::shared_ptr<T>> ReachGraph<T>::get_nodes_at_step(int time_step) const {
+    auto vertices = get_vertices_at_step(time_step);
     std::vector<std::shared_ptr<T>> nodes;
     nodes.reserve(vertices.size());
     for (const auto &vertex : vertices) {
