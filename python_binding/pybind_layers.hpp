@@ -8,7 +8,7 @@ void export_layers(py::module &module);
 
 void export_collision(py::module &module);
 
-void export_meta(py::module &module);
+void export_meta_layers(py::module &module);
 
 void export_propagation(py::module &module);
 

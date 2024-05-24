@@ -21,8 +21,9 @@ using reach_flow::nodes::SemanticReachNode;
 template <typename T> void export_reach_executor(py::module &module, const char *name) {
     py::class_<ReachExecutor<T>, std::shared_ptr<ReachExecutor<T>>>(module, name)
         .def(py::init<std::shared_ptr<reach_flow::initializers::NodeInitializer<T>>,
-                      std::shared_ptr<reach_flow::layers::Layer<T>>>(),
-             py::arg("initializer"), py::arg("processing_layer"))
+                      std::shared_ptr<reach_flow::layers::Layer<T>>,
+                      std::optional<std::shared_ptr<reach_flow::post_processors::PostProcessor<T>>>>(),
+             py::arg("initializer"), py::arg("processing_layer"), py::arg("post_processor") = std::nullopt)
         .def("get_nodes", &ReachExecutor<T>::get_nodes, py::arg("time_step"))
         .def(
             "initialize",

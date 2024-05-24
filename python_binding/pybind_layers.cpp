@@ -28,7 +28,7 @@ void export_layers(py::module &module) {
              py::arg("initialize") = false);
 
     export_collision(layers);
-    export_meta(layers);
+    export_meta_layers(layers);
     export_propagation(layers);
     export_repartition(layers);
     export_semantic(layers);
@@ -47,7 +47,7 @@ void export_collision(py::module &module) {
                  reach_flow::layers::collision::CollisionFilterBase::default_stop_omp_task_threshold_factor);
 }
 
-void export_meta(py::module &module) {
+void export_meta_layers(py::module &module) {
     auto meta = module.def_submodule("meta", "Meta layers that combine other layers.");
 
     py::class_<meta::Grouped<DynamicReachNode, DynamicReachNode::automaton_annotation>,

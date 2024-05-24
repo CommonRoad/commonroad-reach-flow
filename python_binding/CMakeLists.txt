@@ -48,6 +48,9 @@ add_library(cr_reach_flow_python OBJECT
         pybind_nodes.hpp
         pybind_nodes.cpp
 
+        pybind_post_processors.hpp
+        pybind_post_processors.cpp
+
         pybind_sets.hpp
         pybind_sets.cpp
 
