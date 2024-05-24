@@ -1,5 +1,6 @@
 #pragma once
 
+#include "cr_reach_flow/data_structure/reach_graph.hpp"
 #include "cr_reach_flow/executors/tracks_parents.hpp"
 #include "cr_reach_flow/initializers/node_initializer.hpp"
 #include "cr_reach_flow/layers/layer.hpp"
@@ -65,6 +66,26 @@ template <TracksParents T> class ReachExecutor {
      * @param end The end time step (inclusive).
      */
     void compute(int start, int end);
+
+    /**
+     * Create a reachability graph from the computed reachable sets.
+     *
+     * @return The reachability graph.
+     */
+    reach_flow::data_structure::ReachGraph<T> create_reach_graph() const {
+        // TODO: Apply post-processing
+        return reach_flow::data_structure::ReachGraph<T>{nodes_over_time};
+    }
+
+    /**
+     * Create a reachability graph by moving the computed reachable sets.
+     *
+     * @return The reachability graph.
+     */
+    reach_flow::data_structure::ReachGraph<T> into_reach_graph() {
+        // TODO: Apply post-processing
+        return reach_flow::data_structure::ReachGraph<T>{std::move(nodes_over_time)};
+    }
 };
 
 template <TracksParents T>
