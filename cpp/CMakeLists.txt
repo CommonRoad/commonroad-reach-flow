@@ -38,6 +38,8 @@ set(CR_REACH_FLOW_HDR_FILES
         include/cr_reach_flow/collision_checker/collision_checker_factory.hpp
         include/cr_reach_flow/collision_checker/conversion.hpp
 
+        include/cr_reach_flow/data_structure/reach_graph.hpp
+
         include/cr_reach_flow/executors/collision_reach_executor.hpp
         include/cr_reach_flow/executors/reach_executor.hpp
         include/cr_reach_flow/executors/semantic_reach_executor.hpp
