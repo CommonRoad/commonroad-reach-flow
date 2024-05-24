@@ -11,7 +11,7 @@ namespace reach_flow::data_structure {
 template <reach_flow::executors::TracksParents T> class ReachGraph {
     // Types
   private:
-    using VProperty = std::pair<size_t, std::shared_ptr<T>>;
+    using VProperty = std::pair<int, std::shared_ptr<T>>;
     using Graph = boost::adjacency_list<boost::vecS, boost::vecS, boost::bidirectionalS, VProperty>;
     using DegreeSizeType = boost::graph_traits<Graph>::degree_size_type;
 
@@ -21,18 +21,15 @@ template <reach_flow::executors::TracksParents T> class ReachGraph {
     // Members
   private:
     Graph boost_graph;
-    std::unordered_map<size_t, std::vector<Vertex>> vertices_over_time;
 
   public:
-    ReachGraph(std::unordered_map<size_t, std::vector<std::shared_ptr<T>>> nodes_over_time);
+    ReachGraph(std::unordered_map<int, std::vector<std::shared_ptr<T>>> nodes_over_time);
 
     VProperty &operator[](Vertex vertex) { return boost_graph[vertex]; }
 
     VProperty &operator[](Vertex vertex) const { return boost_graph[vertex]; }
 
-    const std::vector<Vertex> &get_vertices_at_time_step(size_t time_step) const {
-        return vertices_over_time.at(time_step);
-    }
+    std::vector<Vertex> get_vertices_at_time_step(int time_step) const;
 
     void remove_vertex(Vertex vertex);
 
@@ -46,7 +43,8 @@ template <reach_flow::executors::TracksParents T> class ReachGraph {
 };
 
 template <reach_flow::executors::TracksParents T>
-ReachGraph<T>::ReachGraph(std::unordered_map<size_t, std::vector<std::shared_ptr<T>>> nodes_over_time) {
+ReachGraph<T>::ReachGraph(std::unordered_map<int, std::vector<std::shared_ptr<T>>> nodes_over_time) {
+    std::unordered_map<int, std::vector<Vertex>> vertices_over_time;
     vertices_over_time.reserve(nodes_over_time.size());
     // Add nodes to the graph
     for (auto &[time_step, nodes] : nodes_over_time) {
@@ -72,9 +70,28 @@ ReachGraph<T>::ReachGraph(std::unordered_map<size_t, std::vector<std::shared_ptr
 }
 
 template <reach_flow::executors::TracksParents T>
+std::vector<typename ReachGraph<T>::Vertex> ReachGraph<T>::get_vertices_at_time_step(int time_step) const {
+    auto [begin, end] = boost::vertices(boost_graph);
+    std::vector<Vertex> vertices{};
+    for (auto it = begin; it != end; ++it) {
+        if (boost_graph[*it].first == time_step) {
+            vertices.emplace_back(*it);
+        }
+    }
+    return vertices;
+}
+
+template <reach_flow::executors::TracksParents T> void ReachGraph<T>::remove_vertex(ReachGraph::Vertex vertex) {
+    // remove edges referencing the vertex
+    boost::clear_vertex(vertex, boost_graph);
+    // remove the vertex
+    boost::remove_vertex(vertex, boost_graph);
+}
+
+template <reach_flow::executors::TracksParents T>
 std::vector<typename ReachGraph<T>::Vertex> ReachGraph<T>::get_predecessors(ReachGraph::Vertex vertex) const {
     auto [begin, end] = boost::in_edges(vertex, boost_graph);
-    std::vector<Vertex> predecessors;
+    std::vector<Vertex> predecessors{};
     for (auto it = begin; it != end; ++it) {
         predecessors.emplace_back(boost::source(*it, boost_graph));
     }
@@ -84,20 +101,11 @@ std::vector<typename ReachGraph<T>::Vertex> ReachGraph<T>::get_predecessors(Reac
 template <reach_flow::executors::TracksParents T>
 std::vector<typename ReachGraph<T>::Vertex> ReachGraph<T>::get_successors(ReachGraph::Vertex vertex) const {
     auto [begin, end] = boost::out_edges(vertex, boost_graph);
-    std::vector<Vertex> successors;
+    std::vector<Vertex> successors{};
     for (auto it = begin; it != end; ++it) {
         successors.emplace_back(boost::target(*it, boost_graph));
     }
     return successors;
-}
-
-template <reach_flow::executors::TracksParents T> void ReachGraph<T>::remove_vertex(ReachGraph::Vertex vertex) {
-    // remove the vertex from the time step map
-    std::erase(vertices_over_time.at(boost_graph[vertex].first), vertex);
-    // remove edges referencing the vertex
-    boost::clear_vertex(vertex, boost_graph);
-    // remove the vertex
-    boost::remove_vertex(vertex, boost_graph);
 }
 
 } // namespace reach_flow::data_structure
