@@ -78,6 +78,7 @@ set(CR_REACH_FLOW_HDR_FILES
         include/cr_reach_flow/post_processors/post_processor.hpp
         include/cr_reach_flow/post_processors/meta/sequential.hpp
         include/cr_reach_flow/post_processors/pruning/dangling_node_pruner.hpp
+        include/cr_reach_flow/post_processors/pruning/semantic_final_state_pruner.hpp
 
         include/cr_reach_flow/sets/base_set.hpp
         include/cr_reach_flow/sets/polygon.hpp
