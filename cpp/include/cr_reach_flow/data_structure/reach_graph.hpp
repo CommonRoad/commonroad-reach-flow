@@ -28,7 +28,7 @@ template <reach_flow::executors::TracksParents T> class ReachGraph {
      *
      * @param nodes_over_time A map of time steps to the reach nodes representing the reachable set at that time step.
      */
-    ReachGraph(std::unordered_map<int, std::vector<std::shared_ptr<T>>> nodes_over_time);
+    explicit ReachGraph(std::unordered_map<int, std::vector<std::shared_ptr<T>>> nodes_over_time);
 
     /**
      * Get the information stored in the vertex.
@@ -53,6 +53,14 @@ template <reach_flow::executors::TracksParents T> class ReachGraph {
      * @return The vertex descriptors for the given time step.
      */
     std::vector<Vertex> get_vertices_at_time_step(int time_step) const;
+
+    /**
+     * Get the reach nodes at the given time step.
+     *
+     * @param time_step
+     * @return
+     */
+    std::vector<std::shared_ptr<T>> get_nodes_at_time_step(int time_step) const;
 
     /**
      * Remove the given vertex from the graph.
@@ -102,6 +110,8 @@ ReachGraph<T>::ReachGraph(std::unordered_map<int, std::vector<std::shared_ptr<T>
     for (auto &[time_step, nodes] : nodes_over_time) {
         vertices_over_time[time_step].reserve(nodes.size());
         for (auto &node : nodes) {
+            // Overwrite parents as this information is now stored in the edges
+            node->set_parent_ids({});
             auto desc = boost::add_vertex({time_step, std::move(node)}, boost_graph);
             vertices_over_time.at(time_step).emplace_back(desc);
         }
@@ -131,6 +141,17 @@ std::vector<typename ReachGraph<T>::Vertex> ReachGraph<T>::get_vertices_at_time_
         }
     }
     return vertices;
+}
+
+template <reach_flow::executors::TracksParents T>
+std::vector<std::shared_ptr<T>> ReachGraph<T>::get_nodes_at_time_step(int time_step) const {
+    auto vertices = get_vertices_at_time_step(time_step);
+    std::vector<std::shared_ptr<T>> nodes;
+    nodes.reserve(vertices.size());
+    for (const auto &vertex : vertices) {
+        nodes.emplace_back(boost_graph[vertex].second);
+    }
+    return nodes;
 }
 
 template <reach_flow::executors::TracksParents T> void ReachGraph<T>::remove_vertex(ReachGraph::Vertex vertex) {

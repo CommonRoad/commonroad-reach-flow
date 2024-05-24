@@ -34,6 +34,13 @@ TEST_F(ReachGraphTest, VerticesAtTimeStep) {
     EXPECT_EQ(reach_graph[vertices_0[1]].second->get_set().position_rectangle(), base_set2.position_rectangle());
 }
 
+TEST_F(ReachGraphTest, NodesAtTimeStep) {
+    auto nodes_0 = reach_graph.get_nodes_at_time_step(0);
+    EXPECT_EQ(nodes_0.size(), 2);
+    EXPECT_EQ(nodes_0[0]->get_set().position_rectangle(), base_set1.position_rectangle());
+    EXPECT_EQ(nodes_0[1]->get_set().position_rectangle(), base_set2.position_rectangle());
+}
+
 TEST_F(ReachGraphTest, Successors) {
     auto vertices_0 = reach_graph.get_vertices_at_time_step(0);
     auto vertices_1 = reach_graph.get_vertices_at_time_step(1);
