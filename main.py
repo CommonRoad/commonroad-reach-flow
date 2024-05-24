@@ -37,16 +37,23 @@ def main():
     dt = 0.1
     # specs = ["G (!Behind_V8 -> LeftOf_V8)"]
     specs = ["F G InFrontOf_V8"]
-    # init = core.initializers.base_set.CurvilinearUncertaintyInitializer(clcs, *([uncertainty] * 4))
-    # layers = [
-    #     core.layers.propagation.PointMassPropagator(dt, params),
-    #     core.layers.semantic.SemanticSplitter(core.model_checking.FiniteAutomaton(specs), scenario_path, dt, clcs),
-    #     core.layers.collision.CollisionFilter(cc),
-    #     core.layers.meta.GroupedByAutomatonStates(core.layers.repartition.PositionRepartitioner()),
-    # ]
-    # rs = core.executors.DynamicReachExecutor(init, core.layers.meta.Sequential(layers))
+    init = core.initializers.base_set.CurvilinearUncertaintyInitializer(clcs, *([uncertainty] * 4))
+    automaton = core.model_checking.FiniteAutomaton(specs)
+    layers = [
+        core.layers.propagation.PointMassPropagator(dt, params),
+        core.layers.semantic.SemanticSplitter(automaton, scenario_path, dt, clcs),
+        core.layers.collision.CollisionFilter(cc),
+        core.layers.meta.GroupedByAutomatonStates(core.layers.repartition.PositionRepartitioner()),
+    ]
+    post = [
+        core.post_processors.pruning.SemanticFinalStatePruner(automaton),
+        core.post_processors.pruning.DanglingNodePruner(),
+    ]
+    rs = core.executors.DynamicReachExecutor(
+        init, core.layers.meta.Sequential(layers), core.post_processors.meta.Sequential(post)
+    )
     # rs = core.executors.CollisionReachExecutor(dt, params, cc, uncertainty, clcs)
-    rs = core.executors.SemanticReachExecutor(dt, params, cc, uncertainty, specs, scenario_path, clcs)
+    # rs = core.executors.SemanticReachExecutor(dt, params, cc, uncertainty, specs, scenario_path, clcs)
 
     # compute reachable sets
     step_end = 30
