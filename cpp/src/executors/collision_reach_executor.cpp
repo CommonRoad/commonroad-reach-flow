@@ -6,6 +6,7 @@
 #include "cr_reach_flow/layers/meta/sequential.hpp"
 #include "cr_reach_flow/layers/propagation/point_mass_propagator.hpp"
 #include "cr_reach_flow/layers/repartition/position_repartitioner.hpp"
+#include "cr_reach_flow/post_processors/pruning/dangling_node_pruner.hpp"
 
 #include <utility>
 
@@ -20,19 +21,22 @@ using reach_flow::layers::propagation::PointMassParameters;
 using reach_flow::layers::propagation::PointMassPropagator;
 using reach_flow::layers::repartition::PositionRepartitioner;
 using reach_flow::nodes::CollisionReachNode;
+using reach_flow::post_processors::pruning::DanglingNodePruner;
 
 CollisionReachExecutor::CollisionReachExecutor(double dt, const PointMassParameters &point_mass_params,
                                                const collision::CollisionCheckerPtr &collision_checker,
                                                double initial_uncertainty)
     : ReachExecutor(std::make_unique<CartesianUncertaintyInitializer<CollisionReachNode>>(initial_uncertainty),
-                    create_processing_layer(dt, point_mass_params, collision_checker)) {}
+                    create_processing_layer(dt, point_mass_params, collision_checker),
+                    std::make_unique<DanglingNodePruner<CollisionReachNode>>()) {}
 
 CollisionReachExecutor::CollisionReachExecutor(double dt, const PointMassParameters &point_mass_params,
                                                const collision::CollisionCheckerPtr &collision_checker,
                                                double initial_uncertainty,
                                                const geometry::CurvilinearCoordinateSystemPtr &ccs)
     : ReachExecutor(std::make_unique<CurvilinearUncertaintyInitializer<CollisionReachNode>>(ccs, initial_uncertainty),
-                    create_processing_layer(dt, point_mass_params, collision_checker)) {}
+                    create_processing_layer(dt, point_mass_params, collision_checker),
+                    std::make_unique<DanglingNodePruner<CollisionReachNode>>()) {}
 
 std::unique_ptr<Layer<CollisionReachNode>>
 CollisionReachExecutor::create_processing_layer(double dt,
