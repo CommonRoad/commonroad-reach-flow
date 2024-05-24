@@ -13,7 +13,8 @@ template <reach_flow::executors::TracksParents T> class ReachGraph {
     // Types
   private:
     using VProperty = std::pair<int, std::shared_ptr<T>>;
-    using Graph = boost::adjacency_list<boost::vecS, boost::vecS, boost::bidirectionalS, VProperty>;
+    // Use boost::listS for vertices and edges so that descriptors remain valid after removing nodes
+    using Graph = boost::adjacency_list<boost::listS, boost::listS, boost::bidirectionalS, VProperty>;
     using DegreeSizeType = boost::graph_traits<Graph>::degree_size_type;
 
   public:
@@ -23,8 +24,8 @@ template <reach_flow::executors::TracksParents T> class ReachGraph {
   private:
     Graph boost_graph;
 
-    const int initial_time_step;
-    const int final_time_step;
+    int initial_time_step;
+    int final_time_step;
 
   public:
     /**
@@ -121,17 +122,22 @@ template <reach_flow::executors::TracksParents T> class ReachGraph {
 };
 
 template <reach_flow::executors::TracksParents T>
-ReachGraph<T>::ReachGraph(std::unordered_map<int, std::vector<std::shared_ptr<T>>> nodes_over_time)
-    : initial_time_step(std::ranges::min(nodes_over_time | std::views::keys)),
-      final_time_step(std::ranges::max(nodes_over_time | std::views::keys)) {
+ReachGraph<T>::ReachGraph(std::unordered_map<int, std::vector<std::shared_ptr<T>>> nodes_over_time) {
+    if (nodes_over_time.empty()) {
+        initial_time_step = -1;
+        final_time_step = -1;
+    } else {
+        auto [start, stop] = std::ranges::minmax(nodes_over_time | std::views::keys);
+        initial_time_step = start;
+        final_time_step = stop;
+    }
+
     std::unordered_map<int, std::vector<Vertex>> vertices_over_time;
     vertices_over_time.reserve(nodes_over_time.size());
     // Add nodes to the graph
     for (auto &[time_step, nodes] : nodes_over_time) {
         vertices_over_time[time_step].reserve(nodes.size());
         for (auto &node : nodes) {
-            // Overwrite parents as this information is now stored in the edges
-            node->set_parent_ids({});
             auto desc = boost::add_vertex({time_step, std::move(node)}, boost_graph);
             vertices_over_time.at(time_step).emplace_back(desc);
         }
@@ -147,6 +153,8 @@ ReachGraph<T>::ReachGraph(std::unordered_map<int, std::vector<std::shared_ptr<T>
             for (const auto &parent : parents) {
                 boost::add_edge(vertices_over_time.at(time_step - 1)[parent], vertex, boost_graph);
             }
+            // Overwrite parents as this information is now stored in the edges
+            boost_graph[vertex].second->set_parent_ids({});
         }
     }
 }
