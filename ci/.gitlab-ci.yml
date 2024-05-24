@@ -241,7 +241,7 @@ deploy-docs:
   variables:
     GIT_STRATEGY: none
   script:
-    - mv build/doc_doxygen/html/ public
+    - mv build/doc_doxygen/html public
   needs:
     - job: build-docs
       artifacts: true
