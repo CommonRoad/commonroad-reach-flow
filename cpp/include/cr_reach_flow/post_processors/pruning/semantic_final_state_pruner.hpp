@@ -1,5 +1,6 @@
 #pragma once
 
+#include "cr_reach_flow/layers/semantic/semantic_splittable.hpp"
 #include "cr_reach_flow/model_checking/finite_automaton.hpp"
 #include "cr_reach_flow/post_processors/post_processor.hpp"
 
@@ -7,7 +8,7 @@
 #include <utility>
 
 namespace reach_flow::post_processors::pruning {
-template <typename T> class SemanticFinalStatePruner : public PostProcessor<T> {
+template <reach_flow::layers::semantic::SemanticSplittable T> class SemanticFinalStatePruner : public PostProcessor<T> {
   private:
     std::shared_ptr<reach_flow::model_checking::FiniteAutomaton> automaton;
 
@@ -28,7 +29,7 @@ template <typename T> class SemanticFinalStatePruner : public PostProcessor<T> {
     void process(reach_flow::data_structure::ReachGraph<T> &reach_graph) const override;
 };
 
-template <typename T>
+template <reach_flow::layers::semantic::SemanticSplittable T>
 void SemanticFinalStatePruner<T>::process(reach_flow::data_structure::ReachGraph<T> &reach_graph) const {
     auto vertices = reach_graph.get_vertices_at_step(reach_graph.get_final_time_step());
     std::ranges::for_each(vertices | std::views::filter([this, &reach_graph](const auto &vertex) {
