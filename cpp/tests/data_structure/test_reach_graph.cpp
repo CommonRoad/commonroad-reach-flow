@@ -25,6 +25,10 @@ TEST_F(ReachGraphTest, ConstructorThrows) {
                  std::invalid_argument);
 }
 
+TEST_F(ReachGraphTest, InitialTimeStep) { EXPECT_EQ(reach_graph.get_initial_time_step(), 0); }
+
+TEST_F(ReachGraphTest, FinalTimeStep) { EXPECT_EQ(reach_graph.get_final_time_step(), 2); }
+
 TEST_F(ReachGraphTest, VerticesAtStep) {
     auto vertices_0 = reach_graph.get_vertices_at_step(0);
     EXPECT_EQ(vertices_0.size(), 2);

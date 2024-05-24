@@ -5,6 +5,7 @@
 #include <boost/graph/adjacency_list.hpp>
 #include <boost/graph/graph_traits.hpp>
 
+#include <ranges>
 #include <unordered_map>
 
 namespace reach_flow::data_structure {
@@ -22,6 +23,9 @@ template <reach_flow::executors::TracksParents T> class ReachGraph {
   private:
     Graph boost_graph;
 
+    const int initial_time_step;
+    const int final_time_step;
+
   public:
     /**
      * Create a reachability graph from a map of reach nodes over time.
@@ -29,6 +33,20 @@ template <reach_flow::executors::TracksParents T> class ReachGraph {
      * @param nodes_over_time A map of time steps to the reach nodes representing the reachable set at that time step.
      */
     explicit ReachGraph(std::unordered_map<int, std::vector<std::shared_ptr<T>>> nodes_over_time);
+
+    /**
+     * Get the initial time step.
+     *
+     * @return The initial time step.
+     */
+    int get_initial_time_step() const { return initial_time_step; }
+
+    /**
+     * Get the final time step.
+     *
+     * @return The final time step.
+     */
+    int get_final_time_step() const { return final_time_step; }
 
     /**
      * Get the information stored in the vertex.
@@ -103,7 +121,9 @@ template <reach_flow::executors::TracksParents T> class ReachGraph {
 };
 
 template <reach_flow::executors::TracksParents T>
-ReachGraph<T>::ReachGraph(std::unordered_map<int, std::vector<std::shared_ptr<T>>> nodes_over_time) {
+ReachGraph<T>::ReachGraph(std::unordered_map<int, std::vector<std::shared_ptr<T>>> nodes_over_time)
+    : initial_time_step(std::ranges::min(nodes_over_time | std::views::keys)),
+      final_time_step(std::ranges::max(nodes_over_time | std::views::keys)) {
     std::unordered_map<int, std::vector<Vertex>> vertices_over_time;
     vertices_over_time.reserve(nodes_over_time.size());
     // Add nodes to the graph
