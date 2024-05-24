@@ -236,7 +236,7 @@ upload-wheel-internal:
     - if: $UPLOAD_WHEELS == "1"
 
 ### deploy documentation ###
-deploy-docs:
+pages:
   stage: deploy
   variables:
     GIT_STRATEGY: none
