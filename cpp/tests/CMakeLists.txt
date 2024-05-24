@@ -29,6 +29,10 @@ set(CR_REACH_FLOW_TEST_SRC_FILES
 
         model_checking/test_spot_helper.cpp
 
+        post_processors/meta/test_sequential.cpp
+        post_processors/pruning/test_dangling_node_pruner.cpp
+        post_processors/pruning/test_semantic_final_state_pruner.cpp
+
         sets/test_base_set.cpp
         sets/test_polygon.cpp
         sets/test_rectangle.cpp

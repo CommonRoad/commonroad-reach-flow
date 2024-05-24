@@ -1,7 +1,5 @@
 #include "test_sequential.hpp"
 
-#include "cr_reach_flow/layers/meta/sequential.hpp"
-
 #include <ranges>
 
 using reach_flow::nodes::SemanticReachNode;
@@ -9,12 +7,12 @@ using testing::InSequence;
 using testing::Return;
 using testing::UnorderedElementsAre;
 
-SequentialTest::SequentialTest()
+SequentialLayerTest::SequentialLayerTest()
     : layer1(std::make_unique<MockLayer<SemanticReachNode>>()),
       layer2(std::make_unique<MockLayer<SemanticReachNode>>()),
       layer3(std::make_unique<MockLayer<SemanticReachNode>>()) {}
 
-reach_flow::layers::meta::Sequential<reach_flow::nodes::SemanticReachNode> SequentialTest::make_sequential() {
+reach_flow::layers::meta::Sequential<reach_flow::nodes::SemanticReachNode> SequentialLayerTest::make_sequential() {
     auto layers = std::vector<std::shared_ptr<reach_flow::layers::Layer<SemanticReachNode>>>{};
     layers.emplace_back(std::move(layer1));
     layers.emplace_back(std::move(layer2));
@@ -23,7 +21,7 @@ reach_flow::layers::meta::Sequential<reach_flow::nodes::SemanticReachNode> Seque
     return reach_flow::layers::meta::Sequential<SemanticReachNode>(std::move(layers));
 }
 
-TEST_F(SequentialTest, Process) {
+TEST_F(SequentialLayerTest, Process) {
     auto node = SemanticReachNode{{{0, 0, 1, 1}, {0, 0, 1, 1}}, {1}};
     auto node2 = SemanticReachNode{{{0, 0, 1, 1}, {0, 0, 1, 1}}, {2}};
 
@@ -44,7 +42,7 @@ TEST_F(SequentialTest, Process) {
     EXPECT_THAT(parents, UnorderedElementsAre(std::unordered_set<size_t>{1}, std::unordered_set<size_t>{2}));
 }
 
-TEST_F(SequentialTest, Initialize) {
+TEST_F(SequentialLayerTest, Initialize) {
     auto node = SemanticReachNode{{{0, 0, 1, 1}, {0, 0, 1, 1}}, {1}};
 
     InSequence seq;
@@ -58,7 +56,7 @@ TEST_F(SequentialTest, Initialize) {
     EXPECT_TRUE(result.empty());
 }
 
-TEST_F(SequentialTest, ProcessAll) {
+TEST_F(SequentialLayerTest, ProcessAll) {
     auto node = SemanticReachNode{{{0, 0, 1, 1}, {0, 0, 1, 1}}, {1}};
     auto node2 = SemanticReachNode{{{0, 0, 1, 1}, {0, 0, 1, 1}}, {2}};
     auto node3 = SemanticReachNode{{{0, 0, 1, 1}, {0, 0, 1, 1}}, {3}};
@@ -81,7 +79,7 @@ TEST_F(SequentialTest, ProcessAll) {
                                               std::unordered_set<size_t>{3}));
 }
 
-TEST_F(SequentialTest, InitializeAll) {
+TEST_F(SequentialLayerTest, InitializeAll) {
     auto node = SemanticReachNode{{{0, 0, 1, 1}, {0, 0, 1, 1}}, {1}};
     auto node2 = SemanticReachNode{{{0, 0, 1, 1}, {0, 0, 1, 1}}, {2}};
     auto node3 = SemanticReachNode{{{0, 0, 1, 1}, {0, 0, 1, 1}}, {3}};

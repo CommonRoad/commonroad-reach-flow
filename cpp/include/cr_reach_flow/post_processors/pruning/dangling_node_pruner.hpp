@@ -1,6 +1,5 @@
 #pragma once
 
-#include "cr_reach_flow/nodes/dynamic_reach_node.hpp"
 #include "cr_reach_flow/post_processors/post_processor.hpp"
 
 #include <ranges>
@@ -27,6 +26,4 @@ void DanglingNodePruner<T>::process(reach_flow::data_structure::ReachGraph<T> &r
     }
 }
 
-template <> class DanglingNodePruner<reach_flow::nodes::DynamicReachNode>
-    : public PostProcessor<reach_flow::nodes::DynamicReachNode> {};
 } // namespace reach_flow::post_processors::pruning
