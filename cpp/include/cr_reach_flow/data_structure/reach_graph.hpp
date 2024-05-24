@@ -66,6 +66,13 @@ template <reach_flow::executors::TracksParents T> class ReachGraph {
     const VProperty &operator[](Vertex vertex) const { return boost_graph[vertex]; }
 
     /**
+     * Get the number of nodes in the graph.
+     *
+     * @return The number of nodes in the graph.
+     */
+    size_t num_nodes() const { return boost::num_vertices(boost_graph); }
+
+    /**
      * Get the vertex descriptors of the vertices at the given time step.
      *
      * @param time_step The time step.

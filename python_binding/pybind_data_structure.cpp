@@ -15,6 +15,7 @@ using reach_flow::nodes::SemanticReachNode;
 
 template <typename T> void export_reach_graph(py::module &module, const char *name) {
     py::class_<ReachGraph<T>, std::shared_ptr<ReachGraph<T>>>(module, name)
+        .def_property_readonly("num_nodes", &ReachGraph<T>::num_nodes)
         .def_property_readonly("initial_step", &ReachGraph<T>::get_initial_time_step)
         .def_property_readonly("final_step", &ReachGraph<T>::get_final_time_step)
         .def("__getitem__", py::overload_cast<typename ReachGraph<T>::Vertex>(&ReachGraph<T>::operator[], py::const_),
