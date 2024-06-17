@@ -3,6 +3,8 @@
 #include "cr_reach_flow/executors/tracks_parents.hpp"
 
 #include <boost/graph/adjacency_list.hpp>
+#include <boost/graph/copy.hpp>
+#include <boost/graph/filtered_graph.hpp>
 #include <boost/graph/graph_traits.hpp>
 
 #include <ranges>
@@ -26,6 +28,9 @@ template <reach_flow::executors::TracksParents T> class ReachGraph {
 
     int initial_time_step;
     int final_time_step;
+
+    explicit ReachGraph(Graph boost_graph, int initial_time_step, int final_time_step)
+        : boost_graph(std::move(boost_graph)), initial_time_step(initial_time_step), final_time_step(final_time_step){};
 
   public:
     /**
@@ -126,6 +131,14 @@ template <reach_flow::executors::TracksParents T> class ReachGraph {
      * @return The vertex descriptors of the predecessors.
      */
     std::vector<Vertex> get_predecessors(Vertex vertex) const;
+
+    /**
+     * Return a copy of the graph that only contains the vertices in the given set.
+     *
+     * @param vertices The vertices to keep in the new graph.
+     * @return A new graph with only the given vertices.
+     */
+    ReachGraph<T> filter_by_vertices(const std::unordered_set<Vertex> &vertices) const;
 };
 
 template <reach_flow::executors::TracksParents T>
@@ -214,6 +227,26 @@ std::vector<typename ReachGraph<T>::Vertex> ReachGraph<T>::get_successors(ReachG
         successors.emplace_back(boost::target(*it, boost_graph));
     }
     return successors;
+}
+
+template <reach_flow::executors::TracksParents T>
+ReachGraph<T> ReachGraph<T>::filter_by_vertices(const std::unordered_set<Vertex> &vertices) const {
+    auto filtered = boost::filtered_graph(boost_graph, boost::keep_all{},
+                                          std::function([&vertices](Vertex vert) { return vertices.contains(vert); }));
+
+    // We need to create an index map manually to copy the boost graph, since we use listS as vertex storage
+    // see https://www.boost.org/doc/libs/1_85_0/libs/graph/doc/copy_graph.html
+    std::map<Vertex, size_t> index_map;
+    size_t index = 0;
+    for (auto [it, end] = boost::vertices(boost_graph); it != end; ++it) {
+        if (vertices.contains(*it)) {
+            index_map[*it] = index++;
+        }
+    }
+
+    Graph new_graph;
+    boost::copy_graph(filtered, new_graph, boost::vertex_index_map(boost::make_assoc_property_map(index_map)));
+    return ReachGraph<T>(std::move(new_graph), initial_time_step, final_time_step);
 }
 
 } // namespace reach_flow::data_structure

@@ -101,3 +101,38 @@ TEST_F(ReachGraphTest, RemoveVertex) {
     EXPECT_EQ(reach_graph[vertices_0_after[0]].second->get_set().position_rectangle(), base_set2.position_rectangle());
     EXPECT_EQ(reach_graph.num_predecessors(reach_graph.get_vertices_at_step(1)[0]), 0);
 }
+
+TEST_F(ReachGraphTest, FilterByVertices) {
+    auto vertices_0 = reach_graph.get_vertices_at_step(0);
+    auto vertices_1 = reach_graph.get_vertices_at_step(1);
+    auto vertices_2 = reach_graph.get_vertices_at_step(2);
+
+    auto vertices_to_keep = std::unordered_set{vertices_0[1], vertices_1[1], vertices_2[0]};
+    auto filtered_graph = reach_graph.filter_by_vertices(vertices_to_keep);
+
+    EXPECT_EQ(filtered_graph.num_nodes(), 3);
+    EXPECT_EQ(filtered_graph.get_initial_time_step(), 0);
+    EXPECT_EQ(filtered_graph.get_final_time_step(), 2);
+
+    auto filtered_vertices_0 = filtered_graph.get_vertices_at_step(0);
+    auto filtered_vertices_1 = filtered_graph.get_vertices_at_step(1);
+    auto filtered_vertices_2 = filtered_graph.get_vertices_at_step(2);
+
+    ASSERT_EQ(filtered_vertices_0.size(), 1);
+    EXPECT_EQ(filtered_graph[filtered_vertices_0[0]].second->get_set().position_rectangle(),
+              base_set2.position_rectangle());
+
+    ASSERT_EQ(filtered_vertices_1.size(), 1);
+    EXPECT_EQ(filtered_graph[filtered_vertices_1[0]].second->get_set().position_rectangle(),
+              base_set3.position_rectangle());
+
+    ASSERT_EQ(filtered_vertices_2.size(), 1);
+    EXPECT_EQ(filtered_graph[filtered_vertices_2[0]].second->get_set().position_rectangle(),
+              base_set2.position_rectangle());
+
+    EXPECT_EQ(filtered_graph.num_predecessors(filtered_vertices_2[0]), 1);
+    EXPECT_THAT(filtered_graph.get_predecessors(filtered_vertices_2[0]), UnorderedElementsAre(filtered_vertices_1[0]));
+
+    EXPECT_EQ(filtered_graph.num_predecessors(filtered_vertices_1[0]), 1);
+    EXPECT_THAT(filtered_graph.get_predecessors(filtered_vertices_1[0]), UnorderedElementsAre(filtered_vertices_0[0]));
+}
