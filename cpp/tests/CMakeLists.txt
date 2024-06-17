@@ -6,6 +6,8 @@ set(CR_REACH_FLOW_TEST_SRC_FILES
 
         data_structure/test_reach_graph.cpp
 
+        driving_corridor/test_driving_corridor_extractor.cpp
+
         executors/test_reach_executor.cpp
 
         initializers/base_set/test_cartesian_uncertainty_initializer.cpp
