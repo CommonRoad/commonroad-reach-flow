@@ -10,7 +10,12 @@
 #include <ranges>
 
 using namespace reach_flow::collision_checker;
-using namespace collision;
+using collision::CollisionCheckerPtr;
+using collision::Polygon;
+using collision::PolygonPtr;
+using collision::RectangleAABBPtr;
+using collision::ShapeGroup;
+using collision::TimeVariantCollisionObject;
 using namespace geometry;
 namespace bg = boost::geometry;
 
@@ -29,22 +34,23 @@ CollisionCheckerPtr CollisionCheckerFactory::create_cartesian_collision_checker(
 
     // 1. process static obstacles - inflate each polyline and convert to collision Polygon
     auto polygons_static = create_cartesian_polygons_from_polylines(vec_polylines_static);
-    std::vector<std::shared_ptr<Shape>> shapes_static{std::make_move_iterator(polygons_static.begin()),
-                                                      std::make_move_iterator(polygons_static.end())};
+    std::vector<std::shared_ptr<collision::Shape>> shapes_static{std::make_move_iterator(polygons_static.begin()),
+                                                                 std::make_move_iterator(polygons_static.end())};
 
     // 2. process dynamic obstacles - create a shape group for each time step and add inflated Polygons (from polylines)
     // into it
     auto _shapes_dynamic = map_step_to_vec_polylines_dynamic | std::views::transform([this](const auto &pair) {
                                auto polygons = create_cartesian_polygons_from_polylines(pair.second);
-                               std::vector<std::shared_ptr<Shape>> shapes{std::make_move_iterator(polygons.begin()),
-                                                                          std::make_move_iterator(polygons.end())};
+                               std::vector<std::shared_ptr<collision::Shape>> shapes{
+                                   std::make_move_iterator(polygons.begin()), std::make_move_iterator(polygons.end())};
                                return std::make_pair(pair.first, shapes);
                            });
-    std::map<int, std::vector<std::shared_ptr<Shape>>> shapes_dynamic{_shapes_dynamic.begin(), _shapes_dynamic.end()};
+    std::map<int, std::vector<std::shared_ptr<collision::Shape>>> shapes_dynamic{_shapes_dynamic.begin(),
+                                                                                 _shapes_dynamic.end()};
     return create_collision_checker_from_shapes(shapes_static, shapes_dynamic);
 }
 
-std::vector<collision::PolygonPtr>
+std::vector<PolygonPtr>
 CollisionCheckerFactory::create_cartesian_polygons_from_polylines(std::vector<Polyline> const &vec_polylines) {
 
     // initialize output vector of collision Polygons
@@ -83,17 +89,18 @@ CollisionCheckerPtr CollisionCheckerFactory::create_curvilinear_collision_checke
 
     // 1. process static obstacles - convert each polyline into an aabb
     auto aabbs_static = create_curvilinear_aabbs_from_cartesian_polylines(vec_polylines_static, CLCS);
-    std::vector<std::shared_ptr<Shape>> shapes_static{std::make_move_iterator(aabbs_static.begin()),
-                                                      std::make_move_iterator(aabbs_static.end())};
+    std::vector<std::shared_ptr<collision::Shape>> shapes_static{std::make_move_iterator(aabbs_static.begin()),
+                                                                 std::make_move_iterator(aabbs_static.end())};
 
     // 2. process dynamic obstacles - create a shape group for each time step and add aabbs (from polylines) into it
     auto _shapes_dynamic = map_step_to_vec_polylines_dynamic | std::views::transform([this, &CLCS](const auto &pair) {
                                auto aabbs = create_curvilinear_aabbs_from_cartesian_polylines(pair.second, CLCS);
-                               std::vector<std::shared_ptr<Shape>> shapes{std::make_move_iterator(aabbs.begin()),
-                                                                          std::make_move_iterator(aabbs.end())};
+                               std::vector<std::shared_ptr<collision::Shape>> shapes{
+                                   std::make_move_iterator(aabbs.begin()), std::make_move_iterator(aabbs.end())};
                                return std::make_pair(pair.first, shapes);
                            });
-    std::map<int, std::vector<std::shared_ptr<Shape>>> shapes_dynamic{_shapes_dynamic.begin(), _shapes_dynamic.end()};
+    std::map<int, std::vector<std::shared_ptr<collision::Shape>>> shapes_dynamic{_shapes_dynamic.begin(),
+                                                                                 _shapes_dynamic.end()};
     return create_collision_checker_from_shapes(shapes_static, shapes_dynamic);
 }
 
@@ -148,19 +155,19 @@ collision::CollisionCheckerPtr CollisionCheckerFactory::create_rasterized_curvil
         aabbs_static = create_curvilinear_aabbs_from_cartesian_polylines_rasterized(static_polyline_map, CLCS)
                            .at(static_time_step);
     }
-    std::vector<std::shared_ptr<Shape>> shapes_static{std::make_move_iterator(aabbs_static.begin()),
-                                                      std::make_move_iterator(aabbs_static.end())};
+    std::vector<std::shared_ptr<collision::Shape>> shapes_static{std::make_move_iterator(aabbs_static.begin()),
+                                                                 std::make_move_iterator(aabbs_static.end())};
 
     // dynamic obstacles are always rasterized
     auto map_step_to_vec_aabb_CVLN_dynamic =
         create_curvilinear_aabbs_from_cartesian_polylines_rasterized(map_step_to_vec_polylines_dynamic, CLCS);
-    auto _shapes_dynamic =
-        map_step_to_vec_aabb_CVLN_dynamic | std::views::transform([](const auto &pair) {
-            return std::make_pair(pair.first,
-                                  std::vector<std::shared_ptr<Shape>>{std::make_move_iterator(pair.second.begin()),
-                                                                      std::make_move_iterator(pair.second.end())});
-        });
-    std::map<int, std::vector<std::shared_ptr<Shape>>> shapes_dynamic{_shapes_dynamic.begin(), _shapes_dynamic.end()};
+    auto _shapes_dynamic = map_step_to_vec_aabb_CVLN_dynamic | std::views::transform([](const auto &pair) {
+                               return std::make_pair(pair.first, std::vector<std::shared_ptr<collision::Shape>>{
+                                                                     std::make_move_iterator(pair.second.begin()),
+                                                                     std::make_move_iterator(pair.second.end())});
+                           });
+    std::map<int, std::vector<std::shared_ptr<collision::Shape>>> shapes_dynamic{_shapes_dynamic.begin(),
+                                                                                 _shapes_dynamic.end()};
 
     return create_collision_checker_from_shapes(shapes_static, shapes_dynamic);
 }

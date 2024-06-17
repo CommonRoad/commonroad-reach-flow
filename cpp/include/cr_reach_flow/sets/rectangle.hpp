@@ -2,7 +2,11 @@
 
 #include "cr_reach_flow/sets/vertex.hpp"
 
+#include <commonroad_cpp/geometry/shape.h>
+
+#include <memory>
 #include <ostream>
+#include <unordered_set>
 
 namespace reach_flow::sets {
 struct Rectangle {
@@ -11,27 +15,77 @@ struct Rectangle {
     double x_max;
     double y_max;
 
+    /**
+     * Get the length of the rectangle (x_max - x_min).
+     *
+     * @return The length of the rectangle.
+     */
     [[nodiscard]] double length() const { return x_max - x_min; };
 
+    /**
+     * Get the width of the rectangle (y_max - y_min).
+     *
+     * @return The width of the rectangle.
+     */
     [[nodiscard]] double width() const { return y_max - y_min; };
 
-    [[nodiscard]] Vertex center() const {
-        auto x = (x_max + x_min) / 2;
-        auto y = (y_max + y_min) / 2;
-        return {x, y};
-    };
+    /**
+     * Get the center of the rectangle.
+     *
+     * @return The geometric center of the rectangle.
+     */
+    [[nodiscard]] Vertex center() const { return {(x_max + x_min) / 2, (y_max + y_min) / 2}; };
 
+    /**
+     * Get the diagonal of the rectangle.
+     *
+     * @return The diagonal of the rectangle.
+     */
     [[nodiscard]] double diagonal() const;
 
+    /**
+     * Get the squared diagonal of the rectangle.
+     *
+     * @return The squared diagonal of the rectangle.
+     */
     [[nodiscard]] double diagonal_squared() const;
 
+    /**
+     * Get the area of the rectangle.
+     *
+     * @return The area of the rectangle.
+     */
+    [[nodiscard]] double area() const { return length() * width(); }
+
+    /**
+     * Check whether the rectangle intersects with another rectangle.
+     *
+     * @param other The other rectangle.
+     * @return True iff the rectangles intersect.
+     */
     [[nodiscard]] bool intersects(const Rectangle &other) const {
         return x_max >= other.x_min && x_min <= other.x_max && y_max >= other.y_min && y_min <= other.y_max;
     }
 
+    /**
+     * Check whether the rectangle intersects with a shape from the environment model.
+     *
+     * @param shape A shape from the environment model.
+     * @return True iff the rectangle intersects with the shape.
+     */
+    [[nodiscard]] bool intersects(const std::shared_ptr<Shape> &shape) const;
+
     bool operator==(const Rectangle &other) const {
         return x_min == other.x_min && y_min == other.y_min && x_max == other.x_max && y_max == other.y_max;
     }
+
+    /**
+     * Compute which rectangles from a given set are connected.
+     *
+     * @param rectangles A vector of rectangles.
+     * @return A vector of connected components, where each component is a set of indices of the rectangles.
+     */
+    static std::vector<std::unordered_set<size_t>> connected_components(const std::vector<Rectangle> &rectangles);
 };
 
 inline std::ostream &operator<<(std::ostream &os, const Rectangle &rectangle) {
