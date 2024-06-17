@@ -7,6 +7,7 @@
 #include "cr_reach_flow/layers/repartition/repartitionable.hpp"
 #include "cr_reach_flow/layers/semantic/semantic_splittable.hpp"
 #include "cr_reach_flow/model_checking/finite_automaton.hpp"
+#include "cr_reach_flow/nodes/base_set_represented.hpp"
 #include "cr_reach_flow/nodes/collision_reach_node.hpp"
 #include "cr_reach_flow/sets/base_set.hpp"
 
@@ -63,6 +64,7 @@ class SemanticReachNode {
     }
 };
 
+static_assert(reach_flow::nodes::BaseSetRepresented<SemanticReachNode>, "SemanticReachNode must be BaseSetRepresented");
 static_assert(reach_flow::initializers::base_set::BaseSetInitializable<SemanticReachNode>,
               "SemanticReachNode must be BaseSetInitializable");
 static_assert(reach_flow::executors::TracksParents<SemanticReachNode>, "SemanticReachNode must be TracksParents");

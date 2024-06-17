@@ -7,6 +7,7 @@
 #include "cr_reach_flow/layers/repartition/repartitionable.hpp"
 #include "cr_reach_flow/layers/semantic/semantic_splittable.hpp"
 #include "cr_reach_flow/model_checking/finite_automaton.hpp"
+#include "cr_reach_flow/nodes/base_set_represented.hpp"
 #include "cr_reach_flow/sets/base_set.hpp"
 
 #include <optional>
@@ -104,6 +105,7 @@ class DynamicReachNode {
     }
 };
 
+static_assert(reach_flow::nodes::BaseSetRepresented<DynamicReachNode>, "DynamicReachNode must be BaseSetRepresented");
 static_assert(reach_flow::initializers::base_set::BaseSetInitializable<DynamicReachNode>,
               "DynamicReachNode must be BaseSetInitializable");
 static_assert(reach_flow::executors::TracksParents<DynamicReachNode>, "DynamicReachNode must be TracksParents");

@@ -4,6 +4,7 @@
 #include "cr_reach_flow/layers/collision/collision_checkable.hpp"
 #include "cr_reach_flow/layers/propagation/propagatable.hpp"
 #include "cr_reach_flow/layers/repartition/repartitionable.hpp"
+#include "cr_reach_flow/nodes/base_set_represented.hpp"
 #include "cr_reach_flow/sets/base_set.hpp"
 
 #include <unordered_set>
@@ -30,6 +31,8 @@ class CollisionReachNode {
     void set_parent_ids(std::unordered_set<size_t> new_parent_ids) { this->parent_ids = std::move(new_parent_ids); }
 };
 
+static_assert(reach_flow::nodes::BaseSetRepresented<CollisionReachNode>,
+              "CollisionReachNode must be BaseSetRepresented");
 static_assert(reach_flow::initializers::base_set::BaseSetInitializable<CollisionReachNode>,
               "CollisionReachNode must be BaseSetInitializable");
 static_assert(reach_flow::executors::TracksParents<CollisionReachNode>, "CollisionReachNode must be TracksParents");
