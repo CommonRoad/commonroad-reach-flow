@@ -1,6 +1,9 @@
 #include "cr_reach_flow/sets/rectangle.hpp"
 
+#include <boost/graph/adjacency_list.hpp>
 #include <boost/polygon/polygon.hpp>
+
+#include <boost/graph/connected_components.hpp>
 #include <cmath>
 #include <set>
 
@@ -35,6 +38,7 @@ bool Rectangle::intersects(const std::shared_ptr<Shape> &shape) const {
 
 std::vector<std::unordered_set<size_t>> Rectangle::connected_components(const std::vector<Rectangle> &rectangles) {
     constexpr double enlargement_coeff = 10e2;
+    auto num_rectangles = rectangles.size();
 
     // Use boost to compute the connectivity between the rectangles
     boost::polygon::connectivity_extraction_90<int64_t> conn_ext;
@@ -48,19 +52,27 @@ std::vector<std::unordered_set<size_t>> Rectangle::connected_components(const st
 
     // Create the connectivity graph
     std::vector<std::set<size_t>> connectivity;
-    connectivity.resize(rectangles.size());
+    connectivity.resize(num_rectangles);
     conn_ext.extract(connectivity);
-
-    // Convert to a list of connected components
-    std::vector<std::unordered_set<size_t>> connected_components{};
-    std::unordered_set<size_t> stored_idxs{};
-    for (size_t i = 0; i < connectivity.size(); ++i) {
-        if (!stored_idxs.contains(i)) {
-            connected_components.emplace_back(connectivity[i].begin(), connectivity[i].end());
-            connected_components[connected_components.size() - 1].insert(i);
-            stored_idxs.insert(i);
-            stored_idxs.insert(connectivity[i].begin(), connectivity[i].end());
+    boost::adjacency_list<boost::vecS, boost::vecS, boost::bidirectionalS> conn_graph{num_rectangles};
+    for (size_t src = 0; src < num_rectangles; ++src) {
+        for (const auto &dst : connectivity[src]) {
+            boost::add_edge(src, dst, conn_graph);
         }
+    }
+
+    // Find the connected components in the connectivity graph
+    std::vector<size_t> components;
+    components.resize(num_rectangles);
+    auto num_components = static_cast<size_t>(boost::connected_components(
+        conn_graph,
+        boost::make_iterator_property_map(components.begin(), boost::get(boost::vertex_index, conn_graph))));
+
+    // Convert to a list of sets
+    std::vector<std::unordered_set<size_t>> connected_components;
+    connected_components.resize(num_components);
+    for (size_t i = 0; i < num_rectangles; ++i) {
+        connected_components[components[i]].insert(i);
     }
 
     return connected_components;

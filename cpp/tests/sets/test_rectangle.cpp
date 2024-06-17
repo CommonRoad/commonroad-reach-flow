@@ -55,7 +55,7 @@ TEST_F(RectangleTest, IntersectsShape) {
 
 TEST_F(RectangleTest, ConnectedComponents) {
     auto rectangles = std::vector<reach_flow::sets::Rectangle>{
-        {0, 0, 1, 1}, {0, 1, 0.8, 2}, {1, 0, 2, 0.8}, {-10, -8, -5, -1}, {11, 4, 12, 5}};
+        {0, 1, 0.8, 2}, {0, 0, 1, 1}, {1, 0, 2, 0.8}, {-10, -8, -5, -1}, {11, 4, 12, 5}};
 
     auto connected_components = reach_flow::sets::Rectangle::connected_components(rectangles);
     EXPECT_THAT(connected_components,
