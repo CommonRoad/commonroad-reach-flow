@@ -60,3 +60,13 @@ TEST_F(DrivingCorridorExtractorTest, ExtractShape) {
                 UnorderedPointwise(EqBoundingBox(), {base_set11, base_set12, base_set13}));
     EXPECT_THAT(corridor.get_nodes_at_step(1), UnorderedPointwise(EqBoundingBox(), {base_set2}));
 }
+
+TEST_F(DrivingCorridorExtractorTest, ExtractMax) {
+    const auto driving_corridors = extractor.extract(reach_graph, nullptr, 1);
+    ASSERT_EQ(driving_corridors.size(), 1);
+
+    const auto &corridor0 = driving_corridors[0];
+    EXPECT_THAT(corridor0.get_nodes_at_step(0),
+                UnorderedPointwise(EqBoundingBox(), {base_set11, base_set12, base_set13}));
+    EXPECT_THAT(corridor0.get_nodes_at_step(1), UnorderedPointwise(EqBoundingBox(), {base_set2}));
+}
