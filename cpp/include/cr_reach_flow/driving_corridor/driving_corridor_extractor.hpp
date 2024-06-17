@@ -6,8 +6,6 @@
 #include "cr_reach_flow/sets/rectangle.hpp"
 
 #include <boost/polygon/polygon.hpp>
-// #include <boost/graph/filtered_graph.hpp>
-// #include <boost/graph/copy.hpp>
 #include <commonroad_cpp/geometry/shape.h>
 
 #include <numeric>
@@ -21,20 +19,21 @@ namespace reach_flow::driving_corridor {
 template <reach_flow::nodes::BaseSetRepresented T> class DrivingCorridorExtractor {
   private:
     using VertexSet = std::unordered_set<typename reach_flow::data_structure::ReachGraph<T>::Vertex>;
+    using VertexSetVector = std::vector<VertexSet>;
 
-    double connected_component_area(const reach_flow::data_structure::ReachGraph<T> &reach_graph,
-                                    const VertexSet &vertices) const {
+    static double connected_component_area(const reach_flow::data_structure::ReachGraph<T> &reach_graph,
+                                           const VertexSet &vertices) {
         return std::accumulate(vertices.begin(), vertices.end(), 0.0, [&reach_graph](double acc, const auto &vertex) {
             return acc + reach_graph[vertex].second->get_set().position_rectangle().area();
         });
     }
 
-    std::vector<typename DrivingCorridorExtractor<T>::VertexSet>
-    connected_components(const reach_flow::data_structure::ReachGraph<T> &reach_graph, const VertexSet &vertices) const;
+    VertexSetVector connected_components(const reach_flow::data_structure::ReachGraph<T> &reach_graph,
+                                         const VertexSet &vertices) const;
 
-    std::vector<DrivingCorridor<T>> extract_rec(const reach_flow::data_structure::ReachGraph<T> &reach_graph,
-                                                int time_step, const VertexSet &current_vertices,
-                                                std::optional<int> max_corridors = std::nullopt) const;
+    VertexSetVector extract_rec(const reach_flow::data_structure::ReachGraph<T> &reach_graph, int time_step,
+                                const VertexSet &current_vertices,
+                                std::optional<int> max_corridors = std::nullopt) const;
 
   public:
     /**
@@ -46,9 +45,9 @@ template <reach_flow::nodes::BaseSetRepresented T> class DrivingCorridorExtracto
                                             const std::shared_ptr<Shape> &shape = nullptr) const;
 };
 
-template <reach_flow::nodes::BaseSetRepresented T> std::vector<typename DrivingCorridorExtractor<T>::VertexSet>
+template <reach_flow::nodes::BaseSetRepresented T> DrivingCorridorExtractor<T>::VertexSetVector
 DrivingCorridorExtractor<T>::connected_components(const reach_flow::data_structure::ReachGraph<T> &reach_graph,
-                                                  const DrivingCorridorExtractor::VertexSet &vertices) const {
+                                                  const DrivingCorridorExtractor<T>::VertexSet &vertices) const {
     // Convert vertices to a vector so that we have indices to map the connected components back to the vertices
     std::vector<typename reach_flow::data_structure::ReachGraph<T>::Vertex> vertices_vec{vertices.cbegin(),
                                                                                          vertices.cend()};
@@ -95,7 +94,13 @@ DrivingCorridorExtractor<T>::extract(const reach_flow::data_structure::ReachGrap
     // could make extractor a friend to give only it access to the graph (or just add a getter)
     // Then we can reuse most of the code for the lateral driving corridor, since we just do the same in the subgraph (+
     // lon_pos filtering)
-    return extract_rec(reach_graph, terminal_step, current_vertices, std::nullopt);
+    auto all_dc_vertices = extract_rec(reach_graph, terminal_step, current_vertices, std::nullopt);
+
+    auto driving_corridors = all_dc_vertices | std::views::transform([&reach_graph](const auto &vertices) {
+                                 return DrivingCorridor<T>{reach_graph.filter_by_vertices(vertices)};
+                             });
+
+    return {driving_corridors.begin(), driving_corridors.end()};
 
     // 2. Compute connected components of terminal nodes
     // 3. For each terminal connected component go backward in time and create a graph of connected components
@@ -105,27 +110,27 @@ DrivingCorridorExtractor<T>::extract(const reach_flow::data_structure::ReachGrap
     // 4. Every path in the graph of connected components is a driving corridor
 }
 
-template <reach_flow::nodes::BaseSetRepresented T> std::vector<DrivingCorridor<T>>
+template <reach_flow::nodes::BaseSetRepresented T> DrivingCorridorExtractor<T>::VertexSetVector
 DrivingCorridorExtractor<T>::extract_rec(const reach_flow::data_structure::ReachGraph<T> &reach_graph, int time_step,
                                          const VertexSet &current_vertices, std::optional<int> max_corridors) const {
     if (time_step < reach_graph.get_initial_time_step()) {
-        return {DrivingCorridor<T>{reach_flow::data_structure::ReachGraph<T>{{}}}};
+        return {{}};
     }
 
-    auto conn_comps = this->connected_components(reach_graph, current_vertices);
+    auto conn_comps = connected_components(reach_graph, current_vertices);
     std::vector<std::pair<VertexSet, double>> conn_comps_area;
     conn_comps_area.reserve(conn_comps.size());
     std::transform(std::make_move_iterator(conn_comps.begin()), std::make_move_iterator(conn_comps.end()),
-                   std::back_inserter(conn_comps_area), [this, &reach_graph](auto conn_comp) {
+                   std::back_inserter(conn_comps_area), [&reach_graph](auto conn_comp) {
                        auto area = connected_component_area(reach_graph, conn_comp);
                        return std::make_pair(std::move(conn_comp), area);
                    });
     std::sort(conn_comps_area.begin(), conn_comps_area.end(),
               [](const auto &lhs, const auto &rhs) { return lhs.second > rhs.second; });
 
-    std::vector<DrivingCorridor<T>> driving_corridors;
+    VertexSetVector all_dc_vertices;
     for (const auto &conn_comp : conn_comps_area | std::views::keys) {
-        if (max_corridors.has_value() && driving_corridors.size() >= max_corridors.value()) {
+        if (max_corridors.has_value() && all_dc_vertices.size() >= max_corridors.value()) {
             break;
         }
         VertexSet parents;
@@ -133,17 +138,14 @@ DrivingCorridorExtractor<T>::extract_rec(const reach_flow::data_structure::Reach
             const auto &pred = reach_graph.get_predecessors(vertex);
             parents.insert(pred.begin(), pred.end());
         }
-        auto driving_corridors_rec = extract_rec(reach_graph, time_step - 1, parents, std::nullopt);
-        for (auto &driving_corridor : driving_corridors_rec) {
-            auto base_sets = current_vertices | std::views::transform([&reach_graph](const auto &vertex) {
-                                 return reach_graph[vertex].second->get_set();
-                             });
-            //            driving_corridor[time_step] = {base_sets.begin(), base_sets.end()};
+        auto all_dc_vertices_rec = extract_rec(reach_graph, time_step - 1, parents, std::nullopt);
+        for (auto &dc_vertices : all_dc_vertices_rec) {
+            dc_vertices.insert(conn_comp.begin(), conn_comp.end());
         }
-        std::ranges::move(driving_corridors_rec, std::back_inserter(driving_corridors));
+        std::ranges::move(all_dc_vertices_rec, std::back_inserter(all_dc_vertices));
     }
 
-    return driving_corridors;
+    return all_dc_vertices;
 }
 
 } // namespace reach_flow::driving_corridor

@@ -14,7 +14,7 @@ template <reach_flow::nodes::BaseSetRepresented T> class DrivingCorridor {
 
     [[nodiscard]] const reach_flow::data_structure::ReachGraph<T> &get_reach_graph() const { return reach_graph; }
 
-    [[nodiscard]] std::vector<T> get_nodes_at_step(int time_step) const {
+    [[nodiscard]] std::vector<std::shared_ptr<T>> get_nodes_at_step(int time_step) const {
         return reach_graph.get_nodes_at_step(time_step);
     }
 };
