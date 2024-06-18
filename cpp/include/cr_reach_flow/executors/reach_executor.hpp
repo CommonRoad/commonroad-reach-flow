@@ -3,7 +3,6 @@
 #include "cr_reach_flow/executors/tracks_parents.hpp"
 #include "cr_reach_flow/initializers/node_initializer.hpp"
 #include "cr_reach_flow/layers/layer.hpp"
-#include "cr_reach_flow/nodes/semantic_reach_node.hpp"
 #include "cr_reach_flow/post_processors/post_processor.hpp"
 #include "cr_reach_flow/reach_graph/reach_graph.hpp"
 
@@ -18,17 +17,16 @@
 
 namespace reach_flow::executors {
 template <TracksParents T> class ReachExecutor {
-  private:
-    using TVector = std::vector<std::shared_ptr<T>>;
+  protected:
+    using TPtrVector = std::vector<std::shared_ptr<T>>;
 
     std::shared_ptr<reach_flow::initializers::NodeInitializer<T>> initializer;
-    std::optional<int> initialized_time_step{std::nullopt};
 
     std::shared_ptr<reach_flow::layers::Layer<T>> layer;
 
     std::optional<std::shared_ptr<reach_flow::post_processors::PostProcessor<T>>> post_processor;
 
-    std::unordered_map<int, TVector> nodes_over_time;
+    std::unordered_map<int, TPtrVector> nodes_over_time;
 
     void post_process(reach_flow::reach_graph::ReachGraph<T> &reach_graph) const;
 
@@ -46,12 +44,12 @@ template <TracksParents T> class ReachExecutor {
         std::optional<std::shared_ptr<reach_flow::post_processors::PostProcessor<T>>> post_processor = std::nullopt);
 
     /**
-     * Get a mutable reference to the nodes representing the reachable set at a specific time step.
+     * Get an immutable reference to the nodes representing the reachable set at a specific time step.
      *
      * @param time_step The time step.
-     * @return A mutable reference to the nodes at the given time step.
+     * @return An immutable reference to the nodes at the given time step.
      */
-    const TVector &get_nodes(int time_step) const { return nodes_over_time.at(time_step); }
+    const TPtrVector &get_nodes(int time_step) const { return nodes_over_time.at(time_step); }
 
     /**
      * Initialize the reachability analysis executor with the given initial state.
@@ -65,7 +63,7 @@ template <TracksParents T> class ReachExecutor {
      *
      * @param time_step The time step.
      */
-    void compute(int time_step);
+    virtual void compute(int time_step);
 
     /**
      * Compute the reachable sets between the time steps start and end (inclusive).

@@ -3,6 +3,7 @@
 #include "helper/world.hpp"
 
 #include "cr_reach_flow/executors/collision_reach_executor.hpp"
+#include "cr_reach_flow/executors/otf_corridor_extractor.hpp"
 #include "cr_reach_flow/executors/reach_executor.hpp"
 #include "cr_reach_flow/executors/semantic_reach_executor.hpp"
 #include "cr_reach_flow/nodes/collision_reach_node.hpp"
@@ -37,10 +38,19 @@ template <typename T> void export_reach_executor(py::module &module, const char 
         .def("into_reach_graph", &ReachExecutor<T>::into_reach_graph);
 }
 
+template <typename T> void export_otf_corridor_extractor(py::module &module, const char *name) {
+    py::class_<OtfCorridorExtractor<T>, std::shared_ptr<OtfCorridorExtractor<T>>, ReachExecutor<T>>(module, name)
+        .def(py::init<std::shared_ptr<reach_flow::initializers::NodeInitializer<T>>,
+                      std::shared_ptr<reach_flow::layers::Layer<T>>,
+                      std::optional<std::shared_ptr<reach_flow::post_processors::PostProcessor<T>>>>(),
+             py::arg("initializer"), py::arg("processing_layer"), py::arg("post_processor") = std::nullopt);
+}
+
 void export_executors(py::module &module) {
     auto executors = module.def_submodule("executors", "Executors for reachability analysis.");
 
     export_reach_executor<DynamicReachNode>(executors, "DynamicReachExecutor");
+    export_otf_corridor_extractor<DynamicReachNode>(executors, "DynamicOtfCorridorExtractor");
 
     export_reach_executor<CollisionReachNode>(executors, "CollisionReachExecutorBase");
     py::class_<CollisionReachExecutor, std::shared_ptr<CollisionReachExecutor>, ReachExecutor<CollisionReachNode>>(

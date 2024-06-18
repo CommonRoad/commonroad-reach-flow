@@ -42,6 +42,7 @@ set(CR_REACH_FLOW_HDR_FILES
         include/cr_reach_flow/driving_corridor/driving_corridor_extractor.hpp
 
         include/cr_reach_flow/executors/collision_reach_executor.hpp
+        include/cr_reach_flow/executors/otf_corridor_extractor.hpp
         include/cr_reach_flow/executors/reach_executor.hpp
         include/cr_reach_flow/executors/semantic_reach_executor.hpp
         include/cr_reach_flow/executors/tracks_parents.hpp

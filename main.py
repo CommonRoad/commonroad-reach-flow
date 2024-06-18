@@ -61,7 +61,7 @@ def main() -> None:
         core.post_processors.pruning.SemanticFinalStatePruner(automaton),
         core.post_processors.pruning.DanglingNodePruner(),
     ]
-    rs = core.executors.DynamicReachExecutor(
+    rs = core.executors.DynamicOtfCorridorExtractor(
         init, core.layers.meta.Sequential(layers), core.post_processors.meta.Sequential(post)
     )
     # rs = core.executors.CollisionReachExecutor(dt, params, cc, uncertainty, clcs)
