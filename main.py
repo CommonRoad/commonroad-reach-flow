@@ -16,7 +16,7 @@ from matplotlib.pyplot import Axes, Slider
 
 import cr_reach_flow.cr_reach_flow_core as core
 from cr_reach_flow.collision_checker.collision_checker_factory import CollisionCheckerFactory
-from cr_reach_flow.scenario.downsampling import downsample_scenario
+from cr_reach_flow.scenario.resampling import resample_scenario
 
 
 def main() -> None:
@@ -33,7 +33,7 @@ def main() -> None:
     # read scenario
     scenario_path = "scenarios/ZAM_Merge-1_1_T-1.xml"
     scenario, planning_problems = CommonRoadFileReader(scenario_path).open()
-    scenario, planning_problems = downsample_scenario(scenario, planning_problems, dt)
+    scenario, planning_problems = resample_scenario(scenario, planning_problems, dt)
     planning_problem = list(planning_problems.planning_problem_dict.values())[0]
 
     # plan route and create clcs
