@@ -1,5 +1,6 @@
 #include "pybind.hpp"
 #include "pybind_collision_checker.hpp"
+#include "pybind_driving_corridor.hpp"
 #include "pybind_executors.hpp"
 #include "pybind_initializers.hpp"
 #include "pybind_layers.hpp"
@@ -26,6 +27,7 @@ PYBIND11_MODULE(cr_reach_flow_core, module) {
     export_nodes(module);
     export_reach_graph(module);
     export_initializers(module);
+    export_driving_corridor(module);
     export_layers(module);
     export_post_processors(module);
     export_executors(module);

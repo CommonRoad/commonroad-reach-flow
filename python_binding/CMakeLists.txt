@@ -30,6 +30,9 @@ add_library(cr_reach_flow_python OBJECT
         pybind_collision_checker.hpp
         pybind_collision_checker.cpp
 
+        pybind_driving_corridor.hpp
+        pybind_driving_corridor.cpp
+
         pybind_reach_graph.hpp
         pybind_reach_graph.cpp
 
