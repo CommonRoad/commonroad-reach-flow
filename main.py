@@ -45,7 +45,7 @@ def main() -> None:
     cc = CollisionCheckerFactory(step_start, step_end, 0.9).create_curvilinear_collision_checker(scenario, clcs)
     # specs = ["G (!Behind_V8 -> LeftOf_V8)"]
     # specs = ["F G InFrontOf_V8"]
-    specs = ["F[20,20] G (LeftOf_V8 -> (Behind_V8 | InFrontOf_V8))"]
+    specs = ["F[10,10] G (LeftOf_V8 -> (Behind_V8 | InFrontOf_V8))"]
     automaton = core.model_checking.FiniteAutomaton(specs)
     init = core.initializers.base_set.CurvilinearUncertaintyInitializer(clcs, *([initial_uncertainty] * 4))
     layers = [
@@ -107,7 +107,13 @@ def draw_with_slider(
 ) -> None:
     fig, ax = plt.subplots()
     step_slider = Slider(
-        fig.add_axes([0.2, 0.1, 0.65, 0.03]), "Step", step_start, step_end, valinit=step_start, valstep=1, initcolor="none"
+        fig.add_axes([0.2, 0.1, 0.65, 0.03]),
+        "Step",
+        step_start,
+        step_end,
+        valinit=step_start,
+        valstep=1,
+        initcolor="none",
     )
     draw_with_reach_set(int(step_slider.val), scenario, planning_problem, graph, clcs, ax)
 
