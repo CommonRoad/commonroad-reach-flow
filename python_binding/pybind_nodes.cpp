@@ -21,7 +21,7 @@ void export_collision_reach_node(py::module &module) {
     py::class_<CollisionReachNode, std::shared_ptr<CollisionReachNode>>(module, "CollisionReachNode")
         .def(py::init<reach_flow::sets::BaseSet, std::unordered_set<size_t>>(), py::arg("set"),
              py::arg("parent_ids") = std::unordered_set<size_t>{})
-        .def_property("set", &CollisionReachNode::get_set,
+        .def_property("set", py::overload_cast<>(&CollisionReachNode::get_set),
                       [](CollisionReachNode &node, reach_flow::sets::BaseSet &set) { node.get_set() = set; })
         .def_property("parent_ids", &CollisionReachNode::get_parent_ids,
                       [](CollisionReachNode &node, std::unordered_set<size_t> &parent_ids) {
@@ -33,7 +33,7 @@ void export_dynamic_reach_node(py::module &module) {
     py::class_<DynamicReachNode, std::shared_ptr<DynamicReachNode>>(module, "DynamicReachNode")
         .def(py::init<std::optional<reach_flow::sets::BaseSet>, std::optional<std::unordered_set<size_t>>>(),
              py::arg("set") = std::nullopt, py::arg("parent_ids") = std::nullopt)
-        .def_property("set", &DynamicReachNode::get_set,
+        .def_property("set", py::overload_cast<>(&DynamicReachNode::get_set),
                       [](DynamicReachNode &node, reach_flow::sets::BaseSet &set) { node.get_set() = set; })
         .def_property(
             "parent_ids", &DynamicReachNode::get_parent_ids,
@@ -48,7 +48,7 @@ void export_semantic_reach_node(py::module &module) {
     py::class_<SemanticReachNode, std::shared_ptr<SemanticReachNode>>(module, "SemanticReachNode")
         .def(py::init<reach_flow::sets::BaseSet, std::unordered_set<size_t>>(), py::arg("set"),
              py::arg("parent_ids") = std::unordered_set<size_t>{})
-        .def_property("set", &SemanticReachNode::get_set,
+        .def_property("set", py::overload_cast<>(&SemanticReachNode::get_set),
                       [](SemanticReachNode &node, reach_flow::sets::BaseSet &set) { node.get_set() = set; })
         .def_property(
             "parent_ids", &SemanticReachNode::get_parent_ids,

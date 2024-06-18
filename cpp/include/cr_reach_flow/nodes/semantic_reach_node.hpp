@@ -44,6 +44,8 @@ class SemanticReachNode {
 
     [[nodiscard]] reach_flow::sets::BaseSet &get_set() { return inner.get_set(); }
 
+    [[nodiscard]] const reach_flow::sets::BaseSet &get_set() const { return inner.get_set(); }
+
     [[nodiscard]] std::unordered_set<size_t> &get_parent_ids() { return inner.get_parent_ids(); }
 
     void set_parent_ids(std::unordered_set<size_t> new_parent_ids) { inner.set_parent_ids(std::move(new_parent_ids)); }

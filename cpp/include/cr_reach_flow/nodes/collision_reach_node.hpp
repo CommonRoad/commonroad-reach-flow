@@ -26,6 +26,8 @@ class CollisionReachNode {
 
     [[nodiscard]] reach_flow::sets::BaseSet &get_set() { return set; }
 
+    [[nodiscard]] const reach_flow::sets::BaseSet &get_set() const { return set; }
+
     [[nodiscard]] std::unordered_set<size_t> &get_parent_ids() { return parent_ids; }
 
     void set_parent_ids(std::unordered_set<size_t> new_parent_ids) { this->parent_ids = std::move(new_parent_ids); }

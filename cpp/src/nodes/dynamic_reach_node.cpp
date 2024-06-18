@@ -29,6 +29,13 @@ reach_flow::sets::BaseSet &DynamicReachNode::get_set() {
     return set.value();
 }
 
+const reach_flow::sets::BaseSet &DynamicReachNode::get_set() const {
+    if (!set.has_value()) {
+        throw std::logic_error("Set is not present.");
+    }
+    return set.value();
+}
+
 std::unordered_set<size_t> &DynamicReachNode::get_parent_ids() {
     if (!parent_ids.has_value()) {
         throw std::logic_error("Parent ids are not present.");

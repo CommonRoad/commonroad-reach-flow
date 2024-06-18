@@ -75,6 +75,14 @@ class DynamicReachNode {
     [[nodiscard]] reach_flow::sets::BaseSet &get_set();
 
     /**
+     * Get an immutable reference to the set of this node.
+     *
+     * @return An immutable reference to the set of this node.
+     * @throw std::logic_error If the set is not present.
+     */
+    [[nodiscard]] const reach_flow::sets::BaseSet &get_set() const;
+
+    /**
      * Get a mutable reference to the parent ids of this node.
      *
      * @return A mutable reference to the parent ids of this node.
