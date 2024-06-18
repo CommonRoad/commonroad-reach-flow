@@ -6,6 +6,8 @@
 
 using namespace reach_flow::driving_corridor;
 
+using reach_flow::data_structure::ReachGraph;
+using reach_flow::driving_corridor::DrivingCorridor;
 using reach_flow::nodes::DynamicReachNode;
 using testing::UnorderedPointwise;
 
@@ -17,7 +19,13 @@ DrivingCorridorExtractorTest::DrivingCorridorExtractorTest()
                    {1,
                     {std::make_shared<DynamicReachNode>(base_set2, std::unordered_set<size_t>{0, 1, 2}),
                      std::make_shared<DynamicReachNode>(base_set3, std::unordered_set<size_t>{1, 2})}}}),
-      extractor() {}
+      lon_corridor(ReachGraph<DynamicReachNode>{
+          {{0,
+            {std::make_shared<DynamicReachNode>(base_set11, std::unordered_set<size_t>{}),
+             std::make_shared<DynamicReachNode>(base_set12, std::unordered_set<size_t>{}),
+             std::make_shared<DynamicReachNode>(base_set13, std::unordered_set<size_t>{})}},
+           {1, {std::make_shared<DynamicReachNode>(base_set2, std::unordered_set<size_t>{0, 1, 2})}}}}),
+      lon_trajectory({1.5, 0}), extractor() {}
 
 MATCHER(EqBoundingBox, "") {
     const auto &base_set1 = std::get<0>(arg)->get_set();
@@ -62,11 +70,28 @@ TEST_F(DrivingCorridorExtractorTest, ExtractShape) {
 }
 
 TEST_F(DrivingCorridorExtractorTest, ExtractMax) {
-    const auto driving_corridors = extractor.extract(reach_graph, nullptr, 1);
-    ASSERT_EQ(driving_corridors.size(), 1);
+    const auto driving_corridors = extractor.extract(reach_graph, nullptr, 2);
+    ASSERT_EQ(driving_corridors.size(), 2);
 
     const auto &corridor0 = driving_corridors[0];
     EXPECT_THAT(corridor0.get_nodes_at_step(0),
                 UnorderedPointwise(EqBoundingBox(), {base_set11, base_set12, base_set13}));
     EXPECT_THAT(corridor0.get_nodes_at_step(1), UnorderedPointwise(EqBoundingBox(), {base_set2}));
+
+    const auto &corridor1 = driving_corridors[1];
+    EXPECT_THAT(corridor1.get_nodes_at_step(0), UnorderedPointwise(EqBoundingBox(), {base_set13}));
+    EXPECT_THAT(corridor1.get_nodes_at_step(1), UnorderedPointwise(EqBoundingBox(), {base_set3}));
+}
+
+TEST_F(DrivingCorridorExtractorTest, ExtractLateral) {
+    const auto driving_corridors = extractor.extract_lateral(lon_corridor, lon_trajectory);
+    ASSERT_EQ(driving_corridors.size(), 2);
+
+    const auto &corridor0 = driving_corridors[0];
+    EXPECT_THAT(corridor0.get_nodes_at_step(0), UnorderedPointwise(EqBoundingBox(), {base_set13}));
+    EXPECT_THAT(corridor0.get_nodes_at_step(1), UnorderedPointwise(EqBoundingBox(), {base_set2}));
+
+    const auto &corridor1 = driving_corridors[1];
+    EXPECT_THAT(corridor1.get_nodes_at_step(0), UnorderedPointwise(EqBoundingBox(), {base_set12}));
+    EXPECT_THAT(corridor1.get_nodes_at_step(1), UnorderedPointwise(EqBoundingBox(), {base_set2}));
 }

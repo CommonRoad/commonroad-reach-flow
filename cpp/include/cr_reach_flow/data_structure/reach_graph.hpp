@@ -32,6 +32,14 @@ template <reach_flow::executors::TracksParents T> class ReachGraph {
     explicit ReachGraph(Graph boost_graph, int initial_time_step, int final_time_step)
         : boost_graph(std::move(boost_graph)), initial_time_step(initial_time_step), final_time_step(final_time_step){};
 
+    /**
+     * Return a copy of the graph that only contains the vertices that satisfy the given predicate.
+     *
+     * @param should_keep_vertex Function determining whether a vertex should be kept in the new graph.
+     * @return A new graph containing only the vertices for which the predicate returns true.
+     */
+    ReachGraph<T> filter_graph(const std::function<bool(Vertex)> &should_keep_vertex) const;
+
   public:
     /**
      * Create a reachability graph from a map of reach nodes over time.
@@ -139,6 +147,14 @@ template <reach_flow::executors::TracksParents T> class ReachGraph {
      * @return A new graph with only the given vertices.
      */
     ReachGraph<T> filter_by_vertices(const std::unordered_set<Vertex> &vertices) const;
+
+    /**
+     * Return a copy of the graph that only contains nodes that overlap a longitudinal trajectory.
+     *
+     * @param lon_trajectory The longitudinal trajectory.
+     * @return A new graph containing only nodes overlapping with the longitudinal trajectory.
+     */
+    ReachGraph<T> filter_by_lon_trajectory(const std::vector<double> &lon_trajectory) const;
 };
 
 template <reach_flow::executors::TracksParents T>
@@ -231,17 +247,35 @@ std::vector<typename ReachGraph<T>::Vertex> ReachGraph<T>::get_successors(ReachG
 
 template <reach_flow::executors::TracksParents T>
 ReachGraph<T> ReachGraph<T>::filter_by_vertices(const std::unordered_set<Vertex> &vertices) const {
-    auto filtered = boost::filtered_graph(boost_graph, boost::keep_all{},
-                                          std::function([&vertices](Vertex vert) { return vertices.contains(vert); }));
+    return filter_graph(std::function([&vertices](Vertex vert) { return vertices.contains(vert); }));
+}
+
+template <reach_flow::executors::TracksParents T>
+ReachGraph<T> ReachGraph<T>::filter_by_lon_trajectory(const std::vector<double> &lon_trajectory) const {
+    if (lon_trajectory.size() < get_final_time_step()) {
+        throw std::invalid_argument("The longitudinal trajectory must have at least as many time steps as the graph.");
+    }
+
+    constexpr double tolerance = 10e-3;
+
+    return filter_graph(std::function([this, &lon_trajectory](Vertex vert) {
+        const auto &prop = (*this)[vert];
+        const auto position_rectangle = prop.second->get_set().position_rectangle();
+        const auto lon_point = lon_trajectory[prop.first];
+        return position_rectangle.x_min - tolerance <= lon_point && position_rectangle.x_max + tolerance >= lon_point;
+    }));
+}
+
+template <reach_flow::executors::TracksParents T>
+ReachGraph<T> ReachGraph<T>::filter_graph(const std::function<bool(Vertex)> &should_keep_vertex) const {
+    auto filtered = boost::filtered_graph(boost_graph, boost::keep_all{}, should_keep_vertex);
 
     // We need to create an index map manually to copy the boost graph, since we use listS as vertex storage
     // see https://www.boost.org/doc/libs/1_85_0/libs/graph/doc/copy_graph.html
     std::map<Vertex, size_t> index_map;
     size_t index = 0;
     for (auto [it, end] = boost::vertices(boost_graph); it != end; ++it) {
-        if (vertices.contains(*it)) {
-            index_map[*it] = index++;
-        }
+        index_map[*it] = index++;
     }
 
     Graph new_graph;
