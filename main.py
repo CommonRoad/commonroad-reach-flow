@@ -30,6 +30,7 @@ def main() -> None:
     params.a_lon_max = 6.0
     params.v_lon_min = 0.0
     params.v_lon_max = 20.0
+    inflation_radius = 0.9
     # read scenario
     scenario_path = "scenarios/ZAM_Merge-1_1_T-1.xml"
     scenario, planning_problems = CommonRoadFileReader(scenario_path).open()
@@ -42,7 +43,9 @@ def main() -> None:
     clcs = pycrccosy.CurvilinearCoordinateSystem(reference_path)
 
     # create reach set executor
-    cc = CollisionCheckerFactory(step_start, step_end, 0.9).create_curvilinear_collision_checker(scenario, clcs)
+    cc = CollisionCheckerFactory(step_start, step_end, inflation_radius).create_curvilinear_collision_checker(
+        scenario, clcs
+    )
     # specs = ["G (!Behind_V8 -> LeftOf_V8)"]
     # specs = ["F G InFrontOf_V8"]
     specs = ["F[10,10] G (LeftOf_V8 -> (Behind_V8 | InFrontOf_V8))"]
