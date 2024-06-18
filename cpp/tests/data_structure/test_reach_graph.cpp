@@ -137,7 +137,7 @@ TEST_F(ReachGraphTest, FilterByVertices) {
     EXPECT_THAT(filtered_graph.get_predecessors(filtered_vertices_1[0]), UnorderedElementsAre(filtered_vertices_0[0]));
 }
 TEST_F(ReachGraphTest, FilterByLonTrajectory) {
-    auto lon_trajectory = std::vector<double>{1.5, 2.5, 1.5};
+    auto lon_trajectory = std::unordered_map<int, double>{{0, 1.5}, {1, 2.5}, {2, 1.5}};
     auto filtered_graph = reach_graph.filter_by_lon_trajectory(lon_trajectory);
 
     EXPECT_EQ(filtered_graph.num_nodes(), 3);

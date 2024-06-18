@@ -154,7 +154,7 @@ template <reach_flow::executors::TracksParents T> class ReachGraph {
      * @param lon_trajectory The longitudinal trajectory.
      * @return A new graph containing only nodes overlapping with the longitudinal trajectory.
      */
-    ReachGraph<T> filter_by_lon_trajectory(const std::vector<double> &lon_trajectory) const;
+    ReachGraph<T> filter_by_lon_trajectory(const std::unordered_map<int, double> &lon_trajectory) const;
 };
 
 template <reach_flow::executors::TracksParents T>
@@ -251,17 +251,19 @@ ReachGraph<T> ReachGraph<T>::filter_by_vertices(const std::unordered_set<Vertex>
 }
 
 template <reach_flow::executors::TracksParents T>
-ReachGraph<T> ReachGraph<T>::filter_by_lon_trajectory(const std::vector<double> &lon_trajectory) const {
-    if (lon_trajectory.size() < get_final_time_step()) {
-        throw std::invalid_argument("The longitudinal trajectory must have at least as many time steps as the graph.");
+ReachGraph<T> ReachGraph<T>::filter_by_lon_trajectory(const std::unordered_map<int, double> &lon_trajectory) const {
+    for (auto i = get_initial_time_step(); i <= get_final_time_step(); ++i) {
+        if (!lon_trajectory.contains(i)) {
+            throw std::invalid_argument(
+                "The longitudinal trajectory must have a value for each time step in the graph.");
+        }
     }
 
     constexpr double tolerance = 10e-3;
-
     return filter_graph(std::function([this, &lon_trajectory](Vertex vert) {
         const auto &prop = (*this)[vert];
         const auto position_rectangle = prop.second->get_set().position_rectangle();
-        const auto lon_point = lon_trajectory[prop.first];
+        const auto lon_point = lon_trajectory.at(prop.first);
         return position_rectangle.x_min - tolerance <= lon_point && position_rectangle.x_max + tolerance >= lon_point;
     }));
 }

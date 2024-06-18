@@ -25,7 +25,7 @@ DrivingCorridorExtractorTest::DrivingCorridorExtractorTest()
              std::make_shared<DynamicReachNode>(base_set12, std::unordered_set<size_t>{}),
              std::make_shared<DynamicReachNode>(base_set13, std::unordered_set<size_t>{})}},
            {1, {std::make_shared<DynamicReachNode>(base_set2, std::unordered_set<size_t>{0, 1, 2})}}}}),
-      lon_trajectory({1.5, 0}), extractor() {}
+      lon_trajectory({{0, 1.5}, {1, 0}}), extractor() {}
 
 MATCHER(EqBoundingBox, "") {
     const auto &base_set1 = std::get<0>(arg)->get_set();

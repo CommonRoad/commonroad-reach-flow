@@ -10,7 +10,6 @@
 
 #include <numeric>
 #include <ranges>
-#include <set>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -73,6 +72,7 @@ template <reach_flow::nodes::BaseSetRepresented T> class DrivingCorridorExtracto
      * @param shape If non-null the driving corridors must overlap with this shape in the final time step.
      *     It is expected that the shape is already in the same coordinate system as the reachability graph.
      * @param max_corridors The maximum number of corridors to extract.
+     * @return The extracted driving corridors.
      */
     std::vector<DrivingCorridor<T>> extract(const reach_flow::data_structure::ReachGraph<T> &reach_graph,
                                             const std::shared_ptr<Shape> &shape = nullptr,
@@ -82,12 +82,12 @@ template <reach_flow::nodes::BaseSetRepresented T> class DrivingCorridorExtracto
      * Extract lateral driving corridors using a longitudinal driving corridor and a longitudinal trajectory.
      *
      * @param driving_corridor The longitudinal driving corridor.
-     * @param lon_trajectory
-     * @param max_corridors
-     * @return
+     * @param lon_trajectory The longitudinal trajectory. Only nodes that overlap with the trajectory are considered.
+     * @param max_corridors The maximum number of corridors to extract.
+     * @return The extracted driving corridors.
      */
     std::vector<DrivingCorridor<T>> extract_lateral(const DrivingCorridor<T> &driving_corridor,
-                                                    const std::vector<double> &lon_trajectory,
+                                                    const std::unordered_map<int, double> &lon_trajectory,
                                                     int max_corridors = std::numeric_limits<int>::max()) const;
 };
 
@@ -110,10 +110,10 @@ DrivingCorridorExtractor<T>::extract(const reach_flow::data_structure::ReachGrap
     return {driving_corridors.begin(), driving_corridors.end()};
 }
 
-template <reach_flow::nodes::BaseSetRepresented T>
-std::vector<DrivingCorridor<T>> DrivingCorridorExtractor<T>::extract_lateral(const DrivingCorridor<T> &driving_corridor,
-                                                                             const std::vector<double> &lon_trajectory,
-                                                                             int max_corridors) const {
+template <reach_flow::nodes::BaseSetRepresented T> std::vector<DrivingCorridor<T>>
+DrivingCorridorExtractor<T>::extract_lateral(const DrivingCorridor<T> &driving_corridor,
+                                             const std::unordered_map<int, double> &lon_trajectory,
+                                             int max_corridors) const {
     // Remove all nodes from the reach graph of the corridor that do not overlap with the longitudinal trajectory
     auto reach_graph = driving_corridor.get_reach_graph().filter_by_lon_trajectory(lon_trajectory);
     // ... and then process as usual
