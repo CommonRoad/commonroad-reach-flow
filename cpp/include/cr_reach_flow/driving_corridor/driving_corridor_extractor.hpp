@@ -1,8 +1,8 @@
 #pragma once
 
-#include "cr_reach_flow/data_structure/reach_graph.hpp"
 #include "cr_reach_flow/driving_corridor/driving_corridor.hpp"
 #include "cr_reach_flow/nodes/base_set_represented.hpp"
+#include "cr_reach_flow/reach_graph/reach_graph.hpp"
 #include "cr_reach_flow/sets/rectangle.hpp"
 
 #include <boost/polygon/polygon.hpp>
@@ -17,7 +17,7 @@
 namespace reach_flow::driving_corridor {
 template <reach_flow::nodes::BaseSetRepresented T> class DrivingCorridorExtractor {
   private:
-    using VertexSet = std::unordered_set<typename reach_flow::data_structure::ReachGraph<T>::Vertex>;
+    using VertexSet = std::unordered_set<typename reach_flow::reach_graph::ReachGraph<T>::Vertex>;
     using VertexSetVector = std::vector<VertexSet>;
 
     /**
@@ -29,8 +29,8 @@ template <reach_flow::nodes::BaseSetRepresented T> class DrivingCorridorExtracto
      * @return The set of vertices that overlap with the shape.
      */
     VertexSet get_overlapping_vertices(
-        const data_structure::ReachGraph<T> &reach_graph, const std::shared_ptr<Shape> &shape,
-        const std::vector<typename reach_flow::data_structure::ReachGraph<T>::Vertex> &vertices) const;
+        const reach_graph::ReachGraph<T> &reach_graph, const std::shared_ptr<Shape> &shape,
+        const std::vector<typename reach_flow::reach_graph::ReachGraph<T>::Vertex> &vertices) const;
 
     /**
      * Extract driving corridors up to a certain time step.
@@ -41,7 +41,7 @@ template <reach_flow::nodes::BaseSetRepresented T> class DrivingCorridorExtracto
      * @param max_corridors The maximum number of corridors to extract.
      * @return A vector of sets of vertices, each representing a driving corridor.
      */
-    VertexSetVector extract_up_to_time(const reach_flow::data_structure::ReachGraph<T> &reach_graph, int time_step,
+    VertexSetVector extract_up_to_time(const reach_flow::reach_graph::ReachGraph<T> &reach_graph, int time_step,
                                        const VertexSet &current_vertices, int max_corridors) const;
 
     /**
@@ -51,7 +51,7 @@ template <reach_flow::nodes::BaseSetRepresented T> class DrivingCorridorExtracto
      * @param vertices The set of vertices.
      * @return A vector of sets of vertices, each representing a maximal connected component.
      */
-    VertexSetVector connected_components(const reach_flow::data_structure::ReachGraph<T> &reach_graph,
+    VertexSetVector connected_components(const reach_flow::reach_graph::ReachGraph<T> &reach_graph,
                                          const VertexSet &vertices) const;
 
     /**
@@ -61,7 +61,7 @@ template <reach_flow::nodes::BaseSetRepresented T> class DrivingCorridorExtracto
      * @param vertices The set of vertices.
      * @return Size of the drivable area of the nodes associated with the vertices.
      */
-    double drivable_area_of_vertices(const reach_flow::data_structure::ReachGraph<T> &reach_graph,
+    double drivable_area_of_vertices(const reach_flow::reach_graph::ReachGraph<T> &reach_graph,
                                      const VertexSet &vertices) const;
 
   public:
@@ -74,7 +74,7 @@ template <reach_flow::nodes::BaseSetRepresented T> class DrivingCorridorExtracto
      * @param max_corridors The maximum number of corridors to extract.
      * @return The extracted driving corridors.
      */
-    std::vector<DrivingCorridor<T>> extract(const reach_flow::data_structure::ReachGraph<T> &reach_graph,
+    std::vector<DrivingCorridor<T>> extract(const reach_flow::reach_graph::ReachGraph<T> &reach_graph,
                                             const std::shared_ptr<Shape> &shape = nullptr,
                                             int max_corridors = std::numeric_limits<int>::max()) const;
 
@@ -92,7 +92,7 @@ template <reach_flow::nodes::BaseSetRepresented T> class DrivingCorridorExtracto
 };
 
 template <reach_flow::nodes::BaseSetRepresented T> std::vector<DrivingCorridor<T>>
-DrivingCorridorExtractor<T>::extract(const reach_flow::data_structure::ReachGraph<T> &reach_graph,
+DrivingCorridorExtractor<T>::extract(const reach_flow::reach_graph::ReachGraph<T> &reach_graph,
                                      const std::shared_ptr<Shape> &shape, int max_corridors) const {
     // Find nodes at the final time step overlapping with the goal shape
     auto terminal_step = reach_graph.get_final_time_step();
@@ -122,8 +122,8 @@ DrivingCorridorExtractor<T>::extract_lateral(const DrivingCorridor<T> &driving_c
 
 template <reach_flow::nodes::BaseSetRepresented T>
 DrivingCorridorExtractor<T>::VertexSet DrivingCorridorExtractor<T>::get_overlapping_vertices(
-    const data_structure::ReachGraph<T> &reach_graph, const std::shared_ptr<Shape> &shape,
-    const std::vector<typename reach_flow::data_structure::ReachGraph<T>::Vertex> &vertices) const {
+    const reach_graph::ReachGraph<T> &reach_graph, const std::shared_ptr<Shape> &shape,
+    const std::vector<typename reach_flow::reach_graph::ReachGraph<T>::Vertex> &vertices) const {
     if (shape != nullptr) {
         auto overlapping_vertices =
             vertices | std::views::filter([&reach_graph, &shape](const auto &vertex) {
@@ -136,7 +136,7 @@ DrivingCorridorExtractor<T>::VertexSet DrivingCorridorExtractor<T>::get_overlapp
 }
 
 template <reach_flow::nodes::BaseSetRepresented T> DrivingCorridorExtractor<T>::VertexSetVector
-DrivingCorridorExtractor<T>::extract_up_to_time(const reach_flow::data_structure::ReachGraph<T> &reach_graph,
+DrivingCorridorExtractor<T>::extract_up_to_time(const reach_flow::reach_graph::ReachGraph<T> &reach_graph,
                                                 int time_step, const VertexSet &current_vertices,
                                                 int max_corridors) const {
     if (time_step < reach_graph.get_initial_time_step()) {
@@ -188,11 +188,11 @@ DrivingCorridorExtractor<T>::extract_up_to_time(const reach_flow::data_structure
 }
 
 template <reach_flow::nodes::BaseSetRepresented T> DrivingCorridorExtractor<T>::VertexSetVector
-DrivingCorridorExtractor<T>::connected_components(const reach_flow::data_structure::ReachGraph<T> &reach_graph,
+DrivingCorridorExtractor<T>::connected_components(const reach_flow::reach_graph::ReachGraph<T> &reach_graph,
                                                   const DrivingCorridorExtractor<T>::VertexSet &vertices) const {
     // Convert vertices to a vector so that we have indices to map the connected components back to the vertices
-    std::vector<typename reach_flow::data_structure::ReachGraph<T>::Vertex> vertices_vec{vertices.cbegin(),
-                                                                                         vertices.cend()};
+    std::vector<typename reach_flow::reach_graph::ReachGraph<T>::Vertex> vertices_vec{vertices.cbegin(),
+                                                                                      vertices.cend()};
     // Compute the connected components of the associated drivable area
     auto rectangles = vertices_vec | std::views::transform([&reach_graph](const auto &vertex) {
                           return reach_graph[vertex].second->get_set().position_rectangle();
@@ -210,9 +210,9 @@ DrivingCorridorExtractor<T>::connected_components(const reach_flow::data_structu
     return {vertex_conn_comps.begin(), vertex_conn_comps.end()};
 }
 
-template <reach_flow::nodes::BaseSetRepresented T> double
-DrivingCorridorExtractor<T>::drivable_area_of_vertices(const reach_flow::data_structure::ReachGraph<T> &reach_graph,
-                                                       const VertexSet &vertices) const {
+template <reach_flow::nodes::BaseSetRepresented T>
+double DrivingCorridorExtractor<T>::drivable_area_of_vertices(const reach_flow::reach_graph::ReachGraph<T> &reach_graph,
+                                                              const VertexSet &vertices) const {
     return std::accumulate(vertices.cbegin(), vertices.cend(), 0.0, [&reach_graph](double acc, const auto &vertex) {
         return acc + reach_graph[vertex].second->get_set().position_rectangle().area();
     });

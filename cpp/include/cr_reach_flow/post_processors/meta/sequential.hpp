@@ -22,13 +22,13 @@ template <typename T> class Sequential : public PostProcessor<T> {
      *
      * @param reach_graph The reachability graph to process.
      */
-    void process(reach_flow::data_structure::ReachGraph<T> &reach_graph) const override;
+    void process(reach_flow::reach_graph::ReachGraph<T> &reach_graph) const override;
 };
 
 template <typename T> Sequential<T>::Sequential(std::vector<std::shared_ptr<PostProcessor<T>>> post_processors)
     : post_processors(std::move(post_processors)) {}
 
-template <typename T> void Sequential<T>::process(reach_flow::data_structure::ReachGraph<T> &reach_graph) const {
+template <typename T> void Sequential<T>::process(reach_flow::reach_graph::ReachGraph<T> &reach_graph) const {
     for (auto &post_processor : post_processors) {
         post_processor->process(reach_graph);
     }

@@ -12,11 +12,10 @@ template <typename T> class DanglingNodePruner : public PostProcessor<T> {
      *
      * @param reach_graph The reachability graph to process.
      */
-    void process(reach_flow::data_structure::ReachGraph<T> &reach_graph) const override;
+    void process(reach_flow::reach_graph::ReachGraph<T> &reach_graph) const override;
 };
 
-template <typename T>
-void DanglingNodePruner<T>::process(reach_flow::data_structure::ReachGraph<T> &reach_graph) const {
+template <typename T> void DanglingNodePruner<T>::process(reach_flow::reach_graph::ReachGraph<T> &reach_graph) const {
     for (auto step = reach_graph.get_final_time_step() - 1; step >= reach_graph.get_initial_time_step(); --step) {
         auto vertices = reach_graph.get_vertices_at_step(step);
         std::ranges::for_each(vertices | std::views::filter([&reach_graph](const auto &vertex) {

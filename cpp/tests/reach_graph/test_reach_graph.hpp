@@ -1,7 +1,7 @@
 #pragma once
 
-#include "cr_reach_flow/data_structure/reach_graph.hpp"
 #include "cr_reach_flow/nodes/dynamic_reach_node.hpp"
+#include "cr_reach_flow/reach_graph/reach_graph.hpp"
 #include "cr_reach_flow/sets/base_set.hpp"
 
 #include <gtest/gtest.h>
@@ -14,5 +14,5 @@ class ReachGraphTest : public testing::Test {
     reach_flow::sets::BaseSet base_set2{{1, 1, 2, 2}, {3, 3, 4, 4}};
     reach_flow::sets::BaseSet base_set3{{2, 2, 3, 3}, {4, 4, 5, 5}};
 
-    reach_flow::data_structure::ReachGraph<reach_flow::nodes::DynamicReachNode> reach_graph;
+    reach_flow::reach_graph::ReachGraph<reach_flow::nodes::DynamicReachNode> reach_graph;
 };

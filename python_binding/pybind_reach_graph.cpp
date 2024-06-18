@@ -1,13 +1,13 @@
-#include "pybind_data_structure.hpp"
+#include "pybind_reach_graph.hpp"
 
-#include "cr_reach_flow/data_structure/reach_graph.hpp"
 #include "cr_reach_flow/nodes/collision_reach_node.hpp"
 #include "cr_reach_flow/nodes/dynamic_reach_node.hpp"
 #include "cr_reach_flow/nodes/semantic_reach_node.hpp"
+#include "cr_reach_flow/reach_graph/reach_graph.hpp"
 
 #include <pybind11/stl.h>
 
-using namespace reach_flow::data_structure;
+using namespace reach_flow::reach_graph;
 
 using reach_flow::nodes::CollisionReachNode;
 using reach_flow::nodes::DynamicReachNode;
@@ -36,10 +36,10 @@ template <typename T> void export_reach_graph(py::module &module, const char *na
         .def("num_successors", &ReachGraph<T>::num_successors, py::arg("vertex"));
 }
 
-void export_data_structure(py::module &module) {
-    auto data_structure = module.def_submodule("data_structure", "Classes representing top-level data structures.");
+void export_reach_graph(py::module &module) {
+    auto reach_graph = module.def_submodule("reach_graph", "Classes representing reachability graphs.");
 
-    export_reach_graph<CollisionReachNode>(data_structure, "CollisionReachGraph");
-    export_reach_graph<DynamicReachNode>(data_structure, "DynamicReachGraph");
-    export_reach_graph<SemanticReachNode>(data_structure, "SemanticReachGraph");
+    export_reach_graph<CollisionReachNode>(reach_graph, "CollisionReachGraph");
+    export_reach_graph<DynamicReachNode>(reach_graph, "DynamicReachGraph");
+    export_reach_graph<SemanticReachNode>(reach_graph, "SemanticReachGraph");
 }

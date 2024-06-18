@@ -18,7 +18,7 @@ class DrivingCorridorExtractorTest : public testing::Test {
     const reach_flow::sets::BaseSet base_set2{{-5, 0, 1, 1}, {2, 2, 3, 3}};
     const reach_flow::sets::BaseSet base_set3{{2, 2, 3, 3}, {4, 4, 5, 5}};
 
-    const reach_flow::data_structure::ReachGraph<reach_flow::nodes::DynamicReachNode> reach_graph;
+    const reach_flow::reach_graph::ReachGraph<reach_flow::nodes::DynamicReachNode> reach_graph;
     const reach_flow::driving_corridor::DrivingCorridor<reach_flow::nodes::DynamicReachNode> lon_corridor;
     const std::unordered_map<int, double> lon_trajectory;
     const reach_flow::driving_corridor::DrivingCorridorExtractor<reach_flow::nodes::DynamicReachNode> extractor;

@@ -94,7 +94,7 @@ def draw_with_reach_set(
     step: int,
     scenario: Scenario,
     planning_problem: PlanningProblem,
-    graph: core.data_structure.DynamicReachGraph,
+    graph: core.reach_graph.DynamicReachGraph,
     clcs: CurvilinearCoordinateSystem,
     ax: Axes,
 ) -> None:

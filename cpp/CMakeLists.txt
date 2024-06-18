@@ -38,8 +38,6 @@ set(CR_REACH_FLOW_HDR_FILES
         include/cr_reach_flow/collision_checker/collision_checker_factory.hpp
         include/cr_reach_flow/collision_checker/conversion.hpp
 
-        include/cr_reach_flow/data_structure/reach_graph.hpp
-
         include/cr_reach_flow/driving_corridor/driving_corridor.hpp
         include/cr_reach_flow/driving_corridor/driving_corridor_extractor.hpp
 
@@ -83,6 +81,8 @@ set(CR_REACH_FLOW_HDR_FILES
         include/cr_reach_flow/post_processors/meta/sequential.hpp
         include/cr_reach_flow/post_processors/pruning/dangling_node_pruner.hpp
         include/cr_reach_flow/post_processors/pruning/semantic_final_state_pruner.hpp
+
+        include/cr_reach_flow/reach_graph/reach_graph.hpp
 
         include/cr_reach_flow/sets/base_set.hpp
         include/cr_reach_flow/sets/polygon.hpp

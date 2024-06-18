@@ -1,11 +1,11 @@
 #pragma once
 
-#include "cr_reach_flow/data_structure/reach_graph.hpp"
 #include "cr_reach_flow/executors/tracks_parents.hpp"
 #include "cr_reach_flow/initializers/node_initializer.hpp"
 #include "cr_reach_flow/layers/layer.hpp"
 #include "cr_reach_flow/nodes/semantic_reach_node.hpp"
 #include "cr_reach_flow/post_processors/post_processor.hpp"
+#include "cr_reach_flow/reach_graph/reach_graph.hpp"
 
 #include <commonroad_cpp/obstacle/state.h>
 
@@ -30,7 +30,7 @@ template <TracksParents T> class ReachExecutor {
 
     std::unordered_map<int, TVector> nodes_over_time;
 
-    void post_process(reach_flow::data_structure::ReachGraph<T> &reach_graph) const;
+    void post_process(reach_flow::reach_graph::ReachGraph<T> &reach_graph) const;
 
   public:
     /**
@@ -80,14 +80,14 @@ template <TracksParents T> class ReachExecutor {
      *
      * @return The reachability graph.
      */
-    reach_flow::data_structure::ReachGraph<T> create_reach_graph() const;
+    reach_flow::reach_graph::ReachGraph<T> create_reach_graph() const;
 
     /**
      * Create a reachability graph by moving the computed reachable sets.
      *
      * @return The reachability graph.
      */
-    reach_flow::data_structure::ReachGraph<T> into_reach_graph();
+    reach_flow::reach_graph::ReachGraph<T> into_reach_graph();
 };
 
 template <TracksParents T> ReachExecutor<T>::ReachExecutor(
@@ -147,20 +147,20 @@ template <TracksParents T> void ReachExecutor<T>::compute(int start, int end) {
 }
 
 template <TracksParents T>
-void ReachExecutor<T>::post_process(reach_flow::data_structure::ReachGraph<T> &reach_graph) const {
+void ReachExecutor<T>::post_process(reach_flow::reach_graph::ReachGraph<T> &reach_graph) const {
     if (post_processor.has_value()) {
         post_processor.value()->process(reach_graph);
     }
 }
 
-template <TracksParents T> reach_flow::data_structure::ReachGraph<T> ReachExecutor<T>::create_reach_graph() const {
-    auto reach_graph = reach_flow::data_structure::ReachGraph<T>{nodes_over_time};
+template <TracksParents T> reach_flow::reach_graph::ReachGraph<T> ReachExecutor<T>::create_reach_graph() const {
+    auto reach_graph = reach_flow::reach_graph::ReachGraph<T>{nodes_over_time};
     post_process(reach_graph);
     return reach_graph;
 }
 
-template <TracksParents T> reach_flow::data_structure::ReachGraph<T> ReachExecutor<T>::into_reach_graph() {
-    auto reach_graph = reach_flow::data_structure::ReachGraph<T>{std::move(nodes_over_time)};
+template <TracksParents T> reach_flow::reach_graph::ReachGraph<T> ReachExecutor<T>::into_reach_graph() {
+    auto reach_graph = reach_flow::reach_graph::ReachGraph<T>{std::move(nodes_over_time)};
     post_process(reach_graph);
     return reach_graph;
 }

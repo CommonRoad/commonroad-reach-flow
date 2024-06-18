@@ -4,8 +4,6 @@ set(CR_REACH_FLOW_TEST_SRC_FILES
         collision_checker/test_collision_checker_factory.cpp
         collision_checker/test_conversion.cpp
 
-        data_structure/test_reach_graph.cpp
-
         driving_corridor/test_driving_corridor_extractor.cpp
 
         executors/test_reach_executor.cpp
@@ -34,6 +32,8 @@ set(CR_REACH_FLOW_TEST_SRC_FILES
         post_processors/meta/test_sequential.cpp
         post_processors/pruning/test_dangling_node_pruner.cpp
         post_processors/pruning/test_semantic_final_state_pruner.cpp
+
+        reach_graph/test_reach_graph.cpp
 
         sets/test_base_set.cpp
         sets/test_polygon.cpp

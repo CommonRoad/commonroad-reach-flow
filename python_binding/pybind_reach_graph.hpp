@@ -4,4 +4,4 @@
 
 namespace py = pybind11;
 
-void export_data_structure(py::module &module);
+void export_reach_graph(py::module &module);

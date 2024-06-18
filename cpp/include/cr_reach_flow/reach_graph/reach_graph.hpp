@@ -10,7 +10,7 @@
 #include <ranges>
 #include <unordered_map>
 
-namespace reach_flow::data_structure {
+namespace reach_flow::reach_graph {
 template <reach_flow::executors::TracksParents T> class ReachGraph {
     // Types
   private:
@@ -285,4 +285,4 @@ ReachGraph<T> ReachGraph<T>::filter_graph(const std::function<bool(Vertex)> &sho
     return ReachGraph<T>(std::move(new_graph), initial_time_step, final_time_step);
 }
 
-} // namespace reach_flow::data_structure
+} // namespace reach_flow::reach_graph

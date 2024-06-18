@@ -1,9 +1,9 @@
 #include "test_sequential.hpp"
 
-#include "cr_reach_flow/data_structure/reach_graph.hpp"
+#include "cr_reach_flow/reach_graph/reach_graph.hpp"
 
-using reach_flow::data_structure::ReachGraph;
 using reach_flow::nodes::SemanticReachNode;
+using reach_flow::reach_graph::ReachGraph;
 using testing::InSequence;
 using testing::Return;
 using testing::UnorderedElementsAre;
