@@ -39,7 +39,8 @@ def main() -> None:
     uncertainty = 0.01
     dt = 0.1
     # specs = ["G (!Behind_V8 -> LeftOf_V8)"]
-    specs = ["F G InFrontOf_V8"]
+    # specs = ["F G InFrontOf_V8"]
+    specs = ["F[20,20] G (LeftOf_V8 -> (Behind_V8 | InFrontOf_V8))"]
     init = core.initializers.base_set.CurvilinearUncertaintyInitializer(clcs, *([uncertainty] * 4))
     automaton = core.model_checking.FiniteAutomaton(specs)
     layers = [
@@ -65,11 +66,40 @@ def main() -> None:
     rs.compute(1, step_end)
     toc = time.perf_counter()
     print(f"Reachable set computation took {toc - tic:3f} seconds")
+
+    # create reachability graph
     tic = time.perf_counter()
     graph = rs.into_reach_graph()
     toc = time.perf_counter()
     print(f"Graph creation took {toc - tic:3f} seconds")
 
+    # extract driving corridors
+    tic = time.perf_counter()
+    dc_extractor = core.driving_corridor.DynamicDrivingCorridorExtractor()
+    driving_corridors = dc_extractor.extract(graph)
+    toc = time.perf_counter()
+    print(f"Driving corridor extraction took {toc - tic:3f} seconds")
+    print(f"Found {len(driving_corridors)} driving corridors")
+
+    draw_with_slider(step_end, scenario, planning_problem, graph, clcs)
+
+    for corridor in driving_corridors:
+        draw_with_slider(step_end, scenario, planning_problem, corridor.reach_graph, clcs)
+
+
+def initialize_from_planning_problem(planning_problem: PlanningProblem) -> Tuple[int, float, float, float, float]:
+    """Create arguments to initialize an executor from a planning problem."""
+    state = planning_problem.initial_state
+    return state.time_step, state.position[0], state.position[1], state.velocity, state.orientation
+
+
+def draw_with_slider(
+    step_end: int,
+    scenario: Scenario,
+    planning_problem: PlanningProblem,
+    graph: core.reach_graph.DynamicReachGraph,
+    clcs: CurvilinearCoordinateSystem,
+) -> None:
     fig, ax = plt.subplots()
     step_slider = Slider(
         fig.add_axes([0.2, 0.1, 0.65, 0.03]), "Step", 0, step_end, valinit=0, valstep=1, initcolor="none"
@@ -82,12 +112,6 @@ def main() -> None:
 
     step_slider.on_changed(update)
     plt.show()
-
-
-def initialize_from_planning_problem(planning_problem: PlanningProblem) -> Tuple[int, float, float, float, float]:
-    """Create arguments to initialize an executor from a planning problem."""
-    state = planning_problem.initial_state
-    return state.time_step, state.position[0], state.position[1], state.velocity, state.orientation
 
 
 def draw_with_reach_set(
