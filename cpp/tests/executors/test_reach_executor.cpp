@@ -55,7 +55,8 @@ TEST_F(ReachExecutorTest, ComputeSingle) {
     EXPECT_CALL(
         *processing_layer,
         process_all(initial_time_step + 1, UnorderedPointwise(Parents(), {std::unordered_set<size_t>{0}, {1}}), false))
-        .WillOnce(Return(std::vector<DynamicReachNode>{DynamicReachNode{}}));
+        .WillOnce(
+            Return(std::vector<DynamicReachNode>{DynamicReachNode{std::nullopt, std::unordered_set<size_t>{0, 1}}}));
 
     reach_executor.compute(initial_time_step + 1);
     EXPECT_EQ(reach_executor.get_nodes(initial_time_step + 1).size(), 1);
@@ -87,10 +88,10 @@ TEST_F(ReachExecutorTest, ComputeMulti) {
     EXPECT_EQ(reach_executor.get_nodes(initial_time_step + 3).size(), 3);
 }
 
-TEST_F(ReachExecutorTest, CreateReachGraph) {
+TEST_F(ReachExecutorTest, GetPostProcessedReachGraph) {
     initialize_executor();
 
     EXPECT_CALL(*post_processor, process(testing::_));
-    auto reach_graph = reach_executor.create_reach_graph();
+    auto reach_graph = reach_executor.get_post_processed_reach_graph();
     EXPECT_EQ(reach_graph.num_nodes(), 2);
 }

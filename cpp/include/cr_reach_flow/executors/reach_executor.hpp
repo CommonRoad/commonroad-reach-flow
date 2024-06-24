@@ -18,17 +18,15 @@
 namespace reach_flow::executors {
 template <TracksParents T> class ReachExecutor {
   protected:
-    using TPtrVector = std::vector<std::shared_ptr<T>>;
-
     std::shared_ptr<reach_flow::initializers::NodeInitializer<T>> initializer;
 
     std::shared_ptr<reach_flow::layers::Layer<T>> layer;
 
     std::optional<std::shared_ptr<reach_flow::post_processors::PostProcessor<T>>> post_processor;
 
-    std::unordered_map<int, TPtrVector> nodes_over_time;
+    std::unordered_set<int> computed_time_steps;
 
-    void post_process(reach_flow::reach_graph::ReachGraph<T> &reach_graph) const;
+    reach_flow::reach_graph::ReachGraph<T> reach_graph;
 
   public:
     /**
@@ -43,13 +41,14 @@ template <TracksParents T> class ReachExecutor {
         std::shared_ptr<reach_flow::layers::Layer<T>> processing_layer,
         std::optional<std::shared_ptr<reach_flow::post_processors::PostProcessor<T>>> post_processor = std::nullopt);
 
+    // TODO: Remove?
     /**
-     * Get an immutable reference to the nodes representing the reachable set at a specific time step.
+     * Get the nodes representing the reachable set at a specific time step.
      *
      * @param time_step The time step.
-     * @return An immutable reference to the nodes at the given time step.
+     * @return The nodes at the given time step.
      */
-    const TPtrVector &get_nodes(int time_step) const { return nodes_over_time.at(time_step); }
+    std::vector<std::shared_ptr<T>> get_nodes(int time_step) const { return reach_graph.get_nodes_at_step(time_step); }
 
     /**
      * Initialize the reachability analysis executor with the given initial state.
@@ -74,11 +73,18 @@ template <TracksParents T> class ReachExecutor {
     virtual void compute(int start, int end);
 
     /**
-     * Create a reachability graph from the computed reachable sets.
+     * Get an immutable reference to the reachability graph.
      *
-     * @return The reachability graph.
+     * @return An immutable reference to the reachability graph.
      */
-    reach_flow::reach_graph::ReachGraph<T> create_reach_graph() const;
+    const reach_flow::reach_graph::ReachGraph<T> &get_reach_graph() const { return reach_graph; }
+
+    /**
+     * Create a reachability graph from the computed reachable sets, applying the post-processor if available.
+     *
+     * @return The post-processed reachability graph.
+     */
+    reach_flow::reach_graph::ReachGraph<T> get_post_processed_reach_graph() const;
 };
 
 template <TracksParents T> ReachExecutor<T>::ReachExecutor(
@@ -89,6 +95,9 @@ template <TracksParents T> ReachExecutor<T>::ReachExecutor(
       post_processor(std::move(post_processor)) {}
 
 template <TracksParents T> void ReachExecutor<T>::initialize(const State &state) {
+    // Clear the reachability graph
+    reach_graph = reach_flow::reach_graph::ReachGraph<T>{};
+
     auto time_step = static_cast<int>(state.getTimeStep());
 
     auto initial_nodes = initializer->initialize(state);
@@ -96,28 +105,30 @@ template <TracksParents T> void ReachExecutor<T>::initialize(const State &state)
     for (auto &node : initial_nodes) {
         node.set_parent_ids(std::unordered_set<size_t>{});
     }
-    auto processed_nodes = layer->process_all(time_step, initial_nodes, true);
-    nodes_over_time.clear(); // Overwrite previously computed sets, if any
-    nodes_over_time.reserve(processed_nodes.size());
-    std::ranges::move(processed_nodes |
-                          std::views::transform([](auto node) { return std::make_shared<T>(std::move(node)); }),
-                      std::back_inserter(nodes_over_time[time_step]));
+
+    auto processed = layer->process_all(time_step, initial_nodes, true);
+
+    reach_graph.add_nodes(time_step, std::move(processed));
+    // We don't need to add edges, since the initial nodes do not have parents
+
+    computed_time_steps.clear();
+    computed_time_steps.emplace(time_step);
 }
 
 template <TracksParents T> void ReachExecutor<T>::compute(int time_step) {
-    if (nodes_over_time.find(time_step - 1) == nodes_over_time.end()) {
+    if (!computed_time_steps.contains(time_step - 1)) {
         throw std::invalid_argument("Reachable sets for the previous time step (" + std::to_string(time_step - 1) +
                                     ") are not computed yet. Call initialize() to compute the initial reachable sets.");
     }
 
-    const auto &previous_nodes = nodes_over_time.at(time_step - 1);
+    const auto &previous_vertices = reach_graph.get_vertices_at_step(time_step - 1);
 
     // Deep copy of the previous sets
     std::vector<T> new_nodes;
-    new_nodes.reserve(previous_nodes.size());
-    for (size_t i = 0; i < previous_nodes.size(); ++i) {
+    new_nodes.reserve(previous_vertices.size());
+    for (size_t i = 0; i < previous_vertices.size(); ++i) {
         // Copy node
-        auto new_node = *previous_nodes[i];
+        auto new_node = *(reach_graph[previous_vertices[i]].second);
         auto &parents = new_node.get_parent_ids();
         parents.clear();
         parents.emplace(i);
@@ -125,10 +136,15 @@ template <TracksParents T> void ReachExecutor<T>::compute(int time_step) {
     }
 
     auto processed = layer->process_all(time_step, new_nodes, false);
-    nodes_over_time[time_step].clear(); // Overwrite previously computed sets, if any
-    nodes_over_time[time_step].reserve(processed.size());
-    std::ranges::move(processed | std::views::transform([](auto node) { return std::make_shared<T>(std::move(node)); }),
-                      std::back_inserter(nodes_over_time[time_step]));
+
+    auto vertices = reach_graph.add_nodes(time_step, std::move(processed));
+    for (const auto &vert : vertices) {
+        for (const auto &parent_id : reach_graph[vert].second->get_parent_ids()) {
+            reach_graph.add_edge(previous_vertices[parent_id], vert);
+        }
+    }
+
+    computed_time_steps.emplace(time_step);
 }
 
 template <TracksParents T> void ReachExecutor<T>::compute(int start, int end) {
@@ -138,16 +154,12 @@ template <TracksParents T> void ReachExecutor<T>::compute(int start, int end) {
 }
 
 template <TracksParents T>
-void ReachExecutor<T>::post_process(reach_flow::reach_graph::ReachGraph<T> &reach_graph) const {
+reach_flow::reach_graph::ReachGraph<T> ReachExecutor<T>::get_post_processed_reach_graph() const {
+    auto reach_graph_copy = reach_graph;
     if (post_processor.has_value()) {
-        post_processor.value()->process(reach_graph);
+        post_processor.value()->process(reach_graph_copy);
     }
-}
-
-template <TracksParents T> reach_flow::reach_graph::ReachGraph<T> ReachExecutor<T>::create_reach_graph() const {
-    auto reach_graph = reach_flow::reach_graph::ReachGraph<T>{nodes_over_time};
-    post_process(reach_graph);
-    return reach_graph;
+    return reach_graph_copy;
 }
 
 } // namespace reach_flow::executors
