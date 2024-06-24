@@ -93,6 +93,32 @@ TEST_F(ReachGraphTest, Predecessors) {
     EXPECT_THAT(reach_graph.get_predecessors(vertices_2[1]), UnorderedElementsAre(vertices_1[1]));
 }
 
+TEST_F(ReachGraphTest, AddNodes) {
+    auto vertices = reach_graph.add_nodes(3, {DynamicReachNode{base_set1}});
+    ASSERT_EQ(vertices.size(), 1);
+    const auto &prop = reach_graph[vertices[0]];
+    EXPECT_EQ(prop.first, 3);
+    EXPECT_EQ(prop.second->get_set().position_rectangle(), base_set1.position_rectangle());
+    EXPECT_EQ(reach_graph.get_initial_time_step(), 0);
+    EXPECT_EQ(reach_graph.get_final_time_step(), 3);
+}
+
+TEST_F(ReachGraphTest, AddNodesEmpty) {
+    // Initial and final time step are also updated for empty vectors
+    auto vertices = reach_graph.add_nodes(3, {});
+    EXPECT_TRUE(vertices.empty());
+    EXPECT_EQ(reach_graph.get_initial_time_step(), 0);
+    EXPECT_EQ(reach_graph.get_final_time_step(), 3);
+}
+
+TEST_F(ReachGraphTest, AddEdge) {
+    auto *src = reach_graph.get_vertices_at_step(0)[0];
+    auto *dst = reach_graph.get_vertices_at_step(1)[1];
+    reach_graph.add_edge(src, dst);
+    EXPECT_EQ(reach_graph.num_successors(src), 2);
+    EXPECT_EQ(reach_graph.num_predecessors(dst), 2);
+}
+
 TEST_F(ReachGraphTest, RemoveVertex) {
     auto *vertex = reach_graph.get_vertices_at_step(0)[0];
     reach_graph.remove_vertex(vertex);

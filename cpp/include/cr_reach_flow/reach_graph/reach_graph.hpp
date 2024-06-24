@@ -29,6 +29,13 @@ template <reach_flow::executors::TracksParents T> class ReachGraph {
     int initial_time_step;
     int final_time_step;
 
+    /**
+     * Create a reachability graph from its internal fields.
+     *
+     * @param boost_graph The backing boost graph.
+     * @param initial_time_step The initial time step.
+     * @param final_time_step The final time step.
+     */
     explicit ReachGraph(Graph boost_graph, int initial_time_step, int final_time_step)
         : boost_graph(std::move(boost_graph)), initial_time_step(initial_time_step), final_time_step(final_time_step){};
 
@@ -41,6 +48,12 @@ template <reach_flow::executors::TracksParents T> class ReachGraph {
     ReachGraph<T> filter_graph(const std::function<bool(Vertex)> &should_keep_vertex) const;
 
   public:
+    /**
+     * Create an empty reachability graph.
+     */
+    ReachGraph()
+        : initial_time_step(std::numeric_limits<int>::max()), final_time_step(std::numeric_limits<int>::min()) {}
+
     /**
      * Create a reachability graph from a map of reach nodes over time.
      *
@@ -102,6 +115,23 @@ template <reach_flow::executors::TracksParents T> class ReachGraph {
     std::vector<std::shared_ptr<T>> get_nodes_at_step(int time_step) const;
 
     /**
+     * Add new nodes to the graph.
+     *
+     * @param time_step The time step of the nodes.
+     * @param nodes The new nodes.
+     * @return The vertices associated with the new nodes.
+     */
+    std::vector<Vertex> add_nodes(int time_step, std::vector<T> nodes);
+
+    /**
+     * Add an edge between two vertices.
+     *
+     * @param src The source vertex.
+     * @param dst The destination vertex.
+     */
+    void add_edge(Vertex src, Vertex dst);
+
+    /**
      * Remove the given vertex from the graph.
      *
      * @param vertex The vertex descriptor of the vertex to remove.
@@ -160,8 +190,8 @@ template <reach_flow::executors::TracksParents T> class ReachGraph {
 template <reach_flow::executors::TracksParents T>
 ReachGraph<T>::ReachGraph(std::unordered_map<int, std::vector<std::shared_ptr<T>>> nodes_over_time) {
     if (nodes_over_time.empty()) {
-        initial_time_step = -1;
-        final_time_step = -1;
+        initial_time_step = std::numeric_limits<int>::max();
+        final_time_step = std::numeric_limits<int>::min();
     } else {
         auto [start, stop] = std::ranges::minmax(nodes_over_time | std::views::keys);
         initial_time_step = start;
@@ -189,8 +219,6 @@ ReachGraph<T>::ReachGraph(std::unordered_map<int, std::vector<std::shared_ptr<T>
             for (const auto &parent : parents) {
                 boost::add_edge(vertices_over_time.at(time_step - 1)[parent], vertex, boost_graph);
             }
-            // Overwrite parents as this information is now stored in the edges
-            boost_graph[vertex].second->set_parent_ids({});
         }
     }
 }
@@ -216,6 +244,24 @@ std::vector<std::shared_ptr<T>> ReachGraph<T>::get_nodes_at_step(int time_step) 
         nodes.emplace_back(boost_graph[vertex].second);
     }
     return nodes;
+}
+
+template <reach_flow::executors::TracksParents T>
+std::vector<typename ReachGraph<T>::Vertex> ReachGraph<T>::add_nodes(int time_step, std::vector<T> nodes) {
+    initial_time_step = std::min(initial_time_step, time_step);
+    final_time_step = std::max(final_time_step, time_step);
+    std::vector<Vertex> vertices;
+    vertices.reserve(nodes.size());
+    for (auto &node : nodes) {
+        const auto &vertex = boost::add_vertex({time_step, std::make_shared<T>(std::move(node))}, boost_graph);
+        vertices.emplace_back(vertex);
+    }
+    return vertices;
+}
+
+template <reach_flow::executors::TracksParents T>
+void ReachGraph<T>::add_edge(ReachGraph::Vertex src, ReachGraph::Vertex dst) {
+    boost::add_edge(src, dst, boost_graph);
 }
 
 template <reach_flow::executors::TracksParents T> void ReachGraph<T>::remove_vertex(ReachGraph::Vertex vertex) {
