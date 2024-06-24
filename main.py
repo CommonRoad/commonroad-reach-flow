@@ -70,43 +70,49 @@ def main() -> None:
     # rs = core.executors.CollisionReachExecutor(dt, params, cc, uncertainty, clcs)
     # rs = core.executors.SemanticReachExecutor(dt, params, cc, uncertainty, specs, scenario_path, clcs)
 
-    # compute reachable sets
     tic = time.perf_counter()
     rs.initialize(*initialize_from_planning_problem(planning_problem))
-    rs.compute(step_start + 1, step_end)
     toc = time.perf_counter()
-    print(f"Reachable set computation took {toc - tic:3f} seconds")
+    print(f"Initialization took {toc - tic:3f} seconds")
 
-    # create reachability graph
-    tic = time.perf_counter()
-    graph = rs.create_reach_graph()
-    toc = time.perf_counter()
-    print(f"Graph creation took {toc - tic:3f} seconds")
+    for _ in range(2):
+        # compute reachable sets
+        tic = time.perf_counter()
+        rs.compute(step_start + 1, step_end)
+        toc = time.perf_counter()
+        print(f"Reachable set computation took {toc - tic:3f} seconds")
 
-    draw_with_slider(step_start, step_end, scenario, planning_problem, graph, clcs)
+        # create corridors
+        tic = time.perf_counter()
+        driving_corridors = rs.extract_corridors()
+        toc = time.perf_counter()
+        print(f"Driving corridor extraction took {toc - tic:3f} seconds")
 
-    # compute reachable sets
-    tic = time.perf_counter()
-    rs.compute(step_start + 1, step_end)
-    toc = time.perf_counter()
-    print(f"Reachable set computation took {toc - tic:3f} seconds")
+        for corridor in driving_corridors:
+            draw_with_slider(step_start, step_end, scenario, planning_problem, corridor.reach_graph, clcs)
 
-    # create reachability graph
-    tic = time.perf_counter()
-    graph = rs.create_reach_graph()
-    toc = time.perf_counter()
-    print(f"Graph creation took {toc - tic:3f} seconds")
-
-    draw_with_slider(step_start, step_end, scenario, planning_problem, graph, clcs)
-
-    # extract driving corridors
+    # # compute reachable sets
+    # tic = time.perf_counter()
+    # rs.compute(step_start + 1, step_end)
+    # toc = time.perf_counter()
+    # print(f"Reachable set computation took {toc - tic:3f} seconds")
+    #
+    # # create reachability graph
+    # tic = time.perf_counter()
+    # graph = rs.create_reach_graph()
+    # toc = time.perf_counter()
+    # print(f"Graph creation took {toc - tic:3f} seconds")
+    #
+    # draw_with_slider(step_start, step_end, scenario, planning_problem, graph, clcs)
+    #
+    # # extract driving corridors
     # tic = time.perf_counter()
     # dc_extractor = core.driving_corridor.DynamicDrivingCorridorExtractor()
     # driving_corridors = dc_extractor.extract(graph)
     # toc = time.perf_counter()
     # print(f"Driving corridor extraction took {toc - tic:3f} seconds")
     # print(f"Found {len(driving_corridors)} driving corridors")
-
+    #
     # for corridor in driving_corridors:
     #     draw_with_slider(step_start, step_end, scenario, planning_problem, corridor.reach_graph, clcs)
 

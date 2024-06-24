@@ -42,7 +42,13 @@ template <typename T> void export_otf_corridor_extractor(py::module &module, con
         .def(py::init<std::shared_ptr<reach_flow::initializers::NodeInitializer<T>>,
                       std::shared_ptr<reach_flow::layers::Layer<T>>,
                       std::optional<std::shared_ptr<reach_flow::post_processors::PostProcessor<T>>>>(),
-             py::arg("initializer"), py::arg("processing_layer"), py::arg("post_processor") = std::nullopt);
+             py::arg("initializer"), py::arg("processing_layer"), py::arg("post_processor") = std::nullopt)
+        .def(
+            "extract_corridors",
+            [](const OtfCorridorExtractor<T> &self, int max_corridors) {
+                return self.extract_corridors(nullptr, max_corridors);
+            },
+            py::arg("max_corridors") = std::numeric_limits<int>::max());
 }
 
 void export_executors(py::module &module) {

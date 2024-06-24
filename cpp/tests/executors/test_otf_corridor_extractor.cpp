@@ -7,7 +7,7 @@ using testing::InSequence;
 using testing::Return;
 using testing::UnorderedPointwise;
 
-void OtfCorridorExtractorTest::initialize_executor() {
+void OtfCorridorExtractorTest::initialize_extractor() {
     ON_CALL(*processing_layer, process_all(testing::_, testing::_, true))
         .WillByDefault(
             Return(std::vector<DynamicReachNode>{DynamicReachNode{base_set11, std::unordered_set<size_t>{}},
@@ -29,12 +29,12 @@ TEST_F(OtfCorridorExtractorTest, ComputeThrows) {
     EXPECT_THROW(extractor.compute(initial_time_step), std::logic_error);
 
     // Executor is initialized, but time step is not the same
-    initialize_executor();
+    initialize_extractor();
     EXPECT_THROW(extractor.compute(initial_time_step + 2), std::logic_error);
 }
 
 TEST_F(OtfCorridorExtractorTest, ComputeSingle) {
-    initialize_executor();
+    initialize_extractor();
 
     // First call to compute processes the largest connected component consisting of 3 base sets
     InSequence seq;
@@ -54,7 +54,7 @@ TEST_F(OtfCorridorExtractorTest, ComputeSingle) {
 }
 
 TEST_F(OtfCorridorExtractorTest, ComputeMulti) {
-    initialize_executor();
+    initialize_extractor();
 
     InSequence seq;
     EXPECT_CALL(*processing_layer,
@@ -81,9 +81,17 @@ TEST_F(OtfCorridorExtractorTest, ComputeMulti) {
 }
 
 TEST_F(OtfCorridorExtractorTest, CreateReachGraph) {
-    initialize_executor();
+    initialize_extractor();
 
     EXPECT_CALL(*post_processor, process(testing::_));
     auto reach_graph = extractor.create_reach_graph();
     EXPECT_EQ(reach_graph.num_nodes(), 5);
+}
+
+TEST_F(OtfCorridorExtractorTest, ExtractCorridors) {
+    initialize_extractor();
+
+    EXPECT_CALL(*post_processor, process(testing::_));
+    auto driving_corridors = extractor.extract_corridors();
+    EXPECT_EQ(driving_corridors.size(), 3);
 }

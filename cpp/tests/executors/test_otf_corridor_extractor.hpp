@@ -13,7 +13,7 @@ class OtfCorridorExtractorTest : public testing::Test {
   protected:
     static constexpr int initial_time_step{1};
 
-    void initialize_executor();
+    void initialize_extractor();
 
     // Group of connected base sets (if 11 is left out, the remaining base set are not connected)
     const reach_flow::sets::BaseSet base_set11{{0, 0, 1, 1}, {0, 0, 1, 1}};

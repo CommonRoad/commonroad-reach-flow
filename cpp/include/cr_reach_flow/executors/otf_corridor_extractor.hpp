@@ -1,5 +1,7 @@
 #pragma once
 
+#include "cr_reach_flow/driving_corridor/driving_corridor.hpp"
+#include "cr_reach_flow/driving_corridor/driving_corridor_extractor.hpp"
 #include "cr_reach_flow/executors/reach_executor.hpp"
 #include "cr_reach_flow/executors/tracks_parents.hpp"
 #include "cr_reach_flow/nodes/base_set_represented.hpp"
@@ -27,6 +29,10 @@ template <BaseSetAndParents T> class OtfCorridorExtractor : public ReachExecutor
     void compute(int time_step) override;
 
     void compute(int start, int end) override;
+
+    std::vector<reach_flow::driving_corridor::DrivingCorridor<T>>
+    extract_corridors(const std::shared_ptr<Shape> &shape = nullptr,
+                      int max_corridors = std::numeric_limits<int>::max()) const;
 };
 
 template <BaseSetAndParents T> OtfCorridorExtractor<T>::OtfCorridorExtractor(
@@ -84,13 +90,6 @@ template <BaseSetAndParents T> void OtfCorridorExtractor<T>::compute(int time_st
     // Otherwise, the indices stored for the processed nodes and connected components will become wrong
     std::ranges::move(processed | std::views::transform([](auto node) { return std::make_shared<T>(std::move(node)); }),
                       std::back_inserter(cur_nodes));
-
-    // There should be a method like get_corridors that returns the driving corridors computed so far --> use the stored
-    // connected components for this Get corridors could create the current reach graph, apply post-processing, and run
-    // the standard driving corridor extractor Intended usage will look like compute() get_corridors()
-    // dispatch_planner(corridor)
-    // compute()
-    // ...
 }
 
 template <BaseSetAndParents T> void OtfCorridorExtractor<T>::compute(int start, int end) {
@@ -139,6 +138,15 @@ template <BaseSetAndParents T> void OtfCorridorExtractor<T>::update_connected_co
     std::ranges::sort(conn_comps_area, [](const auto &lhs, const auto &rhs) { return lhs.second > rhs.second; });
 
     connected_components[time_step] = std::move(conn_comps_area);
+}
+
+template <BaseSetAndParents T> std::vector<reach_flow::driving_corridor::DrivingCorridor<T>>
+OtfCorridorExtractor<T>::extract_corridors(const std::shared_ptr<Shape> &shape, int max_corridors) const {
+    // TODO: Maybe we can reuse the connected components here
+    auto driving_corridor_extractor = reach_flow::driving_corridor::DrivingCorridorExtractor<T>{};
+    auto reach_graph = this->create_reach_graph();
+    // TODO: Filter out driving corridors that we already returned previously
+    return driving_corridor_extractor.extract(reach_graph, shape, max_corridors);
 }
 
 } // namespace reach_flow::executors
