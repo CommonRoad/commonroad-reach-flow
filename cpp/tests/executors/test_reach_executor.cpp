@@ -89,9 +89,3 @@ TEST_F(ReachExecutorTest, CreateReachGraph) {
     auto reach_graph = reach_executor.create_reach_graph();
     EXPECT_EQ(reach_graph.num_nodes(), 0);
 }
-
-TEST_F(ReachExecutorTest, IntoReachGraph) {
-    EXPECT_CALL(*post_processor, process(testing::_));
-    auto reach_graph = reach_executor.into_reach_graph();
-    EXPECT_EQ(reach_graph.num_nodes(), 0);
-}

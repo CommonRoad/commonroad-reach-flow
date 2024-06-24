@@ -171,10 +171,10 @@ ReachGraph<T>::ReachGraph(std::unordered_map<int, std::vector<std::shared_ptr<T>
     std::unordered_map<int, std::vector<Vertex>> vertices_over_time;
     vertices_over_time.reserve(nodes_over_time.size());
     // Add nodes to the graph
-    for (auto &[time_step, nodes] : nodes_over_time) {
+    for (const auto &[time_step, nodes] : nodes_over_time) {
         vertices_over_time[time_step].reserve(nodes.size());
-        for (auto &node : nodes) {
-            auto desc = boost::add_vertex({time_step, std::move(node)}, boost_graph);
+        for (const auto &node : nodes) {
+            auto desc = boost::add_vertex({time_step, std::make_shared<T>(*node)}, boost_graph);
             vertices_over_time.at(time_step).emplace_back(desc);
         }
     }

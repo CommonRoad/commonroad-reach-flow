@@ -79,13 +79,6 @@ template <TracksParents T> class ReachExecutor {
      * @return The reachability graph.
      */
     reach_flow::reach_graph::ReachGraph<T> create_reach_graph() const;
-
-    /**
-     * Create a reachability graph by moving the computed reachable sets.
-     *
-     * @return The reachability graph.
-     */
-    reach_flow::reach_graph::ReachGraph<T> into_reach_graph();
 };
 
 template <TracksParents T> ReachExecutor<T>::ReachExecutor(
@@ -153,12 +146,6 @@ void ReachExecutor<T>::post_process(reach_flow::reach_graph::ReachGraph<T> &reac
 
 template <TracksParents T> reach_flow::reach_graph::ReachGraph<T> ReachExecutor<T>::create_reach_graph() const {
     auto reach_graph = reach_flow::reach_graph::ReachGraph<T>{nodes_over_time};
-    post_process(reach_graph);
-    return reach_graph;
-}
-
-template <TracksParents T> reach_flow::reach_graph::ReachGraph<T> ReachExecutor<T>::into_reach_graph() {
-    auto reach_graph = reach_flow::reach_graph::ReachGraph<T>{std::move(nodes_over_time)};
     post_process(reach_graph);
     return reach_graph;
 }
