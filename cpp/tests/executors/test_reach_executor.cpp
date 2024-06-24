@@ -3,6 +3,7 @@
 #include <gmock/gmock.h>
 
 using reach_flow::nodes::DynamicReachNode;
+using testing::InSequence;
 using testing::Return;
 using testing::SizeIs;
 using testing::UnorderedPointwise;
@@ -29,6 +30,7 @@ MATCHER(Parents, "") {
 TEST_F(ReachExecutorTest, Initialize) {
     const State initial_state{initial_time_step, 0, 0, 0, 0, 0};
 
+    InSequence seq;
     EXPECT_CALL(*initializer, initialize(CheckStateTimeStep(initial_state)))
         .WillOnce(Return(std::vector<DynamicReachNode>{DynamicReachNode{}}));
     EXPECT_CALL(*processing_layer, process_all(initial_time_step, SizeIs(1), true))
@@ -62,6 +64,7 @@ TEST_F(ReachExecutorTest, ComputeSingle) {
 TEST_F(ReachExecutorTest, ComputeMulti) {
     initialize_executor();
 
+    InSequence seq;
     EXPECT_CALL(
         *processing_layer,
         process_all(initial_time_step + 1, UnorderedPointwise(Parents(), {std::unordered_set<size_t>{0}, {1}}), false))
@@ -85,7 +88,9 @@ TEST_F(ReachExecutorTest, ComputeMulti) {
 }
 
 TEST_F(ReachExecutorTest, CreateReachGraph) {
+    initialize_executor();
+
     EXPECT_CALL(*post_processor, process(testing::_));
     auto reach_graph = reach_executor.create_reach_graph();
-    EXPECT_EQ(reach_graph.num_nodes(), 0);
+    EXPECT_EQ(reach_graph.num_nodes(), 2);
 }

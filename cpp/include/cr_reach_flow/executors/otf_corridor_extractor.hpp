@@ -2,6 +2,7 @@
 
 #include "cr_reach_flow/executors/reach_executor.hpp"
 #include "cr_reach_flow/executors/tracks_parents.hpp"
+#include "cr_reach_flow/nodes/base_set_represented.hpp"
 
 #include <ranges>
 
