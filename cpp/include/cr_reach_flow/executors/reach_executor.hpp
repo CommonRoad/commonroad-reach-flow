@@ -71,7 +71,7 @@ template <TracksParents T> class ReachExecutor {
      * @param start The start time step (inclusive).
      * @param end The end time step (inclusive).
      */
-    void compute(int start, int end);
+    virtual void compute(int start, int end);
 
     /**
      * Create a reachability graph from the computed reachable sets.

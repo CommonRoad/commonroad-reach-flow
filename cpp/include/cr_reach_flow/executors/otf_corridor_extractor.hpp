@@ -9,6 +9,14 @@ namespace reach_flow::executors {
 template <typename T> concept BaseSetAndParents = TracksParents<T> && reach_flow::nodes::BaseSetRepresented<T>;
 
 template <BaseSetAndParents T> class OtfCorridorExtractor : public ReachExecutor<T> {
+  private:
+    std::unordered_map<int, std::unordered_set<size_t>> processed_idxs;
+
+    // Should be kept sorted by area in descending order
+    std::unordered_map<int, std::vector<std::pair<std::unordered_set<size_t>, double>>> connected_components;
+
+    void update_connected_components(int time_step);
+
   public:
     OtfCorridorExtractor(
         std::shared_ptr<reach_flow::initializers::NodeInitializer<T>> initializer,
@@ -17,7 +25,7 @@ template <BaseSetAndParents T> class OtfCorridorExtractor : public ReachExecutor
 
     void compute(int time_step) override;
 
-    std::pair<std::vector<T>, std::vector<T>> select_nodes(std::vector<T> nodes) const;
+    void compute(int start, int end) override;
 };
 
 template <BaseSetAndParents T> OtfCorridorExtractor<T>::OtfCorridorExtractor(
@@ -32,27 +40,49 @@ template <BaseSetAndParents T> void OtfCorridorExtractor<T>::compute(int time_st
                                     ") are not computed yet. Call initialize() to compute the initial reachable sets.");
     }
 
-    const auto &previous_nodes = this->nodes_over_time.at(time_step - 1);
+    // Recompute connected components of the previous time step
+    update_connected_components(time_step - 1);
 
-    // Every time compute is called, we need to select a starting point for the process
-    // Initially, this will be the initial set at the initial time step
-    // However, later we can start at any time step (selecting the one that seems most promising, e.g., the one with the
-    // largest connected component) As an early implementation, we can just do depth-first search, so select the largest
-    // time step that has unprocessed nodes
+    // Select the largest connected component of the previous time step that still has unprocessed nodes
+    auto &prev_processed_idxs = processed_idxs[time_step - 1];
+    const auto largest_cc_idxs_it =
+        std::ranges::find_if_not(connected_components.at(time_step - 1), [&prev_processed_idxs](const auto &conn_comp) {
+            return std::ranges::all_of(
+                conn_comp.first, [&prev_processed_idxs](const auto &idx) { return prev_processed_idxs.contains(idx); });
+        });
+    if (largest_cc_idxs_it == connected_components.at(time_step - 1).end()) {
+        // All nodes are already processed
+        return;
+    }
+    const auto &largest_cc_idxs = largest_cc_idxs_it->first;
 
-    // Required data structures
-    // - Map of time step to vector of nodes (vector of shared_ptr<T>)
-    // - Map of time step to indices of unprocessed nodes (unordered_set of size_t)
-    // - Map of time step to connected components with area (vector of tuple of unordered_set of size_t and double),
-    // keep sorted by area Make sure that indices remain stable, i.e., only insert at the back of the node vector
-    // (otherwise connected components are screwed up) We could also try immediately filling a reach graph
+    // Deep copy of the unprocessed nodes in the largest connected component
+    const auto &prev_nodes = this->nodes_over_time.at(time_step - 1);
+    std::vector<T> new_nodes;
+    new_nodes.reserve(prev_nodes.size());
+    for (size_t i = 0; i < prev_nodes.size(); ++i) {
+        if (!largest_cc_idxs.contains(i) || prev_processed_idxs.contains(i)) {
+            continue;
+        }
+        // Copy node
+        auto new_node = *prev_nodes[i];
+        auto &parents = new_node.get_parent_ids();
+        parents.clear();
+        parents.emplace(i);
+        new_nodes.emplace_back(std::move(new_node));
+        // Mark node as processed
+        prev_processed_idxs.emplace(i);
+    }
 
-    // Select nodes for processing
-    // Selection will require computing the connected components --> we should probably also store these
-    // Maybe it is possible to speed up the computation of the connected components using the previous results
-    // Only nodes that are not processed yet should be selected
+    // Process the nodes using the processing layer
+    auto processed = this->layer->process_all(time_step, new_nodes, false);
 
-    // Process selected nodes and mark them as processed
+    auto &cur_nodes = this->nodes_over_time[time_step];
+    cur_nodes.reserve(cur_nodes.size() + processed.size());
+    // It is important to use a back_inserter here!
+    // Otherwise, the indices stored for the processed nodes and connected components will become wrong
+    std::ranges::move(processed | std::views::transform([](auto node) { return std::make_shared<T>(std::move(node)); }),
+                      std::back_inserter(cur_nodes));
 
     // There should be a method like get_corridors that returns the driving corridors computed so far --> use the stored
     // connected components for this Get corridors could create the current reach graph, apply post-processing, and run
@@ -60,61 +90,54 @@ template <BaseSetAndParents T> void OtfCorridorExtractor<T>::compute(int time_st
     // dispatch_planner(corridor)
     // compute()
     // ...
-
-    // Deep copy of the previous sets
-    std::vector<T> new_nodes;
-    new_nodes.reserve(previous_nodes.size());
-    for (size_t i = 0; i < previous_nodes.size(); ++i) {
-        // Copy node
-        auto new_node = *previous_nodes[i];
-        auto &parents = new_node.get_parent_ids();
-        parents.clear();
-        parents.emplace(i);
-        new_nodes.emplace_back(std::move(new_node));
-    }
-
-    auto processed = this->layer->process_all(time_step, new_nodes, false);
-
-    processed = select_nodes(std::move(processed)).first;
-
-    this->nodes_over_time[time_step].clear(); // Overwrite previously computed sets, if any
-    this->nodes_over_time[time_step].reserve(processed.size());
-    std::ranges::move(processed | std::views::transform([](auto node) { return std::make_shared<T>(std::move(node)); }),
-                      std::back_inserter(this->nodes_over_time[time_step]));
 }
 
-template <BaseSetAndParents T>
-std::pair<std::vector<T>, std::vector<T>> OtfCorridorExtractor<T>::select_nodes(std::vector<T> nodes) const {
-    // Compute connected components
-    auto rectangles_ =
-        nodes | std::views::transform([](const auto &node) { return node.get_set().position_rectangle(); });
-    std::vector<reach_flow::sets::Rectangle> rectangles{rectangles_.begin(), rectangles_.end()};
-    auto rect_conn_comps = reach_flow::sets::Rectangle::connected_components(rectangles);
+template <BaseSetAndParents T> void OtfCorridorExtractor<T>::compute(int start, int end) {
+    // TODO: Every time compute is called, we need to select a starting point for the process
+    // Initially, this will be the initial set at the initial time step
+    // However, later we can start at any time step (selecting the one that seems most promising, e.g., the one with the
+    // largest connected component)
 
-    // Select largest connected component
-    auto max_area_conn_comp =
-        std::ranges::max(rect_conn_comps | std::views::transform([&rectangles](const auto &comp) {
-                             auto area = 0.0;
-                             for (const auto &idx : comp) {
-                                 area += rectangles.at(idx).area();
-                             }
-                             return std::make_pair(comp, area);
-                         }),
-                         [](const auto &lhs, const auto &rhs) { return lhs.second < rhs.second; });
-
-    std::vector<T> selected;
-    selected.reserve(max_area_conn_comp.first.size());
-    std::vector<T> remaining;
-    remaining.reserve(nodes.size() - max_area_conn_comp.first.size());
-    for (size_t i = 0; i < nodes.size(); ++i) {
-        auto &node = nodes[i];
-        if (max_area_conn_comp.first.contains(i)) {
-            selected.emplace_back(std::move(node));
-        } else {
-            remaining.emplace_back(std::move(node));
+    // Select start time step as largest time step for which the preceding step still has unprocessed nodes
+    auto start_time_step = start;
+    for (auto step = end; step >= start; --step) {
+        if (processed_idxs[step - 1].size() < this->nodes_over_time[step - 1].size()) {
+            start_time_step = step;
+            break;
         }
     }
-    return {selected, remaining};
+
+    // Perform one full run from the selected start time
+    for (auto step = start_time_step; step <= end; ++step) {
+        compute(step);
+    }
+}
+
+template <BaseSetAndParents T> void OtfCorridorExtractor<T>::update_connected_components(int time_step) {
+    // TODO: Maybe it is possible to speed up the computation of the connected components using the previous results
+
+    // Compute connected components on drivable area rectangles
+    const auto &nodes = this->nodes_over_time.at(time_step);
+    auto rectangles_ =
+        nodes | std::views::transform([](const auto &node) { return node->get_set().position_rectangle(); });
+    std::vector<reach_flow::sets::Rectangle> rectangles{rectangles_.begin(), rectangles_.end()};
+    auto conn_comps = reach_flow::sets::Rectangle::connected_components(rectangles);
+
+    // Compute the area of connected components
+    auto conn_comps_area_ = conn_comps | std::views::transform([&rectangles](const auto &comp) {
+                                auto area = 0.0;
+                                for (const auto &idx : comp) {
+                                    area += rectangles.at(idx).area();
+                                }
+                                return std::make_pair(comp, area);
+                            });
+    auto conn_comps_area =
+        std::vector<std::pair<std::unordered_set<size_t>, double>>{conn_comps_area_.begin(), conn_comps_area_.end()};
+
+    // Sort connected components by area in descending order
+    std::ranges::sort(conn_comps_area, [](const auto &lhs, const auto &rhs) { return lhs.second > rhs.second; });
+
+    connected_components[time_step] = std::move(conn_comps_area);
 }
 
 } // namespace reach_flow::executors
