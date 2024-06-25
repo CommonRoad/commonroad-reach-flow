@@ -20,6 +20,8 @@ template <BaseSetAndParents T> class OtfCorridorExtractor : public ReachExecutor
     // Should be kept sorted by area in descending order
     std::unordered_map<int, std::vector<std::pair<std::unordered_set<Vertex>, double>>> connected_components;
 
+    std::unordered_map<int, bool> are_conn_comps_updated;
+
     void update_connected_components(int time_step);
 
   public:
@@ -95,6 +97,10 @@ template <BaseSetAndParents T> void OtfCorridorExtractor<T>::compute(int time_st
             this->reach_graph.add_edge(relevant_vertices[parent_id], vert);
         }
     }
+    if (!vertices.empty()) {
+        // Invalidate connected components, if there are new nodes
+        are_conn_comps_updated[time_step] = false;
+    }
 
     this->computed_time_steps.emplace(time_step);
 }
@@ -121,6 +127,10 @@ template <BaseSetAndParents T> void OtfCorridorExtractor<T>::compute(int start, 
 }
 
 template <BaseSetAndParents T> void OtfCorridorExtractor<T>::update_connected_components(int time_step) {
+    if (are_conn_comps_updated.contains(time_step) && are_conn_comps_updated.at(time_step)) {
+        return;
+    }
+
     // TODO: Maybe it is possible to speed up the computation of the connected components using the previous results
 
     // Compute connected components on drivable area rectangles
@@ -149,6 +159,7 @@ template <BaseSetAndParents T> void OtfCorridorExtractor<T>::update_connected_co
     std::ranges::sort(conn_comps_area, [](const auto &lhs, const auto &rhs) { return lhs.second > rhs.second; });
 
     connected_components[time_step] = std::move(conn_comps_area);
+    are_conn_comps_updated[time_step] = true;
 }
 
 template <BaseSetAndParents T> std::vector<reach_flow::driving_corridor::DrivingCorridor<T>>
