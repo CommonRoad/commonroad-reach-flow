@@ -11,9 +11,11 @@
 namespace reach_flow::executors {
 template <typename T> concept BaseSetAndParents = TracksParents<T> && reach_flow::nodes::BaseSetRepresented<T>;
 
-template <BaseSetAndParents T> class OtfCorridorExtractor : public ReachExecutor<T> {
+template <BaseSetAndParents T> class OtfCorridorExtractor {
   private:
     using Vertex = reach_flow::reach_graph::ReachGraph<T>::Vertex;
+
+    ReachExecutor<T> executor;
 
     std::unordered_map<int, std::unordered_set<Vertex>> processed_vertices;
 
@@ -22,38 +24,142 @@ template <BaseSetAndParents T> class OtfCorridorExtractor : public ReachExecutor
 
     std::unordered_map<int, bool> are_conn_comps_updated;
 
+    /**
+     * Select the vertices to process at the given time step.
+     *
+     * @param time_step The time step.
+     * @return The selected vertices.
+     */
+    std::vector<Vertex> select_vertices(int time_step);
+
+    /**
+     * Update the internally stored connected components of the reachability graph at the given time step.
+     *
+     * @param time_step The time step.
+     */
     void update_connected_components(int time_step);
 
   public:
+    /**
+     * Create an on-the-fly driving corridor extractor.
+     *
+     * @param initializer Initializer object to determine the initial reachable sets from the initial state.
+     * @param processing_layer Processing layer indicating the actions for each time step.
+     * @param post_processor Optional post-processor to apply to the reachability graph before extracting driving
+     *     corridors.
+     */
     OtfCorridorExtractor(
         std::shared_ptr<reach_flow::initializers::NodeInitializer<T>> initializer,
         std::shared_ptr<reach_flow::layers::Layer<T>> processing_layer,
         std::optional<std::shared_ptr<reach_flow::post_processors::PostProcessor<T>>> post_processor = std::nullopt);
 
-    void compute(int time_step) override;
+    /**
+     * Initialize the reachability analysis with the given initial state.
+     *
+     * @param state The initial state.
+     */
+    void initialize(const State &state) { executor.initialize(state); }
 
-    void compute(int start, int end) override;
+    /**
+     * Compute the reachable sets needed to extract the next driving corridor at the given time step.
+     *
+     * @param time_step The time step.
+     */
+    void compute_next_corridor(int time_step);
 
+    /**
+     * Compute the reachable sets needed to extract the next driving corridor.
+     *
+     * Selects a suitable start time step greater or equal to start and then compute reachable sets up until end.
+     *
+     * @param start The start time step (inclusive).
+     * @param end The end time step (inclusive).
+     */
+    void compute_next_corridor(int start, int end);
+
+    /**
+     * Extract driving corridors from the reachability graph computed so far.
+     *
+     * If available, the post-processor is applied before extracting the driving corridors.
+     *
+     * @param shape If non-null the driving corridors must overlap with this shape in the final time step.
+     *     It is expected that the shape is already in the same coordinate system as the reachability graph.
+     * @param max_corridors The maximum number of corridors to extract.
+     * @return The extracted driving corridors.
+     */
     std::vector<reach_flow::driving_corridor::DrivingCorridor<T>>
     extract_corridors(const std::shared_ptr<Shape> &shape = nullptr,
                       int max_corridors = std::numeric_limits<int>::max()) const;
+
+    /**
+     * Get an immutable reference to the reachability graph.
+     *
+     * @return An immutable reference to the reachability graph.
+     */
+    const reach_flow::reach_graph::ReachGraph<T> &get_reach_graph() const { return executor.get_reach_graph(); }
+
+    /**
+     * Create a reachability graph from the computed reachable sets, applying the post-processor if available.
+     *
+     * @return The post-processed reachability graph.
+     */
+    reach_flow::reach_graph::ReachGraph<T> get_post_processed_reach_graph() const {
+        return executor.get_post_processed_reach_graph();
+    }
 };
 
 template <BaseSetAndParents T> OtfCorridorExtractor<T>::OtfCorridorExtractor(
     std::shared_ptr<reach_flow::initializers::NodeInitializer<T>> initializer,
     std::shared_ptr<reach_flow::layers::Layer<T>> processing_layer,
     std::optional<std::shared_ptr<reach_flow::post_processors::PostProcessor<T>>> post_processor)
-    : ReachExecutor<T>(initializer, processing_layer, post_processor) {}
+    : executor(initializer, processing_layer, post_processor) {}
 
-template <BaseSetAndParents T> void OtfCorridorExtractor<T>::compute(int time_step) {
-    if (!this->computed_time_steps.contains(time_step - 1)) {
-        throw std::invalid_argument("Reachable sets for the previous time step (" + std::to_string(time_step - 1) +
-                                    ") are not computed yet. Call initialize() to compute the initial reachable sets.");
+template <BaseSetAndParents T> void OtfCorridorExtractor<T>::compute_next_corridor(int time_step) {
+    if (!executor.get_computed_time_steps().contains(time_step - 1)) {
+        throw std::invalid_argument(
+            "Reachable sets for the previous time step (" + std::to_string(time_step - 1) +
+            ") are not computed yet. Call initialize() to compute_next_corridor the initial reachable sets.");
     }
 
-    // Recompute connected components of the previous time step
     update_connected_components(time_step - 1);
 
+    auto vertices_to_process = select_vertices(time_step);
+
+    auto new_vertices = executor.compute_successors(time_step, vertices_to_process);
+
+    // Mark processed vertices as processed
+    std::ranges::move(vertices_to_process,
+                      std::inserter(processed_vertices[time_step - 1], processed_vertices[time_step - 1].end()));
+
+    if (!new_vertices.empty()) {
+        // Invalidate connected components, if there are new nodes
+        are_conn_comps_updated[time_step] = false;
+    }
+}
+
+template <BaseSetAndParents T> void OtfCorridorExtractor<T>::compute_next_corridor(int start, int end) {
+    // TODO: Every time compute_next_corridor is called, we need to select a starting point for the process
+    // Initially, this will be the initial set at the initial time step
+    // However, later we can start at any time step (selecting the one that seems most promising, e.g., the one with the
+    // largest connected component)
+
+    // Select start time step as largest time step for which the preceding step still has unprocessed nodes
+    auto start_time_step = start;
+    for (auto step = end; step >= start; --step) {
+        if (processed_vertices[step - 1].size() < executor.get_reach_graph().get_vertices_at_step(step - 1).size()) {
+            start_time_step = step;
+            break;
+        }
+    }
+
+    // Perform one full run from the selected start time
+    for (auto step = start_time_step; step <= end; ++step) {
+        compute_next_corridor(step);
+    }
+}
+
+template <BaseSetAndParents T>
+std::vector<typename OtfCorridorExtractor<T>::Vertex> OtfCorridorExtractor<T>::select_vertices(int time_step) {
     // Select the largest connected component of the previous time step that still has unprocessed nodes
     auto &prev_processed_vertices = processed_vertices[time_step - 1];
     const auto largest_cc_it = std::ranges::find_if_not(
@@ -64,66 +170,14 @@ template <BaseSetAndParents T> void OtfCorridorExtractor<T>::compute(int time_st
         });
     if (largest_cc_it == connected_components.at(time_step - 1).end()) {
         // All nodes are already processed
-        return;
+        return {};
     }
-    const auto &largest_cc_vertices = largest_cc_it->first;
 
     // Only nodes in the largest connected component that were not yet processed are relevant
-    auto relevant_vertices_ = largest_cc_vertices | std::views::filter([&prev_processed_vertices](const auto &idx) {
-                                  return !prev_processed_vertices.contains(idx);
-                              });
-    std::vector<Vertex> relevant_vertices{relevant_vertices_.begin(), relevant_vertices_.end()};
-
-    // Deep copy of the relevant nodes
-    std::vector<T> new_nodes;
-    new_nodes.reserve(relevant_vertices.size());
-    for (size_t i = 0; i < relevant_vertices.size(); ++i) {
-        // Copy node
-        auto new_node = *(this->reach_graph[relevant_vertices[i]].second);
-        auto &parents = new_node.get_parent_ids();
-        parents.clear();
-        parents.emplace(i);
-        new_nodes.emplace_back(std::move(new_node));
-        // Mark node as processed
-        prev_processed_vertices.emplace(relevant_vertices[i]);
-    }
-
-    // Process the nodes using the processing layer
-    auto processed = this->layer->process_all(time_step, new_nodes, false);
-
-    auto vertices = this->reach_graph.add_nodes(time_step, std::move(processed));
-    for (const auto &vert : vertices) {
-        for (const auto &parent_id : this->reach_graph[vert].second->get_parent_ids()) {
-            this->reach_graph.add_edge(relevant_vertices[parent_id], vert);
-        }
-    }
-    if (!vertices.empty()) {
-        // Invalidate connected components, if there are new nodes
-        are_conn_comps_updated[time_step] = false;
-    }
-
-    this->computed_time_steps.emplace(time_step);
-}
-
-template <BaseSetAndParents T> void OtfCorridorExtractor<T>::compute(int start, int end) {
-    // TODO: Every time compute is called, we need to select a starting point for the process
-    // Initially, this will be the initial set at the initial time step
-    // However, later we can start at any time step (selecting the one that seems most promising, e.g., the one with the
-    // largest connected component)
-
-    // Select start time step as largest time step for which the preceding step still has unprocessed nodes
-    auto start_time_step = start;
-    for (auto step = end; step >= start; --step) {
-        if (processed_vertices[step - 1].size() < this->reach_graph.get_vertices_at_step(step - 1).size()) {
-            start_time_step = step;
-            break;
-        }
-    }
-
-    // Perform one full run from the selected start time
-    for (auto step = start_time_step; step <= end; ++step) {
-        compute(step);
-    }
+    auto relevant_vertices = largest_cc_it->first | std::views::filter([&prev_processed_vertices](const auto &idx) {
+                                 return !prev_processed_vertices.contains(idx);
+                             });
+    return {relevant_vertices.begin(), relevant_vertices.end()};
 }
 
 template <BaseSetAndParents T> void OtfCorridorExtractor<T>::update_connected_components(int time_step) {
@@ -133,10 +187,12 @@ template <BaseSetAndParents T> void OtfCorridorExtractor<T>::update_connected_co
 
     // TODO: Maybe it is possible to speed up the computation of the connected components using the previous results
 
+    const auto &reach_graph = executor.get_reach_graph();
+
     // Compute connected components on drivable area rectangles
-    const auto &vertices = this->reach_graph.get_vertices_at_step(time_step);
-    auto rectangles_ = vertices | std::views::transform([this](const auto &vertex) {
-                           return this->reach_graph[vertex].second->get_set().position_rectangle();
+    const auto &vertices = reach_graph.get_vertices_at_step(time_step);
+    auto rectangles_ = vertices | std::views::transform([&reach_graph](const auto &vertex) {
+                           return reach_graph[vertex].second->get_set().position_rectangle();
                        });
     std::vector<reach_flow::sets::Rectangle> rectangles{rectangles_.begin(), rectangles_.end()};
     auto conn_comps = reach_flow::sets::Rectangle::connected_components(rectangles);
@@ -168,6 +224,7 @@ OtfCorridorExtractor<T>::extract_corridors(const std::shared_ptr<Shape> &shape, 
     auto driving_corridor_extractor = reach_flow::driving_corridor::DrivingCorridorExtractor<T>{};
     auto reach_graph = this->get_post_processed_reach_graph();
     // TODO: Filter out driving corridors that we already returned previously?
+    // (e.g. by storing which connected components for the final time step we already analyzed)
     return driving_corridor_extractor.extract(reach_graph, shape, max_corridors);
 }
 

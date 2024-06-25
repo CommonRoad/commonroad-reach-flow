@@ -33,15 +33,28 @@ template <typename T> void export_reach_executor(py::module &module, const char 
             py::arg("time_step"), py::arg("x_pos"), py::arg("y_pos"), py::arg("velocity"), py::arg("orientation"))
         .def("compute", py::overload_cast<int>(&ReachExecutor<T>::compute), py::arg("time_step"))
         .def("compute", py::overload_cast<int, int>(&ReachExecutor<T>::compute), py::arg("from"), py::arg("to"))
-        .def("get_post_processed_reach_graph", &ReachExecutor<T>::get_post_processed_reach_graph);
+        .def("get_post_processed_reach_graph", &ReachExecutor<T>::get_post_processed_reach_graph)
+        .def_property_readonly("reach_graph", &ReachExecutor<T>::get_reach_graph);
 }
 
 template <typename T> void export_otf_corridor_extractor(py::module &module, const char *name) {
-    py::class_<OtfCorridorExtractor<T>, std::shared_ptr<OtfCorridorExtractor<T>>, ReachExecutor<T>>(module, name)
+    py::class_<OtfCorridorExtractor<T>, std::shared_ptr<OtfCorridorExtractor<T>>>(module, name)
         .def(py::init<std::shared_ptr<reach_flow::initializers::NodeInitializer<T>>,
                       std::shared_ptr<reach_flow::layers::Layer<T>>,
                       std::optional<std::shared_ptr<reach_flow::post_processors::PostProcessor<T>>>>(),
              py::arg("initializer"), py::arg("processing_layer"), py::arg("post_processor") = std::nullopt)
+        .def(
+            "initialize",
+            [](OtfCorridorExtractor<T> &self, size_t step, double x, double y, double v, double orientation) {
+                self.initialize(State{step, x, y, v, 0, orientation});
+            },
+            py::arg("time_step"), py::arg("x_pos"), py::arg("y_pos"), py::arg("velocity"), py::arg("orientation"))
+        .def("compute_next_corridor", py::overload_cast<int>(&OtfCorridorExtractor<T>::compute_next_corridor),
+             py::arg("time_step"))
+        .def("compute_next_corridor", py::overload_cast<int, int>(&OtfCorridorExtractor<T>::compute_next_corridor),
+             py::arg("from"), py::arg("to"))
+        .def("get_post_processed_reach_graph", &OtfCorridorExtractor<T>::get_post_processed_reach_graph)
+        .def_property_readonly("reach_graph", &OtfCorridorExtractor<T>::get_reach_graph)
         .def(
             "extract_corridors",
             [](const OtfCorridorExtractor<T> &self, int max_corridors) {
