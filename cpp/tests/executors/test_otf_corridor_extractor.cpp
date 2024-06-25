@@ -43,14 +43,14 @@ TEST_F(OtfCorridorExtractorTest, ComputeSingle) {
                             UnorderedPointwise(PositionRectangle(), {base_set11, base_set12, base_set13}), false))
         .WillOnce(Return(std::vector<DynamicReachNode>{DynamicReachNode{std::nullopt, std::unordered_set<size_t>{0}}}));
     extractor.compute(initial_time_step + 1);
-    EXPECT_EQ(extractor.get_nodes(initial_time_step + 1).size(), 1);
+    EXPECT_EQ(extractor.get_reach_graph().get_nodes_at_step(initial_time_step + 1).size(), 1);
 
     // Second call processes the second-largest component and adds the resulting nodes
     EXPECT_CALL(*processing_layer,
                 process_all(initial_time_step + 1, UnorderedPointwise(PositionRectangle(), {base_set2}), false))
         .WillOnce(Return(std::vector<DynamicReachNode>{DynamicReachNode{std::nullopt, std::unordered_set<size_t>{0}}}));
     extractor.compute(initial_time_step + 1);
-    EXPECT_EQ(extractor.get_nodes(initial_time_step + 1).size(), 2);
+    EXPECT_EQ(extractor.get_reach_graph().get_nodes_at_step(initial_time_step + 1).size(), 2);
 }
 
 TEST_F(OtfCorridorExtractorTest, ComputeMulti) {
@@ -67,8 +67,8 @@ TEST_F(OtfCorridorExtractorTest, ComputeMulti) {
         .WillOnce(Return(std::vector<DynamicReachNode>{DynamicReachNode{std::nullopt, std::unordered_set<size_t>{0}}}));
 
     extractor.compute(initial_time_step + 1, initial_time_step + 2);
-    EXPECT_EQ(extractor.get_nodes(initial_time_step + 1).size(), 2);
-    EXPECT_EQ(extractor.get_nodes(initial_time_step + 2).size(), 1);
+    EXPECT_EQ(extractor.get_reach_graph().get_nodes_at_step(initial_time_step + 1).size(), 2);
+    EXPECT_EQ(extractor.get_reach_graph().get_nodes_at_step(initial_time_step + 2).size(), 1);
 
     // Second call will pick up computation with remaining nodes at step initial_time_step + 2
     EXPECT_CALL(*processing_layer,
@@ -77,8 +77,8 @@ TEST_F(OtfCorridorExtractorTest, ComputeMulti) {
                                                        DynamicReachNode{std::nullopt, std::unordered_set<size_t>{0}}}));
 
     extractor.compute(initial_time_step + 1, initial_time_step + 2);
-    EXPECT_EQ(extractor.get_nodes(initial_time_step + 1).size(), 2);
-    EXPECT_EQ(extractor.get_nodes(initial_time_step + 2).size(), 3);
+    EXPECT_EQ(extractor.get_reach_graph().get_nodes_at_step(initial_time_step + 1).size(), 2);
+    EXPECT_EQ(extractor.get_reach_graph().get_nodes_at_step(initial_time_step + 2).size(), 3);
 }
 
 TEST_F(OtfCorridorExtractorTest, CreateReachGraph) {

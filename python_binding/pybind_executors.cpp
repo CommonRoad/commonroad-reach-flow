@@ -25,7 +25,6 @@ template <typename T> void export_reach_executor(py::module &module, const char 
                       std::shared_ptr<reach_flow::layers::Layer<T>>,
                       std::optional<std::shared_ptr<reach_flow::post_processors::PostProcessor<T>>>>(),
              py::arg("initializer"), py::arg("processing_layer"), py::arg("post_processor") = std::nullopt)
-        .def("get_nodes", &ReachExecutor<T>::get_nodes, py::arg("time_step"))
         .def(
             "initialize",
             [](ReachExecutor<T> &self, size_t step, double x, double y, double v, double orientation) {

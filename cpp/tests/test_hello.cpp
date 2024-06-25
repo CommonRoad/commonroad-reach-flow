@@ -43,8 +43,8 @@ TEST_F(HelloTest, Propagate) {
     rs.initialize(State{0, 0, 0, 0, 0, 0});
     rs.compute(1, 4);
     for (int i = 1; i < 4; ++i) {
-        ASSERT_EQ(rs.get_nodes(i).size(), 1);
-        auto node = rs.get_nodes(i)[0];
+        ASSERT_EQ(rs.get_reach_graph().get_nodes_at_step(i).size(), 1);
+        auto node = rs.get_reach_graph().get_nodes_at_step(i)[0];
         const auto &[a, b, c, d] = node->get_set().position_rectangle();
         std::cout << a << ", " << b << ", " << c << ", " << d << std::endl;
         //        std::cout << node->get_parent_ids() << std::endl;
@@ -58,8 +58,8 @@ TEST_F(HelloTest, CollisionReachExecutor) {
     rs.initialize(State{0, 0, 0, 0, 0, 0});
     rs.compute(1, 4);
     for (int i = 1; i < 4; ++i) {
-        ASSERT_EQ(rs.get_nodes(i).size(), 1);
-        auto node = rs.get_nodes(i)[0];
+        ASSERT_EQ(rs.get_reach_graph().get_nodes_at_step(i).size(), 1);
+        auto node = rs.get_reach_graph().get_nodes_at_step(i)[0];
         const auto &[a, b, c, d] = node->get_set().position_rectangle();
         std::cout << a << ", " << b << ", " << c << ", " << d << std::endl;
         //        std::cout << node->get_parent_ids()[0] << std::endl;

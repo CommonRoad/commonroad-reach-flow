@@ -41,15 +41,6 @@ template <TracksParents T> class ReachExecutor {
         std::shared_ptr<reach_flow::layers::Layer<T>> processing_layer,
         std::optional<std::shared_ptr<reach_flow::post_processors::PostProcessor<T>>> post_processor = std::nullopt);
 
-    // TODO: Remove?
-    /**
-     * Get the nodes representing the reachable set at a specific time step.
-     *
-     * @param time_step The time step.
-     * @return The nodes at the given time step.
-     */
-    std::vector<std::shared_ptr<T>> get_nodes(int time_step) const { return reach_graph.get_nodes_at_step(time_step); }
-
     /**
      * Initialize the reachability analysis executor with the given initial state.
      *
