@@ -14,9 +14,12 @@ namespace reach_flow::reach_graph {
 template <reach_flow::executors::TracksParents T> class ReachGraph {
     // Types
   private:
-    using VProperty = std::pair<int, std::shared_ptr<T>>;
-    // Use boost::listS for vertices and edges so that descriptors remain valid after removing nodes
-    using Graph = boost::adjacency_list<boost::listS, boost::listS, boost::bidirectionalS, VProperty>;
+    struct VertexProperty {
+        int time_step;
+        std::shared_ptr<T> node;
+        bool deleted;
+    };
+    using Graph = boost::adjacency_list<boost::vecS, boost::vecS, boost::bidirectionalS, VertexProperty>;
     using DegreeSizeType = boost::graph_traits<Graph>::degree_size_type;
 
   public:
@@ -46,6 +49,16 @@ template <reach_flow::executors::TracksParents T> class ReachGraph {
      * @return A new graph containing only the vertices for which the predicate returns true.
      */
     ReachGraph<T> filter_graph(const std::function<bool(Vertex)> &should_keep_vertex) const;
+
+    /**
+     * Filter deleted vertices from the backing boost graph.
+     *
+     * @return The filtered graph.
+     */
+    auto filter_deleted() const {
+        return boost::filtered_graph(boost_graph, boost::keep_all{},
+                                     std::function([this](Vertex vert) { return !boost_graph[vert].deleted; }));
+    }
 
   public:
     /**
@@ -81,22 +94,17 @@ template <reach_flow::executors::TracksParents T> class ReachGraph {
      * @param vertex A vertex descriptor.
      * @return A pair of the time step and the reach node.
      */
-    VProperty &operator[](Vertex vertex) { return boost_graph[vertex]; }
-
-    /**
-     * Get the information stored in the vertex.
-     *
-     * @param vertex A vertex descriptor.
-     * @return A pair of the time step and the reach node.
-     */
-    const VProperty &operator[](Vertex vertex) const { return boost_graph[vertex]; }
+    std::pair<int, std::shared_ptr<T>> operator[](Vertex vertex) const {
+        auto prop = boost_graph[vertex];
+        return {prop.time_step, prop.node};
+    }
 
     /**
      * Get the number of nodes in the graph.
      *
      * @return The number of nodes in the graph.
      */
-    size_t num_nodes() const { return boost::num_vertices(boost_graph); }
+    size_t num_nodes() const { return boost::num_vertices(filter_deleted()); }
 
     /**
      * Get the vertex descriptors of the vertices at the given time step.
@@ -144,7 +152,7 @@ template <reach_flow::executors::TracksParents T> class ReachGraph {
      * @param vertex The vertex descriptor.
      * @return The number of successors.
      */
-    DegreeSizeType num_successors(Vertex vertex) const { return boost::out_degree(vertex, boost_graph); }
+    DegreeSizeType num_successors(Vertex vertex) const { return boost::out_degree(vertex, filter_deleted()); }
 
     /**
      * Get the vertex descriptors of the successors of the given vertex.
@@ -160,7 +168,7 @@ template <reach_flow::executors::TracksParents T> class ReachGraph {
      * @param vertex The vertex descriptor.
      * @return The number of predecessors.
      */
-    DegreeSizeType num_predecessors(Vertex vertex) const { return boost::in_degree(vertex, boost_graph); }
+    DegreeSizeType num_predecessors(Vertex vertex) const { return boost::in_degree(vertex, filter_deleted()); }
 
     /**
      * Get the vertex descriptors of the predecessors of the given vertex.
@@ -204,7 +212,7 @@ ReachGraph<T>::ReachGraph(std::unordered_map<int, std::vector<std::shared_ptr<T>
     for (const auto &[time_step, nodes] : nodes_over_time) {
         vertices_over_time[time_step].reserve(nodes.size());
         for (const auto &node : nodes) {
-            auto desc = boost::add_vertex({time_step, std::make_shared<T>(*node)}, boost_graph);
+            auto desc = boost::add_vertex({time_step, std::make_shared<T>(*node), false}, boost_graph);
             vertices_over_time.at(time_step).emplace_back(desc);
         }
     }
@@ -212,7 +220,7 @@ ReachGraph<T>::ReachGraph(std::unordered_map<int, std::vector<std::shared_ptr<T>
     // Add edges according to the parent relation
     for (const auto &[time_step, vertices] : vertices_over_time) {
         for (const auto &vertex : vertices) {
-            const auto &parents = boost_graph[vertex].second->get_parent_ids();
+            const auto &parents = boost_graph[vertex].node->get_parent_ids();
             if (!parents.empty() && !vertices_over_time.contains(time_step - 1)) {
                 throw std::invalid_argument("Parents at initial time step must be empty");
             }
@@ -225,10 +233,10 @@ ReachGraph<T>::ReachGraph(std::unordered_map<int, std::vector<std::shared_ptr<T>
 
 template <reach_flow::executors::TracksParents T>
 std::vector<typename ReachGraph<T>::Vertex> ReachGraph<T>::get_vertices_at_step(int time_step) const {
-    auto [begin, end] = boost::vertices(boost_graph);
+    auto [begin, end] = boost::vertices(filter_deleted());
     std::vector<Vertex> vertices{};
     for (auto it = begin; it != end; ++it) {
-        if (boost_graph[*it].first == time_step) {
+        if (boost_graph[*it].time_step == time_step) {
             vertices.emplace_back(*it);
         }
     }
@@ -241,7 +249,7 @@ std::vector<std::shared_ptr<T>> ReachGraph<T>::get_nodes_at_step(int time_step) 
     std::vector<std::shared_ptr<T>> nodes;
     nodes.reserve(vertices.size());
     for (const auto &vertex : vertices) {
-        nodes.emplace_back(boost_graph[vertex].second);
+        nodes.emplace_back(boost_graph[vertex].node);
     }
     return nodes;
 }
@@ -253,7 +261,7 @@ std::vector<typename ReachGraph<T>::Vertex> ReachGraph<T>::add_nodes(int time_st
     std::vector<Vertex> vertices;
     vertices.reserve(nodes.size());
     for (auto &node : nodes) {
-        const auto &vertex = boost::add_vertex({time_step, std::make_shared<T>(std::move(node))}, boost_graph);
+        const auto &vertex = boost::add_vertex({time_step, std::make_shared<T>(std::move(node)), false}, boost_graph);
         vertices.emplace_back(vertex);
     }
     return vertices;
@@ -265,15 +273,12 @@ void ReachGraph<T>::add_edge(ReachGraph::Vertex src, ReachGraph::Vertex dst) {
 }
 
 template <reach_flow::executors::TracksParents T> void ReachGraph<T>::remove_vertex(ReachGraph::Vertex vertex) {
-    // remove edges referencing the vertex
-    boost::clear_vertex(vertex, boost_graph);
-    // remove the vertex
-    boost::remove_vertex(vertex, boost_graph);
+    boost_graph[vertex].deleted = true;
 }
 
 template <reach_flow::executors::TracksParents T>
 std::vector<typename ReachGraph<T>::Vertex> ReachGraph<T>::get_predecessors(ReachGraph::Vertex vertex) const {
-    auto [begin, end] = boost::in_edges(vertex, boost_graph);
+    auto [begin, end] = boost::in_edges(vertex, filter_deleted());
     std::vector<Vertex> predecessors{};
     for (auto it = begin; it != end; ++it) {
         predecessors.emplace_back(boost::source(*it, boost_graph));
@@ -283,7 +288,7 @@ std::vector<typename ReachGraph<T>::Vertex> ReachGraph<T>::get_predecessors(Reac
 
 template <reach_flow::executors::TracksParents T>
 std::vector<typename ReachGraph<T>::Vertex> ReachGraph<T>::get_successors(ReachGraph::Vertex vertex) const {
-    auto [begin, end] = boost::out_edges(vertex, boost_graph);
+    auto [begin, end] = boost::out_edges(vertex, filter_deleted());
     std::vector<Vertex> successors{};
     for (auto it = begin; it != end; ++it) {
         successors.emplace_back(boost::target(*it, boost_graph));
@@ -307,27 +312,19 @@ ReachGraph<T> ReachGraph<T>::filter_by_lon_trajectory(const std::unordered_map<i
 
     constexpr double tolerance = 10e-3;
     return filter_graph(std::function([this, &lon_trajectory](Vertex vert) {
-        const auto &prop = (*this)[vert];
-        const auto position_rectangle = prop.second->get_set().position_rectangle();
-        const auto lon_point = lon_trajectory.at(prop.first);
+        const auto &prop = boost_graph[vert];
+        const auto position_rectangle = prop.node->get_set().position_rectangle();
+        const auto lon_point = lon_trajectory.at(prop.time_step);
         return position_rectangle.x_min - tolerance <= lon_point && position_rectangle.x_max + tolerance >= lon_point;
     }));
 }
 
 template <reach_flow::executors::TracksParents T>
 ReachGraph<T> ReachGraph<T>::filter_graph(const std::function<bool(Vertex)> &should_keep_vertex) const {
-    auto filtered = boost::filtered_graph(boost_graph, boost::keep_all{}, should_keep_vertex);
-
-    // We need to create an index map manually to copy the boost graph, since we use listS as vertex storage
-    // see https://www.boost.org/doc/libs/1_85_0/libs/graph/doc/copy_graph.html
-    std::map<Vertex, size_t> index_map;
-    size_t index = 0;
-    for (auto [it, end] = boost::vertices(boost_graph); it != end; ++it) {
-        index_map[*it] = index++;
-    }
+    auto filtered = boost::filtered_graph(filter_deleted(), boost::keep_all{}, should_keep_vertex);
 
     Graph new_graph;
-    boost::copy_graph(filtered, new_graph, boost::vertex_index_map(boost::make_assoc_property_map(index_map)));
+    boost::copy_graph(filtered, new_graph);
     return ReachGraph<T>(std::move(new_graph), initial_time_step, final_time_step);
 }
 

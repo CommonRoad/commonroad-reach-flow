@@ -112,15 +112,15 @@ TEST_F(ReachGraphTest, AddNodesEmpty) {
 }
 
 TEST_F(ReachGraphTest, AddEdge) {
-    auto *src = reach_graph.get_vertices_at_step(0)[0];
-    auto *dst = reach_graph.get_vertices_at_step(1)[1];
+    auto src = reach_graph.get_vertices_at_step(0)[0];
+    auto dst = reach_graph.get_vertices_at_step(1)[1];
     reach_graph.add_edge(src, dst);
     EXPECT_EQ(reach_graph.num_successors(src), 2);
     EXPECT_EQ(reach_graph.num_predecessors(dst), 2);
 }
 
 TEST_F(ReachGraphTest, RemoveVertex) {
-    auto *vertex = reach_graph.get_vertices_at_step(0)[0];
+    auto vertex = reach_graph.get_vertices_at_step(0)[0];
     reach_graph.remove_vertex(vertex);
     auto vertices_0_after = reach_graph.get_vertices_at_step(0);
     ASSERT_EQ(vertices_0_after.size(), 1);
