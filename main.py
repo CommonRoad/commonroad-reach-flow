@@ -61,14 +61,19 @@ def main() -> None:
         core.post_processors.pruning.SemanticFinalStatePruner(automaton),
         core.post_processors.pruning.DanglingNodePruner(),
     ]
-    rs = core.executors.DynamicOtfCorridorExtractor(
-        init, core.layers.meta.Sequential(layers), core.post_processors.meta.Sequential(post)
-    )
+
     # rs = core.executors.DynamicReachExecutor(
     #     init, core.layers.meta.Sequential(layers), core.post_processors.meta.Sequential(post)
     # )
+    rs = core.executors.DynamicOtfCorridorExtractor(
+        init, core.layers.meta.Sequential(layers), core.post_processors.meta.Sequential(post)
+    )
+
     # rs = core.executors.CollisionReachExecutor(dt, params, cc, initial_uncertainty, clcs)
+    # rs = core.executors.CollisionOtfCorridorExtractor(dt, params, cc, initial_uncertainty, clcs)
+
     # rs = core.executors.SemanticReachExecutor(dt, params, cc, initial_uncertainty, specs, scenario_path, clcs)
+    # rs = core.executors.SemanticOtfCorridorExtractor(dt, params, cc, initial_uncertainty, specs, scenario_path, clcs)
 
     tic = time.perf_counter()
     rs.initialize(*initialize_from_planning_problem(planning_problem))

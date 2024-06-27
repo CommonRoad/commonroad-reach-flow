@@ -54,6 +54,13 @@ template <BaseSetAndParents T> class OtfCorridorExtractor {
         std::optional<std::shared_ptr<reach_flow::post_processors::PostProcessor<T>>> post_processor = std::nullopt);
 
     /**
+     * Create an on-the-fly driving corridor extractor from a reachability suite.
+     *
+     * @param suite The reachability suite determining the initializer, processing layer, and post-processor.
+     */
+    OtfCorridorExtractor(reach_flow::suites::ReachSuite<T> suite);
+
+    /**
      * Initialize the reachability analysis with the given initial state.
      *
      * @param state The initial state.
@@ -113,6 +120,10 @@ template <BaseSetAndParents T> OtfCorridorExtractor<T>::OtfCorridorExtractor(
     std::shared_ptr<reach_flow::layers::Layer<T>> processing_layer,
     std::optional<std::shared_ptr<reach_flow::post_processors::PostProcessor<T>>> post_processor)
     : executor(initializer, processing_layer, post_processor) {}
+
+template <BaseSetAndParents T> OtfCorridorExtractor<T>::OtfCorridorExtractor(suites::ReachSuite<T> suite)
+    : OtfCorridorExtractor(std::move(suite.initializer), std::move(suite.processing_layer),
+                           std::move(suite.post_processor)) {}
 
 template <BaseSetAndParents T> void OtfCorridorExtractor<T>::compute_next_corridor(int time_step) {
     if (!executor.get_computed_time_steps().contains(time_step - 1)) {
