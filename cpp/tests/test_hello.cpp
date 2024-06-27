@@ -1,12 +1,13 @@
 #include "test_hello.hpp"
 
 #include "cr_reach_flow/collision_checker/collision_checker_factory.hpp"
-#include "cr_reach_flow/executors/collision_reach_executor.hpp"
 #include "cr_reach_flow/executors/reach_executor.hpp"
 #include "cr_reach_flow/hello.hpp"
 #include "cr_reach_flow/initializers/base_set/cartesian_uncertainty_initializer.hpp"
 #include "cr_reach_flow/layers/meta/sequential.hpp"
 #include "cr_reach_flow/layers/propagation/point_mass_propagator.hpp"
+#include "cr_reach_flow/nodes/semantic_reach_node.hpp"
+#include "cr_reach_flow/suites/reach_suite_factory.hpp"
 
 #include <iostream>
 
@@ -53,8 +54,9 @@ TEST_F(HelloTest, Propagate) {
 
 TEST_F(HelloTest, CollisionReachExecutor) {
     auto cc = reach_flow::collision_checker::CollisionCheckerFactory{0.2}.create_cartesian_collision_checker({}, {});
-    auto rs = reach_flow::executors::CollisionReachExecutor{0.1, reach_flow::layers::propagation::PointMassParameters{},
-                                                            cc, 1};
+    auto rs = reach_flow::executors::ReachExecutor{
+        reach_flow::suites::ReachSuiteFactory::make_cartesian_collision_reach_suite(
+            0.1, reach_flow::layers::propagation::PointMassParameters{}, cc, 1)};
     rs.initialize(State{0, 0, 0, 0, 0, 0});
     rs.compute(1, 4);
     for (int i = 1; i < 4; ++i) {

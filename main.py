@@ -67,8 +67,8 @@ def main() -> None:
     # rs = core.executors.DynamicReachExecutor(
     #     init, core.layers.meta.Sequential(layers), core.post_processors.meta.Sequential(post)
     # )
-    # rs = core.executors.CollisionReachExecutor(dt, params, cc, uncertainty, clcs)
-    # rs = core.executors.SemanticReachExecutor(dt, params, cc, uncertainty, specs, scenario_path, clcs)
+    # rs = core.executors.CollisionReachExecutor(dt, params, cc, initial_uncertainty, clcs)
+    # rs = core.executors.SemanticReachExecutor(dt, params, cc, initial_uncertainty, specs, scenario_path, clcs)
 
     tic = time.perf_counter()
     rs.initialize(*initialize_from_planning_problem(planning_problem))

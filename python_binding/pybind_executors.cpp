@@ -2,13 +2,12 @@
 
 #include "helper/world.hpp"
 
-#include "cr_reach_flow/executors/collision_reach_executor.hpp"
 #include "cr_reach_flow/executors/otf_corridor_extractor.hpp"
 #include "cr_reach_flow/executors/reach_executor.hpp"
-#include "cr_reach_flow/executors/semantic_reach_executor.hpp"
 #include "cr_reach_flow/nodes/collision_reach_node.hpp"
 #include "cr_reach_flow/nodes/dynamic_reach_node.hpp"
 #include "cr_reach_flow/nodes/semantic_reach_node.hpp"
+#include "cr_reach_flow/suites/reach_suite_factory.hpp"
 
 #include <pybind11/stl.h>
 
@@ -18,13 +17,10 @@ using reach_flow::layers::propagation::PointMassParameters;
 using reach_flow::nodes::CollisionReachNode;
 using reach_flow::nodes::DynamicReachNode;
 using reach_flow::nodes::SemanticReachNode;
+using reach_flow::suites::ReachSuiteFactory;
 
-template <typename T> void export_reach_executor(py::module &module, const char *name) {
-    py::class_<ReachExecutor<T>, std::shared_ptr<ReachExecutor<T>>>(module, name)
-        .def(py::init<std::shared_ptr<reach_flow::initializers::NodeInitializer<T>>,
-                      std::shared_ptr<reach_flow::layers::Layer<T>>,
-                      std::optional<std::shared_ptr<reach_flow::post_processors::PostProcessor<T>>>>(),
-             py::arg("initializer"), py::arg("processing_layer"), py::arg("post_processor") = std::nullopt)
+template <typename T> auto export_reach_executor(py::module &module, const char *name) {
+    return py::class_<ReachExecutor<T>, std::shared_ptr<ReachExecutor<T>>>(module, name)
         .def(
             "initialize",
             [](ReachExecutor<T> &self, size_t step, double x, double y, double v, double orientation) {
@@ -37,12 +33,8 @@ template <typename T> void export_reach_executor(py::module &module, const char 
         .def_property_readonly("reach_graph", &ReachExecutor<T>::get_reach_graph);
 }
 
-template <typename T> void export_otf_corridor_extractor(py::module &module, const char *name) {
-    py::class_<OtfCorridorExtractor<T>, std::shared_ptr<OtfCorridorExtractor<T>>>(module, name)
-        .def(py::init<std::shared_ptr<reach_flow::initializers::NodeInitializer<T>>,
-                      std::shared_ptr<reach_flow::layers::Layer<T>>,
-                      std::optional<std::shared_ptr<reach_flow::post_processors::PostProcessor<T>>>>(),
-             py::arg("initializer"), py::arg("processing_layer"), py::arg("post_processor") = std::nullopt)
+template <typename T> auto export_otf_corridor_extractor(py::module &module, const char *name) {
+    return py::class_<OtfCorridorExtractor<T>, std::shared_ptr<OtfCorridorExtractor<T>>>(module, name)
         .def(
             "initialize",
             [](OtfCorridorExtractor<T> &self, size_t step, double x, double y, double v, double orientation) {
@@ -66,29 +58,42 @@ template <typename T> void export_otf_corridor_extractor(py::module &module, con
 void export_executors(py::module &module) {
     auto executors = module.def_submodule("executors", "Executors for reachability analysis.");
 
-    export_reach_executor<DynamicReachNode>(executors, "DynamicReachExecutor");
-    export_otf_corridor_extractor<DynamicReachNode>(executors, "DynamicOtfCorridorExtractor");
+    export_reach_executor<DynamicReachNode>(executors, "DynamicReachExecutor")
+        .def(py::init<std::shared_ptr<reach_flow::initializers::NodeInitializer<DynamicReachNode>>,
+                      std::shared_ptr<reach_flow::layers::Layer<DynamicReachNode>>,
+                      std::optional<std::shared_ptr<reach_flow::post_processors::PostProcessor<DynamicReachNode>>>>(),
+             py::arg("initializer"), py::arg("processing_layer"), py::arg("post_processor") = std::nullopt);
+    export_otf_corridor_extractor<DynamicReachNode>(executors, "DynamicOtfCorridorExtractor")
+        .def(py::init<std::shared_ptr<reach_flow::initializers::NodeInitializer<DynamicReachNode>>,
+                      std::shared_ptr<reach_flow::layers::Layer<DynamicReachNode>>,
+                      std::optional<std::shared_ptr<reach_flow::post_processors::PostProcessor<DynamicReachNode>>>>(),
+             py::arg("initializer"), py::arg("processing_layer"), py::arg("post_processor") = std::nullopt);
 
-    export_reach_executor<CollisionReachNode>(executors, "CollisionReachExecutorBase");
-    py::class_<CollisionReachExecutor, std::shared_ptr<CollisionReachExecutor>, ReachExecutor<CollisionReachNode>>(
-        executors, "CollisionReachExecutor")
-        .def(py::init<double, PointMassParameters, collision::CollisionCheckerPtr, double>(), py::arg("dt"),
-             py::arg("point_mass_parameters"), py::arg("collision_checker"), py::arg("initial_uncertainty"))
-        .def(py::init<double, PointMassParameters, collision::CollisionCheckerPtr, double,
-                      geometry::CurvilinearCoordinateSystemPtr>(),
+    export_reach_executor<CollisionReachNode>(executors, "CollisionReachExecutor")
+        .def(py::init([](double dt, const PointMassParameters &point_mass_params,
+                         const collision::CollisionCheckerPtr &collision_checker, double initial_uncertainty) {
+                 return ReachExecutor<CollisionReachNode>{ReachSuiteFactory::make_cartesian_collision_reach_suite(
+                     dt, point_mass_params, collision_checker, initial_uncertainty)};
+             }),
+             py::arg("dt"), py::arg("point_mass_parameters"), py::arg("collision_checker"),
+             py::arg("initial_uncertainty"))
+        .def(py::init([](double dt, const PointMassParameters &point_mass_params,
+                         const collision::CollisionCheckerPtr &collision_checker, double initial_uncertainty,
+                         const geometry::CurvilinearCoordinateSystemPtr &ccs) {
+                 return ReachExecutor<CollisionReachNode>{ReachSuiteFactory::make_collision_reach_suite(
+                     dt, point_mass_params, collision_checker, initial_uncertainty, ccs)};
+             }),
              py::arg("dt"), py::arg("point_mass_parameters"), py::arg("collision_checker"),
              py::arg("initial_uncertainty"), py::arg("ccs"));
 
-    export_reach_executor<SemanticReachNode>(executors, "SemanticReachExecutorBase");
-    py::class_<SemanticReachExecutor, std::shared_ptr<SemanticReachExecutor>, ReachExecutor<SemanticReachNode>>(
-        executors, "SemanticReachExecutor")
+    export_reach_executor<SemanticReachNode>(executors, "SemanticReachExecutor")
         .def(py::init([](double dt, const PointMassParameters &point_mass_params,
                          const collision::CollisionCheckerPtr &collision_checker, double initial_uncertainty,
                          const std::vector<std::string> &ltlf_specifications, const std::string &scenario_path,
                          const geometry::CurvilinearCoordinateSystemPtr &ccs) {
                  auto world = pybind_helper::open_world(scenario_path, dt);
-                 return SemanticReachExecutor{
-                     dt, point_mass_params, collision_checker, initial_uncertainty, ltlf_specifications, world, ccs};
+                 return ReachExecutor<SemanticReachNode>{ReachSuiteFactory::make_semantic_reach_suite(
+                     dt, point_mass_params, collision_checker, initial_uncertainty, ltlf_specifications, world, ccs)};
              }),
              py::arg("dt"), py::arg("point_mass_parameters"), py::arg("collision_checker"),
              py::arg("initial_uncertainty"), py::arg("ltlf_specifications"), py::arg("scenario_path"), py::arg("ccs"));
