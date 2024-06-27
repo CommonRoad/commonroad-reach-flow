@@ -30,6 +30,8 @@ set(CR_REACH_FLOW_SRC_FILES
         src/sets/polygon.cpp
         src/sets/rectangle.cpp
         src/sets/vertex.cpp
+
+        src/suites/reach_suite_factory.cpp
 )
 
 set(CR_REACH_FLOW_HDR_FILES
@@ -89,6 +91,9 @@ set(CR_REACH_FLOW_HDR_FILES
         include/cr_reach_flow/sets/polygon.hpp
         include/cr_reach_flow/sets/rectangle.hpp
         include/cr_reach_flow/sets/vertex.hpp
+
+        include/cr_reach_flow/suites/reach_suite.hpp
+        include/cr_reach_flow/suites/reach_suite_factory.hpp
 )
 
 set(CR_REACH_FLOW_PREDICATES_SRC_FILES

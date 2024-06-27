@@ -5,6 +5,7 @@
 #include "cr_reach_flow/layers/layer.hpp"
 #include "cr_reach_flow/post_processors/post_processor.hpp"
 #include "cr_reach_flow/reach_graph/reach_graph.hpp"
+#include "cr_reach_flow/suites/reach_suite.hpp"
 
 #include <commonroad_cpp/obstacle/state.h>
 
@@ -42,6 +43,13 @@ template <TracksParents T> class ReachExecutor {
         std::shared_ptr<reach_flow::initializers::NodeInitializer<T>> initializer,
         std::shared_ptr<reach_flow::layers::Layer<T>> processing_layer,
         std::optional<std::shared_ptr<reach_flow::post_processors::PostProcessor<T>>> post_processor = std::nullopt);
+
+    /**
+     * Create a reachability analysis executor from a reachability suite.
+     *
+     * @param suite The reachability suite determining the initializer, processing layer, and post-processor.
+     */
+    ReachExecutor(reach_flow::suites::ReachSuite<T> suite);
 
     /**
      * Initialize the reachability analysis with the given initial state.
@@ -103,6 +111,9 @@ template <TracksParents T> ReachExecutor<T>::ReachExecutor(
     std::optional<std::shared_ptr<reach_flow::post_processors::PostProcessor<T>>> post_processor)
     : initializer(std::move(initializer)), layer(std::move(processing_layer)),
       post_processor(std::move(post_processor)) {}
+
+template <TracksParents T> ReachExecutor<T>::ReachExecutor(reach_flow::suites::ReachSuite<T> suite)
+    : ReachExecutor(std::move(suite.initializer), std::move(suite.processing_layer), std::move(suite.post_processor)) {}
 
 template <TracksParents T> void ReachExecutor<T>::initialize(const State &state) {
     // Clear the reachability graph
