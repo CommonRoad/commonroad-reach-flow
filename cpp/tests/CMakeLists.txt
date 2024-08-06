@@ -4,6 +4,7 @@ set(CR_REACH_FLOW_TEST_SRC_FILES
         collision_checker/test_collision_checker_factory.cpp
         collision_checker/test_conversion.cpp
 
+        driving_corridor/test_connected_component_extractor.cpp
         driving_corridor/test_driving_corridor_extractor.cpp
 
         executors/test_otf_corridor_extractor.cpp

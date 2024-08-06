@@ -1,5 +1,7 @@
 #pragma once
 
+#include "connected_base_sets.hpp"
+
 #include "cr_reach_flow/driving_corridor/driving_corridor_extractor.hpp"
 #include "cr_reach_flow/nodes/dynamic_reach_node.hpp"
 
@@ -9,14 +11,7 @@ class DrivingCorridorExtractorTest : public testing::Test {
   protected:
     DrivingCorridorExtractorTest();
 
-    // Group of connected base sets (if 11 is left out, the remaining base set are not connected)
-    const reach_flow::sets::BaseSet base_set11{{0, 0, 1, 1}, {0, 0, 1, 1}};
-    const reach_flow::sets::BaseSet base_set12{{1, 1, 1.9, 1.9}, {0.75, 0.75, 2, 2}};
-    const reach_flow::sets::BaseSet base_set13{{1, 1, 2, 2}, {-1, -1, 0.25, 0.25}};
-
-    // Disconnected base sets
-    const reach_flow::sets::BaseSet base_set2{{-5, 0, 1, 1}, {2, 2, 3, 3}};
-    const reach_flow::sets::BaseSet base_set3{{2, 2, 3, 3}, {4, 4, 5, 5}};
+    const ConnectedBaseSets base_sets;
 
     const reach_flow::reach_graph::ReachGraph<reach_flow::nodes::DynamicReachNode> reach_graph;
     const reach_flow::driving_corridor::DrivingCorridor<reach_flow::nodes::DynamicReachNode> lon_corridor;
