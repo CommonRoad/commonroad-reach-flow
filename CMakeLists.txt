@@ -107,8 +107,6 @@ if (SKBUILD)
     set(CMAKE_CXX_VISIBILITY_PRESET default)
 endif ()
 
-set(CMAKE_CXX_STANDARD 17)
-set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 # Some extra debugging for project developers - safe to disable, but read on why they might be useful:
