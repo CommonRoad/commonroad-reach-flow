@@ -1,8 +1,7 @@
 FROM quay.io/pypa/manylinux2014_x86_64
 
 RUN yum update -y && \
-    # eigen3 is a header only library, so we can install it here instead of always pulling it during the build
-    yum install -y wget tar eigen3-devel && \
+    yum install -y wget tar && \
     yum clean all
 
 WORKDIR /spot

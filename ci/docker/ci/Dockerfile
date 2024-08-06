@@ -1,14 +1,14 @@
 FROM debian:bullseye-slim
 
-ENV DEBIAN_FRONTEND noninteractive
+ENV DEBIAN_FRONTEND=noninteractive
 
 # Install system dependencies
+ARG SPOT_VERSION="2.11.6.0-1"
 RUN apt-get update && \
     apt-get install -y \
-        wget git pkg-config \
+        ca-certificates wget git pkg-config \
         build-essential clang ninja-build \
         clang-format-13 clang-tidy-13 \
-        ca-certificates wget \
         gcovr doxygen graphviz cppcheck \
         libomp-dev \
         libeigen3-dev \
@@ -26,11 +26,16 @@ RUN apt-get update && \
     wget -q -O - https://www.lrde.epita.fr/repo/debian.gpg | tee /etc/apt/keyrings/lrde-spot.gpg && \
     echo 'deb [signed-by=/etc/apt/keyrings/lrde-spot.gpg] http://www.lrde.epita.fr/repo/debian/ stable/' | tee -a /etc/apt/sources.list && \
     apt-get update && \
-    apt-get install -y libspot-dev && \
+    apt-get install -y  \
+        libspot-dev=$SPOT_VERSION  \
+        libbddx-dev=$SPOT_VERSION  \
+        libspot0=$SPOT_VERSION  \
+        libspotltsmin0=$SPOT_VERSION  \
+        libbddx0=$SPOT_VERSION && \
     rm -rf /var/lib/apt/lists/*
 
 # Install newer version of CMake than provided by the standard repos
-ARG CMAKE_VERSION=3.28.3
+ARG CMAKE_VERSION="3.28.3"
 RUN wget "https://github.com/Kitware/CMake/releases/download/v${CMAKE_VERSION}/cmake-${CMAKE_VERSION}-Linux-x86_64.sh" \
     -q -O /tmp/cmake-install.sh && \
     chmod u+x /tmp/cmake-install.sh && \

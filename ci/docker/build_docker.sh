@@ -11,7 +11,7 @@ function build_and_push_docker { # image tag
 }
 
 # Update this when creating a new version of the image
-TAG=1.0
+TAG=1.1
 
 echo "Login with your LRZ GitLab credentials"
 docker login $REGISTRY

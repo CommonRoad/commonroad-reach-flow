@@ -19,7 +19,7 @@ stages:
   - git config --global url."https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.lrz.de/".insteadOf "git@gitlab.lrz.de:"
 
 default:
-  image: $CI_REGISTRY/cps/commonroad/commonroad-reach-flow/ci:1.0
+  image: $CI_REGISTRY/cps/commonroad/commonroad-reach-flow/ci:1.1
   before_script:
     - *update-git-config
 
