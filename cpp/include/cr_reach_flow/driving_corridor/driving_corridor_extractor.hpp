@@ -1,5 +1,6 @@
 #pragma once
 
+#include "cr_reach_flow/driving_corridor/connected_component_extractor.hpp"
 #include "cr_reach_flow/driving_corridor/driving_corridor.hpp"
 #include "cr_reach_flow/nodes/base_set_represented.hpp"
 #include "cr_reach_flow/reach_graph/reach_graph.hpp"
@@ -194,14 +195,14 @@ DrivingCorridorExtractor<T>::connected_components(const reach_flow::reach_graph:
     std::vector<typename reach_flow::reach_graph::ReachGraph<T>::Vertex> vertices_vec{vertices.cbegin(),
                                                                                       vertices.cend()};
     // Compute the connected components of the associated drivable area
-    auto rectangles = vertices_vec | std::views::transform([&reach_graph](const auto &vertex) {
-                          return reach_graph[vertex].second->get_set().position_rectangle();
-                      });
-    auto rect_conn_comps = reach_flow::sets::Rectangle::connected_components({rectangles.begin(), rectangles.end()});
+    auto reach_nodes =
+        vertices_vec | std::views::transform([&reach_graph](const auto &vertex) { return reach_graph[vertex].second; });
+    auto conn_comps =
+        ConnectedComponentExtractor<T>::connected_components_by_annotation({reach_nodes.begin(), reach_nodes.end()});
 
     // Map the connected components back to the vertices
     auto vertex_conn_comps =
-        rect_conn_comps | std::views::transform([&vertices_vec](const auto &conn_comp) {
+        conn_comps | std::views::transform([&vertices_vec](const auto &conn_comp) {
             auto vertex_set =
                 conn_comp | std::views::transform([&vertices_vec](const auto &idx) { return vertices_vec[idx]; });
             return VertexSet{vertex_set.begin(), vertex_set.end()};

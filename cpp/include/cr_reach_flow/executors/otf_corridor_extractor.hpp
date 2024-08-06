@@ -202,18 +202,17 @@ template <BaseSetAndParents T> void OtfCorridorExtractor<T>::update_connected_co
 
     // Compute connected components on drivable area rectangles
     const auto &vertices = reach_graph.get_vertices_at_step(time_step);
-    auto rectangles_ = vertices | std::views::transform([&reach_graph](const auto &vertex) {
-                           return reach_graph[vertex].second->get_set().position_rectangle();
-                       });
-    std::vector<reach_flow::sets::Rectangle> rectangles{rectangles_.begin(), rectangles_.end()};
-    auto conn_comps = reach_flow::sets::Rectangle::connected_components(rectangles);
+    auto reach_nodes_ =
+        vertices | std::views::transform([&reach_graph](const auto &vertex) { return reach_graph[vertex].second; });
+    std::vector<std::shared_ptr<T>> reach_nodes{reach_nodes_.begin(), reach_nodes_.end()};
+    auto conn_comps = driving_corridor::ConnectedComponentExtractor<T>::connected_components_by_annotation(reach_nodes);
 
     // Compute the area of connected components
     auto conn_comps_area_ =
-        conn_comps | std::views::transform([&rectangles, &vertices](const auto &comp) {
+        conn_comps | std::views::transform([&reach_nodes, &vertices](const auto &comp) {
             auto area = 0.0;
             for (const auto &idx : comp) {
-                area += rectangles.at(idx).area();
+                area += reach_nodes.at(idx)->get_set().position_rectangle().area();
             }
             auto comp_vertices =
                 comp | std::views::transform([&vertices](const auto &idx) { return vertices.at(idx); });
