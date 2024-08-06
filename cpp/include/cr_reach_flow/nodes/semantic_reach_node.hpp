@@ -1,5 +1,6 @@
 #pragma once
 
+#include "cr_reach_flow/driving_corridor/has_driving_corridor_group.hpp"
 #include "cr_reach_flow/initializers/base_set/base_set_initializable.hpp"
 #include "cr_reach_flow/layers/collision/collision_checkable.hpp"
 #include "cr_reach_flow/layers/meta/annotated.hpp"
@@ -64,6 +65,8 @@ class SemanticReachNode {
     template <size_t annotation_idx> requires(annotation_idx == 0) [[nodiscard]] size_t get_annotation_hash() const {
         return boost::hash_value(std::tuple{source_states, target_states});
     }
+
+    [[nodiscard]] size_t get_driving_corridor_group() const { return get_annotation_hash<0>(); }
 };
 
 static_assert(reach_flow::nodes::BaseSetRepresented<SemanticReachNode>, "SemanticReachNode must be BaseSetRepresented");
@@ -80,5 +83,7 @@ static_assert(reach_flow::layers::repartition::Repartitionable<SemanticReachNode
               "SemanticReachNode must be Repartitionable");
 static_assert(reach_flow::layers::meta::Annotated<SemanticReachNode, 0>,
               "SemanticReachNode must be Annotated at index 0");
+static_assert(reach_flow::driving_corridor::HasDrivingCorridorGroup<SemanticReachNode>,
+              "SemanticReachNode must have a driving corridor group");
 
 } // namespace reach_flow::nodes

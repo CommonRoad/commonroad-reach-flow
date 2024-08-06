@@ -1,5 +1,6 @@
 #pragma once
 
+#include "cr_reach_flow/driving_corridor/has_driving_corridor_group.hpp"
 #include "cr_reach_flow/initializers/base_set/base_set_initializable.hpp"
 #include "cr_reach_flow/layers/collision/collision_checkable.hpp"
 #include "cr_reach_flow/layers/meta/annotated.hpp"
@@ -111,6 +112,15 @@ class DynamicReachNode {
         }
         return boost::hash_value(std::tuple{source_states, target_states});
     }
+
+    [[nodiscard]] size_t get_driving_corridor_group() const {
+        if (!source_states.has_value() || !target_states.has_value()) {
+            // If no annotation is present, all nodes belong to the same group
+            return 0;
+        } else {
+            return boost::hash_value(std::tuple{source_states, target_states});
+        }
+    }
 };
 
 static_assert(reach_flow::nodes::BaseSetRepresented<DynamicReachNode>, "DynamicReachNode must be BaseSetRepresented");
@@ -126,5 +136,7 @@ static_assert(reach_flow::layers::repartition::Repartitionable<DynamicReachNode>
               "DynamicReachNode must be Repartitionable");
 static_assert(reach_flow::layers::meta::Annotated<DynamicReachNode, DynamicReachNode::automaton_annotation>,
               "DynamicReachNode must be Annotated with automaton states");
+static_assert(reach_flow::driving_corridor::HasDrivingCorridorGroup<DynamicReachNode>,
+              "DynamicReachNode must have a driving corridor group");
 
 } // namespace reach_flow::nodes

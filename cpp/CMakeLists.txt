@@ -37,8 +37,10 @@ set(CR_REACH_FLOW_HDR_FILES
         include/cr_reach_flow/collision_checker/collision_checker_factory.hpp
         include/cr_reach_flow/collision_checker/conversion.hpp
 
+        include/cr_reach_flow/driving_corridor/connected_component_extractor.hpp
         include/cr_reach_flow/driving_corridor/driving_corridor.hpp
         include/cr_reach_flow/driving_corridor/driving_corridor_extractor.hpp
+        include/cr_reach_flow/driving_corridor/has_driving_corridor_group.hpp
 
         include/cr_reach_flow/executors/otf_corridor_extractor.hpp
         include/cr_reach_flow/executors/reach_executor.hpp
