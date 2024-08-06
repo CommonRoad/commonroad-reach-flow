@@ -47,14 +47,28 @@ template <reach_flow::nodes::BaseSetRepresented T> class ConnectedComponentExtra
 template <reach_flow::nodes::BaseSetRepresented T> std::vector<std::unordered_set<size_t>>
 ConnectedComponentExtractor<T>::connected_components_by_annotation(const std::vector<std::shared_ptr<T>> &reach_nodes)
     requires(HasDrivingCorridorGroup<T>) {
-    std::unordered_map<size_t, std::vector<std::shared_ptr<T>>> reach_nodes_by_group;
-    for (const auto &reach_node : reach_nodes) {
-        reach_nodes_by_group[reach_node->get_driving_corridor_group()].push_back(reach_node);
+    // Group reach nodes by their driving corridor group
+    std::unordered_map<size_t, std::pair<std::vector<std::shared_ptr<T>>, std::vector<size_t>>> reach_nodes_by_group;
+    for (size_t i = 0; i < reach_nodes.size(); ++i) {
+        const auto &reach_node = reach_nodes[i];
+        auto &pair = reach_nodes_by_group[reach_node->get_driving_corridor_group()];
+        pair.first.emplace_back(reach_node);
+        // Store the index into the original vector to map back later
+        pair.second.emplace_back(i);
     }
+
+    // Compute connected components for each group and map indices back to the original vector
     std::vector<std::unordered_set<size_t>> connected_components;
     for (const auto &[group, nodes] : reach_nodes_by_group) {
-        std::vector<std::unordered_set<size_t>> new_comps = ConnectedComponentExtractor<T>::connected_components(nodes);
-        std::ranges::move(new_comps, std::back_inserter(connected_components));
+        std::vector<std::unordered_set<size_t>> new_comps =
+            ConnectedComponentExtractor<T>::connected_components(nodes.first);
+        std::ranges::move(new_comps | std::views::transform([&nodes](const auto &comp) {
+                              // map indices into the group vector back to indices in the original vector
+                              auto new_comp =
+                                  comp | std::views::transform([&nodes](size_t idx) { return nodes.second[idx]; });
+                              return std::unordered_set<size_t>{new_comp.begin(), new_comp.end()};
+                          }),
+                          std::back_inserter(connected_components));
     }
     return connected_components;
 }
