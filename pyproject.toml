@@ -80,7 +80,7 @@ manylinux-x86_64-image = "gitlab.lrz.de:5005/cps/commonroad/commonroad-reach-flo
 
 [tool.cibuildwheel.environment]
 PIP_DISABLE_PIP_VERSION_CHECK = "1"
-CMAKE_BUILD_PARALLEL_LEVEL = "4"
+CMAKE_BUILD_PARALLEL_LEVEL = "1"
 
 # Formatting
 [tool.black]
