@@ -72,15 +72,12 @@ cmake.version = ">=3.24"
 [tool.cibuildwheel]
 skip = ["pp*", "*-musllinux*"]
 archs = ["x86_64"]
+environment = { PIP_DISABLE_PIP_VERSION_CHECK = "1" }
 build-verbosity = 1
 test-extras = ["test"]
 
 # use our own Docker images where spot is installed as static library
 manylinux-x86_64-image = "gitlab.lrz.de:5005/cps/commonroad/commonroad-reach-flow/manylinux2014_x86_64:1.1"
-
-[tool.cibuildwheel.environment]
-PIP_DISABLE_PIP_VERSION_CHECK = "1"
-CMAKE_BUILD_PARALLEL_LEVEL = "1"
 
 # Formatting
 [tool.black]
