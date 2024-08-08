@@ -224,6 +224,8 @@ run-pytest:
   needs:
     - job: build-wheel
       artifacts: true
+  rules:
+    - if: *unprotected_branch
 
 run-pytest-cibw:
   <<: *pytest-setup
@@ -233,6 +235,9 @@ run-pytest-cibw:
   parallel:
     matrix:
       - JOB_PYTHON_VERSION: *python-versions
+  rules:
+    - if: *unprotected_branch
+      when: never
 
 ### documentation ###
 build-docs:
