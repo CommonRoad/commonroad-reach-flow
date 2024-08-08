@@ -26,8 +26,10 @@ default:
 variables:
   CXX_TEST_TARGET: "cr_reach_flow_test"
 
+.python-version-unprotected-branches: &python-version-unprotected-branches "3.10"
+
 .python-versions: &python-versions
-  - "3.10"
+  - *python-version-unprotected-branches
 
 pre_commit:
   stage: static-check
@@ -108,6 +110,7 @@ build-sdist:
 
 .common-rules:
   rules:
+    - if: &unprotected_branch $CI_COMMIT_REF_PROTECTED == "false"
     # Rule to disable a job for merge request pipelines (imitate default job behaviour)
     - &skip_merge_request_pipeline
       if: $CI_PIPELINE_SOURCE == "merge_request_event"
@@ -115,6 +118,27 @@ build-sdist:
     - if: &full_wheel_build_condition $CI_COMMIT_TAG || $CI_COMMIT_REF_PROTECTED == "true" || $CI_COMMIT_REF_NAME == $CI_DEFAULT_BRANCH || $CI_COMMIT_REF_NAME =~ /^(main|development)$/
 
 build-wheel:
+  stage: build-wheels
+  image: $CI_REGISTRY/cps/commonroad/commonroad-reach-flow/manylinux2014_x86_64:1.1
+  variables:
+    # pretend to CMake that we are using cibuildwheel to build the wheel
+    CIBUILDWHEEL: "1"
+    PYTHON_VERSION: *python-version-unprotected-branches
+  script:
+    - python$PYTHON_VERSION -m pip wheel -v -w built_wheel dist/*.tar.gz
+    - auditwheel repair -w wheelhouse built_wheel/cr_reach_flow-*.whl
+  needs:
+    - job: build-sdist
+      artifacts: true
+  artifacts:
+    paths:
+      - wheelhouse/*.whl
+    expire_in: 30 minutes
+  rules:
+    # Only run this on the unprotected branches, for protected branches we use cibuildwheel with docker-in-docker
+    - if: *unprotected_branch
+
+build-wheel-cibw:
   stage: build-wheels
   # Use the privileged runner as required for Docker-in-Docker (dind)
   tags:
@@ -153,7 +177,7 @@ build-wheel:
     expire_in: 30 minutes
   rules:
     # We only run the docker-in-docker job on protected branches
-    - if: $CI_COMMIT_REF_PROTECTED == "false"
+    - if: *unprotected_branch
       when: never
     - *skip_merge_request_pipeline
     # When we are building wheels for a tag/release, build wheel for all supported Python versions and platform
@@ -176,7 +200,8 @@ run-gtest:
     - job: build-test
       artifacts: true
 
-run-pytest:
+.pytest-setup:
+  &pytest-setup
   stage: test
   image: python:${JOB_PYTHON_VERSION}-slim-bullseye
   before_script:
@@ -191,8 +216,19 @@ run-pytest:
     - pip install --no-index --find-links=wheelhouse/ cr_reach_flow[test]
     - cd tests
     - pytest .
+
+run-pytest:
+  <<: *pytest-setup
+  variables:
+    JOB_PYTHON_VERSION: *python-version-unprotected-branches
   needs:
     - job: build-wheel
+      artifacts: true
+
+run-pytest-cibw:
+  <<: *pytest-setup
+  needs:
+    - job: build-wheel-cibw
       artifacts: true
   parallel:
     matrix:
