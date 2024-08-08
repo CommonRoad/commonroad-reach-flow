@@ -268,6 +268,10 @@ upload-wheel-internal:
       artifacts: true
     - job: build-wheel
       artifacts: true
+      optional: true
+    - job: build-wheel-cibw
+      artifacts: true
+      optional: true
   rules:
     # Disable job for merge request pipelines (imitate default job behaviour)
     - *skip_merge_request_pipeline
