@@ -110,7 +110,6 @@ build-sdist:
 
 .common-rules:
   rules:
-    - if: &unprotected_branch $CI_COMMIT_REF_PROTECTED == "false"
     # Rule to disable a job for merge request pipelines (imitate default job behaviour)
     - &skip_merge_request_pipeline
       if: $CI_PIPELINE_SOURCE == "merge_request_event"
@@ -136,7 +135,7 @@ build-wheel:
     expire_in: 30 minutes
   rules:
     # Only run this on the unprotected branches, for protected branches we use cibuildwheel with docker-in-docker
-    - if: *unprotected_branch
+    - if: $CI_COMMIT_REF_PROTECTED == "false"
 
 build-wheel-cibw:
   stage: build-wheels
@@ -177,7 +176,7 @@ build-wheel-cibw:
     expire_in: 30 minutes
   rules:
     # We only run the docker-in-docker job on protected branches
-    - if: *unprotected_branch
+    - if: $CI_COMMIT_REF_PROTECTED == "false"
       when: never
     - *skip_merge_request_pipeline
     # When we are building wheels for a tag/release, build wheel for all supported Python versions and platform
@@ -225,7 +224,7 @@ run-pytest:
     - job: build-wheel
       artifacts: true
   rules:
-    - if: *unprotected_branch
+    - if: $CI_COMMIT_REF_PROTECTED == "false"
 
 run-pytest-cibw:
   <<: *pytest-setup
@@ -236,8 +235,7 @@ run-pytest-cibw:
     matrix:
       - JOB_PYTHON_VERSION: *python-versions
   rules:
-    - if: *unprotected_branch
-      when: never
+    - if: $CI_COMMIT_REF_PROTECTED == "true"
 
 ### documentation ###
 build-docs:
