@@ -118,7 +118,7 @@ build-wheel:
   stage: build-wheels
   # Use the privileged runner as required for Docker-in-Docker (dind)
   tags:
-    - dind
+    - wheel
   image: $CI_REGISTRY/cps/rapid-prototyping-setup/wheelenv:1.0
   # make a docker daemon available for cibuildwheel to use
   services:
@@ -152,6 +152,9 @@ build-wheel:
       - wheelhouse/*.whl
     expire_in: 30 minutes
   rules:
+    # We only run the docker-in-docker job on protected branches
+    - if: $CI_COMMIT_REF_PROTECTED == "false"
+      when: never
     - *skip_merge_request_pipeline
     # When we are building wheels for a tag/release, build wheel for all supported Python versions and platform
     # Also routinely build all wheels for the default branch as well as develop (commits on these branches are infrequent)
