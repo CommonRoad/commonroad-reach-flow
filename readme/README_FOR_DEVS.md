@@ -1,17 +1,22 @@
 ## Using Pre-Commit Hooks
 
-This project uses [pre-commit](https://pre-commit.com/) to ensure that formatters and linters automatically run when committing files.
+This project uses [pre-commit](https://pre-commit.com/) to ensure that formatters and linters automatically run when
+committing files.
 To use pre-commit, install it via pip:
+
 ```bash
 pip install pre-commit
 ```
+
 Alternatively, pre-commit is also included in the optional `dev` dependencies of this project.
 Then install the pre-commit hooks so that they automatically run before each commit:
+
 ```bash
 pre-commit install
 ```
 
 To run the pre-commit hooks manually, use
+
 ```bash
 pre-commit run --all-files
 ```
@@ -27,6 +32,7 @@ pip install -r requirements_build.txt
 ```
 
 3. Build the package and install it in editable mode with automatic rebuilds.
+
 ```bash
 pip install -v --no-build-isolation --config-settings=editable.rebuild=true -e .
 ```
@@ -67,7 +73,8 @@ Make sure to use the Python and pip executables from your Anaconda environment.
 
 When setting up the external build tool in CLion, we recommend to choose a different build directory to avoid
 interference with your manual builds.
-You also have to make sure that CMake uses the correct compiler version (see the note at the very top of this document).
+You also have to make sure that CMake uses the correct compiler version (see the note at the top of
+the [README](../README.md)).
 Below, you find the pip arguments of an example configuration:
 
 ```
