@@ -5,6 +5,7 @@
 #include "cr_reach_flow/nodes/base_set_represented.hpp"
 
 #include <iostream>
+#include <ranges>
 
 namespace reach_flow::driving_corridor {
 template <reach_flow::nodes::BaseSetRepresented T> class ConnectedComponentExtractor {

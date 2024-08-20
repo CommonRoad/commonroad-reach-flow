@@ -1,5 +1,7 @@
 #include "cr_reach_flow/sets/base_set.hpp"
 
+#include <ranges>
+
 using namespace reach_flow::sets;
 
 BaseSet::BaseSet(Polygon polygon_lon, Polygon polygon_lat)

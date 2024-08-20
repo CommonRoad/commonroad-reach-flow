@@ -1,5 +1,7 @@
 #include "cr_reach_flow/layers/repartition/helper/sweep_line.hpp"
+
 #include <algorithm>
+#include <ranges>
 
 using namespace reach_flow::layers::repartition::helper;
 

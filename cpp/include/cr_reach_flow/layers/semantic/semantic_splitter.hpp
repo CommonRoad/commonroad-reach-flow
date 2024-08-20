@@ -9,6 +9,7 @@
 #include <commonroad_cpp/world.h>
 #include <geometry/curvilinear_coordinate_system.h>
 
+#include <ranges>
 #include <vector>
 
 namespace reach_flow::layers::semantic {
