@@ -57,6 +57,8 @@ add_library(cr_reach_flow_python OBJECT
         pybind_sets.hpp
         pybind_sets.cpp
 
+        helper/cc_wrappers.hpp
+
         helper/world.hpp
         helper/world.cpp
 )

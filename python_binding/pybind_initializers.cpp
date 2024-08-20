@@ -1,4 +1,7 @@
 #include "pybind_initializers.hpp"
+
+#include "helper/cc_wrappers.hpp"
+
 #include "cr_reach_flow/initializers/base_set/cartesian_uncertainty_initializer.hpp"
 #include "cr_reach_flow/initializers/base_set/curvilinear_uncertainty_initializer.hpp"
 #include "cr_reach_flow/initializers/node_initializer.hpp"
@@ -35,7 +38,11 @@ void export_base_set_initializers(py::module &module) {
     py::class_<base_set::CurvilinearUncertaintyInitializer<DynamicReachNode>,
                std::shared_ptr<base_set::CurvilinearUncertaintyInitializer<DynamicReachNode>>,
                NodeInitializer<DynamicReachNode>>(base_set, "CurvilinearUncertaintyInitializer")
-        .def(py::init<std::shared_ptr<const geometry::CurvilinearCoordinateSystem>, double, double, double, double>(),
+        .def(py::init([](const CLCSWrapper &ccs, double x_pos_uncertainty, double x_v_uncertainty,
+                         double y_pos_uncertainty, double y_v_uncertainty) {
+                 return base_set::CurvilinearUncertaintyInitializer<DynamicReachNode>{
+                     ccs.inner, x_pos_uncertainty, x_v_uncertainty, y_pos_uncertainty, y_v_uncertainty};
+             }),
              py::arg("ccs"), py::arg("x_pos_uncertainty"), py::arg("x_v_uncertainty"), py::arg("y_pos_uncertainty"),
              py::arg("y_v_uncertainty"));
 }

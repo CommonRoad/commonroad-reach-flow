@@ -1,7 +1,6 @@
 from typing import Dict, List, Tuple, Union
 
 import commonroad_dc.pycrcc as pycrcc
-import commonroad_dc.pycrccosy as pycrccosy
 import more_itertools
 import numpy as np
 from commonroad.geometry.shape import Circle, Polygon, Rectangle, Shape, ShapeGroup
@@ -39,7 +38,7 @@ class CollisionCheckerFactory:
         return self._cpp_factory.create_cartesian_collision_checker(static_polylines, dynamic_polylines)
 
     def create_curvilinear_collision_checker(
-        self, scenario: Scenario, clcs: pycrccosy.CurvilinearCoordinateSystem
+        self, scenario: Scenario, clcs: core.collision_checker.CLCS
     ) -> pycrcc.CollisionChecker:
         """Create a collision checker with obstacles converted into curvilinear coordinate system.
 
@@ -51,7 +50,7 @@ class CollisionCheckerFactory:
         return self._cpp_factory.create_curvilinear_collision_checker(static_polylines, dynamic_polylines, clcs)
 
     def create_rasterized_curvilinear_collision_checker(
-        self, scenario: Scenario, clcs: pycrccosy.CurvilinearCoordinateSystem, rasterize_exclude_static: bool = True
+        self, scenario: Scenario, clcs: core.collision_checker.CLCS, rasterize_exclude_static: bool = True
     ) -> pycrcc.CollisionChecker:
         """Create a collision checker with obstacles rasterized and converted into curvilinear coordinate system.
 

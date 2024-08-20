@@ -1,5 +1,6 @@
 #include "pybind_layers.hpp"
 
+#include "helper/cc_wrappers.hpp"
 #include "helper/world.hpp"
 
 #include "cr_reach_flow/layers/collision/collision_filter.hpp"
@@ -40,7 +41,12 @@ void export_collision(py::module &module) {
     py::class_<reach_flow::layers::collision::CollisionFilter<DynamicReachNode>,
                std::shared_ptr<reach_flow::layers::collision::CollisionFilter<DynamicReachNode>>,
                Layer<DynamicReachNode>>(collision, "CollisionFilter")
-        .def(py::init<::collision::CollisionCheckerPtr, double, int, double>(), py::arg("collision_checker"),
+        .def(py::init([](const CCWrapper &collision_checker, double terminal_radius, int num_threads,
+                         double stop_omp_task_threshold_factor) {
+                 return reach_flow::layers::collision::CollisionFilter<DynamicReachNode>{
+                     collision_checker.inner, terminal_radius, num_threads, stop_omp_task_threshold_factor};
+             }),
+             py::arg("collision_checker"),
              py::arg("terminal_radius") = reach_flow::layers::collision::CollisionFilterBase::default_terminal_radius,
              py::arg("num_threads") = reach_flow::layers::collision::CollisionFilterBase::default_num_threads,
              py::arg("stop_omp_task_threshold_factor") =
@@ -97,10 +103,9 @@ void export_semantic(py::module &module) {
                std::shared_ptr<semantic::SemanticSplitter<DynamicReachNode>>, Layer<DynamicReachNode>>(
         semantic, "SemanticSplitter")
         .def(py::init([](const std::shared_ptr<reach_flow::model_checking::FiniteAutomaton> &automaton,
-                         const std::string &scenario_path, double dt,
-                         const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs) {
+                         const std::string &scenario_path, double dt, const CLCSWrapper &ego_ccs) {
                  auto world = pybind_helper::open_world(scenario_path, dt);
-                 return semantic::SemanticSplitter<DynamicReachNode>{automaton, std::move(world), ego_ccs};
+                 return semantic::SemanticSplitter<DynamicReachNode>{automaton, std::move(world), ego_ccs.inner};
              }),
              py::arg("automaton"), py::arg("scenario_path"), py::arg("dt"), py::arg("ego_ccs"));
 }

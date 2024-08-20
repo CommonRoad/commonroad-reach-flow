@@ -41,19 +41,20 @@ def main() -> None:
     route = RoutePlanner(scenario, planning_problem).plan_routes().retrieve_first_route()
     reference_path = pycrccosy.Util.resample_polyline(route.reference_path, 2.0)
     clcs = pycrccosy.CurvilinearCoordinateSystem(reference_path)
+    wrapped_clcs = core.collision_checker.CLCS(reference_path)
 
     # create reach set executor
     cc = CollisionCheckerFactory(step_start, step_end, inflation_radius).create_curvilinear_collision_checker(
-        scenario, clcs
+        scenario, wrapped_clcs
     )
     # specs = ["G (!Behind_V8 -> LeftOf_V8)"]
     # specs = ["F G InFrontOf_V8"]
     specs = ["F[10,10] G (LeftOf_V8 -> (Behind_V8 | InFrontOf_V8))"]
     automaton = core.model_checking.FiniteAutomaton(specs)
-    init = core.initializers.base_set.CurvilinearUncertaintyInitializer(clcs, *([initial_uncertainty] * 4))
+    init = core.initializers.base_set.CurvilinearUncertaintyInitializer(wrapped_clcs, *([initial_uncertainty] * 4))
     layers = [
         core.layers.propagation.PointMassPropagator(dt, params),
-        core.layers.semantic.SemanticSplitter(automaton, scenario_path, dt, clcs),
+        core.layers.semantic.SemanticSplitter(automaton, scenario_path, dt, wrapped_clcs),
         core.layers.collision.CollisionFilter(cc),
         core.layers.meta.GroupedByAutomatonStates(core.layers.repartition.PositionRepartitioner()),
     ]
