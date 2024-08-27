@@ -146,8 +146,9 @@ template <typename Geometry> bool is_almost_empty(const Geometry &geometry) {
     return bg::is_empty(geometry) || bg::area(geometry) < 0.5;
 }
 
-void Regionizer::initialize(const std::shared_ptr<World> &world,
-                            const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs) {
+std::vector<std::pair<std::set<size_t>, polygon_type>>
+Regionizer::initialize(const std::shared_ptr<World> &world,
+                       const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs) {
     const auto &lanelets = world->getRoadNetwork()->getLaneletNetwork();
     // Inflate according to ego shape
     auto inflated_lanelet_polygons =
@@ -237,12 +238,6 @@ void Regionizer::initialize(const std::shared_ptr<World> &world,
             return true;
         });
     }
-    // bg::intersection()
-    // bg::difference()
-    // for each cluster ...
-    // Start with cardinality 2 and go up
-    // take lanelet with maximum id and intersect with previously computed region for remaining IDs
-    // remove new polygon from all immediate subsets (i.e. size is one smaller)
 
     // Create multi_regions by separating multi polygon into single polygons
     std::vector<std::pair<std::set<size_t>, polygon_type>> regions;
@@ -252,4 +247,5 @@ void Regionizer::initialize(const std::shared_ptr<World> &world,
             regions.emplace_back(lanelet_ids, std::move(polygon));
         }
     }
+    return regions;
 }
