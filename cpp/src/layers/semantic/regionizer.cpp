@@ -120,6 +120,7 @@ void generate_supersets(const std::set<size_t> &cur_set, const std::vector<size_
  */
 template <typename Func> void iterate_powerset(const std::vector<size_t> &full_set, Func func) {
     std::vector<std::pair<std::set<size_t>, size_t>> subsets{{{}, -1}};
+    // In every iteration, the cardinality of the subsets increases by one
     while (!subsets.empty()) {
         std::vector<std::pair<std::set<size_t>, size_t>> new_subsets;
         for (const auto &[subset, max_idx] : subsets) {
@@ -193,7 +194,7 @@ void Regionizer::initialize(const std::shared_ptr<World> &world,
             bg::intersection(multi_regions[immediate_subsets[0]], multi_regions[immediate_subsets[1]], intersection);
 
             // If the intersection is empty, we do not need to generate sets containing this subset
-            if (intersection.empty()) {
+            if (bg::is_empty(intersection)) {
                 return false;
             }
 
@@ -201,7 +202,7 @@ void Regionizer::initialize(const std::shared_ptr<World> &world,
             for (const auto &immediate_subset : immediate_subsets) {
                 bg::model::multi_polygon<polygon_type> difference;
                 bg::difference(multi_regions[immediate_subset], intersection, difference);
-                if (difference.empty()) {
+                if (bg::is_empty(difference)) {
                     multi_regions.erase(immediate_subset);
                 } else {
                     multi_regions[immediate_subset] = std::move(difference);
@@ -225,9 +226,7 @@ void Regionizer::initialize(const std::shared_ptr<World> &world,
     regions.reserve(multi_regions.size());
     for (auto &[lanelet_ids, multi_polygon] : multi_regions) {
         for (auto &polygon : multi_polygon) {
-            if (!bg::is_empty(polygon)) {
-                regions.emplace_back(lanelet_ids, std::move(polygon));
-            }
+            regions.emplace_back(lanelet_ids, std::move(polygon));
         }
     }
 }
