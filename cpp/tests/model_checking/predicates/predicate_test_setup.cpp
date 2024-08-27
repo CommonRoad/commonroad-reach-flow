@@ -5,13 +5,22 @@
 #include "commonroad_cpp/roadNetwork/road_network.h"
 
 TestEnvironments::TestEnvironments() {
-    size_t id_l1 = 42;
+    auto [world1, ccs1] = setup_env_one();
+    world_one = std::move(world1);
+    ccs_one = std::move(ccs1);
+    auto [world2, ccs2] = setup_env_two();
+    world_two = std::move(world2);
+    ccs_two = std::move(ccs2);
+}
+
+TestEnvironments::Environment TestEnvironments::setup_env_one() {
+    size_t id_l1 = id_lanelet_one;
     auto left_border_l1 = std::vector<vertex>{{0, 2}, {10, 2}, {20, 2}, {30, 2}, {40, 2}, {50, 2}};
     auto right_border_l1 = std::vector<vertex>{{0, -2}, {10, -2}, {20, -2}, {30, -2}, {40, -2}, {50, -2}};
     auto type_l1 = std::set<LaneletType>{};
     auto lanelet1 = std::make_shared<Lanelet>(Lanelet{id_l1, left_border_l1, right_border_l1, type_l1});
 
-    auto road_network_one = std::make_shared<RoadNetwork>(std::vector{lanelet1});
+    auto road_network = std::make_shared<RoadNetwork>(std::vector{lanelet1});
 
     auto state_obs1 = std::make_shared<State>(time_step, 20, 2, 5, 0, 0);
     auto obs1 = std::make_shared<Obstacle>();
@@ -21,10 +30,38 @@ TestEnvironments::TestEnvironments() {
     obs1->setCurrentState(state_obs1);
     obs1->setRectangleShape(5, 2);
 
-    world_one = std::make_shared<World>("testWorld", time_step, road_network_one,
-                                        std::vector<std::shared_ptr<Obstacle>>{}, std::vector{obs1}, 0.1);
+    auto world = std::make_shared<World>("testWorldOne", time_step, road_network,
+                                         std::vector<std::shared_ptr<Obstacle>>{}, std::vector{obs1}, 0.1);
 
     // reference path aligned with cartesian axes so that CCS coordinates are equal to cartesian coordinates
     geometry::EigenPolyline ref_path_one{{0, 0}, {10, 0}, {20, 0}, {30, 0}, {40, 0}, {50, 0}};
-    ccs_one = std::make_shared<geometry::CurvilinearCoordinateSystem>(ref_path_one);
+    auto ccs = std::make_shared<geometry::CurvilinearCoordinateSystem>(ref_path_one);
+    return {world, ccs};
+}
+
+TestEnvironments::Environment TestEnvironments::setup_env_two() {
+    // Create four rectangular lanes
+    auto left_border_lb = std::vector<vertex>{{10, 2}, {20, 2}};
+    auto right_border_lb = std::vector<vertex>{{10, -2}, {20, -2}};
+    auto lb = std::make_shared<Lanelet>(Lanelet{1, left_border_lb, right_border_lb, {}});
+    auto left_border_lt = std::vector<vertex>{{10, 4}, {20, 4}};
+    auto right_border_lt = std::vector<vertex>{{10, 2}, {20, 2}};
+    auto lt = std::make_shared<Lanelet>(Lanelet{2, left_border_lt, right_border_lt, {}});
+    auto left_border_rb = std::vector<vertex>{{20, 2}, {30, 2}};
+    auto right_border_rb = std::vector<vertex>{{20, -2}, {30, -2}};
+    auto rb = std::make_shared<Lanelet>(Lanelet{3, left_border_rb, right_border_rb, {}});
+    auto left_border_rt = std::vector<vertex>{{20, 4}, {30, 4}};
+    auto right_border_rt = std::vector<vertex>{{20, 2}, {30, 2}};
+    auto rt = std::make_shared<Lanelet>(Lanelet{4, left_border_rt, right_border_rt, {}});
+
+    auto road_network = std::make_shared<RoadNetwork>(std::vector{lb, lt, rb, rt});
+
+    auto world =
+        std::make_shared<World>("testWorldTwo", time_step, road_network, std::vector<std::shared_ptr<Obstacle>>{},
+                                std::vector<std::shared_ptr<Obstacle>>{}, 0.1);
+
+    // reference path aligned with cartesian axes so that CCS coordinates are equal to cartesian coordinates
+    geometry::EigenPolyline ref_path_one{{0, 0}, {10, 0}, {20, 0}, {30, 0}, {40, 0}, {50, 0}};
+    auto ccs = std::make_shared<geometry::CurvilinearCoordinateSystem>(ref_path_one);
+    return {world, ccs};
 }
