@@ -1,0 +1,233 @@
+#include "cr_reach_flow/layers/semantic/regionizer.hpp"
+
+#include <commonroad_cpp/roadNetwork/lanelet/lanelet.h>
+#include <commonroad_cpp/roadNetwork/road_network.h>
+
+#include <ranges>
+
+using namespace reach_flow::layers::semantic;
+
+namespace bg = boost::geometry;
+
+struct LaneletPolygon {
+    std::size_t lanelet_id;
+    polygon_type polygon;
+};
+
+// TODO: Currently this simply enlarges the polygon by the same amount in all directions
+// to get more accurate results, we should distinguish between length and width of the ego vehicle
+// to do so, we could try adding the shape of the ego vehicle in the CCS using Minkowski sum
+polygon_type inflate_polygon(const polygon_type &polygon) {
+    const double buffer_distance = 1.0; // TODO: make this depend on the size of the ego vehicle
+    const int points_per_circle = 5;
+    boost::geometry::strategy::buffer::distance_symmetric<double> distance_strategy(buffer_distance);
+    boost::geometry::strategy::buffer::join_round join_strategy(points_per_circle);
+    boost::geometry::strategy::buffer::end_round end_strategy(points_per_circle);
+    boost::geometry::strategy::buffer::point_circle circle_strategy(points_per_circle);
+    boost::geometry::strategy::buffer::side_straight side_strategy;
+
+    bg::model::multi_polygon<polygon_type> multi_polygon_output;
+
+    // compute buffered polygon
+    bg::buffer(polygon, multi_polygon_output, distance_strategy, side_strategy, join_strategy, end_strategy,
+               circle_strategy);
+
+    if (multi_polygon_output.size() != 1) {
+        throw std::logic_error("Buffering convex polygon created more/less than one output.");
+    }
+
+    return multi_polygon_output[0];
+}
+
+polygon_type convert_to_ccs(const polygon_type &polygon,
+                            const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ccs) {
+    geometry::EigenPolyline outer_polyline;
+    for (const auto &vertex : polygon.outer()) {
+        outer_polyline.emplace_back(vertex.x(), vertex.y());
+    }
+    auto ccs_polyline = ccs->convertListOfPointsToCurvilinearCoords(outer_polyline, 4);
+    polygon_type ccs_polygon;
+    ccs_polygon.outer().reserve(ccs_polyline.size());
+    for (const auto &point : ccs_polyline) {
+        ccs_polygon.outer().emplace_back(point.x(), point.y());
+    }
+    return ccs_polygon;
+}
+
+std::vector<std::unordered_set<size_t>> cluster_polygons(const std::vector<LaneletPolygon> &polygons) {
+    std::vector<std::unordered_set<size_t>> clusters;
+    clusters.resize(polygons.size());
+    std::unordered_map<size_t, size_t> lanelet_to_cluster_idx;
+    for (size_t i = 0; i < polygons.size(); ++i) {
+        const auto &lanelet_id = polygons[i].lanelet_id;
+        lanelet_to_cluster_idx[lanelet_id] = i;
+        clusters[i].insert(lanelet_id);
+    }
+
+    // Check for intersections
+    // If intersection is found, merge clusters and remove one by pointing to the other
+    for (const auto &polygon_1 : polygons) {
+        for (const auto &polygon_2 : polygons) {
+            auto cluster_idx_1 = lanelet_to_cluster_idx[polygon_1.lanelet_id];
+            auto cluster_idx_2 = lanelet_to_cluster_idx[polygon_2.lanelet_id];
+            // Skip a pair if we already checked the symmetric pair or the pair already belongs to the same cluster
+            if (polygon_1.lanelet_id >= polygon_2.lanelet_id || cluster_idx_1 == cluster_idx_2) {
+                continue;
+            }
+            // If the polygons intersect, merge the clusters
+            if (bg::intersects(polygon_1.polygon, polygon_2.polygon)) {
+                // We need to reroute everything from cluster 2 to cluster 1 so that we only have direct links
+                for (const auto &lanelet_id : clusters[cluster_idx_2]) {
+                    lanelet_to_cluster_idx[lanelet_id] = cluster_idx_1;
+                }
+                clusters[cluster_idx_1].merge(clusters[cluster_idx_2]);
+            }
+        }
+    }
+
+    // Extract all active clusters (i.e., pointed to at least once by lanelet_to_cluster_idx) as our result
+    auto vals = std::views::values(lanelet_to_cluster_idx);
+    auto active_cluster_idxs = std::unordered_set<size_t>{vals.begin(), vals.end()};
+    std::vector<std::unordered_set<size_t>> active_clusters;
+    active_clusters.reserve(active_cluster_idxs.size());
+    for (const auto &idx : active_cluster_idxs) {
+        active_clusters.emplace_back(std::move(clusters[idx]));
+    }
+    return active_clusters;
+}
+
+/**
+ * Generate the immediate supersets of a given set.
+ *
+ * @param cur_set The current set
+ * @param full_set The full set of which we want to generate the power set
+ * @param max_idx The maximum index into the full set of elements in cur_set
+ * @param supersets Output vector of pairs of supersets and the maximum index of the last element added to the superset
+ */
+void generate_supersets(const std::set<size_t> &cur_set, const std::vector<size_t> &full_set, size_t max_idx,
+                        std::vector<std::pair<std::set<size_t>, size_t>> &supersets) {
+    for (size_t i = max_idx + 1; i < full_set.size(); ++i) {
+        auto next = cur_set;
+        next.insert(full_set[i]);
+        supersets.emplace_back(next, i);
+    }
+}
+
+/**
+ * Iterate over the power set of a given set. The subsets are generated with increasing cardinality.
+ *
+ * @param full_set The set of elements for which to generate the power set
+ */
+template <typename Func> void iterate_powerset(const std::vector<size_t> &full_set, Func func) {
+    std::vector<std::pair<std::set<size_t>, size_t>> subsets{{{}, -1}};
+    while (!subsets.empty()) {
+        std::vector<std::pair<std::set<size_t>, size_t>> new_subsets;
+        for (const auto &[subset, max_idx] : subsets) {
+            // Apply the function to the subset and only generate supersets if the function returns true
+            if (func(subset)) {
+                generate_supersets(subset, full_set, max_idx, new_subsets);
+            }
+        }
+        subsets = std::move(new_subsets);
+    }
+}
+
+void Regionizer::initialize(const std::shared_ptr<World> &world,
+                            const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs) {
+    const auto &lanelets = world->getRoadNetwork()->getLaneletNetwork();
+    // Inflate according to ego shape
+    auto inflated_lanelet_polygons =
+        lanelets | std::views::transform([](const auto &lanelet) {
+            return LaneletPolygon{lanelet->getId(), inflate_polygon(lanelet->getOuterPolygon())};
+        });
+    // Remove polygons that are not convertible to the ego CCS
+    auto convertible_polygons = inflated_lanelet_polygons | std::views::filter([&](const auto &lanelet_polygon) {
+                                    // check if all vertices are in the projection domain of the ego CCS
+                                    const auto &vertices = lanelet_polygon.polygon.outer();
+                                    return std::all_of(vertices.begin(), vertices.end(), [&](const auto &vertex) {
+                                        return ego_ccs->cartesianPointInProjectionDomain(vertex.x(), vertex.y());
+                                    });
+                                });
+    // Convert to ego CCS
+    auto ccs_polygons_ =
+        convertible_polygons | std::views::transform([&](const auto &lanelet_polygon) {
+            return LaneletPolygon{lanelet_polygon.lanelet_id, convert_to_ccs(lanelet_polygon.polygon, ego_ccs)};
+        });
+    std::vector<LaneletPolygon> ccs_polygons{ccs_polygons_.begin(), ccs_polygons_.end()};
+
+    // Compute clusters of intersecting polygons
+    auto clusters = cluster_polygons(ccs_polygons);
+
+    // Create multi_regions for each cluster
+    std::unordered_map<std::set<size_t>, bg::model::multi_polygon<polygon_type>, boost::hash<std::set<size_t>>>
+        multi_regions;
+    for (auto &lanelet_polygon : ccs_polygons) {
+        multi_regions[{lanelet_polygon.lanelet_id}].emplace_back(std::move(lanelet_polygon.polygon));
+    }
+    for (const auto &cluster : clusters) {
+        std::vector<size_t> cluster_vec{cluster.begin(), cluster.end()};
+        iterate_powerset(cluster_vec, [&](const auto &subset) {
+            // Skip all subsets with less than 2 elements, since we already processed them
+            if (subset.size() < 2) {
+                return true;
+            }
+
+            // Generate all immediate subsets (i.e., subsets with exactly one fewer element)
+            auto immediate_subsets_ = subset | std::views::transform([&](const auto &lanelet_id) {
+                                          auto immediate_subset = subset;
+                                          immediate_subset.erase(lanelet_id);
+                                          return immediate_subset;
+                                      });
+            std::vector<std::set<size_t>> immediate_subsets{immediate_subsets_.begin(), immediate_subsets_.end()};
+
+            // If the region for any immediate subset is empty, this region is automatically empty
+            if (std::ranges::any_of(immediate_subsets, [&multi_regions](const auto &immediate_subset) {
+                    return !multi_regions.contains(immediate_subset);
+                })) {
+                return false;
+            }
+
+            // Compute the intersection of any two immediate subsets (they are guaranteed to cover the whole subset)
+            // Also there are at least two, since the cardinality of subset is at least 2
+            bg::model::multi_polygon<polygon_type> intersection;
+            bg::intersection(multi_regions[immediate_subsets[0]], multi_regions[immediate_subsets[1]], intersection);
+
+            // If the intersection is empty, we do not need to generate sets containing this subset
+            if (intersection.empty()) {
+                return false;
+            }
+
+            // Remove the intersection from all immediate subsets
+            for (const auto &immediate_subset : immediate_subsets) {
+                bg::model::multi_polygon<polygon_type> difference;
+                bg::difference(multi_regions[immediate_subset], intersection, difference);
+                if (difference.empty()) {
+                    multi_regions.erase(immediate_subset);
+                } else {
+                    multi_regions[immediate_subset] = std::move(difference);
+                }
+            }
+
+            // Set the region for the current subset to the intersection
+            multi_regions[subset] = std::move(intersection);
+            return true;
+        });
+    }
+    // bg::intersection()
+    // bg::difference()
+    // for each cluster ...
+    // Start with cardinality 2 and go up
+    // take lanelet with maximum id and intersect with previously computed region for remaining IDs
+    // remove new polygon from all immediate subsets (i.e. size is one smaller)
+
+    // Create multi_regions by separating multi polygon into single polygons
+    std::vector<std::pair<std::set<size_t>, polygon_type>> regions;
+    regions.reserve(multi_regions.size());
+    for (auto &[lanelet_ids, multi_polygon] : multi_regions) {
+        for (auto &polygon : multi_polygon) {
+            if (!bg::is_empty(polygon)) {
+                regions.emplace_back(lanelet_ids, std::move(polygon));
+            }
+        }
+    }
+}
