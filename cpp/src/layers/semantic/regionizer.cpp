@@ -133,6 +133,19 @@ template <typename Func> void iterate_powerset(const std::vector<size_t> &full_s
     }
 }
 
+auto immediate_subsets(const std::set<size_t> &set) {
+    return set | std::views::transform([&](const auto &elem) {
+               auto immediate_subset = set;
+               immediate_subset.erase(elem);
+               return immediate_subset;
+           });
+}
+
+template <typename Geometry> bool is_almost_empty(const Geometry &geometry) {
+    // TODO: Make minimum area configurable
+    return bg::is_empty(geometry) || bg::area(geometry) < 0.5;
+}
+
 void Regionizer::initialize(const std::shared_ptr<World> &world,
                             const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs) {
     const auto &lanelets = world->getRoadNetwork()->getLaneletNetwork();
@@ -174,11 +187,7 @@ void Regionizer::initialize(const std::shared_ptr<World> &world,
             }
 
             // Generate all immediate subsets (i.e., subsets with exactly one fewer element)
-            auto immediate_subsets_ = subset | std::views::transform([&](const auto &lanelet_id) {
-                                          auto immediate_subset = subset;
-                                          immediate_subset.erase(lanelet_id);
-                                          return immediate_subset;
-                                      });
+            auto immediate_subsets_ = immediate_subsets(subset);
             std::vector<std::set<size_t>> immediate_subsets{immediate_subsets_.begin(), immediate_subsets_.end()};
 
             // If the region for any immediate subset is empty, this region is automatically empty
@@ -194,23 +203,37 @@ void Regionizer::initialize(const std::shared_ptr<World> &world,
             bg::intersection(multi_regions[immediate_subsets[0]], multi_regions[immediate_subsets[1]], intersection);
 
             // If the intersection is empty, we do not need to generate sets containing this subset
-            if (bg::is_empty(intersection)) {
+            if (is_almost_empty(intersection)) {
                 return false;
             }
 
+            // TODO: We may only start computing differences once we processed all subsets of a given cardinality
+            // --> do this in a second pass instead of immediately computing the difference
+
+            // Set the region for the current subset to the intersection
+            multi_regions[subset] = std::move(intersection);
+            return true;
+        });
+        iterate_powerset(cluster_vec, [&](const auto &subset) {
+            // Skip all subsets with less than 2 elements
+            if (subset.size() < 2) {
+                return true;
+            }
+            // Empty intersection, so we do not need to look further
+            if (!multi_regions.contains(subset)) {
+                return false;
+            }
             // Remove the intersection from all immediate subsets
-            for (const auto &immediate_subset : immediate_subsets) {
+            const auto &intersection = multi_regions[subset];
+            for (const auto &immediate_subset : immediate_subsets(subset)) {
                 bg::model::multi_polygon<polygon_type> difference;
                 bg::difference(multi_regions[immediate_subset], intersection, difference);
-                if (bg::is_empty(difference)) {
+                if (is_almost_empty(difference)) {
                     multi_regions.erase(immediate_subset);
                 } else {
                     multi_regions[immediate_subset] = std::move(difference);
                 }
             }
-
-            // Set the region for the current subset to the intersection
-            multi_regions[subset] = std::move(intersection);
             return true;
         });
     }
