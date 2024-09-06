@@ -83,7 +83,12 @@ template <SemanticSplittable T> class SemanticSplitter : public Layer<T>, privat
      */
     std::vector<T> process(int time_step, T &node, bool initialize = false) override;
 
-    std::vector<reach_flow::layers::semantic::regions::Region> get_lanelet_regions() const {
+    /**
+     * Get the lanelet regions used for lanelet related predicates.
+     *
+     * @return Vector of lanelet regions.
+     */
+    const std::vector<reach_flow::layers::semantic::regions::Region> &get_lanelet_regions() const {
         return regionizer.get_regions();
     }
 };

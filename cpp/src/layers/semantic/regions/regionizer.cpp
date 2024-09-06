@@ -9,17 +9,64 @@ using namespace reach_flow::layers::semantic::regions;
 
 namespace bg = boost::geometry;
 
-struct LaneletPolygon {
-    std::size_t lanelet_id;
-    polygon_type polygon;
-};
+Regionizer::Regionizer(const std::shared_ptr<World> &world,
+                       const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs, double inflation_radius,
+                       double minimal_area)
+    : regions(initialize(world, ego_ccs, inflation_radius, minimal_area)) {}
+
+std::vector<Region> Regionizer::initialize(const std::shared_ptr<World> &world,
+                                           const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs,
+                                           double inflation_radius, double minimal_area) {
+    const auto &lanelets = world->getRoadNetwork()->getLaneletNetwork();
+    // Inflate according to ego shape
+    auto inflated_lanelet_polygons =
+        lanelets | std::views::transform([&inflation_radius](const auto &lanelet) {
+            return LaneletPolygon{lanelet->getId(), inflate_polygon(lanelet->getOuterPolygon(), inflation_radius)};
+        });
+    // Remove polygons that are not convertible to the ego CCS
+    auto convertible_polygons = inflated_lanelet_polygons | std::views::filter([&](const auto &lanelet_polygon) {
+                                    // check if any vertex is in the projection domain of the ego CCS
+                                    const auto &vertices = lanelet_polygon.polygon.outer();
+                                    return std::any_of(vertices.begin(), vertices.end(), [&](const auto &vertex) {
+                                        return ego_ccs->cartesianPointInProjectionDomain(vertex.x(), vertex.y());
+                                    });
+                                });
+    // Convert to ego CCS
+    auto ccs_polygons_ =
+        convertible_polygons | std::views::transform([&](const auto &lanelet_polygon) {
+            return LaneletPolygon{lanelet_polygon.lanelet_id, convert_to_ccs(lanelet_polygon.polygon, ego_ccs)};
+        });
+    std::vector<LaneletPolygon> ccs_polygons{ccs_polygons_.begin(), ccs_polygons_.end()};
+
+    // Compute clusters of intersecting polygons
+    auto clusters = cluster_polygons(ccs_polygons);
+
+    // Create multi_regions for each cluster
+    std::unordered_map<std::set<size_t>, bg::model::multi_polygon<polygon_type>, boost::hash<std::set<size_t>>>
+        multi_regions;
+    for (auto &lanelet_polygon : ccs_polygons) {
+        multi_regions[{lanelet_polygon.lanelet_id}].emplace_back(std::move(lanelet_polygon.polygon));
+    }
+    for (const auto &cluster : clusters) {
+        create_multi_regions_from_cluster(cluster, minimal_area, multi_regions);
+    }
+
+    // Create regions by separating multi polygon into single polygons
+    std::vector<Region> regions;
+    regions.reserve(multi_regions.size());
+    for (auto &[lanelet_ids, multi_polygon] : multi_regions) {
+        for (auto &polygon : multi_polygon) {
+            regions.emplace_back(lanelet_ids, std::move(polygon));
+        }
+    }
+    return regions;
+}
 
 // TODO: Currently this simply enlarges the polygon by the same amount in all directions
 // to get more accurate results, we should distinguish between length and width of the ego vehicle
 // to do so, we could try adding the shape of the ego vehicle in the CCS using Minkowski sum
-polygon_type inflate_polygon(const polygon_type &polygon) {
-    const double buffer_distance = 1.0; // TODO: make this depend on the size of the ego vehicle
-    boost::geometry::strategy::buffer::distance_symmetric<double> distance_strategy(buffer_distance);
+polygon_type Regionizer::inflate_polygon(const polygon_type &polygon, double inflation_radius) {
+    boost::geometry::strategy::buffer::distance_symmetric<double> distance_strategy(inflation_radius);
     boost::geometry::strategy::buffer::join_miter join_strategy{};
     boost::geometry::strategy::buffer::end_flat end_strategy{};
     boost::geometry::strategy::buffer::point_square point_strategy{};
@@ -38,8 +85,8 @@ polygon_type inflate_polygon(const polygon_type &polygon) {
     return multi_polygon_output[0];
 }
 
-polygon_type convert_to_ccs(const polygon_type &polygon,
-                            const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ccs) {
+polygon_type Regionizer::convert_to_ccs(const polygon_type &polygon,
+                                        const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ccs) {
     geometry::EigenPolyline outer_polyline;
     for (const auto &vertex : polygon.outer()) {
         if (ccs->cartesianPointInProjectionDomain(vertex.x(), vertex.y())) {
@@ -55,7 +102,8 @@ polygon_type convert_to_ccs(const polygon_type &polygon,
     return ccs_polygon;
 }
 
-std::vector<std::unordered_set<size_t>> cluster_polygons(const std::vector<LaneletPolygon> &polygons) {
+std::vector<std::unordered_set<size_t>>
+Regionizer::cluster_polygons(const std::vector<Regionizer::LaneletPolygon> &polygons) {
     std::vector<std::unordered_set<size_t>> clusters;
     clusters.resize(polygons.size());
     std::unordered_map<size_t, size_t> lanelet_to_cluster_idx;
@@ -118,6 +166,7 @@ void generate_supersets(const std::set<size_t> &cur_set, const std::vector<size_
  * Iterate over the power set of a given set. The subsets are generated with increasing cardinality.
  *
  * @param full_set The set of elements for which to generate the power set
+ * @param func The function to apply to each subset. If the function returns false, the subset is not further processed.
  */
 template <typename Func> void iterate_powerset(const std::vector<size_t> &full_set, Func func) {
     std::vector<std::pair<std::set<size_t>, size_t>> subsets{{{}, -1}};
@@ -134,6 +183,13 @@ template <typename Func> void iterate_powerset(const std::vector<size_t> &full_s
     }
 }
 
+/**
+ * Generate the immediate subsets of a given set.
+ * An immediate subset is a subset with exactly one fewer element.
+ *
+ * @param set The set for which to generate the immediate subsets
+ * @return A range of immediate subsets
+ */
 auto immediate_subsets(const std::set<size_t> &set) {
     return set | std::views::transform([&](const auto &elem) {
                auto immediate_subset = set;
@@ -142,111 +198,74 @@ auto immediate_subsets(const std::set<size_t> &set) {
            });
 }
 
-template <typename Geometry> bool is_almost_empty(const Geometry &geometry) {
-    // TODO: Make minimum area configurable
-    return bg::is_empty(geometry) || bg::area(geometry) < 0.5;
+/**
+ * Check whether the given geometry is almost empty.
+ *
+ * @tparam Geometry boost::geometry geometry type
+ * @param geometry The geometry to check
+ * @param minimal_area The minimal area
+ * @return Whether the area of the given geometry is smaller than the given minimal area
+ */
+template <typename Geometry> bool is_almost_empty(const Geometry &geometry, double minimal_area) {
+    return bg::is_empty(geometry) || bg::area(geometry) < minimal_area;
 }
 
-Regionizer::Regionizer(const std::shared_ptr<World> &world,
-                       const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs)
-    : regions(initialize(world, ego_ccs)) {}
-
-std::vector<Region> Regionizer::initialize(const std::shared_ptr<World> &world,
-                                           const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs) {
-    const auto &lanelets = world->getRoadNetwork()->getLaneletNetwork();
-    // Inflate according to ego shape
-    auto inflated_lanelet_polygons =
-        lanelets | std::views::transform([](const auto &lanelet) {
-            return LaneletPolygon{lanelet->getId(), inflate_polygon(lanelet->getOuterPolygon())};
-        });
-    // Remove polygons that are not convertible to the ego CCS
-    auto convertible_polygons = inflated_lanelet_polygons | std::views::filter([&](const auto &lanelet_polygon) {
-                                    // check if any vertex is in the projection domain of the ego CCS
-                                    const auto &vertices = lanelet_polygon.polygon.outer();
-                                    return std::any_of(vertices.begin(), vertices.end(), [&](const auto &vertex) {
-                                        return ego_ccs->cartesianPointInProjectionDomain(vertex.x(), vertex.y());
-                                    });
-                                });
-    // Convert to ego CCS
-    auto ccs_polygons_ =
-        convertible_polygons | std::views::transform([&](const auto &lanelet_polygon) {
-            return LaneletPolygon{lanelet_polygon.lanelet_id, convert_to_ccs(lanelet_polygon.polygon, ego_ccs)};
-        });
-    std::vector<LaneletPolygon> ccs_polygons{ccs_polygons_.begin(), ccs_polygons_.end()};
-
-    // Compute clusters of intersecting polygons
-    auto clusters = cluster_polygons(ccs_polygons);
-
-    // Create multi_regions for each cluster
+void Regionizer::create_multi_regions_from_cluster(
+    const std::unordered_set<size_t> &cluster, double minimal_area,
     std::unordered_map<std::set<size_t>, bg::model::multi_polygon<polygon_type>, boost::hash<std::set<size_t>>>
-        multi_regions;
-    for (auto &lanelet_polygon : ccs_polygons) {
-        multi_regions[{lanelet_polygon.lanelet_id}].emplace_back(std::move(lanelet_polygon.polygon));
-    }
-    for (const auto &cluster : clusters) {
-        std::vector<size_t> cluster_vec{cluster.begin(), cluster.end()};
-        iterate_powerset(cluster_vec, [&](const auto &subset) {
-            // Skip all subsets with less than 2 elements, since we already processed them
-            if (subset.size() < 2) {
-                return true;
-            }
-
-            // Generate all immediate subsets (i.e., subsets with exactly one fewer element)
-            auto immediate_subsets_ = immediate_subsets(subset);
-            std::vector<std::set<size_t>> immediate_subsets{immediate_subsets_.begin(), immediate_subsets_.end()};
-
-            // If the region for any immediate subset is empty, this region is automatically empty
-            if (std::ranges::any_of(immediate_subsets, [&multi_regions](const auto &immediate_subset) {
-                    return !multi_regions.contains(immediate_subset);
-                })) {
-                return false;
-            }
-
-            // Compute the intersection of any two immediate subsets (they are guaranteed to cover the whole subset)
-            // Also there are at least two, since the cardinality of subset is at least 2
-            bg::model::multi_polygon<polygon_type> intersection;
-            bg::intersection(multi_regions[immediate_subsets[0]], multi_regions[immediate_subsets[1]], intersection);
-
-            // If the intersection is empty, we do not need to generate sets containing this subset
-            if (is_almost_empty(intersection)) {
-                return false;
-            }
-
-            // Set the region for the current subset to the intersection
-            multi_regions[subset] = std::move(intersection);
+        &multi_regions) {
+    std::vector<size_t> cluster_vec{cluster.begin(), cluster.end()};
+    iterate_powerset(cluster_vec, [&](const auto &subset) {
+        // Skip all subsets with less than 2 elements, since we already processed them
+        if (subset.size() < 2) {
             return true;
-        });
-        iterate_powerset(cluster_vec, [&](const auto &subset) {
-            // Skip all subsets with less than 2 elements
-            if (subset.size() < 2) {
-                return true;
-            }
-            // Empty intersection, so we do not need to look further
-            if (!multi_regions.contains(subset)) {
-                return false;
-            }
-            // Remove the intersection from all immediate subsets
-            const auto &intersection = multi_regions[subset];
-            for (const auto &immediate_subset : immediate_subsets(subset)) {
-                bg::model::multi_polygon<polygon_type> difference;
-                bg::difference(multi_regions[immediate_subset], intersection, difference);
-                if (is_almost_empty(difference)) {
-                    multi_regions.erase(immediate_subset);
-                } else {
-                    multi_regions[immediate_subset] = std::move(difference);
-                }
-            }
-            return true;
-        });
-    }
-
-    // Create regions by separating multi polygon into single polygons
-    std::vector<Region> regions;
-    regions.reserve(multi_regions.size());
-    for (auto &[lanelet_ids, multi_polygon] : multi_regions) {
-        for (auto &polygon : multi_polygon) {
-            regions.emplace_back(lanelet_ids, std::move(polygon));
         }
-    }
-    return regions;
+
+        // Generate all immediate subsets (i.e., subsets with exactly one fewer element)
+        auto immediate_subsets_ = immediate_subsets(subset);
+        std::vector<std::set<size_t>> immediate_subsets{immediate_subsets_.begin(), immediate_subsets_.end()};
+
+        // If the region for any immediate subset is empty, this region is automatically empty
+        if (std::ranges::any_of(immediate_subsets, [&multi_regions](const auto &immediate_subset) {
+                return !multi_regions.contains(immediate_subset);
+            })) {
+            return false;
+        }
+
+        // Compute the intersection of any two immediate subsets (they are guaranteed to cover the whole subset)
+        // Also there are at least two, since the cardinality of subset is at least 2
+        bg::model::multi_polygon<polygon_type> intersection;
+        bg::intersection(multi_regions[immediate_subsets[0]], multi_regions[immediate_subsets[1]], intersection);
+
+        // If the intersection is empty, we do not need to generate sets containing this subset
+        if (is_almost_empty(intersection, minimal_area)) {
+            return false;
+        }
+
+        // Set the region for the current subset to the intersection
+        multi_regions[subset] = std::move(intersection);
+        return true;
+    });
+    iterate_powerset(cluster_vec, [&](const auto &subset) {
+        // Skip all subsets with less than 2 elements
+        if (subset.size() < 2) {
+            return true;
+        }
+        // Empty intersection, so we do not need to look further
+        if (!multi_regions.contains(subset)) {
+            return false;
+        }
+        // Remove the intersection from all immediate subsets
+        const auto &intersection = multi_regions[subset];
+        for (const auto &immediate_subset : immediate_subsets(subset)) {
+            bg::model::multi_polygon<polygon_type> difference;
+            bg::difference(multi_regions[immediate_subset], intersection, difference);
+            if (is_almost_empty(difference, minimal_area)) {
+                multi_regions.erase(immediate_subset);
+            } else {
+                multi_regions[immediate_subset] = std::move(difference);
+            }
+        }
+        return true;
+    });
 }
