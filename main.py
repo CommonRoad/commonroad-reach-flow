@@ -3,6 +3,7 @@ from typing import List, Tuple
 
 import commonroad_dc.pycrccosy as pycrccosy
 import numpy as np
+import seaborn as sns
 from commonroad.common.file_reader import CommonRoadFileReader
 from commonroad.geometry.shape import Polygon
 from commonroad.planning.planning_problem import PlanningProblem
@@ -33,6 +34,8 @@ def main() -> None:
     inflation_radius = 0.9
     # read scenario
     scenario_path = "scenarios/ZAM_Merge-1_1_T-1.xml"
+    # scenario_path = "scenarios/ZAM_Yield-1_1_T-1.xml"
+    # scenario_path = "scenarios/USA_US101-6_1_T-1.xml"
     scenario, planning_problems = CommonRoadFileReader(scenario_path).open()
     scenario, planning_problems = resample_scenario(scenario, planning_problems, dt)
     planning_problem = list(planning_problems.planning_problem_dict.values())[0]
@@ -49,6 +52,7 @@ def main() -> None:
     # specs = ["G (!Behind_V8 -> LeftOf_V8)"]
     # specs = ["F G InFrontOf_V8"]
     specs = ["F[10,10] G (LeftOf_V8 -> (Behind_V8 | InFrontOf_V8))"]
+    # specs = ["true"]
     automaton = core.model_checking.FiniteAutomaton(specs)
     init = core.initializers.base_set.CurvilinearUncertaintyInitializer(clcs, *([initial_uncertainty] * 4))
     layers = [
@@ -61,6 +65,8 @@ def main() -> None:
         core.post_processors.pruning.SemanticFinalStatePruner(automaton),
         core.post_processors.pruning.DanglingNodePruner(),
     ]
+    draw_with_regions(step_start, scenario, planning_problem, layers[1].lanelet_regions, clcs, plt.gca())
+    plt.show()
 
     # rs = core.executors.DynamicReachExecutor(
     #     init, core.layers.meta.Sequential(layers), core.post_processors.meta.Sequential(post)
@@ -179,6 +185,35 @@ def draw_with_reach_set(
         cart_polygons = convert_to_cartesian_polygons(drivable_area, clcs, split_wrt_angle=True)
         for polygon in cart_polygons:
             polygon.draw(rnd, reach_set_params)
+
+    rnd.render()
+
+
+def draw_with_regions(
+    step: int,
+    scenario: Scenario,
+    planning_problem: PlanningProblem,
+    regions: List[core.regions.Region],
+    clcs: CurvilinearCoordinateSystem,
+    ax: Axes,
+) -> None:
+    """Draw the scenario with the lanelet regions."""
+    # draw scenario
+    draw_params = MPDrawParams()
+    draw_params.time_begin = step
+    rnd = MPRenderer(draw_params, ax=ax)
+    scenario.draw(rnd)
+    planning_problem.draw(rnd)
+
+    # draw reions
+    colors = sns.color_palette("deep")
+    color_idx = 0
+    for region in regions:
+        region_params = ShapeParams(facecolor=colors[color_idx % len(colors)], edgecolor="black")
+        vertices = [clcs.convert_to_cartesian_coords(*v) for v in region.vertices]
+        polygon = Polygon(np.array(vertices))
+        polygon.draw(rnd, region_params)
+        color_idx += 1
 
     rnd.render()
 
