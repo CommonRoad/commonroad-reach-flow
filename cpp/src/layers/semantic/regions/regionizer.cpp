@@ -11,17 +11,19 @@ namespace bg = boost::geometry;
 
 Regionizer::Regionizer(const std::shared_ptr<World> &world,
                        const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs, double inflation_radius,
-                       double minimal_area)
-    : regions(initialize(world, ego_ccs, inflation_radius, minimal_area)) {}
+                       double minimal_area, const std::unordered_set<size_t> &route_lanelet_ids)
+    : regions(initialize(world, ego_ccs, inflation_radius, minimal_area, route_lanelet_ids)) {}
 
 std::vector<Region> Regionizer::initialize(const std::shared_ptr<World> &world,
                                            const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs,
-                                           double inflation_radius, double minimal_area) {
-    const auto &lanelets = world->getRoadNetwork()->getLaneletNetwork();
+                                           double inflation_radius, double minimal_area,
+                                           const std::unordered_set<size_t> &route_lanelet_ids) {
+    auto lanelet_polygons = get_relevant_lanelets(world, route_lanelet_ids);
     // Inflate according to ego shape
     auto inflated_lanelet_polygons =
-        lanelets | std::views::transform([&inflation_radius](const auto &lanelet) {
-            return LaneletPolygon{lanelet->getId(), inflate_polygon(lanelet->getOuterPolygon(), inflation_radius)};
+        lanelet_polygons | std::views::transform([&inflation_radius](const auto &lanelet_polygon) {
+            return LaneletPolygon{lanelet_polygon.lanelet_id,
+                                  inflate_polygon(lanelet_polygon.polygon, inflation_radius)};
         });
     // Remove polygons that are not convertible to the ego CCS
     auto convertible_polygons = inflated_lanelet_polygons | std::views::filter([&](const auto &lanelet_polygon) {
@@ -60,6 +62,47 @@ std::vector<Region> Regionizer::initialize(const std::shared_ptr<World> &world,
         }
     }
     return regions;
+}
+
+std::vector<Regionizer::LaneletPolygon>
+Regionizer::get_relevant_lanelets(const std::shared_ptr<World> &world,
+                                  const std::unordered_set<size_t> &route_lanelet_ids) {
+    if (route_lanelet_ids.empty()) {
+        auto lanelet_polygons =
+            world->getRoadNetwork()->getLaneletNetwork() | std::views::transform([](const auto &lanelet) {
+                return LaneletPolygon{lanelet->getId(), lanelet->getOuterPolygon()};
+            });
+        return {lanelet_polygons.begin(), lanelet_polygons.end()};
+    }
+    auto route_lanelets = world->getRoadNetwork()->getLaneletNetwork() | std::views::filter([&](const auto &lanelet) {
+                              return route_lanelet_ids.contains(lanelet->getId());
+                          });
+
+    // Add all lanelets that are adjacent to route lanelets
+    std::unordered_map<size_t, std::shared_ptr<Lanelet>> relevant_lanelets{};
+    std::vector<std::shared_ptr<Lanelet>> new_lanelets{route_lanelets.begin(), route_lanelets.end()};
+    while (!new_lanelets.empty()) {
+        for (const auto &lanelet : new_lanelets) {
+            relevant_lanelets[lanelet->getId()] = lanelet;
+        }
+        std::vector<std::shared_ptr<Lanelet>> adjacent_lanelets;
+        for (const auto &lanelet : new_lanelets) {
+            auto left_adj = lanelet->getAdjacentLeft().adj;
+            auto right_adj = lanelet->getAdjacentRight().adj;
+            if (left_adj != nullptr && !relevant_lanelets.contains(left_adj->getId())) {
+                adjacent_lanelets.emplace_back(left_adj);
+            }
+            if (right_adj != nullptr && !relevant_lanelets.contains(right_adj->getId())) {
+                adjacent_lanelets.emplace_back(right_adj);
+            }
+        }
+        new_lanelets = std::move(adjacent_lanelets);
+    }
+
+    auto lanelet_polygons = relevant_lanelets | std::views::transform([](const auto &pair) {
+                                return LaneletPolygon{pair.first, pair.second->getOuterPolygon()};
+                            });
+    return {lanelet_polygons.begin(), lanelet_polygons.end()};
 }
 
 // TODO: Currently this simply enlarges the polygon by the same amount in all directions

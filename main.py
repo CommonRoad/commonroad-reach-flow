@@ -45,6 +45,7 @@ def main() -> None:
 
     # plan route and create clcs
     route = RoutePlanner(scenario, planning_problem).plan_routes().retrieve_first_route()
+    splitter_params.route_lanelet_ids = set(route.lanelet_ids)
     reference_path = pycrccosy.Util.resample_polyline(route.reference_path, 2.0)
     clcs = pycrccosy.CurvilinearCoordinateSystem(reference_path)
 

@@ -54,6 +54,18 @@ TestEnvironments::Environment TestEnvironments::setup_env_two() {
     auto right_border_rt = std::vector<vertex>{{20, 2}, {30, 2}};
     auto rt = std::make_shared<Lanelet>(Lanelet{two_id_rt, left_border_rt, right_border_rt, {}});
 
+    // Set adjacencies
+    lb->setLeftAdjacent(lt, false);
+    lt->setRightAdjacent(lb, false);
+    rb->setLeftAdjacent(rt, false);
+    rt->setRightAdjacent(rb, false);
+
+    // Set predecessors and successors
+    lb->addSuccessor(rb);
+    lt->addSuccessor(rt);
+    rb->addPredecessor(lb);
+    rt->addPredecessor(lt);
+
     auto road_network = std::make_shared<RoadNetwork>(std::vector{lb, lt, rb, rt});
 
     auto world =
