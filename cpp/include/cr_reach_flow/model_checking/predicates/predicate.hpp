@@ -10,8 +10,8 @@
 namespace reach_flow::model_checking::predicates {
 class Predicate {
   private:
-    bool negated;
-    bool needs_lanelets;
+    const bool negated;
+    const bool needs_lanelets;
 
   protected:
     /**
@@ -27,7 +27,7 @@ class Predicate {
     [[nodiscard]] virtual std::vector<reach_flow::sets::BaseSet>
     restrict_base_set_positive(int step, reach_flow::sets::BaseSet base_set, const std::shared_ptr<World> &world,
                                const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs,
-                               const std::set<int> &lanelet_ids) const = 0;
+                               const std::set<size_t> &lanelet_ids) const = 0;
 
     /**
      * Restrict the given base set according to the negated predicate.
@@ -42,7 +42,7 @@ class Predicate {
     [[nodiscard]] virtual std::vector<reach_flow::sets::BaseSet>
     restrict_base_set_negative(int step, reach_flow::sets::BaseSet base_set, const std::shared_ptr<World> &world,
                                const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs,
-                               const std::set<int> &lanelet_ids) const = 0;
+                               const std::set<size_t> &lanelet_ids) const = 0;
 
   public:
     /**
@@ -51,9 +51,16 @@ class Predicate {
      * @param negated If true, the predicate is negated.
      * @param needs_lanelets If true, the predicate requires lanelet information to perform restrictions.
      */
-    Predicate(bool negated, bool needs_lanelets);
+    Predicate(bool negated, bool needs_lanelets = true);
 
     virtual ~Predicate() = default;
+
+    /**
+     * Check whether the predicate requires lanelet occupancy information for restriction.
+     *
+     * @return True, if lanelet information is required.
+     */
+    [[nodiscard]] bool lanelets_required() const { return needs_lanelets; }
 
     /**
      * Restrict the given base set according to the potentially negated predicate.
@@ -69,6 +76,6 @@ class Predicate {
     [[nodiscard]] std::vector<reach_flow::sets::BaseSet>
     restrict_base_set(int step, reach_flow::sets::BaseSet base_set, const std::shared_ptr<World> &world,
                       const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs,
-                      const std::set<int> &lanelet_ids);
+                      const std::set<size_t> &lanelet_ids);
 };
 } // namespace reach_flow::model_checking::predicates

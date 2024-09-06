@@ -14,7 +14,7 @@ class LaneletIndependentPredicate : public Predicate {
     [[nodiscard]] std::vector<reach_flow::sets::BaseSet>
     restrict_base_set_positive(int step, reach_flow::sets::BaseSet base_set, const std::shared_ptr<World> &world,
                                const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs,
-                               const std::set<int> &lanelet_ids) const final;
+                               const std::set<size_t> &lanelet_ids) const final;
     /**
      * Restrict the given base set according to the predicate.
      *
@@ -31,7 +31,7 @@ class LaneletIndependentPredicate : public Predicate {
     [[nodiscard]] std::vector<reach_flow::sets::BaseSet>
     restrict_base_set_negative(int step, reach_flow::sets::BaseSet base_set, const std::shared_ptr<World> &world,
                                const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs,
-                               const std::set<int> &lanelet_ids) const final;
+                               const std::set<size_t> &lanelet_ids) const final;
     /**
      * Restrict the given base set according to the negated predicate.
      *
