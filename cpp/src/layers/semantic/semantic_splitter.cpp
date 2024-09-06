@@ -10,7 +10,7 @@ using reach_flow::sets::BaseSet;
 SemanticSplitterBase::SemanticSplitterBase(std::shared_ptr<reach_flow::model_checking::FiniteAutomaton> automaton,
                                            std::shared_ptr<World> world,
                                            std::shared_ptr<geometry::CurvilinearCoordinateSystem> ego_ccs)
-    : automaton(std::move(automaton)), splitter(std::move(world), std::move(ego_ccs)) {}
+    : automaton(std::move(automaton)), regionizer(world, ego_ccs), splitter(std::move(world), std::move(ego_ccs)) {}
 
 std::vector<std::pair<BaseSet, StateSet>> SemanticSplitterBase::split_base_set(int step, BaseSet &base_set,
                                                                                const StateSet &source_states) {

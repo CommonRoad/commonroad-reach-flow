@@ -1,6 +1,7 @@
 #pragma once
 
 #include "cr_reach_flow/layers/layer.hpp"
+#include "cr_reach_flow/layers/semantic/regions/regionizer.hpp"
 #include "cr_reach_flow/layers/semantic/semantic_splittable.hpp"
 #include "cr_reach_flow/layers/semantic/splitters/minterm_base_set_splitter.hpp"
 #include "cr_reach_flow/model_checking/finite_automaton.hpp"
@@ -15,6 +16,10 @@
 namespace reach_flow::layers::semantic {
 
 class SemanticSplitterBase {
+  protected:
+    std::shared_ptr<reach_flow::model_checking::FiniteAutomaton> automaton;
+    reach_flow::layers::semantic::regions::Regionizer regionizer;
+
   private:
     reach_flow::layers::semantic::splitters::MintermBaseSetSplitter splitter;
 
@@ -27,9 +32,6 @@ class SemanticSplitterBase {
     static std::vector<std::pair<reach_flow::sets::BaseSet, reach_flow::model_checking::StateSet>>
     deduplicate_base_sets(
         std::vector<std::pair<reach_flow::sets::BaseSet, reach_flow::model_checking::StateSet>> base_sets);
-
-  protected:
-    std::shared_ptr<reach_flow::model_checking::FiniteAutomaton> automaton;
 
   public:
     /**
@@ -80,6 +82,10 @@ template <SemanticSplittable T> class SemanticSplitter : public Layer<T>, privat
      * @return Vector containing the split nodes.
      */
     std::vector<T> process(int time_step, T &node, bool initialize = false) override;
+
+    std::vector<reach_flow::layers::semantic::regions::Region> get_lanelet_regions() const {
+        return regionizer.get_regions();
+    }
 };
 
 template <SemanticSplittable T>
