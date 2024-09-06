@@ -1,24 +1,24 @@
-#include "cr_reach_flow/model_checking/predicates/lanelet_independent_predicate.hpp"
+#include "cr_reach_flow/model_checking/predicates/region_independent_predicate.hpp"
 
 using namespace reach_flow::model_checking::predicates;
 
-LaneletIndependentPredicate::LaneletIndependentPredicate(bool negated) : Predicate(negated, false) {}
+RegionIndependentPredicate::RegionIndependentPredicate(bool negated) : Predicate(negated, false) {}
 
 std::vector<reach_flow::sets::BaseSet>
-LaneletIndependentPredicate::restrict_base_set(int step, reach_flow::sets::BaseSet base_set,
-                                               const std::shared_ptr<World> &world,
-                                               const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs) {
+RegionIndependentPredicate::restrict_base_set(int step, reach_flow::sets::BaseSet base_set,
+                                              const std::shared_ptr<World> &world,
+                                              const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs) {
     return Predicate::restrict_base_set(step, std::move(base_set), world, ego_ccs, {});
 }
 
-std::vector<reach_flow::sets::BaseSet> LaneletIndependentPredicate::restrict_base_set_positive(
+std::vector<reach_flow::sets::BaseSet> RegionIndependentPredicate::restrict_base_set_positive(
     int step, reach_flow::sets::BaseSet base_set, const std::shared_ptr<World> &world,
     const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs,
     const std::optional<std::shared_ptr<reach_flow::layers::semantic::regions::Region>> &region) const {
     return restrict_base_set_positive(step, std::move(base_set), world, ego_ccs);
 }
 
-std::vector<reach_flow::sets::BaseSet> LaneletIndependentPredicate::restrict_base_set_negative(
+std::vector<reach_flow::sets::BaseSet> RegionIndependentPredicate::restrict_base_set_negative(
     int step, reach_flow::sets::BaseSet base_set, const std::shared_ptr<World> &world,
     const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs,
     const std::optional<std::shared_ptr<reach_flow::layers::semantic::regions::Region>> &region) const {

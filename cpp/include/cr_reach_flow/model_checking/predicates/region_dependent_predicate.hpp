@@ -9,7 +9,7 @@
 #include <unordered_set>
 
 namespace reach_flow::model_checking::predicates {
-class LaneletDependentPredicate : public Predicate {
+class RegionDependentPredicate : public Predicate {
   protected:
     [[nodiscard]] std::vector<reach_flow::sets::BaseSet> restrict_base_set_positive(
         int step, reach_flow::sets::BaseSet base_set, const std::shared_ptr<World> &world,
@@ -55,7 +55,7 @@ class LaneletDependentPredicate : public Predicate {
      *
      * @param negated If true, the predicate is negated.
      */
-    explicit LaneletDependentPredicate(bool negated);
+    explicit RegionDependentPredicate(bool negated);
 
     /**
      * Restrict the given base set according to the potentially negated predicate.

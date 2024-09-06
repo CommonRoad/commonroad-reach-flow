@@ -99,10 +99,10 @@ set(CR_REACH_FLOW_HDR_FILES
 )
 
 set(CR_REACH_FLOW_PREDICATES_SRC_FILES
-        src/model_checking/predicates/lanelet_dependent_predicate.cpp
-        src/model_checking/predicates/lanelet_independent_predicate.cpp
         src/model_checking/predicates/predicate.cpp
         src/model_checking/predicates/predicate_factory.cpp
+        src/model_checking/predicates/region_dependent_predicate.cpp
+        src/model_checking/predicates/region_independent_predicate.cpp
 
         src/model_checking/predicates/braking/keeps_safe_distance_prec_predicate.cpp
 
@@ -114,11 +114,11 @@ set(CR_REACH_FLOW_PREDICATES_SRC_FILES
 )
 
 set(CR_REACH_FLOW_PREDICATES_HDR_FILES
-        include/cr_reach_flow/model_checking/predicates/lanelet_dependent_predicate.hpp
-        include/cr_reach_flow/model_checking/predicates/lanelet_independent_predicate.hpp
         include/cr_reach_flow/model_checking/predicates/predicate.hpp
         include/cr_reach_flow/model_checking/predicates/predicate_config.hpp
         include/cr_reach_flow/model_checking/predicates/predicate_factory.hpp
+        include/cr_reach_flow/model_checking/predicates/region_dependent_predicate.hpp
+        include/cr_reach_flow/model_checking/predicates/region_independent_predicate.hpp
 
         include/cr_reach_flow/model_checking/predicates/braking/keeps_safe_distance_prec_predicate.hpp
 

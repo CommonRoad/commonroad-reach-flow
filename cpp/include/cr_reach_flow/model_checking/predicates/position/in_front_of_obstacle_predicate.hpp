@@ -1,12 +1,12 @@
 #pragma once
 
-#include "cr_reach_flow/model_checking/predicates/lanelet_independent_predicate.hpp"
+#include "cr_reach_flow/model_checking/predicates/region_independent_predicate.hpp"
 
 namespace reach_flow::model_checking::predicates::position {
 /**
  * Predicate that is true if and only if the ego vehicle's rear is in front of the obstacle's front.
  */
-class InFrontOfObstaclePredicate : public LaneletIndependentPredicate {
+class InFrontOfObstaclePredicate : public RegionIndependentPredicate {
   private:
     size_t obstacle_id;
     double ego_length;

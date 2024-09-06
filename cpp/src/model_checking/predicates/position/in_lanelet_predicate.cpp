@@ -6,7 +6,7 @@ using geometry::CurvilinearCoordinateSystem;
 using reach_flow::sets::BaseSet;
 
 InLaneletPredicate::InLaneletPredicate(bool negated, size_t lanelet_id)
-    : LaneletDependentPredicate(negated), lanelet_id(lanelet_id) {}
+    : RegionDependentPredicate(negated), lanelet_id(lanelet_id) {}
 
 std::vector<BaseSet> InLaneletPredicate::restrict_base_set_positive(
     int step, reach_flow::sets::BaseSet base_set, const std::shared_ptr<World> &world,

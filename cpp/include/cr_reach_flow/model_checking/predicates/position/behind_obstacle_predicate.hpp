@@ -1,6 +1,6 @@
 #pragma once
 
-#include "cr_reach_flow/model_checking/predicates/lanelet_independent_predicate.hpp"
+#include "cr_reach_flow/model_checking/predicates/region_independent_predicate.hpp"
 
 using geometry::CurvilinearCoordinateSystem;
 
@@ -9,7 +9,7 @@ namespace reach_flow::model_checking::predicates::position {
 /**
  * Predicate that is true if and only if the ego vehicle's front is behind the obstacle's rear.
  */
-class BehindObstaclePredicate : public LaneletIndependentPredicate {
+class BehindObstaclePredicate : public RegionIndependentPredicate {
   private:
     size_t obstacle_id;
     double ego_length;

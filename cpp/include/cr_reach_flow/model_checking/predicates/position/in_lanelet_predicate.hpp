@@ -1,6 +1,6 @@
 #pragma once
 
-#include "cr_reach_flow/model_checking/predicates/lanelet_dependent_predicate.hpp"
+#include "cr_reach_flow/model_checking/predicates/region_dependent_predicate.hpp"
 
 using geometry::CurvilinearCoordinateSystem;
 
@@ -9,7 +9,7 @@ namespace reach_flow::model_checking::predicates::position {
 /**
  * Predicate that is true if and only if the ego vehicle's occupancy intersects with the specified lanelet.
  */
-class InLaneletPredicate : public LaneletDependentPredicate {
+class InLaneletPredicate : public RegionDependentPredicate {
   private:
     size_t lanelet_id;
 

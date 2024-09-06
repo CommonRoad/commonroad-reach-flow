@@ -1,13 +1,13 @@
 #pragma once
 
-#include "cr_reach_flow/model_checking/predicates/lanelet_independent_predicate.hpp"
+#include "cr_reach_flow/model_checking/predicates/region_independent_predicate.hpp"
 
 namespace reach_flow::model_checking::predicates::braking {
 
 /**
  * Predicate that is true if and only if the ego vehicle keeps a safe distance to the other vehicle.
  */
-class KeepsSafeDistancePrecPredicate : public LaneletIndependentPredicate {
+class KeepsSafeDistancePrecPredicate : public RegionIndependentPredicate {
   private:
     /**
      * The number of support points to use for linearization of the safe position function.

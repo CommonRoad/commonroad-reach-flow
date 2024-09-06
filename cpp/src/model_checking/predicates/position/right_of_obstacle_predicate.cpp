@@ -10,7 +10,7 @@ using geometry::CurvilinearCoordinateSystem;
 using reach_flow::sets::BaseSet;
 
 RightOfObstaclePredicate::RightOfObstaclePredicate(bool negated, size_t obstacle_id, double ego_width)
-    : LaneletIndependentPredicate(negated), obstacle_id(obstacle_id), ego_width(ego_width) {}
+    : RegionIndependentPredicate(negated), obstacle_id(obstacle_id), ego_width(ego_width) {}
 
 std::vector<BaseSet> RightOfObstaclePredicate::restrict_base_set_positive(
     int step, reach_flow::sets::BaseSet base_set, const std::shared_ptr<World> &world,
