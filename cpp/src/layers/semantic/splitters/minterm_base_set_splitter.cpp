@@ -24,12 +24,12 @@ std::vector<std::pair<Minterm, std::vector<BaseSet>>>
 MintermBaseSetSplitter::split_to_minterms(int step, const BaseSet &base_set, const std::vector<Minterm> &minterms) {
     std::vector<std::pair<Minterm, std::vector<BaseSet>>> result{};
     LiteralSet finished_literals{};
-    std::vector<BaseSet> reachable_sets{base_set};
-    split_to_minterms_rec(step, reachable_sets, minterms, finished_literals, result);
+    std::vector<RegionBaseSet> base_sets{RegionBaseSet{.base_set = base_set, .lanelet_ids = std::nullopt}};
+    split_to_minterms_rec(step, std::move(base_sets), minterms, finished_literals, result);
     return result;
 }
 
-void MintermBaseSetSplitter::split_to_minterms_rec(int step, std::vector<BaseSet> &base_sets,
+void MintermBaseSetSplitter::split_to_minterms_rec(int step, std::vector<RegionBaseSet> base_sets,
                                                    const std::vector<Minterm> &minterms,
                                                    const LiteralSet &finished_literals,
                                                    std::vector<std::pair<Minterm, std::vector<BaseSet>>> &result) {
@@ -48,7 +48,11 @@ void MintermBaseSetSplitter::split_to_minterms_rec(int step, std::vector<BaseSet
         // moreover, the literals in the remaining minterms are all finished.
         assert(minterms[0] == finished_literals);
         // write the reachable sets to the result
-        result.emplace_back(finished_literals, base_sets);
+        std::vector<BaseSet> plain_base_sets;
+        plain_base_sets.reserve(base_sets.size());
+        std::ranges::move(base_sets | std::views::transform([](auto &base_set) { return base_set.base_set; }),
+                          std::back_inserter(plain_base_sets));
+        result.emplace_back(finished_literals, plain_base_sets);
         return;
     }
     const auto &literal_to_split = literal_to_split_opt.value();
@@ -61,27 +65,58 @@ void MintermBaseSetSplitter::split_to_minterms_rec(int step, std::vector<BaseSet
     auto restricted_reachable_sets = restrict_to_literal(step, base_sets, literal_to_split, !not_has_literal.empty());
 
     // recurse to split along the remaining literals
-    split_to_minterms_rec(step, base_sets, not_has_literal, finished_literals, result);
+    split_to_minterms_rec(step, std::move(base_sets), not_has_literal, finished_literals, result);
 
     // we need to copy the set here to not interfere with subsequent calls
     auto finished_literals_restricted = finished_literals;
     finished_literals_restricted.insert(literal_to_split);
-    split_to_minterms_rec(step, restricted_reachable_sets, has_literal, finished_literals_restricted, result);
+    split_to_minterms_rec(step, std::move(restricted_reachable_sets), has_literal, finished_literals_restricted,
+                          result);
 }
 
-std::vector<BaseSet> MintermBaseSetSplitter::restrict_to_literal(int step, std::vector<BaseSet> &base_sets,
-                                                                 const Literal &literal, bool clone) {
-    auto pred = predicate_factory.predicate_from_proposition(literal.first, literal.second);
-
-    std::vector<BaseSet> restricted_reachable_sets{};
-    for (auto &node : base_sets) {
-        // restrict the reachable sets to the predicate
-        auto restricted_sets = pred->restrict_base_set(step, clone ? node : std::move(node), world, ego_ccs, {});
-        std::erase_if(restricted_sets, [](const auto &reachable_set) { return reachable_set.empty(); });
-        std::ranges::move(restricted_sets, std::back_inserter(restricted_reachable_sets));
+std::vector<MintermBaseSetSplitter::RegionBaseSet>
+MintermBaseSetSplitter::restrict_to_literal(int step, std::vector<RegionBaseSet> &base_sets, const Literal &literal,
+                                            bool clone) {
+    if (base_sets.empty()) {
+        return {};
     }
 
-    return restricted_reachable_sets;
+    auto pred = predicate_factory.predicate_from_proposition(literal.first, literal.second);
+    // Checking the first base set is sufficient: either all base sets are regionized or none
+    if (pred->lanelets_required() && !base_sets[0].lanelet_ids.has_value()) {
+        std::vector<RegionBaseSet> regionized_base_sets;
+        // This is just a rough estimate
+        regionized_base_sets.reserve(base_sets.size());
+        for (const auto &base_set : base_sets) {
+            auto regionized = regionizer.regionize(base_set.base_set);
+            std::ranges::move(regionized | std::views::transform([](auto &pair) {
+                                  return RegionBaseSet{.base_set = std::move(pair.first),
+                                                       .lanelet_ids =
+                                                           std::make_shared<std::set<size_t>>(std::move(pair.second))};
+                              }),
+                              std::back_inserter(regionized_base_sets));
+        }
+        // Regionizing creates new base sets anyway, so we don't need to clone later
+        return restrict_to_literal(step, regionized_base_sets, literal, false);
+    }
+
+    // We have regionized base sets, or the predicate does not need lanelet information
+    std::vector<RegionBaseSet> restricted_base_sets{};
+    for (auto &base_set : base_sets) {
+        // restrict the reachable sets to the predicate
+        auto &plain_base_set = base_set.base_set;
+        const auto &lanelet_ids = base_set.lanelet_ids.has_value() ? *base_set.lanelet_ids.value() : std::set<size_t>{};
+        auto restricted_sets = pred->restrict_base_set(step, clone ? plain_base_set : std::move(plain_base_set), world,
+                                                       ego_ccs, lanelet_ids);
+        std::ranges::move(
+            restricted_sets | std::views::filter([](const auto &restricted_set) { return !restricted_set.empty(); }) |
+                std::views::transform([&base_set](auto &restricted_set) {
+                    return RegionBaseSet{.base_set = std::move(restricted_set), .lanelet_ids = base_set.lanelet_ids};
+                }),
+            std::back_inserter(restricted_base_sets));
+    }
+
+    return restricted_base_sets;
 }
 
 std::pair<std::vector<Minterm>, std::vector<Minterm>>

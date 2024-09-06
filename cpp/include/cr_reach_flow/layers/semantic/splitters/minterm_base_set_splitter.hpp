@@ -20,6 +20,11 @@ class MintermBaseSetSplitter {
     const reach_flow::layers::semantic::regions::Regionizer regionizer;
     const reach_flow::model_checking::predicates::PredicateFactory predicate_factory;
 
+    struct RegionBaseSet {
+        reach_flow::sets::BaseSet base_set;
+        std::optional<std::shared_ptr<std::set<size_t>>> lanelet_ids;
+    };
+
     /**
      * Implementation of split_to_minterms_rec.
      *
@@ -43,8 +48,8 @@ class MintermBaseSetSplitter {
      * @param result List to write the result to.
      */
     void split_to_minterms_rec(
-        int step, std::vector<reach_flow::sets::BaseSet> &base_sets,
-        const std::vector<model_checking::Minterm> &minterms, const model_checking::LiteralSet &finished_literals,
+        int step, std::vector<RegionBaseSet> base_sets, const std::vector<model_checking::Minterm> &minterms,
+        const model_checking::LiteralSet &finished_literals,
         std::vector<std::pair<model_checking::Minterm, std::vector<reach_flow::sets::BaseSet>>> &result);
 
     /**
@@ -56,11 +61,10 @@ class MintermBaseSetSplitter {
      * @param base_sets The base sets to restrict.
      * @param literal The literal to restrict to.
      * @param clone Whether to clone the reachable sets before restricting.
-     * @return The restricted reachable sets.
+     * @return The restricted base sets.
      */
-    std::vector<reach_flow::sets::BaseSet> restrict_to_literal(int step,
-                                                               std::vector<reach_flow::sets::BaseSet> &base_sets,
-                                                               const model_checking::Literal &literal, bool clone);
+    std::vector<RegionBaseSet> restrict_to_literal(int step, std::vector<RegionBaseSet> &base_sets,
+                                                   const model_checking::Literal &literal, bool clone);
 
     /**
      * Partition the minterms into those that contain the literal and those that don't.
