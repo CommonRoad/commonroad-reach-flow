@@ -8,6 +8,7 @@
 #include "pybind_nodes.hpp"
 #include "pybind_post_processors.hpp"
 #include "pybind_reach_graph.hpp"
+#include "pybind_regions.hpp"
 #include "pybind_sets.hpp"
 
 #include "cr_reach_flow/hello.hpp"
@@ -22,6 +23,7 @@ PYBIND11_MODULE(cr_reach_flow_core, module) {
     module.def("hello", &reach_flow::hello);
 
     export_sets(module);
+    export_regions(module);
     export_collision_checker(module);
     export_model_checking(module);
     export_nodes(module);

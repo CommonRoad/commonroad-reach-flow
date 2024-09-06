@@ -102,5 +102,6 @@ void export_semantic(py::module &module) {
                  auto world = pybind_helper::open_world(scenario_path, dt);
                  return semantic::SemanticSplitter<DynamicReachNode>{automaton, std::move(world), ego_ccs};
              }),
-             py::arg("automaton"), py::arg("scenario_path"), py::arg("dt"), py::arg("ego_ccs"));
+             py::arg("automaton"), py::arg("scenario_path"), py::arg("dt"), py::arg("ego_ccs"))
+        .def_property_readonly("lanelet_regions", &semantic::SemanticSplitter<DynamicReachNode>::get_lanelet_regions);
 }

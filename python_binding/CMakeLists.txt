@@ -36,6 +36,9 @@ add_library(cr_reach_flow_python OBJECT
         pybind_reach_graph.hpp
         pybind_reach_graph.cpp
 
+        pybind_regions.hpp
+        pybind_regions.cpp
+
         pybind_executors.hpp
         pybind_executors.cpp
 
