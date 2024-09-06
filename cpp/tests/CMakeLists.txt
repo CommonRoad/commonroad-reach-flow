@@ -27,6 +27,7 @@ set(CR_REACH_FLOW_TEST_SRC_FILES
         model_checking/predicates/braking/test_keeps_safe_distance_prec_predicate.cpp
         model_checking/predicates/position/test_behind_obstacle_predicate.cpp
         model_checking/predicates/position/test_in_front_of_obstacle_predicate.cpp
+        model_checking/predicates/position/test_in_lanelet_predicate.cpp
         model_checking/predicates/position/test_left_of_obstacle_predicate.cpp
         model_checking/predicates/position/test_right_of_obstacle_predicate.cpp
 
