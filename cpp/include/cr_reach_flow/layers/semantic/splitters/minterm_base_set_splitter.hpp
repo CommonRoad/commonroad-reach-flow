@@ -22,7 +22,7 @@ class MintermBaseSetSplitter {
 
     struct RegionBaseSet {
         reach_flow::sets::BaseSet base_set;
-        std::optional<std::shared_ptr<std::set<size_t>>> lanelet_ids;
+        std::optional<std::shared_ptr<reach_flow::layers::semantic::regions::Region>> region;
     };
 
     /**
@@ -120,7 +120,7 @@ class MintermBaseSetSplitter {
      *
      * @return Vector of lanelet regions.
      */
-    const std::vector<reach_flow::layers::semantic::regions::Region> &get_regions() const {
+    const std::vector<std::shared_ptr<reach_flow::layers::semantic::regions::Region>> &get_regions() const {
         return regionizer.get_regions();
     }
 };

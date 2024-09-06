@@ -91,7 +91,7 @@ template <SemanticSplittable T> class SemanticSplitter : public Layer<T>, privat
      *
      * @return Vector of lanelet regions.
      */
-    const std::vector<reach_flow::layers::semantic::regions::Region> &get_lanelet_regions() const {
+    const std::vector<std::shared_ptr<reach_flow::layers::semantic::regions::Region>> &get_lanelet_regions() const {
         return splitter.get_regions();
     }
 };

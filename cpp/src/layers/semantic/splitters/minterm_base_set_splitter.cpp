@@ -24,7 +24,7 @@ std::vector<std::pair<Minterm, std::vector<BaseSet>>>
 MintermBaseSetSplitter::split_to_minterms(int step, const BaseSet &base_set, const std::vector<Minterm> &minterms) {
     std::vector<std::pair<Minterm, std::vector<BaseSet>>> result{};
     LiteralSet finished_literals{};
-    std::vector<RegionBaseSet> base_sets{RegionBaseSet{.base_set = base_set, .lanelet_ids = std::nullopt}};
+    std::vector<RegionBaseSet> base_sets{RegionBaseSet{.base_set = base_set, .region = std::nullopt}};
     split_to_minterms_rec(step, std::move(base_sets), minterms, finished_literals, result);
     return result;
 }
@@ -83,7 +83,7 @@ MintermBaseSetSplitter::restrict_to_literal(int step, std::vector<RegionBaseSet>
 
     auto pred = predicate_factory.predicate_from_proposition(literal.first, literal.second);
     // Checking the first base set is sufficient: either all base sets are regionized or none
-    if (pred->lanelets_required() && !base_sets[0].lanelet_ids.has_value()) {
+    if (pred->lanelets_required() && !base_sets[0].region.has_value()) {
         std::vector<RegionBaseSet> regionized_base_sets;
         // This is just a rough estimate
         regionized_base_sets.reserve(base_sets.size());
@@ -91,8 +91,7 @@ MintermBaseSetSplitter::restrict_to_literal(int step, std::vector<RegionBaseSet>
             auto regionized = regionizer.regionize(base_set.base_set);
             std::ranges::move(regionized | std::views::transform([](auto &pair) {
                                   return RegionBaseSet{.base_set = std::move(pair.first),
-                                                       .lanelet_ids =
-                                                           std::make_shared<std::set<size_t>>(std::move(pair.second))};
+                                                       .region = std::move(pair.second)};
                               }),
                               std::back_inserter(regionized_base_sets));
         }
@@ -105,15 +104,14 @@ MintermBaseSetSplitter::restrict_to_literal(int step, std::vector<RegionBaseSet>
     for (auto &base_set : base_sets) {
         // restrict the reachable sets to the predicate
         auto &plain_base_set = base_set.base_set;
-        const auto &lanelet_ids = base_set.lanelet_ids.has_value() ? *base_set.lanelet_ids.value() : std::set<size_t>{};
         auto restricted_sets = pred->restrict_base_set(step, clone ? plain_base_set : std::move(plain_base_set), world,
-                                                       ego_ccs, lanelet_ids);
-        std::ranges::move(
-            restricted_sets | std::views::filter([](const auto &restricted_set) { return !restricted_set.empty(); }) |
-                std::views::transform([&base_set](auto &restricted_set) {
-                    return RegionBaseSet{.base_set = std::move(restricted_set), .lanelet_ids = base_set.lanelet_ids};
-                }),
-            std::back_inserter(restricted_base_sets));
+                                                       ego_ccs, base_set.region);
+        std::ranges::move(restricted_sets | std::views::filter([](const auto &restricted_set) {
+                              return !restricted_set.empty();
+                          }) | std::views::transform([&base_set](auto &restricted_set) {
+                              return RegionBaseSet{.base_set = std::move(restricted_set), .region = base_set.region};
+                          }),
+                          std::back_inserter(restricted_base_sets));
     }
 
     return restricted_base_sets;

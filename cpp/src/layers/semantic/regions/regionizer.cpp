@@ -16,10 +16,10 @@ Regionizer::Regionizer(const std::shared_ptr<World> &world,
                        double minimal_area, const std::unordered_set<size_t> &route_lanelet_ids)
     : regions(initialize(world, ego_ccs, inflation_radius, minimal_area, route_lanelet_ids)) {}
 
-std::vector<Region> Regionizer::initialize(const std::shared_ptr<World> &world,
-                                           const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs,
-                                           double inflation_radius, double minimal_area,
-                                           const std::unordered_set<size_t> &route_lanelet_ids) {
+std::vector<std::shared_ptr<Region>>
+Regionizer::initialize(const std::shared_ptr<World> &world,
+                       const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs, double inflation_radius,
+                       double minimal_area, const std::unordered_set<size_t> &route_lanelet_ids) {
     auto lanelet_polygons = get_relevant_lanelets(world, route_lanelet_ids);
     // Inflate according to ego shape
     auto inflated_lanelet_polygons =
@@ -56,11 +56,16 @@ std::vector<Region> Regionizer::initialize(const std::shared_ptr<World> &world,
     }
 
     // Create regions by separating multi polygon into single polygons
-    std::vector<Region> regions;
+    std::vector<std::shared_ptr<Region>> regions;
     regions.reserve(multi_regions.size());
     for (auto &[lanelet_ids, multi_polygon] : multi_regions) {
+        auto lanelets_ =
+            world->getRoadNetwork()->getLaneletNetwork() |
+            std::views::filter([&lanelet_ids](const auto &lanelet) { return lanelet_ids.contains(lanelet->getId()); }) |
+            std::views::transform([](const auto &lanelet) { return std::make_pair(lanelet->getId(), lanelet); });
+        std::unordered_map<size_t, std::shared_ptr<Lanelet>> lanelets{lanelets_.begin(), lanelets_.end()};
         for (auto &polygon : multi_polygon) {
-            regions.emplace_back(lanelet_ids, std::move(polygon));
+            regions.emplace_back(std::make_shared<Region>(lanelets, std::move(polygon)));
         }
     }
     return regions;
@@ -315,19 +320,19 @@ void Regionizer::create_multi_regions_from_cluster(
     });
 }
 
-std::vector<std::pair<BaseSet, std::set<size_t>>> Regionizer::regionize(const BaseSet &base_set) const {
-    std::vector<std::pair<BaseSet, std::set<size_t>>> split_sets{};
+std::vector<std::pair<BaseSet, std::shared_ptr<Region>>> Regionizer::regionize(const BaseSet &base_set) const {
+    std::vector<std::pair<BaseSet, std::shared_ptr<Region>>> split_sets{};
     // iterate through region and examine propagated sets that are intersecting with the region
     for (auto const &region : regions) {
         // first compute intersection with bounding box
         // --> exact intersection is more expensive, so we only want to compute it if necessary
         // there is no possibility of intersection
-        if (!region.get_polygon().bounding_box().intersects(base_set.position_rectangle())) {
+        if (!region->get_polygon().bounding_box().intersects(base_set.position_rectangle())) {
             continue;
         }
 
         // there is a possibility of intersection
-        auto polygon_intersected = region.get_polygon();
+        auto polygon_intersected = region->get_polygon();
         // compute intersection with the position rectangle
         polygon_intersected.intersect_halfspace(1, 0, base_set.p_lon_max());
         polygon_intersected.intersect_halfspace(-1, 0, -base_set.p_lon_min());
@@ -346,7 +351,7 @@ std::vector<std::pair<BaseSet, std::set<size_t>>> Regionizer::regionize(const Ba
         restricted_base_set.clamp_p_lat_min(p_lat_min);
         restricted_base_set.clamp_p_lon_max(p_lon_max);
         restricted_base_set.clamp_p_lat_max(p_lat_max);
-        split_sets.emplace_back(restricted_base_set, region.get_lanelet_ids());
+        split_sets.emplace_back(restricted_base_set, region);
     }
 
     return split_sets;

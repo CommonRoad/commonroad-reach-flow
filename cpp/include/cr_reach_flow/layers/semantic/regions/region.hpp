@@ -4,41 +4,49 @@
 #include "cr_reach_flow/sets/vertex.hpp"
 
 #include <commonroad_cpp/geometry/types.h>
+#include <commonroad_cpp/roadNetwork/lanelet/lanelet.h>
 
 #include <ranges>
-#include <set>
+#include <unordered_map>
 #include <utility>
 
 namespace reach_flow::layers::semantic::regions {
 class Region {
   private:
-    std::set<std::size_t> lanelet_ids;
+    std::unordered_map<std::size_t, std::shared_ptr<Lanelet>> lanelets;
     reach_flow::sets::Polygon polygon;
 
   public:
     /**
      * Create a new region with the given lanelet ids and polygon.
      *
-     * @param lanelet_ids The lanelet ids of the lanelets the region intersects with.
+     * @param lanelets The lanelets the region intersects with.
      * @param polygon The spatial occupancy of the region.
      */
-    Region(std::set<std::size_t> lanelet_ids, reach_flow::sets::Polygon polygon)
-        : lanelet_ids(std::move(lanelet_ids)), polygon(std::move(polygon)) {}
+    Region(std::unordered_map<std::size_t, std::shared_ptr<Lanelet>> lanelets, reach_flow::sets::Polygon polygon)
+        : lanelets(std::move(lanelets)), polygon(std::move(polygon)) {}
 
     /**
      * Create a new region with the given lanelet ids and polygon.
      *
-     * @param lanelet_ids The lanelet ids of the lanelets the region intersects with.
+     * @param lanelets The lanelets the region intersects with.
      * @param polygon The spatial occupancy of the region as boost::geometry polygon.
      */
-    Region(std::set<std::size_t> lanelet_ids, const polygon_type &polygon);
+    Region(std::unordered_map<std::size_t, std::shared_ptr<Lanelet>> lanelets, const polygon_type &polygon);
 
     /**
-     * Get the lanelet ids of the lanelets the region intersects with.
+     * Get the lanelets the region intersects with.
      *
-     * @return The lanelet ids of the lanelets the region intersects with.
+     * @return The lanelets the region intersects with.
      */
-    const std::set<std::size_t> &get_lanelet_ids() const { return lanelet_ids; }
+    const std::unordered_map<std::size_t, std::shared_ptr<Lanelet>> &get_lanelets() const { return lanelets; }
+
+    /**
+     * Get IDs of the lanelets the region intersects with.
+     *
+     * @return The IDs of the lanelets the region intersects with.
+     */
+    std::unordered_set<std::size_t> get_lanelet_ids() const;
 
     /**
      * Get the spatial occupancy of the region.

@@ -20,5 +20,8 @@ class InLaneletPredicateTest : public testing::Test {
     std::unique_ptr<reach_flow::model_checking::predicates::position::InLaneletPredicate> positive_pred;
     std::unique_ptr<reach_flow::model_checking::predicates::position::InLaneletPredicate> negative_pred;
 
-    reach_flow::sets::BaseSet base_set_one;
+    reach_flow::sets::BaseSet base_set;
+
+    std::shared_ptr<reach_flow::layers::semantic::regions::Region> region_lb;
+    std::shared_ptr<reach_flow::layers::semantic::regions::Region> region_lt;
 };

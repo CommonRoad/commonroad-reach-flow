@@ -12,7 +12,7 @@
 namespace reach_flow::layers::semantic::regions {
 class Regionizer {
   private:
-    const std::vector<Region> regions;
+    const std::vector<std::shared_ptr<Region>> regions;
 
     struct LaneletPolygon {
         std::size_t lanelet_id;
@@ -29,10 +29,10 @@ class Regionizer {
      * @param route_lanelet_ids The lanelet IDs of the route.
      * @return A vector of regions.
      */
-    static std::vector<Region> initialize(const std::shared_ptr<World> &world,
-                                          const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs,
-                                          double inflation_radius, double minimal_area,
-                                          const std::unordered_set<size_t> &route_lanelet_ids);
+    static std::vector<std::shared_ptr<Region>>
+    initialize(const std::shared_ptr<World> &world,
+               const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs, double inflation_radius,
+               double minimal_area, const std::unordered_set<size_t> &route_lanelet_ids);
 
     static std::vector<LaneletPolygon> get_relevant_lanelets(const std::shared_ptr<World> &world,
                                                              const std::unordered_set<size_t> &route_lanelet_ids);
@@ -97,9 +97,15 @@ class Regionizer {
      *
      * @return A vector of regions.
      */
-    const std::vector<Region> &get_regions() const { return regions; }
+    const std::vector<std::shared_ptr<Region>> &get_regions() const { return regions; }
 
-    std::vector<std::pair<reach_flow::sets::BaseSet, std::set<size_t>>>
+    /**
+     * Split the base set so that each resulting base set only occupies one region.
+     *
+     * @param base_set The base set to split.
+     * @return A vector of base sets split to the regions.
+     */
+    std::vector<std::pair<reach_flow::sets::BaseSet, std::shared_ptr<Region>>>
     regionize(const reach_flow::sets::BaseSet &base_set) const;
 };
 } // namespace reach_flow::layers::semantic::regions
