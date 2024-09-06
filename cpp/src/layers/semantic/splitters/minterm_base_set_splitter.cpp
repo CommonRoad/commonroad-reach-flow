@@ -13,8 +13,12 @@ using reach_flow::model_checking::predicates::PredicateFactory;
 using reach_flow::sets::BaseSet;
 
 MintermBaseSetSplitter::MintermBaseSetSplitter(std::shared_ptr<World> world,
-                                               std::shared_ptr<geometry::CurvilinearCoordinateSystem> ego_ccs)
-    : world(std::move(world)), ego_ccs(std::move(ego_ccs)), predicate_factory(PredicateConfiguration{}) {}
+                                               std::shared_ptr<geometry::CurvilinearCoordinateSystem> ego_ccs,
+                                               const SemanticSplitterParameters &params)
+    : world(std::move(world)), ego_ccs(std::move(ego_ccs)),
+      regionizer(this->world, this->ego_ccs, params.lanelet_inflation_radius, params.minimum_region_area,
+                 params.route_lanelet_ids),
+      predicate_factory(PredicateConfiguration{}) {}
 
 std::vector<std::pair<Minterm, std::vector<BaseSet>>>
 MintermBaseSetSplitter::split_to_minterms(int step, const BaseSet &reachable_set,

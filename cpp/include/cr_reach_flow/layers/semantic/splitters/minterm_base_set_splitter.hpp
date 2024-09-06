@@ -1,5 +1,7 @@
 #pragma once
 
+#include "cr_reach_flow/layers/semantic/regions/regionizer.hpp"
+#include "cr_reach_flow/layers/semantic/splitters/semantic_splitter_parameters.hpp"
 #include "cr_reach_flow/model_checking/minterm.hpp"
 #include "cr_reach_flow/model_checking/predicates/predicate_factory.hpp"
 
@@ -15,6 +17,7 @@ class MintermBaseSetSplitter {
     std::shared_ptr<World> world;
     std::shared_ptr<geometry::CurvilinearCoordinateSystem> ego_ccs;
 
+    const reach_flow::layers::semantic::regions::Regionizer regionizer;
     const reach_flow::model_checking::predicates::PredicateFactory predicate_factory;
 
     /**
@@ -90,8 +93,8 @@ class MintermBaseSetSplitter {
      * @param world A world object representing the scenario.
      * @param ego_ccs The curvilinear coordinate system of the ego vehicle.
      */
-    MintermBaseSetSplitter(std::shared_ptr<World> world,
-                           std::shared_ptr<geometry::CurvilinearCoordinateSystem> ego_ccs);
+    MintermBaseSetSplitter(std::shared_ptr<World> world, std::shared_ptr<geometry::CurvilinearCoordinateSystem> ego_ccs,
+                           const SemanticSplitterParameters &params);
 
     /**
      * Split the given reachable sets along the given minterms.
@@ -107,5 +110,14 @@ class MintermBaseSetSplitter {
     std::vector<std::pair<model_checking::Minterm, std::vector<reach_flow::sets::BaseSet>>>
     split_to_minterms(int step, const reach_flow::sets::BaseSet &reachable_set,
                       const std::vector<model_checking::Minterm> &minterms);
+
+    /**
+     * Get the lanelet regions used for lanelet related predicates.
+     *
+     * @return Vector of lanelet regions.
+     */
+    const std::vector<reach_flow::layers::semantic::regions::Region> &get_regions() const {
+        return regionizer.get_regions();
+    }
 };
 } // namespace reach_flow::layers::semantic::splitters

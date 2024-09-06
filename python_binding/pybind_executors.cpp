@@ -14,7 +14,7 @@
 using namespace reach_flow::executors;
 
 using reach_flow::layers::propagation::PointMassParameters;
-using reach_flow::layers::semantic::SemanticSplitterParameters;
+using reach_flow::layers::semantic::splitters::SemanticSplitterParameters;
 using reach_flow::nodes::CollisionReachNode;
 using reach_flow::nodes::DynamicReachNode;
 using reach_flow::nodes::SemanticReachNode;

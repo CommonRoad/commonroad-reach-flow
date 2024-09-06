@@ -10,10 +10,8 @@ using reach_flow::sets::BaseSet;
 SemanticSplitterBase::SemanticSplitterBase(std::shared_ptr<reach_flow::model_checking::FiniteAutomaton> automaton,
                                            std::shared_ptr<World> world,
                                            std::shared_ptr<geometry::CurvilinearCoordinateSystem> ego_ccs,
-                                           const SemanticSplitterParameters &params)
-    : automaton(std::move(automaton)),
-      regionizer(world, ego_ccs, params.lanelet_inflation_radius, params.minimum_region_area, params.route_lanelet_ids),
-      splitter(std::move(world), std::move(ego_ccs)) {}
+                                           const splitters::SemanticSplitterParameters &params)
+    : splitter(std::move(world), std::move(ego_ccs), params), automaton(std::move(automaton)) {}
 
 std::vector<std::pair<BaseSet, StateSet>> SemanticSplitterBase::split_base_set(int step, BaseSet &base_set,
                                                                                const StateSet &source_states) {

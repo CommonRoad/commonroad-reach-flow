@@ -24,7 +24,7 @@ using reach_flow::layers::propagation::PointMassParameters;
 using reach_flow::layers::propagation::PointMassPropagator;
 using reach_flow::layers::repartition::PositionRepartitioner;
 using reach_flow::layers::semantic::SemanticSplitter;
-using reach_flow::layers::semantic::SemanticSplitterParameters;
+using reach_flow::layers::semantic::splitters::SemanticSplitterParameters;
 using reach_flow::model_checking::FiniteAutomaton;
 using reach_flow::nodes::CollisionReachNode;
 using reach_flow::nodes::SemanticReachNode;

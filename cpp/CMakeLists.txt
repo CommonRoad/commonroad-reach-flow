@@ -71,6 +71,7 @@ set(CR_REACH_FLOW_HDR_FILES
         include/cr_reach_flow/layers/semantic/semantic_splittable.hpp
         include/cr_reach_flow/layers/semantic/semantic_splitter.hpp
         include/cr_reach_flow/layers/semantic/splitters/minterm_base_set_splitter.hpp
+        include/cr_reach_flow/layers/semantic/splitters/semantic_splitter_parameters.hpp
 
         include/cr_reach_flow/model_checking/finite_automaton.hpp
         include/cr_reach_flow/model_checking/minterm.hpp
