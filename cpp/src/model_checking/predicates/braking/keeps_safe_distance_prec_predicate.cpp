@@ -12,8 +12,9 @@ using reach_flow::sets::BaseSet;
 KeepsSafeDistancePrecPredicate ::KeepsSafeDistancePrecPredicate(bool negated, size_t obstacle_id, double ego_length,
                                                                 double ego_reaction_time, double ego_deceleration,
                                                                 double vehicle_deceleration)
-    : Predicate(negated), obstacle_id(obstacle_id), ego_length(ego_length), ego_reaction_time(ego_reaction_time),
-      ego_deceleration(ego_deceleration), other_deceleration(vehicle_deceleration) {}
+    : LaneletIndependentPredicate(negated), obstacle_id(obstacle_id), ego_length(ego_length),
+      ego_reaction_time(ego_reaction_time), ego_deceleration(ego_deceleration),
+      other_deceleration(vehicle_deceleration) {}
 
 std::vector<BaseSet> KeepsSafeDistancePrecPredicate::restrict_base_set_positive(
     int step, reach_flow::sets::BaseSet base_set, const std::shared_ptr<World> &world,
@@ -41,7 +42,7 @@ std::vector<BaseSet> KeepsSafeDistancePrecPredicate::restrict_base_set_positive(
     return {std::move(base_set)};
 }
 
-std::vector<BaseSet> KeepsSafeDistancePrecPredicate::restrict_reach_node_negative(
+std::vector<BaseSet> KeepsSafeDistancePrecPredicate::restrict_base_set_negative(
     int step, reach_flow::sets::BaseSet base_set, const std::shared_ptr<World> &world,
     const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs) const {
     auto pos_v_opt = get_other_position_and_velocity(step, world, ego_ccs);

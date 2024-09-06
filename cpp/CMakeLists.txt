@@ -99,6 +99,7 @@ set(CR_REACH_FLOW_HDR_FILES
 )
 
 set(CR_REACH_FLOW_PREDICATES_SRC_FILES
+        src/model_checking/predicates/lanelet_independent_predicate.cpp
         src/model_checking/predicates/predicate.cpp
         src/model_checking/predicates/predicate_factory.cpp
 
@@ -111,6 +112,7 @@ set(CR_REACH_FLOW_PREDICATES_SRC_FILES
 )
 
 set(CR_REACH_FLOW_PREDICATES_HDR_FILES
+        include/cr_reach_flow/model_checking/predicates/lanelet_independent_predicate.hpp
         include/cr_reach_flow/model_checking/predicates/predicate.hpp
         include/cr_reach_flow/model_checking/predicates/predicate_config.hpp
         include/cr_reach_flow/model_checking/predicates/predicate_factory.hpp

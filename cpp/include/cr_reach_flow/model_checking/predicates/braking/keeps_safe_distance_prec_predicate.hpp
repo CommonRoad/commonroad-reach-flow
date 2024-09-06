@@ -1,13 +1,13 @@
 #pragma once
 
-#include "cr_reach_flow/model_checking/predicates/predicate.hpp"
+#include "cr_reach_flow/model_checking/predicates/lanelet_independent_predicate.hpp"
 
 namespace reach_flow::model_checking::predicates::braking {
 
 /**
  * Predicate that is true if and only if the ego vehicle keeps a safe distance to the other vehicle.
  */
-class KeepsSafeDistancePrecPredicate : public Predicate {
+class KeepsSafeDistancePrecPredicate : public LaneletIndependentPredicate {
   private:
     /**
      * The number of support points to use for linearization of the safe position function.
@@ -25,8 +25,8 @@ class KeepsSafeDistancePrecPredicate : public Predicate {
                                const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs) const override;
 
     [[nodiscard]] std::vector<reach_flow::sets::BaseSet>
-    restrict_reach_node_negative(int step, reach_flow::sets::BaseSet base_set, const std::shared_ptr<World> &world,
-                                 const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs) const override;
+    restrict_base_set_negative(int step, reach_flow::sets::BaseSet base_set, const std::shared_ptr<World> &world,
+                               const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs) const override;
 
     /**
      * Evaluate the safe position function at the given velocity.

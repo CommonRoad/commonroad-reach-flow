@@ -1,6 +1,6 @@
 #pragma once
 
-#include "cr_reach_flow/model_checking/predicates/predicate.hpp"
+#include "cr_reach_flow/model_checking/predicates/lanelet_independent_predicate.hpp"
 
 using geometry::CurvilinearCoordinateSystem;
 
@@ -9,7 +9,7 @@ namespace reach_flow::model_checking::predicates::position {
 /**
  * Predicate that is true if and only if the ego vehicle's front is behind the obstacle's rear.
  */
-class BehindObstaclePredicate : public Predicate {
+class BehindObstaclePredicate : public LaneletIndependentPredicate {
   private:
     size_t obstacle_id;
     double ego_length;
@@ -33,8 +33,8 @@ class BehindObstaclePredicate : public Predicate {
                                const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs) const override;
 
     [[nodiscard]] std::vector<reach_flow::sets::BaseSet>
-    restrict_reach_node_negative(int step, reach_flow::sets::BaseSet base_set, const std::shared_ptr<World> &world,
-                                 const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs) const override;
+    restrict_base_set_negative(int step, reach_flow::sets::BaseSet base_set, const std::shared_ptr<World> &world,
+                               const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs) const override;
 
   public:
     /**
