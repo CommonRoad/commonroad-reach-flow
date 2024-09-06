@@ -2,7 +2,7 @@
 
 #include "model_checking/predicates/predicate_test_setup.hpp"
 
-#include "cr_reach_flow/layers/semantic/regionizer.hpp"
+#include "cr_reach_flow/layers/semantic/regions/regionizer.hpp"
 
 #include <gtest/gtest.h>
 

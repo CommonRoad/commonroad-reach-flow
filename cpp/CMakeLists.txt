@@ -13,7 +13,8 @@ set(CR_REACH_FLOW_SRC_FILES
         src/layers/repartition/position_repartitioner.cpp
         src/layers/repartition/helper/segment_tree.cpp
         src/layers/repartition/helper/sweep_line.cpp
-        src/layers/semantic/regionizer.cpp
+        src/layers/semantic/regions/region.cpp
+        src/layers/semantic/regions/regionizer.cpp
         src/layers/semantic/semantic_splitter.cpp
         src/layers/semantic/splitters/minterm_base_set_splitter.cpp
 
@@ -65,7 +66,8 @@ set(CR_REACH_FLOW_HDR_FILES
         include/cr_reach_flow/layers/repartition/position_repartitioner.hpp
         include/cr_reach_flow/layers/repartition/helper/segment_tree.hpp
         include/cr_reach_flow/layers/repartition/helper/sweep_line.hpp
-        include/cr_reach_flow/layers/semantic/regionizer.hpp
+        include/cr_reach_flow/layers/semantic/regions/region.hpp
+        include/cr_reach_flow/layers/semantic/regions/regionizer.hpp
         include/cr_reach_flow/layers/semantic/semantic_splittable.hpp
         include/cr_reach_flow/layers/semantic/semantic_splitter.hpp
         include/cr_reach_flow/layers/semantic/splitters/minterm_base_set_splitter.hpp

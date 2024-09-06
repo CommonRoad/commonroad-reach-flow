@@ -1,11 +1,11 @@
-#include "cr_reach_flow/layers/semantic/regionizer.hpp"
+#include "cr_reach_flow/layers/semantic/regions/regionizer.hpp"
 
-#include <commonroad_cpp/roadNetwork/lanelet/lanelet.h>
-#include <commonroad_cpp/roadNetwork/road_network.h>
+#include "commonroad_cpp/roadNetwork/lanelet/lanelet.h"
+#include "commonroad_cpp/roadNetwork/road_network.h"
 
 #include <ranges>
 
-using namespace reach_flow::layers::semantic;
+using namespace reach_flow::layers::semantic::regions;
 
 namespace bg = boost::geometry;
 
@@ -19,18 +19,17 @@ struct LaneletPolygon {
 // to do so, we could try adding the shape of the ego vehicle in the CCS using Minkowski sum
 polygon_type inflate_polygon(const polygon_type &polygon) {
     const double buffer_distance = 1.0; // TODO: make this depend on the size of the ego vehicle
-    const int points_per_circle = 5;
     boost::geometry::strategy::buffer::distance_symmetric<double> distance_strategy(buffer_distance);
-    boost::geometry::strategy::buffer::join_round join_strategy(points_per_circle);
-    boost::geometry::strategy::buffer::end_round end_strategy(points_per_circle);
-    boost::geometry::strategy::buffer::point_circle circle_strategy(points_per_circle);
-    boost::geometry::strategy::buffer::side_straight side_strategy;
+    boost::geometry::strategy::buffer::join_miter join_strategy{};
+    boost::geometry::strategy::buffer::end_flat end_strategy{};
+    boost::geometry::strategy::buffer::point_square point_strategy{};
+    boost::geometry::strategy::buffer::side_straight side_strategy{};
 
     bg::model::multi_polygon<polygon_type> multi_polygon_output;
 
     // compute buffered polygon
     bg::buffer(polygon, multi_polygon_output, distance_strategy, side_strategy, join_strategy, end_strategy,
-               circle_strategy);
+               point_strategy);
 
     if (multi_polygon_output.size() != 1) {
         throw std::logic_error("Buffering convex polygon created more/less than one output.");
@@ -43,7 +42,9 @@ polygon_type convert_to_ccs(const polygon_type &polygon,
                             const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ccs) {
     geometry::EigenPolyline outer_polyline;
     for (const auto &vertex : polygon.outer()) {
-        outer_polyline.emplace_back(vertex.x(), vertex.y());
+        if (ccs->cartesianPointInProjectionDomain(vertex.x(), vertex.y())) {
+            outer_polyline.emplace_back(vertex.x(), vertex.y());
+        }
     }
     auto ccs_polyline = ccs->convertListOfPointsToCurvilinearCoords(outer_polyline, 4);
     polygon_type ccs_polygon;
@@ -146,9 +147,12 @@ template <typename Geometry> bool is_almost_empty(const Geometry &geometry) {
     return bg::is_empty(geometry) || bg::area(geometry) < 0.5;
 }
 
-std::vector<std::pair<std::set<size_t>, polygon_type>>
-Regionizer::initialize(const std::shared_ptr<World> &world,
-                       const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs) {
+Regionizer::Regionizer(const std::shared_ptr<World> &world,
+                       const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs)
+    : regions(initialize(world, ego_ccs)) {}
+
+std::vector<Region> Regionizer::initialize(const std::shared_ptr<World> &world,
+                                           const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs) {
     const auto &lanelets = world->getRoadNetwork()->getLaneletNetwork();
     // Inflate according to ego shape
     auto inflated_lanelet_polygons =
@@ -157,9 +161,9 @@ Regionizer::initialize(const std::shared_ptr<World> &world,
         });
     // Remove polygons that are not convertible to the ego CCS
     auto convertible_polygons = inflated_lanelet_polygons | std::views::filter([&](const auto &lanelet_polygon) {
-                                    // check if all vertices are in the projection domain of the ego CCS
+                                    // check if any vertex is in the projection domain of the ego CCS
                                     const auto &vertices = lanelet_polygon.polygon.outer();
-                                    return std::all_of(vertices.begin(), vertices.end(), [&](const auto &vertex) {
+                                    return std::any_of(vertices.begin(), vertices.end(), [&](const auto &vertex) {
                                         return ego_ccs->cartesianPointInProjectionDomain(vertex.x(), vertex.y());
                                     });
                                 });
@@ -208,9 +212,6 @@ Regionizer::initialize(const std::shared_ptr<World> &world,
                 return false;
             }
 
-            // TODO: We may only start computing differences once we processed all subsets of a given cardinality
-            // --> do this in a second pass instead of immediately computing the difference
-
             // Set the region for the current subset to the intersection
             multi_regions[subset] = std::move(intersection);
             return true;
@@ -239,8 +240,8 @@ Regionizer::initialize(const std::shared_ptr<World> &world,
         });
     }
 
-    // Create multi_regions by separating multi polygon into single polygons
-    std::vector<std::pair<std::set<size_t>, polygon_type>> regions;
+    // Create regions by separating multi polygon into single polygons
+    std::vector<Region> regions;
     regions.reserve(multi_regions.size());
     for (auto &[lanelet_ids, multi_polygon] : multi_regions) {
         for (auto &polygon : multi_polygon) {
