@@ -11,4 +11,6 @@ class RegionizerTest : public testing::Test {
     RegionizerTest();
 
     TestEnvironments test_envs;
+
+    reach_flow::layers::semantic::regions::Regionizer regionizer{test_envs.world_two, test_envs.ccs_two, 1.0, 0.01, {}};
 };

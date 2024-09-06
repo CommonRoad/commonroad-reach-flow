@@ -44,13 +44,13 @@ TestEnvironments::Environment TestEnvironments::setup_env_two() {
     auto left_border_lb = std::vector<vertex>{{10, 2}, {20, 2}};
     auto right_border_lb = std::vector<vertex>{{10, -2}, {20, -2}};
     auto lb = std::make_shared<Lanelet>(Lanelet{two_id_lb, left_border_lb, right_border_lb, {}});
-    auto left_border_lt = std::vector<vertex>{{10, 4}, {20, 4}};
+    auto left_border_lt = std::vector<vertex>{{10, 6}, {20, 6}};
     auto right_border_lt = std::vector<vertex>{{10, 2}, {20, 2}};
     auto lt = std::make_shared<Lanelet>(Lanelet{two_id_lt, left_border_lt, right_border_lt, {}});
     auto left_border_rb = std::vector<vertex>{{20, 2}, {30, 2}};
     auto right_border_rb = std::vector<vertex>{{20, -2}, {30, -2}};
     auto rb = std::make_shared<Lanelet>(Lanelet{two_id_rb, left_border_rb, right_border_rb, {}});
-    auto left_border_rt = std::vector<vertex>{{20, 4}, {30, 4}};
+    auto left_border_rt = std::vector<vertex>{{20, 6}, {30, 6}};
     auto right_border_rt = std::vector<vertex>{{20, 2}, {30, 2}};
     auto rt = std::make_shared<Lanelet>(Lanelet{two_id_rt, left_border_rt, right_border_rt, {}});
 

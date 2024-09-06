@@ -2,9 +2,7 @@
 
 using namespace reach_flow::layers::semantic::regions;
 
-std::vector<reach_flow::sets::Vertex> Region::vertices() const {
-    auto vertices = polygon.outer() | std::views::transform([](const auto &vertex) {
-                        return reach_flow::sets::Vertex{vertex.x(), vertex.y()};
-                    });
-    return std::vector<reach_flow::sets::Vertex>{vertices.begin(), vertices.end()};
-}
+using reach_flow::sets::Polygon;
+
+Region::Region(std::set<std::size_t> lanelet_ids, const polygon_type &polygon)
+    : lanelet_ids(std::move(lanelet_ids)), polygon(Polygon::from_boost_polygon(polygon)) {}

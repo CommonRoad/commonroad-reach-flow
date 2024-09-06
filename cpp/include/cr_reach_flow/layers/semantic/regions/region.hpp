@@ -1,5 +1,6 @@
 #pragma once
 
+#include "cr_reach_flow/sets/polygon.hpp"
 #include "cr_reach_flow/sets/vertex.hpp"
 
 #include <commonroad_cpp/geometry/types.h>
@@ -12,7 +13,7 @@ namespace reach_flow::layers::semantic::regions {
 class Region {
   private:
     std::set<std::size_t> lanelet_ids;
-    polygon_type polygon;
+    reach_flow::sets::Polygon polygon;
 
   public:
     /**
@@ -21,8 +22,16 @@ class Region {
      * @param lanelet_ids The lanelet ids of the lanelets the region intersects with.
      * @param polygon The spatial occupancy of the region.
      */
-    Region(std::set<std::size_t> lanelet_ids, polygon_type polygon)
+    Region(std::set<std::size_t> lanelet_ids, reach_flow::sets::Polygon polygon)
         : lanelet_ids(std::move(lanelet_ids)), polygon(std::move(polygon)) {}
+
+    /**
+     * Create a new region with the given lanelet ids and polygon.
+     *
+     * @param lanelet_ids The lanelet ids of the lanelets the region intersects with.
+     * @param polygon The spatial occupancy of the region as boost::geometry polygon.
+     */
+    Region(std::set<std::size_t> lanelet_ids, const polygon_type &polygon);
 
     /**
      * Get the lanelet ids of the lanelets the region intersects with.
@@ -36,13 +45,6 @@ class Region {
      *
      * @return Polygon representing the spatial occupancy of the region.
      */
-    const polygon_type &get_polygon() const { return polygon; }
-
-    /**
-     * Get the vertices of the region polygon.
-     *
-     * @return A vector of vertices.
-     */
-    std::vector<reach_flow::sets::Vertex> vertices() const;
+    const reach_flow::sets::Polygon &get_polygon() const { return polygon; }
 };
 } // namespace reach_flow::layers::semantic::regions

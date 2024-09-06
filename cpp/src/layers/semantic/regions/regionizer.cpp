@@ -9,6 +9,8 @@ using namespace reach_flow::layers::semantic::regions;
 
 namespace bg = boost::geometry;
 
+using reach_flow::sets::BaseSet;
+
 Regionizer::Regionizer(const std::shared_ptr<World> &world,
                        const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs, double inflation_radius,
                        double minimal_area, const std::unordered_set<size_t> &route_lanelet_ids)
@@ -311,4 +313,41 @@ void Regionizer::create_multi_regions_from_cluster(
         }
         return true;
     });
+}
+
+std::vector<std::pair<BaseSet, std::set<size_t>>> Regionizer::regionize(const BaseSet &base_set) const {
+    std::vector<std::pair<BaseSet, std::set<size_t>>> split_sets{};
+    // iterate through region and examine propagated sets that are intersecting with the region
+    for (auto const &region : regions) {
+        // first compute intersection with bounding box
+        // --> exact intersection is more expensive, so we only want to compute it if necessary
+        // there is no possibility of intersection
+        if (!region.get_polygon().bounding_box().intersects(base_set.position_rectangle())) {
+            continue;
+        }
+
+        // there is a possibility of intersection
+        auto polygon_intersected = region.get_polygon();
+        // compute intersection with the position rectangle
+        polygon_intersected.intersect_halfspace(1, 0, base_set.p_lon_max());
+        polygon_intersected.intersect_halfspace(-1, 0, -base_set.p_lon_min());
+        polygon_intersected.intersect_halfspace(0, 1, base_set.p_lat_max());
+        polygon_intersected.intersect_halfspace(0, -1, -base_set.p_lat_min());
+
+        if (polygon_intersected.empty()) {
+            continue;
+        }
+
+        auto restricted_base_set = base_set;
+        // intersect the reachable set with the polygon
+        // as we can only represent axis-aligned rectangles, we have to overapproximate by using the polygon bounds
+        auto [p_lon_min, p_lat_min, p_lon_max, p_lat_max] = polygon_intersected.bounding_box();
+        restricted_base_set.clamp_p_lon_min(p_lon_min);
+        restricted_base_set.clamp_p_lat_min(p_lat_min);
+        restricted_base_set.clamp_p_lon_max(p_lon_max);
+        restricted_base_set.clamp_p_lat_max(p_lat_max);
+        split_sets.emplace_back(restricted_base_set, region.get_lanelet_ids());
+    }
+
+    return split_sets;
 }

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "cr_reach_flow/layers/semantic/regions/region.hpp"
+#include "cr_reach_flow/sets/base_set.hpp"
 
 #include <commonroad_cpp/geometry/types.h>
 #include <commonroad_cpp/world.h>
@@ -91,6 +92,14 @@ class Regionizer {
                const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs, double inflation_radius = 0.8,
                double minimal_area = 0.01, const std::unordered_set<size_t> &route_lanelet_ids = {});
 
+    /**
+     * Get the lanelet regions.
+     *
+     * @return A vector of regions.
+     */
     const std::vector<Region> &get_regions() const { return regions; }
+
+    std::vector<std::pair<reach_flow::sets::BaseSet, std::set<size_t>>>
+    regionize(const reach_flow::sets::BaseSet &base_set) const;
 };
 } // namespace reach_flow::layers::semantic::regions
