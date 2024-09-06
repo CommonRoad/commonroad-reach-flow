@@ -107,6 +107,7 @@ set(CR_REACH_FLOW_PREDICATES_SRC_FILES
 
         src/model_checking/predicates/position/behind_obstacle_predicate.cpp
         src/model_checking/predicates/position/in_front_of_obstacle_predicate.cpp
+        src/model_checking/predicates/position/in_lanelet_predicate.cpp
         src/model_checking/predicates/position/left_of_obstacle_predicate.cpp
         src/model_checking/predicates/position/right_of_obstacle_predicate.cpp
 )
@@ -121,6 +122,7 @@ set(CR_REACH_FLOW_PREDICATES_HDR_FILES
 
         include/cr_reach_flow/model_checking/predicates/position/behind_obstacle_predicate.hpp
         include/cr_reach_flow/model_checking/predicates/position/in_front_of_obstacle_predicate.hpp
+        include/cr_reach_flow/model_checking/predicates/position/in_lanelet_predicate.hpp
         include/cr_reach_flow/model_checking/predicates/position/left_of_obstacle_predicate.hpp
         include/cr_reach_flow/model_checking/predicates/position/right_of_obstacle_predicate.hpp
 )

@@ -3,10 +3,11 @@
 #include "cr_reach_flow/model_checking/predicates/braking/keeps_safe_distance_prec_predicate.hpp"
 #include "cr_reach_flow/model_checking/predicates/position/behind_obstacle_predicate.hpp"
 #include "cr_reach_flow/model_checking/predicates/position/in_front_of_obstacle_predicate.hpp"
+#include "cr_reach_flow/model_checking/predicates/position/in_lanelet_predicate.hpp"
 #include "cr_reach_flow/model_checking/predicates/position/left_of_obstacle_predicate.hpp"
 #include "cr_reach_flow/model_checking/predicates/position/right_of_obstacle_predicate.hpp"
-#include "predicate.hpp"
-#include "predicate_config.hpp"
+#include "cr_reach_flow/model_checking/predicates/predicate.hpp"
+#include "cr_reach_flow/model_checking/predicates/predicate_config.hpp"
 
 #include <memory>
 
@@ -39,6 +40,16 @@ class PredicateFactory {
      */
     [[nodiscard]] std::unique_ptr<Predicate> predicate_from_proposition(const std::string &proposition,
                                                                         bool negated) const;
+
+    /**
+     * Create an in lanelet predicate using the factory's configuration.
+     *
+     * @param negated Whether the predicate is negated.
+     * @param obstacle_id ID of the lanelet.
+     * @return The created predicate.
+     */
+    [[nodiscard]] static std::unique_ptr<position::InLaneletPredicate> make_in_lanelet_predicate(bool negated,
+                                                                                                 size_t lanelet_id);
 
     /**
      * Create an in front of obstacle predicate using the factory's configuration.

@@ -6,6 +6,7 @@ using namespace reach_flow::model_checking::predicates;
 
 PredicateFactory::PredicateFactory(PredicateConfiguration config) : config(std::move(config)) {}
 
+constexpr std::string_view in_lanelet = "InLanelet_";
 constexpr std::string_view in_front_of = "InFrontOf_V";
 constexpr std::string_view behind = "Behind_V";
 constexpr std::string_view right_of = "RightOf_V";
@@ -15,37 +16,48 @@ constexpr std::string_view safe_distance = "SafeDistance_V";
 std::unique_ptr<Predicate> PredicateFactory::predicate_from_proposition(const std::string &proposition,
                                                                         bool negated) const {
 
+    // in lanelet predicate
+    if (proposition.starts_with(in_lanelet)) {
+        size_t lanelet_id{static_cast<size_t>(std::stoi(proposition.substr(in_lanelet.size())))};
+        return make_in_lanelet_predicate(negated, lanelet_id);
+    }
+
     // in front of predicate
-    if (proposition.rfind(in_front_of, 0) == 0) {
+    if (proposition.starts_with(in_front_of)) {
         size_t obstacle_id{static_cast<size_t>(std::stoi(proposition.substr(in_front_of.size())))};
         return make_in_front_of_obstacle_predicate(negated, obstacle_id);
     }
 
     // behind predicate
-    if (proposition.rfind(behind, 0) == 0) {
+    if (proposition.starts_with(behind)) {
         size_t obstacle_id{static_cast<size_t>(std::stoi(proposition.substr(behind.size())))};
         return make_behind_obstacle_predicate(negated, obstacle_id);
     }
 
     // right of predicate
-    if (proposition.rfind(right_of, 0) == 0) {
+    if (proposition.starts_with(right_of)) {
         size_t obstacle_id{static_cast<size_t>(std::stoi(proposition.substr(right_of.size())))};
         return make_right_of_obstacle_predicate(negated, obstacle_id);
     }
 
     // left of predicate
-    if (proposition.rfind(left_of, 0) == 0) {
+    if (proposition.starts_with(left_of)) {
         size_t obstacle_id{static_cast<size_t>(std::stoi(proposition.substr(left_of.size())))};
         return make_left_of_obstacle_predicate(negated, obstacle_id);
     }
 
     // safe distance predicate
-    if (proposition.rfind(safe_distance, 0) == 0) {
+    if (proposition.starts_with(safe_distance)) {
         size_t obstacle_id{static_cast<size_t>(std::stoi(proposition.substr(safe_distance.size())))};
         return make_safe_distance_prec_predicate(negated, obstacle_id);
     }
 
     throw std::invalid_argument("Unknown proposition: " + proposition);
+}
+
+std::unique_ptr<position::InLaneletPredicate> PredicateFactory::make_in_lanelet_predicate(bool negated,
+                                                                                          size_t lanelet_id) {
+    return std::make_unique<position::InLaneletPredicate>(negated, lanelet_id);
 }
 
 std::unique_ptr<position::InFrontOfObstaclePredicate>
