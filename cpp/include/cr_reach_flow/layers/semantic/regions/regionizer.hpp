@@ -75,7 +75,7 @@ class Regionizer {
   public:
     Regionizer(const std::shared_ptr<World> &world,
                const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs, double inflation_radius = 0.8,
-               double minimal_area = 0.1);
+               double minimal_area = 0.01);
 
     const std::vector<Region> &get_regions() const { return regions; }
 };

@@ -93,15 +93,21 @@ void export_repartition(py::module &module) {
 void export_semantic(py::module &module) {
     auto semantic = module.def_submodule("semantic", "Semantic layers to consider traffic rules.");
 
+    py::class_<semantic::SemanticSplitterParameters>(semantic, "SemanticSplitterParameters")
+        .def(py::init<>())
+        .def_readwrite("minimum_region_area", &semantic::SemanticSplitterParameters::minimum_region_area)
+        .def_readwrite("lanelet_inflation_radius", &semantic::SemanticSplitterParameters::lanelet_inflation_radius);
+
     py::class_<semantic::SemanticSplitter<DynamicReachNode>,
                std::shared_ptr<semantic::SemanticSplitter<DynamicReachNode>>, Layer<DynamicReachNode>>(
         semantic, "SemanticSplitter")
         .def(py::init([](const std::shared_ptr<reach_flow::model_checking::FiniteAutomaton> &automaton,
                          const std::string &scenario_path, double dt,
-                         const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs) {
+                         const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs,
+                         const semantic::SemanticSplitterParameters &params) {
                  auto world = pybind_helper::open_world(scenario_path, dt);
-                 return semantic::SemanticSplitter<DynamicReachNode>{automaton, std::move(world), ego_ccs};
+                 return semantic::SemanticSplitter<DynamicReachNode>{automaton, std::move(world), ego_ccs, params};
              }),
-             py::arg("automaton"), py::arg("scenario_path"), py::arg("dt"), py::arg("ego_ccs"))
+             py::arg("automaton"), py::arg("scenario_path"), py::arg("dt"), py::arg("ego_ccs"), py::arg("params"))
         .def_property_readonly("lanelet_regions", &semantic::SemanticSplitter<DynamicReachNode>::get_lanelet_regions);
 }

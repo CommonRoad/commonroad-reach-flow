@@ -26,12 +26,15 @@ def main() -> None:
     step_start = 0
     step_end = 15
     initial_uncertainty = 0.01
-    params = core.layers.propagation.PointMassParameters()
-    params.a_lon_min = -6.0
-    params.a_lon_max = 6.0
-    params.v_lon_min = 0.0
-    params.v_lon_max = 20.0
+    point_mass_params = core.layers.propagation.PointMassParameters()
+    point_mass_params.a_lon_min = -6.0
+    point_mass_params.a_lon_max = 6.0
+    point_mass_params.v_lon_min = 0.0
+    point_mass_params.v_lon_max = 20.0
     inflation_radius = 0.9
+    splitter_params = core.layers.semantic.SemanticSplitterParameters()
+    splitter_params.minimum_region_area = 0.01
+    splitter_params.lanelet_inflation_radius = inflation_radius
     # read scenario
     scenario_path = "scenarios/ZAM_Merge-1_1_T-1.xml"
     # scenario_path = "scenarios/ZAM_Yield-1_1_T-1.xml"
@@ -56,8 +59,8 @@ def main() -> None:
     automaton = core.model_checking.FiniteAutomaton(specs)
     init = core.initializers.base_set.CurvilinearUncertaintyInitializer(clcs, *([initial_uncertainty] * 4))
     layers = [
-        core.layers.propagation.PointMassPropagator(dt, params),
-        core.layers.semantic.SemanticSplitter(automaton, scenario_path, dt, clcs),
+        core.layers.propagation.PointMassPropagator(dt, point_mass_params),
+        core.layers.semantic.SemanticSplitter(automaton, scenario_path, dt, clcs, splitter_params),
         core.layers.collision.CollisionFilter(cc),
         core.layers.meta.GroupedByAutomatonStates(core.layers.repartition.PositionRepartitioner()),
     ]

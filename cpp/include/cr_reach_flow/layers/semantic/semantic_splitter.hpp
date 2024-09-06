@@ -15,6 +15,11 @@
 
 namespace reach_flow::layers::semantic {
 
+struct SemanticSplitterParameters {
+    double minimum_region_area{0.01};
+    double lanelet_inflation_radius{0.8};
+};
+
 class SemanticSplitterBase {
   protected:
     std::shared_ptr<reach_flow::model_checking::FiniteAutomaton> automaton;
@@ -40,9 +45,11 @@ class SemanticSplitterBase {
      * @param automaton The specification automaton.
      * @param world A world object representing the scenario.
      * @param ego_ccs The curvilinear coordinate system of the ego vehicle.
+     * @param params Numeric parameters for the semantic splitter.
      */
     SemanticSplitterBase(std::shared_ptr<reach_flow::model_checking::FiniteAutomaton> automaton,
-                         std::shared_ptr<World> world, std::shared_ptr<geometry::CurvilinearCoordinateSystem> ego_ccs);
+                         std::shared_ptr<World> world, std::shared_ptr<geometry::CurvilinearCoordinateSystem> ego_ccs,
+                         const SemanticSplitterParameters &params = SemanticSplitterParameters{});
 
     /**
      * Split the given base set along the transitions of the automaton states of its propagation source.
@@ -69,9 +76,11 @@ template <SemanticSplittable T> class SemanticSplitter : public Layer<T>, privat
      * @param automaton The specification automaton.
      * @param world A world object representing the scenario.
      * @param ego_ccs The curvilinear coordinate system of the ego vehicle.
+     * @param params Numeric parameters for the semantic splitter.
      */
     SemanticSplitter(std::shared_ptr<reach_flow::model_checking::FiniteAutomaton> automaton,
-                     std::shared_ptr<World> world, std::shared_ptr<geometry::CurvilinearCoordinateSystem> ego_ccs);
+                     std::shared_ptr<World> world, std::shared_ptr<geometry::CurvilinearCoordinateSystem> ego_ccs,
+                     const SemanticSplitterParameters &params = SemanticSplitterParameters{});
 
     /**
      * Split and restrict the given node so that the finite automaton stored in this layer can take a transition.
@@ -96,8 +105,9 @@ template <SemanticSplittable T> class SemanticSplitter : public Layer<T>, privat
 template <SemanticSplittable T>
 SemanticSplitter<T>::SemanticSplitter(std::shared_ptr<reach_flow::model_checking::FiniteAutomaton> automaton,
                                       std::shared_ptr<World> world,
-                                      std::shared_ptr<geometry::CurvilinearCoordinateSystem> ego_ccs)
-    : SemanticSplitterBase(automaton, world, ego_ccs) {}
+                                      std::shared_ptr<geometry::CurvilinearCoordinateSystem> ego_ccs,
+                                      const SemanticSplitterParameters &params)
+    : SemanticSplitterBase(automaton, world, ego_ccs, params) {}
 
 template <SemanticSplittable T> std::vector<T> SemanticSplitter<T>::process(int time_step, T &node, bool initialize) {
     auto &set = node.get_set();
