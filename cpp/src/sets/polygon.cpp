@@ -26,6 +26,15 @@ Polygon::Polygon(double x_min, double y_min, double x_max, double y_max)
 Polygon::Polygon(std::tuple<double, double, double, double> const &rectangle)
     : Polygon(std::get<0>(rectangle), std::get<1>(rectangle), std::get<2>(rectangle), std::get<3>(rectangle)) {}
 
+Polygon Polygon::from_boost_polygon(const polygon_type &boost_polygon) {
+    std::vector<Vertex> vertices;
+    vertices.reserve(boost_polygon.outer().size());
+    for (auto const &point : boost_polygon.outer()) {
+        vertices.emplace_back(point.x(), point.y());
+    }
+    return Polygon{vertices};
+}
+
 Polygon Polygon::convex_union(std::vector<Polygon> polygons) {
     if (polygons.empty()) {
         return {};

@@ -2,6 +2,7 @@
 
 #include "cr_reach_flow/sets/rectangle.hpp"
 
+#include <boost/geometry/io/wkt/read.hpp>
 #include <gmock/gmock.h>
 
 using testing::UnorderedElementsAre;
@@ -19,6 +20,16 @@ TEST_F(PolygonTest, InitBoundingBox) {
     std::vector<Vertex> vec_vertices = {{0, 0}, {5, -5}, {10, 10}};
     auto polygon = Polygon{vec_vertices};
     EXPECT_EQ(polygon.bounding_box(), Rectangle(0, -5, 10, 10));
+}
+
+TEST_F(PolygonTest, FromBoostPolygon) {
+    // create polygon from boost polygon
+    polygon_type boost_polygon;
+    boost::geometry::read_wkt("POLYGON((0 0, 5 -5, 10 10))", boost_polygon);
+    auto polygon = Polygon::from_boost_polygon(boost_polygon);
+
+    std::vector<Vertex> vec_vertices = {{0, 0}, {5, -5}, {10, 10}};
+    EXPECT_THAT(polygon.vertices(), UnorderedElementsAreArray(vec_vertices));
 }
 
 TEST_F(PolygonTest, ConvexUnion) {

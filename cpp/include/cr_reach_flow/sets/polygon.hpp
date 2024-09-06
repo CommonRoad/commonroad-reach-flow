@@ -3,6 +3,8 @@
 #include "cr_reach_flow/sets/rectangle.hpp"
 #include "cr_reach_flow/sets/vertex.hpp"
 
+#include <commonroad_cpp/geometry/types.h>
+
 #include <cassert>
 #include <limits>
 #include <memory>
@@ -23,8 +25,10 @@ class Polygon {
     std::vector<Vertex> vec_vertices;
 
     // axis-aligned box enclosing the polygon
-    Rectangle box{std::numeric_limits<double>::infinity(), std::numeric_limits<double>::infinity(),
-                  -std::numeric_limits<double>::infinity(), -std::numeric_limits<double>::infinity()};
+    Rectangle box{.x_min = std::numeric_limits<double>::infinity(),
+                  .y_min = std::numeric_limits<double>::infinity(),
+                  .x_max = -std::numeric_limits<double>::infinity(),
+                  .y_max = -std::numeric_limits<double>::infinity()};
 
     // Vertex operations
 
@@ -49,8 +53,10 @@ class Polygon {
 
     /// Updates the bounding box of the polygon to consider a new vertex.
     void update_bounding_box(Vertex const &vertex) {
-        box = {std::min(x_min(), vertex.x), std::min(y_min(), vertex.y), std::max(x_max(), vertex.x),
-               std::max(y_max(), vertex.y)};
+        box = {.x_min = std::min(x_min(), vertex.x),
+               .y_min = std::min(y_min(), vertex.y),
+               .x_max = std::max(x_max(), vertex.x),
+               .y_max = std::max(y_max(), vertex.y)};
     };
 
     void compute_bounding_box();
@@ -65,6 +71,8 @@ class Polygon {
     explicit Polygon(std::tuple<double, double, double, double> const &rectangle);
 
     Polygon(double x_min, double y_min, double x_max, double y_max);
+
+    static Polygon from_boost_polygon(const polygon_type &boost_polygon);
 
     /**
      * Compute the convex union (union then convex hull) of the given polygons.
