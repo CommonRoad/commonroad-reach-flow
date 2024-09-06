@@ -21,21 +21,20 @@ MintermBaseSetSplitter::MintermBaseSetSplitter(std::shared_ptr<World> world,
       predicate_factory(PredicateConfiguration{}) {}
 
 std::vector<std::pair<Minterm, std::vector<BaseSet>>>
-MintermBaseSetSplitter::split_to_minterms(int step, const BaseSet &reachable_set,
-                                          const std::vector<Minterm> &minterms) {
+MintermBaseSetSplitter::split_to_minterms(int step, const BaseSet &base_set, const std::vector<Minterm> &minterms) {
     std::vector<std::pair<Minterm, std::vector<BaseSet>>> result{};
     LiteralSet finished_literals{};
-    std::vector<BaseSet> reachable_sets{reachable_set};
+    std::vector<BaseSet> reachable_sets{base_set};
     split_to_minterms_rec(step, reachable_sets, minterms, finished_literals, result);
     return result;
 }
 
-void MintermBaseSetSplitter::split_to_minterms_rec(int step, std::vector<BaseSet> &reachable_sets,
+void MintermBaseSetSplitter::split_to_minterms_rec(int step, std::vector<BaseSet> &base_sets,
                                                    const std::vector<Minterm> &minterms,
                                                    const LiteralSet &finished_literals,
                                                    std::vector<std::pair<Minterm, std::vector<BaseSet>>> &result) {
     // BASE CASE: if there are no reachable sets or no minterms, we are done
-    if (reachable_sets.empty() || minterms.empty()) {
+    if (base_sets.empty() || minterms.empty()) {
         return;
     }
 
@@ -49,21 +48,20 @@ void MintermBaseSetSplitter::split_to_minterms_rec(int step, std::vector<BaseSet
         // moreover, the literals in the remaining minterms are all finished.
         assert(minterms[0] == finished_literals);
         // write the reachable sets to the result
-        result.emplace_back(finished_literals, reachable_sets);
+        result.emplace_back(finished_literals, base_sets);
         return;
     }
-    auto literal_to_split = literal_to_split_opt.value();
+    const auto &literal_to_split = literal_to_split_opt.value();
 
     // partition the minterms into those that contain the literal and those that don't
     auto [not_has_literal, has_literal] = partition_minterms(literal_to_split, minterms);
 
     // if there are minterms that don't contain the current literal, we have to clone the reach nodes before restricting
     // so that we can keep the original nodes for those minterms
-    auto restricted_reachable_sets =
-        restrict_to_literal(step, reachable_sets, literal_to_split, !not_has_literal.empty());
+    auto restricted_reachable_sets = restrict_to_literal(step, base_sets, literal_to_split, !not_has_literal.empty());
 
     // recurse to split along the remaining literals
-    split_to_minterms_rec(step, reachable_sets, not_has_literal, finished_literals, result);
+    split_to_minterms_rec(step, base_sets, not_has_literal, finished_literals, result);
 
     // we need to copy the set here to not interfere with subsequent calls
     auto finished_literals_restricted = finished_literals;
@@ -71,12 +69,12 @@ void MintermBaseSetSplitter::split_to_minterms_rec(int step, std::vector<BaseSet
     split_to_minterms_rec(step, restricted_reachable_sets, has_literal, finished_literals_restricted, result);
 }
 
-std::vector<BaseSet> MintermBaseSetSplitter::restrict_to_literal(int step, std::vector<BaseSet> &reachable_sets,
+std::vector<BaseSet> MintermBaseSetSplitter::restrict_to_literal(int step, std::vector<BaseSet> &base_sets,
                                                                  const Literal &literal, bool clone) {
     auto pred = predicate_factory.predicate_from_proposition(literal.first, literal.second);
 
     std::vector<BaseSet> restricted_reachable_sets{};
-    for (auto &node : reachable_sets) {
+    for (auto &node : base_sets) {
         // restrict the reachable sets to the predicate
         auto restricted_sets = pred->restrict_base_set(step, clone ? node : std::move(node), world, ego_ccs, {});
         std::erase_if(restricted_sets, [](const auto &reachable_set) { return reachable_set.empty(); });
