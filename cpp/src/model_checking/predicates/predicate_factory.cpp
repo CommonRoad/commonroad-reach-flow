@@ -1,6 +1,8 @@
 #include "cr_reach_flow/model_checking/predicates/predicate_factory.hpp"
 
-#include <spdlog/spdlog.h>
+#include <commonroad_cpp/predicates/lane/on_lanelet_with_type_predicate.h>
+
+#include <ranges>
 
 using namespace reach_flow::model_checking::predicates;
 
@@ -12,6 +14,8 @@ constexpr std::string_view behind = "Behind_V";
 constexpr std::string_view right_of = "RightOf_V";
 constexpr std::string_view left_of = "LeftOf_V";
 constexpr std::string_view safe_distance = "SafeDistance_V";
+constexpr std::string_view other_on_access_ramp = "OnAccessRamp_V";
+constexpr std::string_view other_on_main_carriageway = "OnMainCarriageway_V";
 
 std::unique_ptr<Predicate> PredicateFactory::predicate_from_proposition(const std::string &proposition,
                                                                         bool negated) const {
@@ -52,6 +56,18 @@ std::unique_ptr<Predicate> PredicateFactory::predicate_from_proposition(const st
         return make_safe_distance_prec_predicate(negated, obstacle_id);
     }
 
+    // other on access ramp predicate
+    if (proposition.starts_with(other_on_access_ramp)) {
+        size_t obstacle_id{static_cast<size_t>(std::stoi(proposition.substr(other_on_access_ramp.size())))};
+        return make_other_on_lanelet_with_type_predicate(negated, obstacle_id, LaneletType::accessRamp);
+    }
+
+    // other on main carriageway predicate
+    if (proposition.starts_with(other_on_main_carriageway)) {
+        size_t obstacle_id{static_cast<size_t>(std::stoi(proposition.substr(other_on_main_carriageway.size())))};
+        return make_other_on_lanelet_with_type_predicate(negated, obstacle_id, LaneletType::mainCarriageWay);
+    }
+
     throw std::invalid_argument("Unknown proposition: " + proposition);
 }
 
@@ -85,4 +101,18 @@ PredicateFactory::make_safe_distance_prec_predicate(bool negated, size_t obstacl
     return std::make_unique<braking::KeepsSafeDistancePrecPredicate>(negated, obstacle_id, config.ego_length,
                                                                      config.ego_reaction_time, config.ego_deceleration,
                                                                      config.vehicle_deceleration);
+}
+
+auto lanelet_type_to_string(LaneletType lanelet_type) {
+    return std::ranges::find_if(LaneletTypeNames,
+                                [&lanelet_type](const auto &pair) { return pair.second == lanelet_type; })
+        ->first;
+}
+
+std::unique_ptr<ego_independent::EgoIndependentPredicate>
+PredicateFactory::make_other_on_lanelet_with_type_predicate(bool negated, size_t obstacle_id,
+                                                            LaneletType lanelet_type) {
+    auto inner_pred = std::make_unique<OnLaneletWithTypePredicate>();
+    return std::make_unique<ego_independent::EgoIndependentPredicate>(
+        negated, std::move(inner_pred), obstacle_id, std::vector{lanelet_type_to_string(lanelet_type)});
 }
