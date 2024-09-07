@@ -1,7 +1,6 @@
 #include "cr_reach_flow/model_checking/predicates/position/in_front_of_obstacle_predicate.hpp"
 
-#include "commonroad_cpp/obstacle/obstacle.h"
-
+#include <commonroad_cpp/obstacle/obstacle.h>
 #include <spdlog/spdlog.h>
 
 using namespace reach_flow::model_checking::predicates::position;

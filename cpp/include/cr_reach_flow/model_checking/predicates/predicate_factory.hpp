@@ -5,6 +5,7 @@
 #include "cr_reach_flow/model_checking/predicates/position/behind_obstacle_predicate.hpp"
 #include "cr_reach_flow/model_checking/predicates/position/in_front_of_obstacle_predicate.hpp"
 #include "cr_reach_flow/model_checking/predicates/position/in_lanelet_predicate.hpp"
+#include "cr_reach_flow/model_checking/predicates/position/in_same_lane_predicate.hpp"
 #include "cr_reach_flow/model_checking/predicates/position/left_of_obstacle_predicate.hpp"
 #include "cr_reach_flow/model_checking/predicates/position/on_lanelet_with_type_predicate.hpp"
 #include "cr_reach_flow/model_checking/predicates/position/on_main_carriageway_right_lane.hpp"
@@ -93,6 +94,16 @@ class PredicateFactory {
      */
     [[nodiscard]] std::unique_ptr<position::LeftOfObstaclePredicate>
     make_left_of_obstacle_predicate(bool negated, size_t obstacle_id) const;
+
+    /**
+     * Create a in same lane predicate using the factory's configuration.
+     *
+     * @param negated Whether the predicate is negated.
+     * @param obstacle_id ID of the obstacle.
+     * @return The created predicate.
+     */
+    [[nodiscard]] std::unique_ptr<position::InSameLanePredicate> make_in_same_lane_predicate(bool negated,
+                                                                                             size_t obstacle_id) const;
 
     /**
      * Create a safe distance predicate using the factory's configuration.

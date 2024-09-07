@@ -18,6 +18,7 @@ struct TestEnvironments {
     static constexpr size_t two_id_lt = 2;
     static constexpr size_t two_id_rb = 3;
     static constexpr size_t two_id_rt = 4;
+    static constexpr size_t two_id_obstacle = 100;
 
     std::shared_ptr<World> world_two;
     std::shared_ptr<geometry::CurvilinearCoordinateSystem> ccs_two;

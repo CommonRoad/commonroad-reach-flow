@@ -13,6 +13,7 @@ constexpr std::string_view in_front_of = "InFrontOf_V";
 constexpr std::string_view behind = "Behind_V";
 constexpr std::string_view right_of = "RightOf_V";
 constexpr std::string_view left_of = "LeftOf_V";
+constexpr std::string_view in_same_lane = "InSameLane_V";
 constexpr std::string_view safe_distance = "SafeDistance_V";
 constexpr std::string_view on_main_carriageway_right_lane = "OnRightLane";
 constexpr std::string_view on_main_carriageway = "OnMainCarriageway";
@@ -50,6 +51,12 @@ std::unique_ptr<Predicate> PredicateFactory::predicate_from_proposition(const st
     if (proposition.starts_with(left_of)) {
         size_t obstacle_id{static_cast<size_t>(std::stoi(proposition.substr(left_of.size())))};
         return make_left_of_obstacle_predicate(negated, obstacle_id);
+    }
+
+    // in same lane predicate
+    if (proposition.starts_with(in_same_lane)) {
+        size_t obstacle_id{static_cast<size_t>(std::stoi(proposition.substr(in_same_lane.size())))};
+        return make_in_same_lane_predicate(negated, obstacle_id);
     }
 
     // safe distance predicate
@@ -106,6 +113,11 @@ PredicateFactory::make_right_of_obstacle_predicate(bool negated, size_t obstacle
 std::unique_ptr<position::LeftOfObstaclePredicate>
 PredicateFactory::make_left_of_obstacle_predicate(bool negated, size_t obstacle_id) const {
     return std::make_unique<position::LeftOfObstaclePredicate>(negated, obstacle_id, config.ego_width);
+}
+
+std::unique_ptr<position::InSameLanePredicate> PredicateFactory::make_in_same_lane_predicate(bool negated,
+                                                                                             size_t obstacle_id) const {
+    return std::make_unique<position::InSameLanePredicate>(negated, obstacle_id);
 }
 
 std::unique_ptr<braking::KeepsSafeDistancePrecPredicate>

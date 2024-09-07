@@ -24,7 +24,7 @@ TestEnvironments::Environment TestEnvironments::setup_env_one() {
 
     auto state_obs1 = std::make_shared<State>(time_step, 20, 2, 5, 0, 0);
     auto obs1 = std::make_shared<Obstacle>();
-    obs1->setId(100);
+    obs1->setId(id_obstacle_one);
     obs1->setObstacleRole(ObstacleRole::DYNAMIC);
     obs1->setObstacleType(ObstacleType::car);
     obs1->setCurrentState(state_obs1);
@@ -73,9 +73,18 @@ TestEnvironments::Environment TestEnvironments::setup_env_two() {
 
     auto road_network = std::make_shared<RoadNetwork>(std::vector{lb, lt, rb, rt});
 
+    auto state_obs1 = std::make_shared<State>(time_step, 25, 0, 5, 0, 0);
+    auto obs1 = std::make_shared<Obstacle>();
+    obs1->setId(two_id_obstacle);
+    obs1->setObstacleRole(ObstacleRole::DYNAMIC);
+    obs1->setObstacleType(ObstacleType::car);
+    obs1->setSensorParameters(SensorParameters{250.0, 250.0, 0.4});
+    obs1->setCurrentState(state_obs1);
+    obs1->setRectangleShape(3, 2);
+
     auto world =
         std::make_shared<World>("testWorldTwo", time_step, road_network, std::vector<std::shared_ptr<Obstacle>>{},
-                                std::vector<std::shared_ptr<Obstacle>>{}, 0.1);
+                                std::vector<std::shared_ptr<Obstacle>>{obs1}, 0.1);
 
     // reference path aligned with cartesian axes so that CCS coordinates are equal to cartesian coordinates
     geometry::EigenPolyline ref_path_one{{0, 0}, {10, 0}, {20, 0}, {30, 0}, {40, 0}, {50, 0}};
