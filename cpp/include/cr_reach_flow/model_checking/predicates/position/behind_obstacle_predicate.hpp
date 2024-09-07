@@ -2,8 +2,6 @@
 
 #include "cr_reach_flow/model_checking/predicates/region_independent_predicate.hpp"
 
-using geometry::CurvilinearCoordinateSystem;
-
 namespace reach_flow::model_checking::predicates::position {
 
 /**

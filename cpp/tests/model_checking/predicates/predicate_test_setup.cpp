@@ -66,6 +66,10 @@ TestEnvironments::Environment TestEnvironments::setup_env_two() {
     rb->addPredecessor(lb);
     rt->addPredecessor(lt);
 
+    // Set types
+    lt->addLaneletType(LaneletType::mainCarriageWay);
+    rt->addLaneletType(LaneletType::mainCarriageWay);
+
     auto road_network = std::make_shared<RoadNetwork>(std::vector{lb, lt, rb, rt});
 
     auto world =

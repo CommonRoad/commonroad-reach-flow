@@ -23,7 +23,7 @@ InLaneletPredicateTest::InLaneletPredicateTest()
 
 TEST_F(InLaneletPredicateTest, Positive) {
     auto restricted = positive_pred->restrict_base_set(TestEnvironments::time_step, base_set, test_envs.world_two,
-                                                       test_envs.ccs_one, region_lb);
+                                                       test_envs.ccs_two, region_lb);
     // Splitting is not necessary for this predicate
     ASSERT_EQ(restricted.size(), 1);
     const auto &restricted_node = restricted.at(0);
@@ -35,13 +35,13 @@ TEST_F(InLaneletPredicateTest, Positive) {
     EXPECT_EQ(restricted_node.v_lat_max(), base_set.v_lat_max());
 
     auto restricted2 = positive_pred->restrict_base_set(TestEnvironments::time_step, base_set, test_envs.world_two,
-                                                        test_envs.ccs_one, region_lt);
+                                                        test_envs.ccs_two, region_lt);
     EXPECT_TRUE(restricted2.empty());
 }
 
 TEST_F(InLaneletPredicateTest, Negative) {
     auto restricted = negative_pred->restrict_base_set(TestEnvironments::time_step, base_set, test_envs.world_two,
-                                                       test_envs.ccs_one, region_lt);
+                                                       test_envs.ccs_two, region_lt);
     // Splitting is not necessary for this predicate
     ASSERT_EQ(restricted.size(), 1);
     const auto &restricted_node = restricted.at(0);
@@ -53,6 +53,6 @@ TEST_F(InLaneletPredicateTest, Negative) {
     EXPECT_EQ(restricted_node.v_lat_max(), base_set.v_lat_max());
 
     auto restricted2 = negative_pred->restrict_base_set(TestEnvironments::time_step, base_set, test_envs.world_two,
-                                                        test_envs.ccs_one, region_lb);
+                                                        test_envs.ccs_two, region_lb);
     EXPECT_TRUE(restricted2.empty());
 }
