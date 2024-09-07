@@ -11,10 +11,6 @@ class OnLaneletWithTypePredicateTest : public testing::Test {
   protected:
     OnLaneletWithTypePredicateTest();
 
-    static constexpr double tolerance = 1e-6;
-
-    static constexpr double ego_length = 4.5;
-
     TestEnvironments test_envs;
 
     std::unique_ptr<reach_flow::model_checking::predicates::position::OnLaneletWithTypePredicate> positive_pred;

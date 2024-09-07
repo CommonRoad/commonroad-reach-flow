@@ -7,6 +7,7 @@
 #include "cr_reach_flow/model_checking/predicates/position/in_lanelet_predicate.hpp"
 #include "cr_reach_flow/model_checking/predicates/position/left_of_obstacle_predicate.hpp"
 #include "cr_reach_flow/model_checking/predicates/position/on_lanelet_with_type_predicate.hpp"
+#include "cr_reach_flow/model_checking/predicates/position/on_main_carriageway_right_lane.hpp"
 #include "cr_reach_flow/model_checking/predicates/position/right_of_obstacle_predicate.hpp"
 #include "cr_reach_flow/model_checking/predicates/predicate.hpp"
 #include "cr_reach_flow/model_checking/predicates/predicate_config.hpp"
@@ -102,6 +103,15 @@ class PredicateFactory {
      */
     [[nodiscard]] std::unique_ptr<braking::KeepsSafeDistancePrecPredicate>
     make_safe_distance_prec_predicate(bool negated, size_t obstacle_id) const;
+
+    /**
+     * Create a on main carriageway right lane predicate using the factory's configuration.
+     *
+     * @param negated Whether the predicate is negated.
+     * @return The created predicate.
+     */
+    [[nodiscard]] static std::unique_ptr<position::OnMainCarriagewayRightLanePredicate>
+    make_on_main_carriageway_right_lane_predicate(bool negated);
 
     /**
      * Create a on lanelet with type predicate using the factory's configuration.

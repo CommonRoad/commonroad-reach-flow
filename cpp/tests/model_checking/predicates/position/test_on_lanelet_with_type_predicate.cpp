@@ -13,14 +13,14 @@ OnLaneletWithTypePredicateTest::OnLaneletWithTypePredicateTest()
       negative_pred(std::make_unique<OnLaneletWithTypePredicate>(true, LaneletType::mainCarriageWay)),
       base_set{{0, 0, 50, 5}, {0, 0, 4, 1}},
       region_mcw(std::make_shared<Region>(
-          Region{{{TestEnvironments::two_id_lb,
-                   test_envs.world_two->getRoadNetwork()->findLaneletById(TestEnvironments::two_id_lb)},
+          Region{{{TestEnvironments::two_id_rt,
+                   test_envs.world_two->getRoadNetwork()->findLaneletById(TestEnvironments::two_id_rt)},
                   {TestEnvironments::two_id_lt,
                    test_envs.world_two->getRoadNetwork()->findLaneletById(TestEnvironments::two_id_lt)}},
                  Polygon{1, 2, 3, 4}})),
       region_no_mcw(std::make_shared<Region>(
-          Region{{{TestEnvironments::two_id_lb,
-                   test_envs.world_two->getRoadNetwork()->findLaneletById(TestEnvironments::two_id_lb)}},
+          Region{{{TestEnvironments::two_id_rt,
+                   test_envs.world_two->getRoadNetwork()->findLaneletById(TestEnvironments::two_id_rt)}},
                  Polygon{1, 2, 3, 4}})) {}
 
 TEST_F(OnLaneletWithTypePredicateTest, Positive) {

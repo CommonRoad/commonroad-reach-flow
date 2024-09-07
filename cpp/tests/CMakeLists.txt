@@ -31,6 +31,7 @@ set(CR_REACH_FLOW_TEST_SRC_FILES
         model_checking/predicates/position/test_in_lanelet_predicate.cpp
         model_checking/predicates/position/test_left_of_obstacle_predicate.cpp
         model_checking/predicates/position/test_on_lanelet_with_type_predicate.cpp
+        model_checking/predicates/position/test_on_main_carriageway_right_lane_predicate.cpp
         model_checking/predicates/position/test_right_of_obstacle_predicate.cpp
 
         model_checking/test_spot_helper.cpp

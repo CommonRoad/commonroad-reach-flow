@@ -14,6 +14,7 @@ constexpr std::string_view behind = "Behind_V";
 constexpr std::string_view right_of = "RightOf_V";
 constexpr std::string_view left_of = "LeftOf_V";
 constexpr std::string_view safe_distance = "SafeDistance_V";
+constexpr std::string_view on_main_carriageway_right_lane = "OnRightLane";
 constexpr std::string_view on_main_carriageway = "OnMainCarriageway";
 constexpr std::string_view other_on_access_ramp = "OnAccessRamp_V";
 constexpr std::string_view other_on_main_carriageway = "OnMainCarriageway_V";
@@ -55,6 +56,11 @@ std::unique_ptr<Predicate> PredicateFactory::predicate_from_proposition(const st
     if (proposition.starts_with(safe_distance)) {
         size_t obstacle_id{static_cast<size_t>(std::stoi(proposition.substr(safe_distance.size())))};
         return make_safe_distance_prec_predicate(negated, obstacle_id);
+    }
+
+    // on main carriageway right lane predicate
+    if (proposition == on_main_carriageway_right_lane) {
+        return make_on_main_carriageway_right_lane_predicate(negated);
     }
 
     // on main carriageway predicate
@@ -107,6 +113,11 @@ PredicateFactory::make_safe_distance_prec_predicate(bool negated, size_t obstacl
     return std::make_unique<braking::KeepsSafeDistancePrecPredicate>(negated, obstacle_id, config.ego_length,
                                                                      config.ego_reaction_time, config.ego_deceleration,
                                                                      config.vehicle_deceleration);
+}
+
+std::unique_ptr<position::OnMainCarriagewayRightLanePredicate>
+PredicateFactory::make_on_main_carriageway_right_lane_predicate(bool negated) {
+    return std::make_unique<position::OnMainCarriagewayRightLanePredicate>(negated);
 }
 
 std::unique_ptr<position::OnLaneletWithTypePredicate>
