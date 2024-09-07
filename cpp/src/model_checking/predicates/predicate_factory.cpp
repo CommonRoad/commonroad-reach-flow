@@ -19,6 +19,7 @@ constexpr std::string_view on_main_carriageway_right_lane = "OnRightLane";
 constexpr std::string_view on_main_carriageway = "OnMainCarriageway";
 constexpr std::string_view other_on_access_ramp = "OnAccessRamp_V";
 constexpr std::string_view other_on_main_carriageway = "OnMainCarriageway_V";
+constexpr std::string_view cut_in = "CutIn_V";
 
 std::unique_ptr<Predicate> PredicateFactory::predicate_from_proposition(const std::string &proposition,
                                                                         bool negated) const {
@@ -87,6 +88,12 @@ std::unique_ptr<Predicate> PredicateFactory::predicate_from_proposition(const st
         return make_other_on_lanelet_with_type_predicate(negated, obstacle_id, LaneletType::mainCarriageWay);
     }
 
+    // cut in predicate
+    if (proposition.starts_with(cut_in)) {
+        size_t obstacle_id{static_cast<size_t>(std::stoi(proposition.substr(cut_in.size())))};
+        return make_cut_in_predicate(negated, obstacle_id);
+    }
+
     throw std::invalid_argument("Unknown proposition: " + proposition);
 }
 
@@ -149,4 +156,8 @@ PredicateFactory::make_other_on_lanelet_with_type_predicate(bool negated, size_t
     auto inner_pred = std::make_unique<OnLaneletWithTypePredicate>();
     return std::make_unique<ego_independent::EgoIndependentPredicate>(
         negated, std::move(inner_pred), obstacle_id, std::vector{lanelet_type_to_string(lanelet_type)});
+}
+
+std::unique_ptr<general::CutInPredicate> PredicateFactory::make_cut_in_predicate(bool negated, size_t obstacle_id) {
+    return std::make_unique<general::CutInPredicate>(negated, obstacle_id);
 }

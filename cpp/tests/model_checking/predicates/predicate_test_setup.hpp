@@ -23,8 +23,17 @@ struct TestEnvironments {
     std::shared_ptr<World> world_two;
     std::shared_ptr<geometry::CurvilinearCoordinateSystem> ccs_two;
 
+    static constexpr size_t cut_in_id_l = 1;
+    static constexpr size_t cut_in_id_r = 2;
+    static constexpr size_t cut_in_id_obs_cutting = 100;
+    static constexpr size_t cut_in_id_obs_not_cutting = 101;
+
+    std::shared_ptr<World> world_cut_in;
+    std::shared_ptr<geometry::CurvilinearCoordinateSystem> ccs_cut_in;
+
     TestEnvironments();
 
     static Environment setup_env_one();
     static Environment setup_env_two();
+    static Environment setup_env_cut_in();
 };
