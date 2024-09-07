@@ -106,6 +106,8 @@ set(CR_REACH_FLOW_PREDICATES_SRC_FILES
 
         src/model_checking/predicates/braking/keeps_safe_distance_prec_predicate.cpp
 
+        src/model_checking/predicates/ego_independent/ego_independent_predicate.cpp
+
         src/model_checking/predicates/position/behind_obstacle_predicate.cpp
         src/model_checking/predicates/position/in_front_of_obstacle_predicate.cpp
         src/model_checking/predicates/position/in_lanelet_predicate.cpp
@@ -121,6 +123,8 @@ set(CR_REACH_FLOW_PREDICATES_HDR_FILES
         include/cr_reach_flow/model_checking/predicates/region_independent_predicate.hpp
 
         include/cr_reach_flow/model_checking/predicates/braking/keeps_safe_distance_prec_predicate.hpp
+
+        include/cr_reach_flow/model_checking/predicates/ego_independent/ego_independent_predicate.hpp
 
         include/cr_reach_flow/model_checking/predicates/position/behind_obstacle_predicate.hpp
         include/cr_reach_flow/model_checking/predicates/position/in_front_of_obstacle_predicate.hpp
