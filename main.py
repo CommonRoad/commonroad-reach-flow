@@ -28,17 +28,18 @@ def main() -> None:
     initial_uncertainty = 0.01
     point_mass_params = core.layers.propagation.PointMassParameters()
     point_mass_params.a_lon_min = -6.0
-    point_mass_params.a_lon_max = 6.0
+    point_mass_params.a_lon_max = 10.0
     point_mass_params.v_lon_min = 0.0
-    point_mass_params.v_lon_max = 20.0
+    point_mass_params.v_lon_max = 40.0
     inflation_radius = 0.9
     splitter_params = core.layers.semantic.SemanticSplitterParameters()
     splitter_params.minimum_region_area = 0.01
     splitter_params.lanelet_inflation_radius = inflation_radius
     # read scenario
-    scenario_path = "scenarios/ZAM_Merge-1_1_T-1.xml"
+    # scenario_path = "scenarios/ZAM_Merge-1_1_T-1.xml"
     # scenario_path = "scenarios/ZAM_Yield-1_1_T-1.xml"
     # scenario_path = "scenarios/USA_US101-6_1_T-1.xml"
+    scenario_path = "scenarios/ZAM_Tutorial-1_2_T-1.xml"
     scenario, planning_problems = CommonRoadFileReader(scenario_path).open()
     scenario, planning_problems = resample_scenario(scenario, planning_problems, dt)
     planning_problem = list(planning_problems.planning_problem_dict.values())[0]
@@ -57,12 +58,13 @@ def main() -> None:
     # specs = ["F G InFrontOf_V8"]
     # specs = ["G InLanelet_1"]
     # specs = ["F[10,10] G (LeftOf_V8 -> (Behind_V8 | InFrontOf_V8))"]
-    specs = [
-        """
-        G (OnMainCarriageway & Behind_V8 & OnAccessRamp_V8 & F OnMainCarriageway_V8 ->
-            !(!OnRightLane & F OnRightLane))
-        """
-    ]
+    # specs = [
+    #     """
+    #     G (OnMainCarriageway & Behind_V8 & OnAccessRamp_V8 & F OnMainCarriageway_V8 ->
+    #         !(!OnRightLane & F OnRightLane))
+    #     """
+    # ]
+    specs = ["G (InSameLane_V44 & Behind_V44 -> SafeDistance_V44)"]
     # specs = ["true"]
     automaton = core.model_checking.FiniteAutomaton(specs)
     init = core.initializers.base_set.CurvilinearUncertaintyInitializer(clcs, *([initial_uncertainty] * 4))
@@ -97,7 +99,7 @@ def main() -> None:
     toc = time.perf_counter()
     print(f"Initialization took {toc - tic:3f} seconds")
 
-    for _ in range(2):
+    for _ in range(1):
         # compute reachable sets
         tic = time.perf_counter()
         rs.compute_next_corridor(step_start + 1, step_end)
