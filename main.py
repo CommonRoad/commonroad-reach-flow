@@ -64,7 +64,7 @@ def main() -> None:
     #         !(!OnRightLane & F OnRightLane))
     #     """
     # ]
-    specs = ["G (InSameLane_V44 & Behind_V44 -> SafeDistance_V44)"]
+    specs = ["G (InSameLane_V44 & Behind_V44 & !CutIn_V44 -> SafeDistance_V44)"]
     # specs = ["true"]
     automaton = core.model_checking.FiniteAutomaton(specs)
     init = core.initializers.base_set.CurvilinearUncertaintyInitializer(clcs, *([initial_uncertainty] * 4))
