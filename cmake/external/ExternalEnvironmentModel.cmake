@@ -6,7 +6,7 @@ set(EXTERNAL_CRDC_FORCE ON)
 FetchContent_Declare(
         EnvironmentModel
         GIT_REPOSITORY git@gitlab.lrz.de:cps/commonroad/environment-model.git
-        GIT_TAG b4ad60870fdb8f65b9b64c460d9bdf5cb8635664
+        GIT_TAG d3f77b5f75e9c3febf9ba0989e1afe4162f920c0
         #    URL /home/lercher/tum/commonroad/environment-model
 )
 
