@@ -185,7 +185,6 @@ target_link_libraries(cr_reach_flow
         Spot::Spot
         Boost::headers
         Eigen3::Eigen
-        pybind11::embed
 )
 
 add_library(CommonRoadReachFlow::cr_reach_flow ALIAS cr_reach_flow)
