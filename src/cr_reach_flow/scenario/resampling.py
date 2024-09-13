@@ -23,7 +23,7 @@ def resample_scenario(
     if step_width == 1:
         return scenario_downsampled, pps_downsampled
 
-    for planning_problem in planning_problems.planning_problem_dict.values():
+    for planning_problem in pps_downsampled.planning_problem_dict.values():
         planning_problem.initial_state.time_step = planning_problem.initial_state.time_step // step_width
         planning_problem.goal.state_list = _resample_state_list(planning_problem.goal.state_list, step_width)
 
