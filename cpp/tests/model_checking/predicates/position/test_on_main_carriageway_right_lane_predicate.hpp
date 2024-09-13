@@ -2,7 +2,7 @@
 
 #include "model_checking/predicates/predicate_test_setup.hpp"
 
-#include "cr_reach_flow/model_checking/predicates/position/on_main_carriageway_right_lane.hpp"
+#include "cr_reach_flow/model_checking/predicates/position/on_main_carriageway_right_lane_predicate.hpp"
 #include "cr_reach_flow/sets/base_set.hpp"
 
 #include <gtest/gtest.h>

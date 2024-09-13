@@ -9,7 +9,7 @@
 #include "cr_reach_flow/model_checking/predicates/position/in_same_lane_predicate.hpp"
 #include "cr_reach_flow/model_checking/predicates/position/left_of_obstacle_predicate.hpp"
 #include "cr_reach_flow/model_checking/predicates/position/on_lanelet_with_type_predicate.hpp"
-#include "cr_reach_flow/model_checking/predicates/position/on_main_carriageway_right_lane.hpp"
+#include "cr_reach_flow/model_checking/predicates/position/on_main_carriageway_right_lane_predicate.hpp"
 #include "cr_reach_flow/model_checking/predicates/position/right_of_obstacle_predicate.hpp"
 #include "cr_reach_flow/model_checking/predicates/predicate.hpp"
 #include "cr_reach_flow/model_checking/predicates/predicate_config.hpp"
