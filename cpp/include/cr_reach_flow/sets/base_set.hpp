@@ -35,6 +35,17 @@ class BaseSet {
      */
     static BaseSet convex_union(std::vector<BaseSet> sets);
 
+    /**
+     * Check whether this base set is approximately equal to another base set.
+     *
+     * Will modify the base sets by sorting the vertices of their polygons before comparing them.
+     *
+     * @param other The other base set.
+     * @param epsilon The maximum distance between corresponding vertices.
+     * @return True iff the base sets are approximately equal.
+     */
+    bool approx_equal(BaseSet &other, double epsilon = 1e-6);
+
     // Getters
 
     [[nodiscard]] Polygon &lon_polygon() { return polygon_lon; };

@@ -101,6 +101,17 @@ class Polygon {
     // High-level operations
 
     /**
+     * Check whether this polygon is approximately equal to another polygon.
+     *
+     * Will sort the vertices of both polygons before comparing them.
+     *
+     * @param other The other polygon.
+     * @param epsilon The maximum distance between corresponding vertices.
+     * @return True iff the polygons are approximately equal.
+     */
+    bool approx_equal(Polygon &other, double epsilon = 1e-6);
+
+    /**
      * Convexify the polygon.
      *
      * @note using Andrew monotone chain, see
