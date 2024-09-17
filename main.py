@@ -71,6 +71,7 @@ def main() -> None:
     layers = [
         core.layers.propagation.PointMassPropagator(dt, point_mass_params),
         core.layers.semantic.SemanticSplitter(automaton, scenario_path, dt, clcs, splitter_params),
+        core.layers.meta.GroupedByAutomatonStates(core.layers.repartition.PositionRepartitioner()),
         core.layers.collision.CollisionFilter(cc),
         core.layers.meta.GroupedByAutomatonStates(core.layers.repartition.PositionRepartitioner()),
     ]
