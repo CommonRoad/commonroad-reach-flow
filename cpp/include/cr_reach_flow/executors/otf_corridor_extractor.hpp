@@ -129,7 +129,7 @@ template <BaseSetAndParents T> void OtfCorridorExtractor<T>::compute_next_corrid
     if (!executor.get_computed_time_steps().contains(time_step - 1)) {
         throw std::invalid_argument(
             "Reachable sets for the previous time step (" + std::to_string(time_step - 1) +
-            ") are not computed yet. Call initialize() to compute_next_corridor the initial reachable sets.");
+            ") are not computed yet. Call initialize() to initialize the initial reachable sets.");
     }
 
     update_connected_components(time_step - 1);
