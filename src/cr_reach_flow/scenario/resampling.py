@@ -4,6 +4,7 @@ from typing import Tuple
 from commonroad.common.util import Interval
 from commonroad.planning.planning_problem import PlanningProblemSet
 from commonroad.scenario.scenario import Scenario
+from commonroad.scenario.state import InitialState
 from commonroad.scenario.trajectory import Trajectory
 
 
@@ -36,8 +37,9 @@ def resample_scenario(
                 for state in prediction_state_list
                 if state.time_step % step_width == 0 and state.time_step >= obs.initial_state.time_step
             )
-            obs.initial_state = obs.prediction.trajectory.state_at_time_step(step)
-            prediction_state_list.remove(obs.initial_state)
+            initial_state = obs.prediction.trajectory.state_at_time_step(step)
+            prediction_state_list.remove(initial_state)
+            obs.initial_state = initial_state.convert_state_to_state(InitialState())
 
             obs.initial_signal_state = obs.signal_state_at_time_step(step)
             if obs.initial_signal_state:
