@@ -105,6 +105,9 @@ std::optional<std::pair<double, double>> KeepsSafeDistancePrecPredicate::get_oth
     } catch (std::logic_error &e) {
         return std::nullopt;
     }
+    if (!ego_ccs->cartesianPointInProjectionDomain(obstacle_state->getXPosition(), obstacle_state->getYPosition())) {
+        return std::nullopt;
+    }
     return std::make_pair(obstacle->rearS(step, ego_ccs), obstacle_state->getVelocity());
 }
 

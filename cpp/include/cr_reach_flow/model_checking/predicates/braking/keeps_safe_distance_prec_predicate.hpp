@@ -12,7 +12,7 @@ class KeepsSafeDistancePrecPredicate : public RegionIndependentPredicate {
     /**
      * The number of support points to use for linearization of the safe position function.
      */
-    static constexpr int NUM_SUPPORT_POINTS = 10;
+    static constexpr int NUM_SUPPORT_POINTS = 3;
 
     size_t obstacle_id;
     double ego_length;
