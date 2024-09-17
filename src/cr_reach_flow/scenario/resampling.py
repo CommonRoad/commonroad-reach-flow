@@ -28,6 +28,7 @@ def resample_scenario(
         planning_problem.initial_state.time_step = planning_problem.initial_state.time_step // step_width
         planning_problem.goal.state_list = _resample_state_list(planning_problem.goal.state_list, step_width)
 
+    scenario_downsampled.dt = new_dt
     for obs in scenario_downsampled.dynamic_obstacles:
         prediction_state_list = obs.prediction.trajectory.state_list
         if obs.initial_state.time_step % step_width != 0:

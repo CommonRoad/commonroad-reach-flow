@@ -24,10 +24,11 @@ template <typename T> auto export_reach_executor(py::module &module, const char 
     return py::class_<ReachExecutor<T>, std::shared_ptr<ReachExecutor<T>>>(module, name)
         .def(
             "initialize",
-            [](ReachExecutor<T> &self, size_t step, double x, double y, double v, double orientation) {
-                self.initialize(State{step, x, y, v, 0, orientation});
+            [](ReachExecutor<T> &self, size_t step, double x, double y, double v, double acc, double orientation) {
+                self.initialize(State{step, x, y, v, acc, orientation});
             },
-            py::arg("time_step"), py::arg("x_pos"), py::arg("y_pos"), py::arg("velocity"), py::arg("orientation"))
+            py::arg("time_step"), py::arg("x_pos"), py::arg("y_pos"), py::arg("velocity"), py::arg("acceleration"),
+            py::arg("orientation"))
         .def("compute", py::overload_cast<int>(&ReachExecutor<T>::compute), py::arg("time_step"))
         .def("compute", py::overload_cast<int, int>(&ReachExecutor<T>::compute), py::arg("from"), py::arg("to"))
         .def("get_post_processed_reach_graph", &ReachExecutor<T>::get_post_processed_reach_graph)

@@ -15,10 +15,12 @@ void export_initializers(py::module &module) {
                                                                                                       "NodeInitializer")
         .def(
             "initialize",
-            [](NodeInitializer<DynamicReachNode> &self, size_t step, double x, double y, double v, double orientation) {
-                self.initialize(State{step, x, y, v, 0, orientation});
+            [](NodeInitializer<DynamicReachNode> &self, size_t step, double x, double y, double v, double acc,
+               double orientation) {
+                self.initialize(State{step, x, y, v, acc, orientation});
             },
-            py::arg("time_step"), py::arg("x_pos"), py::arg("y_pos"), py::arg("velocity"), py::arg("orientation"));
+            py::arg("time_step"), py::arg("x_pos"), py::arg("y_pos"), py::arg("velocity"), py::arg("acceleration"),
+            py::arg("orientation"));
 
     export_base_set_initializers(initializers);
 }
