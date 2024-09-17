@@ -12,6 +12,8 @@ class CutInPredicate : public RegionDependentPredicate {
   private:
     size_t obstacle_id;
 
+    static constexpr double minimum_orientation_deviation = 0.15; // TODO: Make this configurable
+
     /**
      * Check whether the obstacle changes to a lane of the given region.
      * We assume the obstacle changes lanes, if it occupies more than one lane.
@@ -35,8 +37,9 @@ class CutInPredicate : public RegionDependentPredicate {
      * @param ego_ccs The curvilinear coordinate system of the ego vehicle.
      * @return The obstacle lateral position and orientation (or nullopt if no prediction exists for step).
      */
-    static std::optional<std::pair<double, double>>
-    get_lat_pos_and_orientation(int step, const std::shared_ptr<Obstacle> &obstacle,
+    static std::optional<std::tuple<double, double, double>>
+    get_lat_pos_and_orientation(int step, const std::shared_ptr<World> &world,
+                                const std::shared_ptr<Obstacle> &obstacle,
                                 const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs);
 
     [[nodiscard]] std::vector<reach_flow::sets::BaseSet> restrict_base_set_positive(
