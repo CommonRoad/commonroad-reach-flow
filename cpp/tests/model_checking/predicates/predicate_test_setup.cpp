@@ -30,6 +30,8 @@ TestEnvironments::Environment TestEnvironments::setup_env_one() {
     obs1->setId(id_obstacle_one);
     obs1->setObstacleRole(ObstacleRole::DYNAMIC);
     obs1->setObstacleType(ObstacleType::car);
+    obs1->setActuatorParameters(ActuatorParameters{50.8, 10.5});
+    obs1->setSensorParameters(SensorParameters{250.0, 250.0, 0.4});
     obs1->setCurrentState(state_obs1);
     obs1->setRectangleShape(5, 2);
 
@@ -81,6 +83,7 @@ TestEnvironments::Environment TestEnvironments::setup_env_two() {
     obs1->setId(two_id_obstacle);
     obs1->setObstacleRole(ObstacleRole::DYNAMIC);
     obs1->setObstacleType(ObstacleType::car);
+    obs1->setActuatorParameters(ActuatorParameters{50.8, 10.5});
     obs1->setSensorParameters(SensorParameters{250.0, 250.0, 0.4});
     obs1->setCurrentState(state_obs1);
     obs1->setRectangleShape(3, 2);
