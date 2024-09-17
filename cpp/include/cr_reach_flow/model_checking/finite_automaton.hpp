@@ -47,9 +47,11 @@ class FiniteAutomaton {
      * @param out_edges The outgoing edges of the automata as map from destination state to condition.
      * @param partial_product_state The current partial state of the product automaton. Should initially be empty.
      * @param map_state_to_conditions The output map that maps each product destination state to its condition.
+     * @param cond The condition that has been accumulated so far.
      */
     static void compute_edge_product(const std::vector<std::unordered_map<unsigned int, bdd>> &out_edges,
-                                     State &partial_product_state, StateMap<bdd> &map_state_to_conditions);
+                                     State &partial_product_state, StateMap<bdd> &map_state_to_conditions,
+                                     bdd cond = bdd_true());
 
     /**
      * Find all transitions outgoing from the given states.

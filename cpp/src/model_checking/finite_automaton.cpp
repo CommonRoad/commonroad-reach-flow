@@ -68,14 +68,10 @@ State FiniteAutomaton::initial_state() const {
 }
 
 void FiniteAutomaton::compute_edge_product(const std::vector<std::unordered_map<unsigned int, bdd>> &out_edges,
-                                           State &partial_product_state, StateMap<bdd> &map_state_to_conditions) {
+                                           State &partial_product_state, StateMap<bdd> &map_state_to_conditions,
+                                           bdd cond) {
     // BASE CASE: an edge from each automaton has been chosen
     if (partial_product_state.size() == out_edges.size()) {
-        bdd cond = bdd_true();
-        for (size_t i = 0; i < partial_product_state.size(); ++i) {
-            const auto &edge_cond = out_edges[i].at(partial_product_state[i]);
-            cond = bdd_and(cond, edge_cond);
-        }
         if (map_state_to_conditions.contains(partial_product_state)) {
             auto &existing_cond = map_state_to_conditions.at(partial_product_state);
             existing_cond = bdd_or(existing_cond, cond);
@@ -86,10 +82,15 @@ void FiniteAutomaton::compute_edge_product(const std::vector<std::unordered_map<
     }
 
     // RECURSIVE CASE: iterate over all edges of the next automaton
-    for (const auto &[single_aut_state, _] : out_edges[partial_product_state.size()]) {
-        partial_product_state.emplace_back(single_aut_state);
-        compute_edge_product(out_edges, partial_product_state, map_state_to_conditions);
-        partial_product_state.pop_back();
+    const auto &out_edges_current = out_edges[partial_product_state.size()];
+    for (const auto &[single_aut_state, _] : out_edges_current) {
+        auto new_cond = bdd_and(cond, out_edges_current.at(single_aut_state));
+        // It does not make sense to continue if the condition is false anyway
+        if ((new_cond != bddfalse) != 0) {
+            partial_product_state.emplace_back(single_aut_state);
+            compute_edge_product(out_edges, partial_product_state, map_state_to_conditions, new_cond);
+            partial_product_state.pop_back();
+        }
     }
 }
 
