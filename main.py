@@ -35,7 +35,12 @@ def main() -> None:
     point_mass_params.v_lon_max = 50.8
     point_mass_params.v_lat_min = -4.0
     point_mass_params.v_lat_max = 4.0
-    inflation_radius = 0.9
+    predicate_config = core.model_checking.PredicateConfiguration()
+    inflation_radius = (
+        predicate_config.ego_width / 2
+        if predicate_config.ego_width < predicate_config.ego_length
+        else predicate_config.ego_length / 2
+    )
     splitter_params = core.layers.semantic.SemanticSplitterParameters()
     splitter_params.minimum_region_area = 0.01
     splitter_params.lanelet_inflation_radius = inflation_radius

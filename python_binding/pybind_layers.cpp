@@ -98,6 +98,7 @@ void export_semantic(py::module &module) {
         .def_readwrite("minimum_region_area", &semantic::splitters::SemanticSplitterParameters::minimum_region_area)
         .def_readwrite("lanelet_inflation_radius",
                        &semantic::splitters::SemanticSplitterParameters::lanelet_inflation_radius)
+        .def_readwrite("predicate_config", &semantic::splitters::SemanticSplitterParameters::predicate_config)
         .def_readwrite("route_lanelet_ids", &semantic::splitters::SemanticSplitterParameters::route_lanelet_ids);
 
     py::class_<semantic::SemanticSplitter<DynamicReachNode>,
