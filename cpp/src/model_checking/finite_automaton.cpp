@@ -5,16 +5,18 @@
 #include <spot/twa/formula2bdd.hh>
 #include <spot/twaalgos/product.hh>
 
+#include <ranges>
 #include <utility>
 
 using namespace reach_flow::model_checking;
 
 using reach_flow::model_checking::State;
 
-FiniteAutomaton::FiniteAutomaton(const std::vector<std::string> &ltlf_formulas, int mode) {
+FiniteAutomaton::FiniteAutomaton(const std::vector<std::string> &ltlf_formulas, int mode)
+    : bdict(spot::make_bdd_dict()) {
     if (mode == 0) {
-        // We always use the product automaton for now
-        mode = 1;
+        // We always use the on-the-fly product automaton for now
+        mode = 3;
     }
 
     std::vector<spot::formula> spot_formulas;
@@ -38,39 +40,83 @@ FiniteAutomaton::FiniteAutomaton(const std::vector<std::string> &ltlf_formulas, 
                             [&trans](const spot::twa_graph_ptr &acc, const spot::formula &formula) {
                                 return spot::product(acc, trans.run(formula));
                             });
-        spot_automaton = spot::to_finite(product_automaton);
+        spot_automata = {spot::to_finite(product_automaton)};
         break;
     }
     case 2: {
         auto conjunction = spot::formula::And(std::move(spot_formulas));
-        spot_automaton = spot::to_finite(trans.run(conjunction));
+        spot_automata = {spot::to_finite(trans.run(conjunction))};
+        break;
+    }
+    case 3: {
+        spot_automata.reserve(spot_formulas.size());
+        for (const auto &formula : spot_formulas) {
+            auto automaton = trans.run(formula);
+            spot_automata.emplace_back(spot::to_finite(automaton));
+        }
         break;
     }
     default:
         throw std::runtime_error("Invalid mode for combining LTLf formulas.");
     }
-
-    bdict = spot_automaton->get_dict();
 }
 
-State FiniteAutomaton::initial_state() const { return spot_automaton->get_init_state_number(); }
+State FiniteAutomaton::initial_state() const {
+    auto init_states =
+        spot_automata | std::views::transform([](const auto &automaton) { return automaton->get_init_state_number(); });
+    return {init_states.begin(), init_states.end()};
+}
 
-std::vector<std::pair<Minterm, State>> FiniteAutomaton::transitions_from(const StateSet &states) const {
-    std::map<State, std::vector<bdd>> map_state_to_conditions{};
-    for (const auto &state : states) {
-        for (auto &edge : spot_automaton->out(state)) {
-            map_state_to_conditions[edge.dst].emplace_back(edge.cond);
+void FiniteAutomaton::compute_edge_product(const std::vector<std::unordered_map<unsigned int, bdd>> &out_edges,
+                                           State &partial_product_state, StateMap<bdd> &map_state_to_conditions) {
+    // BASE CASE: an edge from each automaton has been chosen
+    if (partial_product_state.size() == out_edges.size()) {
+        bdd cond = bdd_true();
+        for (size_t i = 0; i < partial_product_state.size(); ++i) {
+            const auto &edge_cond = out_edges[i].at(partial_product_state[i]);
+            cond = bdd_and(cond, edge_cond);
         }
+        if (map_state_to_conditions.contains(partial_product_state)) {
+            auto &existing_cond = map_state_to_conditions.at(partial_product_state);
+            existing_cond = bdd_or(existing_cond, cond);
+        } else {
+            map_state_to_conditions.emplace(partial_product_state, std::move(cond));
+        }
+        return;
+    }
+
+    // RECURSIVE CASE: iterate over all edges of the next automaton
+    for (const auto &[single_aut_state, _] : out_edges[partial_product_state.size()]) {
+        partial_product_state.emplace_back(single_aut_state);
+        compute_edge_product(out_edges, partial_product_state, map_state_to_conditions);
+        partial_product_state.pop_back();
+    }
+}
+
+std::vector<std::pair<Minterm, State>> FiniteAutomaton::transitions_from(const StateSet &states) {
+    StateMap<bdd> map_state_to_conditions{};
+    for (const auto &state : states) {
+        std::vector<std::unordered_map<unsigned int, bdd>> out_edges;
+        out_edges.resize(spot_automata.size());
+        for (size_t i = 0; i < spot_automata.size(); ++i) {
+            for (auto &edge : spot_automata[i]->out(state[i])) {
+                auto &map = out_edges[i];
+                if (map.contains(edge.dst)) {
+                    map.at(edge.dst) = bdd_or(map.at(edge.dst), edge.cond);
+                } else {
+                    map.emplace(edge.dst, edge.cond);
+                }
+            }
+        }
+
+        State product_state{};
+        compute_edge_product(out_edges, product_state, map_state_to_conditions);
     }
 
     std::vector<std::pair<Minterm, State>> result{};
-    for (const auto &[dst_state, conditions] : map_state_to_conditions) {
-        bdd combined{bdd_false()};
-        for (const auto &condition : conditions) {
-            combined = bdd_or(combined, condition);
-        }
-        auto minterms_to_dst = edge_condition_to_minterms(std::move(combined));
-        for (auto &&minterm : minterms_to_dst) {
+    for (auto &[dst_state, condition] : map_state_to_conditions) {
+        auto minterms_to_dst = edge_condition_to_minterms(std::move(condition));
+        for (auto &minterm : minterms_to_dst) {
             result.emplace_back(std::move(minterm), dst_state);
         }
     }
@@ -90,7 +136,14 @@ MintermMap<StateSet> FiniteAutomaton::multi_transitions_from(const StateSet &sta
     return minterm_to_dst_states;
 }
 
-bool FiniteAutomaton::is_accepting_state(State state) const { return spot_automaton->state_is_accepting(state); }
+bool FiniteAutomaton::is_accepting_state(State state) const {
+    for (size_t i = 0; i < spot_automata.size(); ++i) {
+        if (!spot_automata[i]->state_is_accepting(state[i])) {
+            return false;
+        }
+    }
+    return true;
+}
 
 std::vector<Minterm> FiniteAutomaton::edge_condition_to_minterms(bdd cond) const {
     // will be in DNF --> bbd_to_formula computes an irredundant sum of products
@@ -99,12 +152,12 @@ std::vector<Minterm> FiniteAutomaton::edge_condition_to_minterms(bdd cond) const
     return spot_helper::extract_minterms_from_dnf(formula_dnf);
 }
 
-spot::translator FiniteAutomaton::get_translator() {
+spot::translator FiniteAutomaton::get_translator() const {
     spot::option_map options{};
     // disable simulation based reductions to speed up translation
     // see https://spot.lre.epita.fr/man/spot-x.7.html
     options.set("simul", 0);
-    spot::translator trans{&options};
+    spot::translator trans{bdict, &options};
     trans.set_type(spot::postprocessor::Buchi);
     trans.set_pref(spot::postprocessor::SBAcc | spot::postprocessor::Small);
     return trans;
