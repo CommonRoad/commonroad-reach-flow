@@ -112,7 +112,7 @@ class MintermBaseSetSplitter {
      *     A minterm may be omitted if the corresponding restricted set is empty.
      */
     std::vector<std::pair<model_checking::Minterm, std::vector<reach_flow::sets::BaseSet>>>
-    split_to_minterms(int step, const reach_flow::sets::BaseSet &base_set,
+    split_to_minterms(int step, reach_flow::sets::BaseSet &base_set,
                       const std::vector<model_checking::Minterm> &minterms);
 
     /**

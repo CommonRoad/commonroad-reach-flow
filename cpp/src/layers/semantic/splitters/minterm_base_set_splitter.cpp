@@ -21,10 +21,39 @@ MintermBaseSetSplitter::MintermBaseSetSplitter(std::shared_ptr<World> world,
       predicate_factory(PredicateConfiguration{}) {}
 
 std::vector<std::pair<Minterm, std::vector<BaseSet>>>
-MintermBaseSetSplitter::split_to_minterms(int step, const BaseSet &base_set, const std::vector<Minterm> &minterms) {
+MintermBaseSetSplitter::split_to_minterms(int step, BaseSet &base_set, const std::vector<Minterm> &minterms) {
     std::vector<std::pair<Minterm, std::vector<BaseSet>>> result{};
     LiteralSet finished_literals{};
-    std::vector<RegionBaseSet> base_sets{RegionBaseSet{.base_set = base_set, .region = std::nullopt}};
+
+    // Does any of the predicates require lanelet information?
+    // TODO: Reuse the predicates?
+    auto requires_lanelets = false;
+    for (const auto &minterm : minterms) {
+        requires_lanelets =
+            std::ranges::any_of(minterm | std::views::transform([this](const auto &literal) {
+                                    return predicate_factory.predicate_from_proposition(literal.first, literal.second);
+                                }),
+                                [](const auto &pred) { return pred->lanelets_required(); });
+        if (requires_lanelets) {
+            break;
+        }
+    }
+
+    auto base_sets = std::vector<RegionBaseSet>{RegionBaseSet{.base_set = std::move(base_set), .region = std::nullopt}};
+
+    if (requires_lanelets) {
+        // We always regionize the base set immediately if any predicate needs lanelet information
+        // By doing so, we can detect untouched base sets better later on in SemanticSplitterBase::deduplicate_base_sets
+        auto regionized = regionizer.regionize(base_sets[0].base_set);
+        std::vector<RegionBaseSet> regionized_base_sets;
+        regionized_base_sets.reserve(regionized.size());
+        std::ranges::move(regionized | std::views::transform([](auto &pair) {
+                              return RegionBaseSet{.base_set = std::move(pair.first), .region = std::move(pair.second)};
+                          }),
+                          std::back_inserter(regionized_base_sets));
+        base_sets = std::move(regionized_base_sets);
+    }
+
     split_to_minterms_rec(step, std::move(base_sets), minterms, finished_literals, result);
     return result;
 }
@@ -82,22 +111,6 @@ MintermBaseSetSplitter::restrict_to_literal(int step, std::vector<RegionBaseSet>
     }
 
     auto pred = predicate_factory.predicate_from_proposition(literal.first, literal.second);
-    // Checking the first base set is sufficient: either all base sets are regionized or none
-    if (pred->lanelets_required() && !base_sets[0].region.has_value()) {
-        std::vector<RegionBaseSet> regionized_base_sets;
-        // This is just a rough estimate
-        regionized_base_sets.reserve(base_sets.size());
-        for (const auto &base_set : base_sets) {
-            auto regionized = regionizer.regionize(base_set.base_set);
-            std::ranges::move(regionized | std::views::transform([](auto &pair) {
-                                  return RegionBaseSet{.base_set = std::move(pair.first),
-                                                       .region = std::move(pair.second)};
-                              }),
-                              std::back_inserter(regionized_base_sets));
-        }
-        // Regionizing creates new base sets anyway, so we don't need to clone later
-        return restrict_to_literal(step, regionized_base_sets, literal, false);
-    }
 
     // We have regionized base sets, or the predicate does not need lanelet information
     std::vector<RegionBaseSet> restricted_base_sets{};
