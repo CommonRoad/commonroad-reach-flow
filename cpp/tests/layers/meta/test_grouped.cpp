@@ -16,8 +16,8 @@ reach_flow::layers::meta::Grouped<reach_flow::nodes::SemanticReachNode, 0> Group
 }
 
 TEST_F(GroupedTest, Process) {
-    auto node = SemanticReachNode{{{0, 0, 1, 1}, {0, 0, 1, 1}}, {1}, {0}, {1}};
-    auto node2 = SemanticReachNode{{{0, 0, 1, 1}, {0, 0, 1, 1}}, {2}, {1}, {2}};
+    auto node = SemanticReachNode{{{0, 0, 1, 1}, {0, 0, 1, 1}}, {1}, {{0}}, {{1}}};
+    auto node2 = SemanticReachNode{{{0, 0, 1, 1}, {0, 0, 1, 1}}, {2}, {{1}}, {{2}}};
 
     EXPECT_CALL(*inner_layer, process(time_step, testing::_, false))
         .WillOnce(Return(std::vector<SemanticReachNode>{node2}));
@@ -31,7 +31,7 @@ TEST_F(GroupedTest, Process) {
 }
 
 TEST_F(GroupedTest, Initialize) {
-    auto node = SemanticReachNode{{{0, 0, 1, 1}, {0, 0, 1, 1}}, {1}, {0}, {1}};
+    auto node = SemanticReachNode{{{0, 0, 1, 1}, {0, 0, 1, 1}}, {1}, {{0}}, {{1}}};
 
     EXPECT_CALL(*inner_layer, process(time_step, testing::_, true)).WillOnce(Return(std::vector<SemanticReachNode>{}));
 
@@ -42,12 +42,12 @@ TEST_F(GroupedTest, Initialize) {
 }
 
 TEST_F(GroupedTest, ProcessAll) {
-    auto node = SemanticReachNode{{{0, 0, 1, 1}, {0, 0, 1, 1}}, {1}, {0}, {1}};
-    auto node2 = SemanticReachNode{{{0, 0, 1, 1}, {0, 0, 1, 1}}, {1}, {0}, {1}};
-    auto node3 = SemanticReachNode{{{0, 0, 1, 1}, {0, 0, 1, 1}}, {1}, {0}, {2}};
+    auto node = SemanticReachNode{{{0, 0, 1, 1}, {0, 0, 1, 1}}, {1}, {{0}}, {{1}}};
+    auto node2 = SemanticReachNode{{{0, 0, 1, 1}, {0, 0, 1, 1}}, {1}, {{0}}, {{1}}};
+    auto node3 = SemanticReachNode{{{0, 0, 1, 1}, {0, 0, 1, 1}}, {1}, {{0}}, {{2}}};
 
-    auto ret_node = SemanticReachNode{{{0, 0, 1, 1}, {0, 0, 1, 1}}, {2}, {0}, {1}};
-    auto ret_node2 = SemanticReachNode{{{0, 0, 1, 1}, {0, 0, 1, 1}}, {2}, {0}, {2}};
+    auto ret_node = SemanticReachNode{{{0, 0, 1, 1}, {0, 0, 1, 1}}, {2}, {{0}}, {{1}}};
+    auto ret_node2 = SemanticReachNode{{{0, 0, 1, 1}, {0, 0, 1, 1}}, {2}, {{0}}, {{2}}};
 
     EXPECT_CALL(*inner_layer, process_all(time_step, SizeIs(2), false))
         .WillOnce(Return(std::vector<SemanticReachNode>{ret_node}));
@@ -64,9 +64,9 @@ TEST_F(GroupedTest, ProcessAll) {
 }
 
 TEST_F(GroupedTest, InitializeAll) {
-    auto node = SemanticReachNode{{{0, 0, 1, 1}, {0, 0, 1, 1}}, {1}, {0}, {1}};
-    auto node2 = SemanticReachNode{{{0, 0, 1, 1}, {0, 0, 1, 1}}, {1}, {0}, {1}};
-    auto node3 = SemanticReachNode{{{0, 0, 1, 1}, {0, 0, 1, 1}}, {1}, {0}, {2}};
+    auto node = SemanticReachNode{{{0, 0, 1, 1}, {0, 0, 1, 1}}, {1}, {{0}}, {{1}}};
+    auto node2 = SemanticReachNode{{{0, 0, 1, 1}, {0, 0, 1, 1}}, {1}, {{0}}, {{1}}};
+    auto node3 = SemanticReachNode{{{0, 0, 1, 1}, {0, 0, 1, 1}}, {1}, {{0}}, {{2}}};
 
     EXPECT_CALL(*inner_layer, process_all(time_step, SizeIs(2), true))
         .WillOnce(Return(std::vector<SemanticReachNode>{}));
