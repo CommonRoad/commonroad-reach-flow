@@ -58,7 +58,7 @@ def resample_scenario(
                 resampled_prediction_state_list[0].time_step, resampled_prediction_state_list
             )
         else:
-            obs.prediction.trajectory = None
+            obs.prediction = None
         obs.history = _resample_state_list(obs.history, step_width)
         obs.signal_series = _resample_state_list(obs.signal_series, step_width)
         obs.signal_history = _resample_state_list(obs.signal_history, step_width)
