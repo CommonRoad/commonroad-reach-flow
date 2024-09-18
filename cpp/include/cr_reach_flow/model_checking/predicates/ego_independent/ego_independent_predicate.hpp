@@ -26,7 +26,7 @@ class EgoIndependentPredicate : public RegionIndependentPredicate {
      * @return True iff the inner predicate is satisfied.
      * @throw std::logic_error If the obstacle does not exist in the world.
      */
-    bool evaluate_inner(int step, const std::shared_ptr<World> &world) const;
+    std::optional<bool> evaluate_inner(int step, const std::shared_ptr<World> &world) const;
 
     [[nodiscard]] std::vector<reach_flow::sets::BaseSet>
     restrict_base_set_positive(int step, reach_flow::sets::BaseSet base_set, const std::shared_ptr<World> &world,
