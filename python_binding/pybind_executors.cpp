@@ -39,10 +39,12 @@ template <typename T> auto export_otf_corridor_extractor(py::module &module, con
     return py::class_<OtfCorridorExtractor<T>, std::shared_ptr<OtfCorridorExtractor<T>>>(module, name)
         .def(
             "initialize",
-            [](OtfCorridorExtractor<T> &self, size_t step, double x, double y, double v, double orientation) {
-                self.initialize(State{step, x, y, v, 0, orientation});
+            [](OtfCorridorExtractor<T> &self, size_t step, double x, double y, double v, double acc,
+               double orientation) {
+                self.initialize(State{step, x, y, v, acc, orientation});
             },
-            py::arg("time_step"), py::arg("x_pos"), py::arg("y_pos"), py::arg("velocity"), py::arg("orientation"))
+            py::arg("time_step"), py::arg("x_pos"), py::arg("y_pos"), py::arg("velocity"), py::arg("acceleration"),
+            py::arg("orientation"))
         .def("compute_next_corridor", py::overload_cast<int>(&OtfCorridorExtractor<T>::compute_next_corridor),
              py::arg("time_step"))
         .def("compute_next_corridor", py::overload_cast<int, int>(&OtfCorridorExtractor<T>::compute_next_corridor),
