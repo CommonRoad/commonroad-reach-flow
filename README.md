@@ -49,16 +49,9 @@ The additional Python dependencies are listed in `pyproject.toml`.
    If you don't want to use Anaconda for space reasons, consider
    using [Miniconda](https://docs.conda.io/en/latest/miniconda.html).
 
-2. Install [spot](https://spot.lre.epita.fr/) and its Python bindings.
-   If you are using Anaconda or Miniconda, you can install spot from conda forge with:
-
-```bash
-conda install -c conda-forge spot
-```
-
-For the C++ code, you also need to install the spot headers (version 2.11.6).
+2. Install [spot](https://spot.lre.epita.fr/) (version 2.11.6).
 See the [spot documentation](https://spot.lre.epita.fr/install.html) for instructions.
-If you are using Ubuntu, you can install the spot headers with:
+If you are using Ubuntu, you can install spot with:
 
 ```bash
 wget -q -O - https://www.lrde.epita.fr/repo/debian.gpg | sudo tee /etc/apt/keyrings/lrde-spot.gpg
