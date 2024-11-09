@@ -9,8 +9,8 @@ using namespace reach_flow::model_checking::predicates::braking;
 using geometry::CurvilinearCoordinateSystem;
 using reach_flow::sets::BaseSet;
 
-KeepsSafeDistancePrecPredicate ::KeepsSafeDistancePrecPredicate(bool negated, size_t obstacle_id, double ego_length,
-                                                                double ego_reaction_time, double ego_deceleration)
+KeepsSafeDistancePrecPredicate::KeepsSafeDistancePrecPredicate(bool negated, size_t obstacle_id, double ego_length,
+                                                               double ego_reaction_time, double ego_deceleration)
     : RegionIndependentPredicate(negated), obstacle_id(obstacle_id), ego_length(ego_length),
       ego_reaction_time(ego_reaction_time), ego_deceleration(ego_deceleration) {}
 

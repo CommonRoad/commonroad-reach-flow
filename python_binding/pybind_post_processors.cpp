@@ -2,6 +2,7 @@
 
 #include "cr_reach_flow/model_checking/finite_automaton.hpp"
 #include "cr_reach_flow/nodes/dynamic_reach_node.hpp"
+#include "cr_reach_flow/post_processors/center_to_rear_shifter.hpp"
 #include "cr_reach_flow/post_processors/meta/sequential.hpp"
 #include "cr_reach_flow/post_processors/post_processor.hpp"
 #include "cr_reach_flow/post_processors/pruning/dangling_node_pruner.hpp"
@@ -20,6 +21,10 @@ void export_post_processors(py::module &module) {
     py::class_<PostProcessor<DynamicReachNode>, std::shared_ptr<PostProcessor<DynamicReachNode>>>(post_processors,
                                                                                                   "PostProcessor")
         .def("process", &PostProcessor<DynamicReachNode>::process, py::arg("reach_graph"));
+
+    py::class_<CenterToRearShifter<DynamicReachNode>, std::shared_ptr<CenterToRearShifter<DynamicReachNode>>,
+               PostProcessor<DynamicReachNode>>(post_processors, "CenterToRearShifter")
+        .def(py::init<double>(), py::arg("wheelbase"));
 
     export_meta_post_processors(post_processors);
     export_pruning(post_processors);

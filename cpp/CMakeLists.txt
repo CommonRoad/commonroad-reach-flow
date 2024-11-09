@@ -82,6 +82,7 @@ set(CR_REACH_FLOW_HDR_FILES
         include/cr_reach_flow/nodes/semantic_reach_node.hpp
         include/cr_reach_flow/nodes/dynamic_reach_node.hpp
 
+        include/cr_reach_flow/post_processors/center_to_rear_shifter.hpp
         include/cr_reach_flow/post_processors/post_processor.hpp
         include/cr_reach_flow/post_processors/meta/sequential.hpp
         include/cr_reach_flow/post_processors/pruning/dangling_node_pruner.hpp
