@@ -47,7 +47,7 @@ template <BaseSetAndParents T> class OtfCorridorExtractor {
      * @param conn_comps_area_ A vector containing areas of the connected components for a specific timestep.
      * @param time_step The time step.
      */
-    auto compute_utilities(const auto& conn_comps_area_, int time_step);
+    auto compute_utilities(const auto &conn_comps_area_, int time_step);
 
     /**
      * Compute the area utilities of the connected components of the reachability graph at the given time step.
@@ -55,7 +55,7 @@ template <BaseSetAndParents T> class OtfCorridorExtractor {
      * @param conn_comps_area_ A vector containing areas of the connected components for a specific timestep.
      * @param time_step The time step.
      */
-    auto compute_area_utilities(const auto& conn_comps_area_, int time_step);
+    auto compute_area_utilities(const auto &conn_comps_area_, int time_step);
 
     /**
      * Compute the velocity utilities of the connected components of the reachability graph at the given time step.
@@ -63,7 +63,7 @@ template <BaseSetAndParents T> class OtfCorridorExtractor {
      * @param conn_comps_area_ A vector containing areas of the connected components for a specific timestep.
      * @param time_step The time step.
      */
-    auto compute_velocity_utilities(const auto& conn_comps_area_, int time_step);
+    auto compute_velocity_utilities(const auto &conn_comps_area_, int time_step);
 
     /**
      * Compute the position utilities of the connected components of the reachability graph at the given time step.
@@ -71,15 +71,16 @@ template <BaseSetAndParents T> class OtfCorridorExtractor {
      * @param conn_comps_area_ A vector containing areas of the connected components for a specific timestep.
      * @param time_step The time step.
      */
-    auto compute_position_utilities(const auto& conn_comps_area_, int time_step);
+    auto compute_position_utilities(const auto &conn_comps_area_, int time_step);
 
     /**
-     * Compute the reference path utilities of the connected components of the reachability graph at the given time step.
+     * Compute the reference path utilities of the connected components of the reachability graph at the given time
+     * step.
      *
      * @param conn_comps_area_ A vector containing areas of the connected components for a specific timestep.
      * @param time_step The time step.
      */
-    auto compute_reference_path_utilities(const auto& conn_comps_area_, int time_step);
+    auto compute_reference_path_utilities(const auto &conn_comps_area_, int time_step);
 
     /**
      * Sort processed vertices in descending order of the timesteps.
@@ -230,7 +231,7 @@ template <BaseSetAndParents T> void OtfCorridorExtractor<T>::compute_next_corrid
 
         // Mark processed vertices as processed
         std::ranges::move(vertices_to_process,
-                        std::inserter(processed_vertices[step - 1], processed_vertices[step - 1].end()));
+                          std::inserter(processed_vertices[step - 1], processed_vertices[step - 1].end()));
 
         if (!new_vertices.empty()) {
             // Invalidate connected components, if there are new nodes
@@ -307,7 +308,8 @@ template <BaseSetAndParents T> void OtfCorridorExtractor<T>::update_connected_co
     are_conn_comps_updated[time_step] = true;
 }
 
-// template <BaseSetAndParents T> auto OtfCorridorExtractor<T>::compute_utilities(const auto& conn_comps_area_, int time_step) {
+// template <BaseSetAndParents T> auto OtfCorridorExtractor<T>::compute_utilities(const auto& conn_comps_area_, int
+// time_step) {
 //     // Iterate and call each function based on the vector order
 //     for (const auto& [name, func] : function_map) {
 //         std::cout << "Computing heuristic: " << name << std::endl;
@@ -315,21 +317,22 @@ template <BaseSetAndParents T> void OtfCorridorExtractor<T>::update_connected_co
 //     }
 // }
 
-template <BaseSetAndParents T> auto OtfCorridorExtractor<T>::compute_area_utilities(const auto& conn_comps_area_, int time_step) {
+template <BaseSetAndParents T>
+auto OtfCorridorExtractor<T>::compute_area_utilities(const auto &conn_comps_area_, int time_step) {
     auto conn_comps_area =
         std::vector<std::pair<std::unordered_set<Vertex>, double>>{conn_comps_area_.begin(), conn_comps_area_.end()};
     std::unordered_map<int, double> areas_utility; // u = area /max(area)
     std::vector<double> areas;
 
     // Get a vector of all areas for each connected component
-    for (const auto& [vertices, area] : conn_comps_area) {
+    for (const auto &[vertices, area] : conn_comps_area) {
         areas.push_back(area);
     }
     // Update area based on max_area
-    if(areas.size() > 0){
+    if (areas.size() > 0) {
         auto max_area = *std::max_element(areas.begin(), areas.end());
         for (size_t i = 0; i < conn_comps_area.size(); ++i) {
-            conn_comps_area[i].second = conn_comps_area[i].second / max_area;  // Modify area
+            conn_comps_area[i].second = conn_comps_area[i].second / max_area; // Modify area
         }
     }
     // Sort connected components by area in descending order
@@ -337,9 +340,9 @@ template <BaseSetAndParents T> auto OtfCorridorExtractor<T>::compute_area_utilit
 
     // Log the values in connected_components
     std::cout << "Connected Components (time step " << time_step << "):" << std::endl;
-    for (const auto& [vertices, area] : conn_comps_area) {
+    for (const auto &[vertices, area] : conn_comps_area) {
         std::cout << "Area utility: " << area << ", Vertices: {";
-        for (const auto& vertex : vertices) {
+        for (const auto &vertex : vertices) {
             std::cout << vertex << " ";
         }
         std::cout << "}" << std::endl;

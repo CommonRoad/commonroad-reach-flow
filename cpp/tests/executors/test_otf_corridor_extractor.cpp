@@ -41,14 +41,16 @@ MATCHER(PositionRectangle, "") {
 //     EXPECT_CALL(*processing_layer,
 //                 process_all(initial_time_step + 1,
 //                             UnorderedPointwise(PositionRectangle(), {base_set11, base_set12, base_set13}), false))
-//         .WillOnce(Return(std::vector<DynamicReachNode>{DynamicReachNode{std::nullopt, std::unordered_set<size_t>{0}}}));
+//         .WillOnce(Return(std::vector<DynamicReachNode>{DynamicReachNode{std::nullopt,
+//         std::unordered_set<size_t>{0}}}));
 //     extractor.compute_next_corridor(initial_time_step + 1);
 //     EXPECT_EQ(extractor.get_reach_graph().get_nodes_at_step(initial_time_step + 1).size(), 1);
 
 //     // Second call processes the second-largest component and adds the resulting nodes
 //     EXPECT_CALL(*processing_layer,
 //                 process_all(initial_time_step + 1, UnorderedPointwise(PositionRectangle(), {base_set2}), false))
-//         .WillOnce(Return(std::vector<DynamicReachNode>{DynamicReachNode{std::nullopt, std::unordered_set<size_t>{0}}}));
+//         .WillOnce(Return(std::vector<DynamicReachNode>{DynamicReachNode{std::nullopt,
+//         std::unordered_set<size_t>{0}}}));
 //     extractor.compute_next_corridor(initial_time_step + 1);
 //     EXPECT_EQ(extractor.get_reach_graph().get_nodes_at_step(initial_time_step + 1).size(), 2);
 // }
