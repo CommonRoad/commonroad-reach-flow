@@ -40,15 +40,15 @@ pre_commit:
     - pip install pre-commit
     - pre-commit run --all-files --show-diff-on-failure
 
-# clang-tidy checks are disabled, since spot cannot be compiled with clang
-#clang-tidy:
-#  stage: static-check
-#  script:
-#    - mkdir build && cd build
-#    - cmake -DCMAKE_BUILD_TYPE=Debug -DCMAKE_EXPORT_COMPILE_COMMANDS=ON ..
-#    - cd ..
-#    - ./ci/clang-tidy.sh
-#  needs: [ ]
+#clang-tidy checks are disabled, since spot cannot be compiled with clang
+clang-tidy:
+ stage: static-check
+ script:
+   - mkdir build && cd build
+   - cmake -DCMAKE_BUILD_TYPE=Debug -DCMAKE_EXPORT_COMPILE_COMMANDS=ON ..
+   - cd ..
+   - ./ci/clang-tidy.sh
+ needs: [ ]
 
 
 ### build C++ library using CMake directly ###

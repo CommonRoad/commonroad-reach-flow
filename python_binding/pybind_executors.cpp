@@ -42,8 +42,8 @@ template <typename T> auto export_otf_corridor_extractor(py::module &module, con
                 self.initialize(State{step, x, y, v, 0, orientation});
             },
             py::arg("time_step"), py::arg("x_pos"), py::arg("y_pos"), py::arg("velocity"), py::arg("orientation"))
-        .def("compute_next_corridor", py::overload_cast<int>(&OtfCorridorExtractor<T>::compute_next_corridor),
-             py::arg("time_step"))
+        // .def("compute_next_corridor", py::overload_cast<int>(&OtfCorridorExtractor<T>::compute_next_corridor),
+        //      py::arg("time_step"))
         .def("compute_next_corridor", py::overload_cast<int, int>(&OtfCorridorExtractor<T>::compute_next_corridor),
              py::arg("from"), py::arg("to"))
         .def("get_post_processed_reach_graph", &OtfCorridorExtractor<T>::get_post_processed_reach_graph)
