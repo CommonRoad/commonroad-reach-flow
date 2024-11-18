@@ -2,6 +2,7 @@
 
 #include "cr_reach_flow/driving_corridor/driving_corridor.hpp"
 #include "cr_reach_flow/driving_corridor/driving_corridor_extractor.hpp"
+#include "cr_reach_flow/executors/heuristic_computation.hpp"
 #include "cr_reach_flow/executors/reach_executor.hpp"
 #include "cr_reach_flow/executors/tracks_parents.hpp"
 #include "cr_reach_flow/layers/propagation/point_mass_propagator.hpp"
@@ -29,8 +30,6 @@ template <BaseSetAndParents T> class OtfCorridorExtractor {
 
     double initial_velocity;
 
-    std::vector<std::string> lex_ordering = {"area", "velocity", "position", "reference_path"};
-
     /**
      * Select the vertices to process at the given time step.
      *
@@ -45,49 +44,6 @@ template <BaseSetAndParents T> class OtfCorridorExtractor {
      * @param time_step The time step.
      */
     void update_connected_components(int time_step);
-
-    /**
-     * Compute the all utilities of the connected components of the reachability graph at the given time step.
-     *
-     * @param conn_comps_area_ A vector containing areas of the connected components for a specific timestep.
-     * @param time_step The time step.
-     */
-    auto compute_utilities(const auto &conn_comps, const auto &reach_nodes, const auto &vertices, int time_step);
-
-    /**
-     * Compute the area utilities of the connected components of the reachability graph at the given time step.
-     *
-     * @param conn_comps_area_ A vector containing areas of the connected components for a specific timestep.
-     * @param time_step The time step.
-     */
-    auto compute_area_utilities(const auto &conn_comps, const auto &reach_nodes, const auto &vertices, int time_step);
-
-    /**
-     * Compute the velocity utilities of the connected components of the reachability graph at the given time step.
-     *
-     * @param conn_comps_area_ A vector containing areas of the connected components for a specific timestep.
-     * @param time_step The time step.
-     */
-    auto compute_velocity_utilities(const auto &conn_comps, const auto &reach_nodes, const auto &vertices,
-                                    int time_step);
-
-    /**
-     * Compute the position utilities of the connected components of the reachability graph at the given time step.
-     *
-     * @param conn_comps_area_ A vector containing areas of the connected components for a specific timestep.
-     * @param time_step The time step.
-     */
-    auto compute_position_utilities(const auto &conn_comps_area_, int time_step);
-
-    /**
-     * Compute the reference path utilities of the connected components of the reachability graph at the given time
-     * step.
-     *
-     * @param conn_comps_area_ A vector containing areas of the connected components for a specific timestep.
-     * @param time_step The time step.
-     */
-    auto compute_reference_path_utilities(const auto &conn_comps, const auto &reach_nodes, const auto &vertices,
-                                          int time_step);
 
     /**
      * Sort processed vertices in descending order of the timesteps.
@@ -293,164 +249,11 @@ template <BaseSetAndParents T> void OtfCorridorExtractor<T>::update_connected_co
     std::vector<std::shared_ptr<T>> reach_nodes{reach_nodes_.begin(), reach_nodes_.end()};
     auto conn_comps = driving_corridor::ConnectedComponentExtractor<T>::connected_components_by_annotation(reach_nodes);
 
-    auto conn_comps_area = compute_utilities(conn_comps, reach_nodes, vertices, time_step);
+    HeuristicComputation<Vertex> heuristic_computation(initial_velocity);
+    auto conn_comps_area = heuristic_computation.compute_utilities(conn_comps, reach_nodes, vertices, time_step);
 
     connected_components[time_step] = std::move(conn_comps_area);
     are_conn_comps_updated[time_step] = true;
-}
-
-template <BaseSetAndParents T> auto OtfCorridorExtractor<T>::compute_utilities(const auto &conn_comps,
-                                                                               const auto &reach_nodes,
-                                                                               const auto &vertices, int time_step) {
-
-    std::vector<std::pair<std::unordered_set<Vertex>, double>> area_utility;
-    std::vector<std::pair<std::unordered_set<Vertex>, double>> velocity_utility;
-    std::vector<std::pair<std::unordered_set<Vertex>, double>> conn_comps_area;
-    // Iterate and call each function based on the vector order
-    for (const auto &func_name : lex_ordering) {
-        if (func_name == "area") {
-            area_utility = compute_area_utilities(conn_comps, reach_nodes, vertices, time_step);
-        } // "position", "reference_path"
-        if (func_name == "velocity") {
-            velocity_utility = compute_velocity_utilities(conn_comps, reach_nodes, vertices, time_step);
-        }
-    }
-
-    conn_comps_area = area_utility;
-    return conn_comps_area;
-}
-
-template <BaseSetAndParents T>
-auto OtfCorridorExtractor<T>::compute_area_utilities(const auto &conn_comps, const auto &reach_nodes,
-                                                     const auto &vertices, int time_step) {
-    // Compute the area of connected components
-    auto conn_comps_area_ =
-        conn_comps | std::views::transform([&reach_nodes, &vertices](const auto &comp) {
-            auto area = 0.0;
-            for (const auto &idx : comp) {
-                area += reach_nodes.at(idx)->get_set().position_rectangle().area();
-            }
-            auto comp_vertices =
-                comp | std::views::transform([&vertices](const auto &idx) { return vertices.at(idx); });
-            return std::make_pair(std::unordered_set<Vertex>{comp_vertices.begin(), comp_vertices.end()}, area);
-        });
-
-    auto conn_comps_area =
-        std::vector<std::pair<std::unordered_set<Vertex>, double>>{conn_comps_area_.begin(), conn_comps_area_.end()};
-    std::vector<double> areas;
-
-    // Get a vector of all areas for each connected component
-    for (const auto &[vertices, area] : conn_comps_area) {
-        areas.push_back(area);
-    }
-    // Update area based on max_area
-    if (areas.size() > 0) {
-        auto max_area = *std::max_element(areas.begin(), areas.end());
-        for (size_t i = 0; i < conn_comps_area.size(); ++i) {
-            conn_comps_area[i].second = conn_comps_area[i].second / max_area; // Modify area
-        }
-    }
-    // Sort connected components by area in descending order
-    std::ranges::sort(conn_comps_area, [](const auto &lhs, const auto &rhs) { return lhs.second > rhs.second; });
-
-    // Log the values in connected_components
-    std::cout << "Connected Components (time step " << time_step << "):" << std::endl;
-    for (const auto &[vertices, area] : conn_comps_area) {
-        std::cout << "Area utility: " << area << ", Vertices: {";
-        for (const auto &vertex : vertices) {
-            std::cout << vertex << " ";
-        }
-        std::cout << "}" << std::endl;
-    }
-    return conn_comps_area;
-}
-
-template <BaseSetAndParents T>
-auto OtfCorridorExtractor<T>::compute_velocity_utilities(const auto &conn_comps, const auto &reach_nodes,
-                                                         const auto &vertices, int time_step) {
-    // auto dt;
-
-    // Calculate the value of w_k: Should be a vector
-    // w_k(i) = area (r_k(i)) / summation(over-r_k(l) E c_k(j))--(area(r_k(l)))
-    auto w_k_ =
-        conn_comps | std::views::transform([&reach_nodes, &vertices](const auto &comp) {
-            std::vector<double> w_k_area;
-            std::cout << "Next connected components..." << std::endl;
-            auto w_k_total_area = 0.0;
-            for (const auto &idx : comp) {
-                w_k_total_area += reach_nodes.at(idx)->get_set().position_rectangle().area();
-                std::cout << "w_k_total_area i : " << reach_nodes.at(idx)->get_set().position_rectangle().area()
-                          << std::endl;
-            }
-            std::cout << "Final w_k_total_area : " << w_k_total_area << std::endl;
-
-            // std::vector<double> a_lon_max_curr;
-            for (const auto &idx : comp) {
-                auto w_k_area_i = (reach_nodes.at(idx)->get_set().position_rectangle().area()) / w_k_total_area;
-
-                // Get and store the values of the
-                double v_lon_max_i = reach_nodes.at(idx)->get_set().v_lon_max();
-                double v_lon_min_i = reach_nodes.at(idx)->get_set().v_lon_min();
-
-                auto weight = (w_k_area_i * (v_lon_min_i + v_lon_max_i)) / 2;
-
-                std::cout << "Weight : " << weight << " w_k_area_i : " << w_k_area_i << " v_lon_max_i : " << v_lon_max_i
-                          << " v_lon_min_i : " << v_lon_min_i << std::endl;
-                w_k_area.push_back(weight);
-            }
-
-            std::cout << "Size of w_k_area : " << w_k_area.size() << std::endl;
-            auto comp_vertices =
-                comp | std::views::transform([&vertices](const auto &idx) { return vertices.at(idx); });
-            return std::make_pair(std::unordered_set<Vertex>{comp_vertices.begin(), comp_vertices.end()}, w_k_area);
-        });
-
-    auto w_k = std::vector<std::pair<std::unordered_set<Vertex>, std::vector<double>>>{w_k_.begin(), w_k_.end()};
-
-    // Calculate w_mean for each connected component
-    std::vector<double> w_mean;
-    for (const auto &[vertices, weights] : w_k) {
-        double w_mean_i = 0.0;
-
-        // Calculate w_mean = sum of (w_k(i) * mean_projection) for each weight in this component
-        for (size_t i = 0; i < weights.size(); ++i) {
-            w_mean_i += weights[i];
-        }
-        std::cout << "w_mean_i " << w_mean_i << "weights size " << weights.size() << std::endl;
-        w_mean.push_back(w_mean_i); // Store the w_mean for this component
-    }
-
-    // Now to calculate velocity utilities
-    std::vector<std::pair<std::unordered_set<Vertex>, double>> velocity_utility;
-
-    for (size_t i = 0; i < w_mean.size(); ++i) {
-        velocity_utility.push_back(
-            std::make_pair(std::unordered_set<Vertex>(), 0.0)); // Add a new pair with default values
-        velocity_utility[i].second =
-            (w_mean[i] - initial_velocity) / (6 * 0.2 * time_step); // Calculate velocity utility
-        velocity_utility[i].first = w_k[i].first;                   // Store respective vertices
-        if (std::isnan(velocity_utility[i].second)) {
-            velocity_utility[i].second = 0;
-        }
-    }
-
-    // // Log the values in connected_components
-    auto conn_comps_area =
-        std::vector<std::pair<std::unordered_set<Vertex>, double>>{velocity_utility.begin(), velocity_utility.end()};
-
-    // Log the values in connected_components
-    std::cout << "Connected Components Velocity (time step " << time_step << "):" << std::endl;
-    for (const auto &[vertices, vel] : velocity_utility) {
-        if (vel < -1 || vel > 1) {
-            std::cout << "Wrong!!!" << std::endl;
-        }
-        std::cout << "Velocity utility: " << vel << ", Vertices: {";
-        for (const auto &vertex : vertices) {
-            std::cout << vertex << " ";
-        }
-        std::cout << "}" << std::endl;
-    }
-    return conn_comps_area;
 }
 
 template <BaseSetAndParents T> std::vector<reach_flow::driving_corridor::DrivingCorridor<T>>

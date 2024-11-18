@@ -3,6 +3,7 @@
 #include "helper/cc_wrappers.hpp"
 #include "helper/world.hpp"
 
+#include "cr_reach_flow/executors/heuristic_computation.hpp"
 #include "cr_reach_flow/executors/otf_corridor_extractor.hpp"
 #include "cr_reach_flow/executors/reach_executor.hpp"
 #include "cr_reach_flow/nodes/collision_reach_node.hpp"
@@ -11,6 +12,7 @@
 #include "cr_reach_flow/suites/reach_suite_factory.hpp"
 
 #include <pybind11/stl.h>
+#include <vector>
 
 using namespace reach_flow::executors;
 
@@ -56,6 +58,17 @@ template <typename T> auto export_otf_corridor_extractor(py::module &module, con
             py::arg("max_corridors") = std::numeric_limits<int>::max());
 }
 
+template <typename Vertex> auto export_heuristic_computation(py::module &module, const char *name) {
+    return py::class_<HeuristicComputation<Vertex>, std::shared_ptr<HeuristicComputation<Vertex>>>(module, name)
+        .def(py::init<double>(), py::arg("initial_velocity"))
+        .def("compute_utilities", &HeuristicComputation<Vertex>::compute_utilities, py::arg("conn_comps"),
+             py::arg("reach_nodes"), py::arg("vertices"), py::arg("time_step"))
+        .def("compute_area_utilities", &HeuristicComputation<Vertex>::compute_area_utilities, py::arg("conn_comps"),
+             py::arg("reach_nodes"), py::arg("vertices"), py::arg("time_step"))
+        .def("compute_velocity_utilities", &HeuristicComputation<Vertex>::compute_velocity_utilities,
+             py::arg("conn_comps"), py::arg("reach_nodes"), py::arg("vertices"), py::arg("time_step"));
+}
+
 void export_executors(py::module &module) {
     auto executors = module.def_submodule("executors", "Executors for reachability analysis.");
 
@@ -69,6 +82,7 @@ void export_executors(py::module &module) {
                       std::shared_ptr<reach_flow::layers::Layer<DynamicReachNode>>,
                       std::optional<std::shared_ptr<reach_flow::post_processors::PostProcessor<DynamicReachNode>>>>(),
              py::arg("initializer"), py::arg("processing_layer"), py::arg("post_processor") = std::nullopt);
+    // export_heuristic_computation<DynamicReachNode>(executors, "DynamicHeuristicComputation");
 
     export_reach_executor<CollisionReachNode>(executors, "CollisionReachExecutor")
         .def(py::init([](double dt, const PointMassParameters &point_mass_params,
