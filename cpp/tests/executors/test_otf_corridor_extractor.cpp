@@ -68,7 +68,7 @@ TEST_F(OtfCorridorExtractorTest, ComputeNextCorridorMulti) {
                 process_all(initial_time_step + 2, UnorderedPointwise(PositionRectangle(), {base_set13}), false))
         .WillOnce(Return(std::vector<DynamicReachNode>{DynamicReachNode{std::nullopt, std::unordered_set<size_t>{0}}}));
 
-    extractor.compute_next_corridor(initial_time_step + 1, initial_time_step + 2);
+    extractor.compute_next_corridor(initial_time_step + 1, initial_time_step + 2, 0.2, 6.0);
     EXPECT_EQ(extractor.get_reach_graph().get_nodes_at_step(initial_time_step + 1).size(), 2);
     EXPECT_EQ(extractor.get_reach_graph().get_nodes_at_step(initial_time_step + 2).size(), 1);
 
@@ -78,7 +78,7 @@ TEST_F(OtfCorridorExtractorTest, ComputeNextCorridorMulti) {
         .WillOnce(Return(std::vector<DynamicReachNode>{DynamicReachNode{std::nullopt, std::unordered_set<size_t>{0}},
                                                        DynamicReachNode{std::nullopt, std::unordered_set<size_t>{0}}}));
 
-    extractor.compute_next_corridor(initial_time_step + 1, initial_time_step + 2);
+    extractor.compute_next_corridor(initial_time_step + 1, initial_time_step + 2, 0.2, 6.0);
     EXPECT_EQ(extractor.get_reach_graph().get_nodes_at_step(initial_time_step + 1).size(), 2);
     EXPECT_EQ(extractor.get_reach_graph().get_nodes_at_step(initial_time_step + 2).size(), 3);
 }
