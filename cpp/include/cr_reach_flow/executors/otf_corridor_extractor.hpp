@@ -29,6 +29,7 @@ template <BaseSetAndParents T> class OtfCorridorExtractor {
     std::unordered_map<int, bool> are_conn_comps_updated;
 
     double initial_velocity;
+    double dt;
 
     /**
      * Select the vertices to process at the given time step.
@@ -43,7 +44,7 @@ template <BaseSetAndParents T> class OtfCorridorExtractor {
      *
      * @param time_step The time step.
      */
-    void update_connected_components(int time_step);
+    void update_connected_components(int time_step, double dt, double a_lon_max);
 
     /**
      * Sort processed vertices in descending order of the timesteps.
@@ -99,7 +100,7 @@ template <BaseSetAndParents T> class OtfCorridorExtractor {
      * @param start The start time step (inclusive).
      * @param end The end time step (inclusive).
      */
-    void compute_next_corridor(int start, int end);
+    void compute_next_corridor(int start, int end, double dt, double a_lon_max);
 
     /**
      * Extract driving corridors from the reachability graph computed so far.
@@ -165,7 +166,8 @@ template <BaseSetAndParents T> OtfCorridorExtractor<T>::OtfCorridorExtractor(sui
 //     }
 // }
 
-template <BaseSetAndParents T> void OtfCorridorExtractor<T>::compute_next_corridor(int start, int end) {
+template <BaseSetAndParents T>
+void OtfCorridorExtractor<T>::compute_next_corridor(int start, int end, double dt, double a_lon_max) {
     // TODO: Every time compute_next_corridor is called, we need to select a starting point for the process
     // Initially, this will be the initial set at the initial time step
     // However, later we can start at any time step (selecting the one that seems most promising, e.g., the one with the
@@ -182,7 +184,7 @@ template <BaseSetAndParents T> void OtfCorridorExtractor<T>::compute_next_corrid
                 ") are not computed yet. Call initialize() to compute_next_corridor the initial reachable sets.");
         }
 
-        update_connected_components(step - 1);
+        update_connected_components(step - 1, dt, a_lon_max);
 
         auto vertices_to_process = select_vertices(step);
 
@@ -233,7 +235,8 @@ std::vector<typename OtfCorridorExtractor<T>::Vertex> OtfCorridorExtractor<T>::s
     return {relevant_vertices.begin(), relevant_vertices.end()};
 }
 
-template <BaseSetAndParents T> void OtfCorridorExtractor<T>::update_connected_components(int time_step) {
+template <BaseSetAndParents T>
+void OtfCorridorExtractor<T>::update_connected_components(int time_step, double dt, double a_lon_max) {
     if (are_conn_comps_updated.contains(time_step) && are_conn_comps_updated.at(time_step)) {
         return;
     }
@@ -250,7 +253,8 @@ template <BaseSetAndParents T> void OtfCorridorExtractor<T>::update_connected_co
     auto conn_comps = driving_corridor::ConnectedComponentExtractor<T>::connected_components_by_annotation(reach_nodes);
 
     HeuristicComputation<Vertex> heuristic_computation(initial_velocity);
-    auto conn_comps_area = heuristic_computation.compute_utilities(conn_comps, reach_nodes, vertices, time_step);
+    auto conn_comps_area =
+        heuristic_computation.compute_utilities(conn_comps, reach_nodes, vertices, time_step, dt, a_lon_max);
 
     connected_components[time_step] = std::move(conn_comps_area);
     are_conn_comps_updated[time_step] = true;

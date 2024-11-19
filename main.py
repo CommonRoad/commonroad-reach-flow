@@ -77,6 +77,7 @@ def main() -> None:
     # rs = core.executors.SemanticOtfCorridorExtractor(dt, params, cc, initial_uncertainty, specs, scenario_path, clcs)
 
     tic = time.perf_counter()
+
     rs.initialize(*initialize_from_planning_problem(planning_problem))
     toc = time.perf_counter()
     print(f"Initialization took {toc - tic:3f} seconds")
@@ -84,7 +85,7 @@ def main() -> None:
     for _ in range(2):
         # compute reachable sets
         tic = time.perf_counter()
-        rs.compute_next_corridor(step_start + 1, step_end)
+        rs.compute_next_corridor(step_start + 1, step_end, dt, params.a_lon_max)
         toc = time.perf_counter()
         print(f"Reachable set computation took {toc - tic:3f} seconds")
 

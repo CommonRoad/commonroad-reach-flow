@@ -46,8 +46,9 @@ template <typename T> auto export_otf_corridor_extractor(py::module &module, con
             py::arg("time_step"), py::arg("x_pos"), py::arg("y_pos"), py::arg("velocity"), py::arg("orientation"))
         // .def("compute_next_corridor", py::overload_cast<int>(&OtfCorridorExtractor<T>::compute_next_corridor),
         //      py::arg("time_step"))
-        .def("compute_next_corridor", py::overload_cast<int, int>(&OtfCorridorExtractor<T>::compute_next_corridor),
-             py::arg("from"), py::arg("to"))
+        .def("compute_next_corridor",
+             py::overload_cast<int, int, double, double>(&OtfCorridorExtractor<T>::compute_next_corridor),
+             py::arg("from"), py::arg("to"), py::arg("dt"), py::arg("a_lon_max"))
         .def("get_post_processed_reach_graph", &OtfCorridorExtractor<T>::get_post_processed_reach_graph)
         .def_property_readonly("reach_graph", &OtfCorridorExtractor<T>::get_reach_graph)
         .def(
@@ -62,7 +63,7 @@ template <typename Vertex> auto export_heuristic_computation(py::module &module,
     return py::class_<HeuristicComputation<Vertex>, std::shared_ptr<HeuristicComputation<Vertex>>>(module, name)
         .def(py::init<double>(), py::arg("initial_velocity"))
         .def("compute_utilities", &HeuristicComputation<Vertex>::compute_utilities, py::arg("conn_comps"),
-             py::arg("reach_nodes"), py::arg("vertices"), py::arg("time_step"))
+             py::arg("reach_nodes"), py::arg("vertices"), py::arg("time_step"), py::arg("dt"), py::arg("a_lon_max"))
         .def("compute_area_utilities", &HeuristicComputation<Vertex>::compute_area_utilities, py::arg("conn_comps"),
              py::arg("reach_nodes"), py::arg("vertices"), py::arg("time_step"))
         .def("compute_velocity_utilities", &HeuristicComputation<Vertex>::compute_velocity_utilities,

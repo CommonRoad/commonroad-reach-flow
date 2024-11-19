@@ -25,7 +25,8 @@ template <typename Vertex> class HeuristicComputation {
      * @param conn_comps_area_ A vector containing areas of the connected components for a specific timestep.
      * @param time_step The time step.
      */
-    auto compute_utilities(const auto &conn_comps, const auto &reach_nodes, const auto &vertices, int time_step) {
+    auto compute_utilities(const auto &conn_comps, const auto &reach_nodes, const auto &vertices, int time_step,
+                           double dt, double a_lon_max) {
 
         std::vector<std::pair<std::unordered_set<Vertex>, double>> area_utility;
         std::vector<std::pair<std::unordered_set<Vertex>, double>> velocity_utility;
@@ -36,8 +37,31 @@ template <typename Vertex> class HeuristicComputation {
                 area_utility = compute_area_utilities(conn_comps, reach_nodes, vertices, time_step);
             } // "position", "reference_path"
             if (func_name == "velocity") {
-                velocity_utility = compute_velocity_utilities(conn_comps, reach_nodes, vertices, time_step);
+                velocity_utility =
+                    compute_velocity_utilities(conn_comps, reach_nodes, vertices, time_step, dt, a_lon_max);
             }
+        }
+
+        // Combine the vectors into a vector of tuples
+        std::vector<std::tuple<std::unordered_set<Vertex>, double, double>> combined_utility;
+        for (size_t i = 0; i < area_utility.size(); ++i) {
+            combined_utility.emplace_back(area_utility[i].first, area_utility[i].second, velocity_utility[i].second);
+        }
+
+        // Sort the combined vector lexicographically
+        std::sort(combined_utility.begin(), combined_utility.end(), [](const auto &lhs, const auto &rhs) {
+            // Lexicographical comparison by area, then velocity
+            if (std::get<1>(lhs) != std::get<1>(rhs)) {
+                return std::get<1>(lhs) < std::get<1>(rhs); // Compare area_utility's double
+            }
+            return std::get<2>(lhs) < std::get<2>(rhs); // Compare velocity_utility's double
+        });
+
+        // Split the sorted tuples back into the original vectors
+        for (size_t i = 0; i < combined_utility.size(); ++i) {
+            area_utility[i].first = std::get<0>(combined_utility[i]);
+            area_utility[i].second = std::get<1>(combined_utility[i]);
+            //    velocity_utility[i].second = std::get<2>(combined_utility[i]);
         }
 
         conn_comps_area = area_utility;
@@ -83,15 +107,15 @@ template <typename Vertex> class HeuristicComputation {
         // Sort connected components by area in descending order
         std::ranges::sort(conn_comps_area, [](const auto &lhs, const auto &rhs) { return lhs.second > rhs.second; });
 
-        // Log the values in connected_components
-        std::cout << "Connected Components (time step " << time_step << "):" << std::endl;
-        for (const auto &[vertices, area] : conn_comps_area) {
-            std::cout << "Area utility: " << area << ", Vertices: {";
-            for (const auto &vertex : vertices) {
-                std::cout << vertex << " ";
-            }
-            std::cout << "}" << std::endl;
-        }
+        // // Log the values in connected_components
+        // std::cout << "Connected Components (time step " << time_step << "):" << std::endl;
+        // for (const auto &[vertices, area] : conn_comps_area) {
+        //     std::cout << "Area utility: " << area << ", Vertices: {";
+        //     for (const auto &vertex : vertices) {
+        //         std::cout << vertex << " ";
+        //     }
+        //     std::cout << "}" << std::endl;
+        // }
         return conn_comps_area;
     }
 
@@ -105,7 +129,7 @@ template <typename Vertex> class HeuristicComputation {
      * @return Vector of pairs (vertices set, velocity utility).
      */
     auto compute_velocity_utilities(const auto &conn_comps, const auto &reach_nodes, const auto &vertices,
-                                    int time_step) {
+                                    int time_step, double dt, double a_lon_max) {
         // auto dt;
 
         // Calculate the value of w_k: Should be a vector
@@ -113,14 +137,14 @@ template <typename Vertex> class HeuristicComputation {
         auto w_k_ =
             conn_comps | std::views::transform([&reach_nodes, &vertices](const auto &comp) {
                 std::vector<double> w_k_area;
-                std::cout << "Next connected components..." << std::endl;
+                // std::cout << "Next connected component..." << std::endl;
                 auto w_k_total_area = 0.0;
                 for (const auto &idx : comp) {
                     w_k_total_area += reach_nodes.at(idx)->get_set().position_rectangle().area();
-                    std::cout << "w_k_total_area i : " << reach_nodes.at(idx)->get_set().position_rectangle().area()
-                              << std::endl;
+                    // std::cout << "w_k_total_area i : " << reach_nodes.at(idx)->get_set().position_rectangle().area()
+                    //           << std::endl;
                 }
-                std::cout << "Final w_k_total_area : " << w_k_total_area << std::endl;
+                // std::cout << "Final w_k_total_area : " << w_k_total_area << std::endl;
 
                 // std::vector<double> a_lon_max_curr;
                 for (const auto &idx : comp) {
@@ -132,12 +156,12 @@ template <typename Vertex> class HeuristicComputation {
 
                     auto weight = (w_k_area_i * (v_lon_min_i + v_lon_max_i)) / 2;
 
-                    std::cout << "Weight : " << weight << " w_k_area_i : " << w_k_area_i
-                              << " v_lon_max_i : " << v_lon_max_i << " v_lon_min_i : " << v_lon_min_i << std::endl;
+                    // std::cout << "Weight : " << weight << " w_k_area_i : " << w_k_area_i
+                    //           << " v_lon_max_i : " << v_lon_max_i << " v_lon_min_i : " << v_lon_min_i << std::endl;
                     w_k_area.push_back(weight);
                 }
 
-                std::cout << "Size of w_k_area : " << w_k_area.size() << std::endl;
+                // std::cout << "Size of w_k_area : " << w_k_area.size() << std::endl;
                 auto comp_vertices =
                     comp | std::views::transform([&vertices](const auto &idx) { return vertices.at(idx); });
                 return std::make_pair(std::unordered_set<Vertex>{comp_vertices.begin(), comp_vertices.end()}, w_k_area);
@@ -154,19 +178,20 @@ template <typename Vertex> class HeuristicComputation {
             for (size_t i = 0; i < weights.size(); ++i) {
                 w_mean_i += weights[i];
             }
-            std::cout << "w_mean_i " << w_mean_i << "weights size " << weights.size() << std::endl;
+            // std::cout << "w_mean_i " << w_mean_i << "weights size " << weights.size() << std::endl;
             w_mean.push_back(w_mean_i); // Store the w_mean for this component
         }
 
         // Now to calculate velocity utilities
         std::vector<std::pair<std::unordered_set<Vertex>, double>> velocity_utility;
 
+        // std::cout << "a_lon_max : " << a_lon_max <<std::endl;
         for (size_t i = 0; i < w_mean.size(); ++i) {
             velocity_utility.push_back(
                 std::make_pair(std::unordered_set<Vertex>(), 0.0)); // Add a new pair with default values
             velocity_utility[i].second =
-                (w_mean[i]) / ((6 * 0.2 * time_step) + initial_velocity); // Calculate velocity utility
-            velocity_utility[i].first = w_k[i].first;                     // Store respective vertices
+                (w_mean[i]) / ((a_lon_max * dt * time_step) + initial_velocity); // Calculate velocity utility
+            velocity_utility[i].first = w_k[i].first;                            // Store respective vertices
             if (std::isnan(velocity_utility[i].second)) {
                 velocity_utility[i].second = 0;
             }
@@ -176,18 +201,15 @@ template <typename Vertex> class HeuristicComputation {
         auto conn_comps_area = std::vector<std::pair<std::unordered_set<Vertex>, double>>{velocity_utility.begin(),
                                                                                           velocity_utility.end()};
 
-        // Log the values in connected_components
-        std::cout << "Connected Components Velocity (time step " << time_step << "):" << std::endl;
-        for (const auto &[vertices, vel] : velocity_utility) {
-            if (vel < -1 || vel > 1) {
-                std::cout << "Wrong!!!" << std::endl;
-            }
-            std::cout << "Velocity utility: " << vel << ", Vertices: {";
-            for (const auto &vertex : vertices) {
-                std::cout << vertex << " ";
-            }
-            std::cout << "}" << std::endl;
-        }
+        // // Log the values in connected_components
+        // std::cout << "Connected Components Velocity (time step " << time_step << "):" << std::endl;
+        // for (const auto &[vertices, vel] : velocity_utility) {
+        //     std::cout << "Velocity utility: " << vel << ", Vertices: {";
+        //     for (const auto &vertex : vertices) {
+        //         std::cout << vertex << " ";
+        //     }
+        //     std::cout << "}" << std::endl;
+        // }
         return conn_comps_area;
     }
 
@@ -197,7 +219,8 @@ template <typename Vertex> class HeuristicComputation {
      * @param conn_comps_area_ A vector containing areas of the connected components for a specific timestep.
      * @param time_step The time step.
      */
-    auto compute_position_utilities(const auto &conn_comps_area_, int time_step);
+    auto compute_position_utilities(const auto &conn_comps, const auto &reach_nodes, const auto &vertices,
+                                    int time_step);
 
     /**
      * Compute the reference path utilities of the connected components of the reachability graph at the given time
