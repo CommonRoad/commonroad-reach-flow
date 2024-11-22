@@ -107,15 +107,15 @@ template <typename Vertex> class HeuristicComputation {
         // Sort connected components by area in descending order
         std::ranges::sort(conn_comps_area, [](const auto &lhs, const auto &rhs) { return lhs.second > rhs.second; });
 
-        // // Log the values in connected_components
-        // std::cout << "Connected Components (time step " << time_step << "):" << std::endl;
-        // for (const auto &[vertices, area] : conn_comps_area) {
-        //     std::cout << "Area utility: " << area << ", Vertices: {";
-        //     for (const auto &vertex : vertices) {
-        //         std::cout << vertex << " ";
-        //     }
-        //     std::cout << "}" << std::endl;
-        // }
+        // Log the values in connected_components
+        std::cout << "Connected Components (time step " << time_step << "):" << std::endl;
+        for (const auto &[vertices, area] : conn_comps_area) {
+            std::cout << "Area utility: " << area << ", Vertices: {";
+            for (const auto &vertex : vertices) {
+                std::cout << vertex << " ";
+            }
+            std::cout << "}" << std::endl;
+        }
         return conn_comps_area;
     }
 
@@ -201,15 +201,15 @@ template <typename Vertex> class HeuristicComputation {
         auto conn_comps_area = std::vector<std::pair<std::unordered_set<Vertex>, double>>{velocity_utility.begin(),
                                                                                           velocity_utility.end()};
 
-        // // Log the values in connected_components
-        // std::cout << "Connected Components Velocity (time step " << time_step << "):" << std::endl;
-        // for (const auto &[vertices, vel] : velocity_utility) {
-        //     std::cout << "Velocity utility: " << vel << ", Vertices: {";
-        //     for (const auto &vertex : vertices) {
-        //         std::cout << vertex << " ";
-        //     }
-        //     std::cout << "}" << std::endl;
-        // }
+        // Log the values in connected_components
+        std::cout << "Connected Components Velocity (time step " << time_step << "):" << std::endl;
+        for (const auto &[vertices, vel] : velocity_utility) {
+            std::cout << "Velocity utility: " << vel << ", Vertices: {";
+            for (const auto &vertex : vertices) {
+                std::cout << vertex << " ";
+            }
+            std::cout << "}" << std::endl;
+        }
         return conn_comps_area;
     }
 
