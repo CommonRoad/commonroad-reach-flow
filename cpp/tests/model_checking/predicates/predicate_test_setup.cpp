@@ -5,26 +5,138 @@
 #include "commonroad_cpp/roadNetwork/road_network.h"
 
 TestEnvironments::TestEnvironments() {
-    size_t id_l1 = 42;
+    auto [world1, ccs1] = setup_env_one();
+    world_one = std::move(world1);
+    ccs_one = std::move(ccs1);
+    auto [world2, ccs2] = setup_env_two();
+    world_two = std::move(world2);
+    ccs_two = std::move(ccs2);
+    auto [world3, ccs3] = setup_env_cut_in();
+    world_cut_in = std::move(world3);
+    ccs_cut_in = std::move(ccs3);
+}
+
+TestEnvironments::Environment TestEnvironments::setup_env_one() {
+    size_t id_l1 = id_lanelet_one;
     auto left_border_l1 = std::vector<vertex>{{0, 2}, {10, 2}, {20, 2}, {30, 2}, {40, 2}, {50, 2}};
     auto right_border_l1 = std::vector<vertex>{{0, -2}, {10, -2}, {20, -2}, {30, -2}, {40, -2}, {50, -2}};
     auto type_l1 = std::set<LaneletType>{};
     auto lanelet1 = std::make_shared<Lanelet>(Lanelet{id_l1, left_border_l1, right_border_l1, type_l1});
 
-    auto road_network_one = std::make_shared<RoadNetwork>(std::vector{lanelet1});
+    auto road_network = std::make_shared<RoadNetwork>(std::vector{lanelet1});
 
     auto state_obs1 = std::make_shared<State>(time_step, 20, 2, 5, 0, 0);
     auto obs1 = std::make_shared<Obstacle>();
-    obs1->setId(100);
+    obs1->setId(id_obstacle_one);
     obs1->setObstacleRole(ObstacleRole::DYNAMIC);
     obs1->setObstacleType(ObstacleType::car);
+    obs1->setActuatorParameters(ActuatorParameters{50.8, 10.5});
+    obs1->setSensorParameters(SensorParameters{250.0, 250.0, 0.4});
     obs1->setCurrentState(state_obs1);
     obs1->setRectangleShape(5, 2);
 
-    world_one = std::make_shared<World>("testWorld", time_step, road_network_one,
-                                        std::vector<std::shared_ptr<Obstacle>>{}, std::vector{obs1}, 0.1);
+    auto world = std::make_shared<World>("testWorldOne", time_step, road_network,
+                                         std::vector<std::shared_ptr<Obstacle>>{}, std::vector{obs1}, 0.1);
 
     // reference path aligned with cartesian axes so that CCS coordinates are equal to cartesian coordinates
     geometry::EigenPolyline ref_path_one{{0, 0}, {10, 0}, {20, 0}, {30, 0}, {40, 0}, {50, 0}};
-    ccs_one = std::make_shared<geometry::CurvilinearCoordinateSystem>(ref_path_one);
+    auto ccs = std::make_shared<geometry::CurvilinearCoordinateSystem>(ref_path_one);
+    return {world, ccs};
+}
+
+TestEnvironments::Environment TestEnvironments::setup_env_two() {
+    // Create four rectangular lanes
+    auto left_border_lb = std::vector<vertex>{{10, 2}, {20, 2}};
+    auto right_border_lb = std::vector<vertex>{{10, -2}, {20, -2}};
+    auto lb = std::make_shared<Lanelet>(Lanelet{two_id_lb, left_border_lb, right_border_lb, {}});
+    auto left_border_lt = std::vector<vertex>{{10, 6}, {20, 6}};
+    auto right_border_lt = std::vector<vertex>{{10, 2}, {20, 2}};
+    auto lt = std::make_shared<Lanelet>(Lanelet{two_id_lt, left_border_lt, right_border_lt, {}});
+    auto left_border_rb = std::vector<vertex>{{20, 2}, {30, 2}};
+    auto right_border_rb = std::vector<vertex>{{20, -2}, {30, -2}};
+    auto rb = std::make_shared<Lanelet>(Lanelet{two_id_rb, left_border_rb, right_border_rb, {}});
+    auto left_border_rt = std::vector<vertex>{{20, 6}, {30, 6}};
+    auto right_border_rt = std::vector<vertex>{{20, 2}, {30, 2}};
+    auto rt = std::make_shared<Lanelet>(Lanelet{two_id_rt, left_border_rt, right_border_rt, {}});
+
+    // Set adjacencies
+    lb->setLeftAdjacent(lt, false);
+    lt->setRightAdjacent(lb, false);
+    rb->setLeftAdjacent(rt, false);
+    rt->setRightAdjacent(rb, false);
+
+    // Set predecessors and successors
+    lb->addSuccessor(rb);
+    lt->addSuccessor(rt);
+    rb->addPredecessor(lb);
+    rt->addPredecessor(lt);
+
+    // Set types
+    lb->addLaneletType(LaneletType::mainCarriageWay);
+    lt->addLaneletType(LaneletType::mainCarriageWay);
+    rb->addLaneletType(LaneletType::mainCarriageWay);
+
+    auto road_network = std::make_shared<RoadNetwork>(std::vector{lb, lt, rb, rt});
+
+    auto state_obs1 = std::make_shared<State>(time_step, 25, 0, 5, 0, 0);
+    auto obs1 = std::make_shared<Obstacle>();
+    obs1->setId(two_id_obstacle);
+    obs1->setObstacleRole(ObstacleRole::DYNAMIC);
+    obs1->setObstacleType(ObstacleType::car);
+    obs1->setActuatorParameters(ActuatorParameters{50.8, 10.5});
+    obs1->setSensorParameters(SensorParameters{250.0, 250.0, 0.4});
+    obs1->setCurrentState(state_obs1);
+    obs1->setRectangleShape(3, 2);
+
+    auto world =
+        std::make_shared<World>("testWorldTwo", time_step, road_network, std::vector<std::shared_ptr<Obstacle>>{},
+                                std::vector<std::shared_ptr<Obstacle>>{obs1}, 0.1);
+
+    // reference path aligned with cartesian axes so that CCS coordinates are equal to cartesian coordinates
+    geometry::EigenPolyline ref_path_one{{0, 0}, {10, 0}, {20, 0}, {30, 0}, {40, 0}, {50, 0}};
+    auto ccs = std::make_shared<geometry::CurvilinearCoordinateSystem>(ref_path_one);
+    return {world, ccs};
+}
+
+TestEnvironments::Environment TestEnvironments::setup_env_cut_in() {
+    // Create four rectangular lanes
+    auto left_border_l = std::vector<vertex>{{10, 6}, {40, 6}};
+    auto right_border_l = std::vector<vertex>{{10, 2}, {40, 2}};
+    auto left = std::make_shared<Lanelet>(Lanelet{cut_in_id_l, left_border_l, right_border_l, {}});
+    auto left_border_r = std::vector<vertex>{{10, 2}, {40, 2}};
+    auto right_border_r = std::vector<vertex>{{10, -2}, {40, -2}};
+    auto right = std::make_shared<Lanelet>(Lanelet{cut_in_id_r, left_border_r, right_border_r, {}});
+
+    // Set adjacencies
+    right->setLeftAdjacent(left, false);
+    left->setRightAdjacent(right, false);
+
+    auto road_network = std::make_shared<RoadNetwork>(std::vector{left, right});
+
+    auto state_obs_cutting = std::make_shared<State>(time_step, 28, 2, 5, 0, 0.5);
+    auto obs_cutting = std::make_shared<Obstacle>();
+    obs_cutting->setId(cut_in_id_obs_cutting);
+    obs_cutting->setObstacleRole(ObstacleRole::DYNAMIC);
+    obs_cutting->setObstacleType(ObstacleType::car);
+    obs_cutting->setSensorParameters(SensorParameters{250.0, 250.0, 0.4});
+    obs_cutting->setCurrentState(state_obs_cutting);
+    obs_cutting->setRectangleShape(3, 2);
+
+    auto state_obs_not_cutting = std::make_shared<State>(time_step, 22, 0, 5, 0, 0.01);
+    auto obs_not_cutting = std::make_shared<Obstacle>();
+    obs_not_cutting->setId(cut_in_id_obs_not_cutting);
+    obs_not_cutting->setObstacleRole(ObstacleRole::DYNAMIC);
+    obs_not_cutting->setObstacleType(ObstacleType::car);
+    obs_not_cutting->setSensorParameters(SensorParameters{250.0, 250.0, 0.4});
+    obs_not_cutting->setCurrentState(state_obs_not_cutting);
+    obs_not_cutting->setRectangleShape(3, 2);
+
+    auto world =
+        std::make_shared<World>("testWorldCutIn", time_step, road_network, std::vector<std::shared_ptr<Obstacle>>{},
+                                std::vector<std::shared_ptr<Obstacle>>{obs_cutting, obs_not_cutting}, 0.1);
+
+    // reference path aligned with cartesian axes so that CCS coordinates are equal to cartesian coordinates
+    geometry::EigenPolyline ref_path_one{{0, 0}, {10, 0}, {20, 0}, {30, 0}, {40, 0}, {50, 0}};
+    auto ccs = std::make_shared<geometry::CurvilinearCoordinateSystem>(ref_path_one);
+    return {world, ccs};
 }

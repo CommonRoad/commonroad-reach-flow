@@ -1,8 +1,10 @@
 #pragma once
 
 #include "cr_reach_flow/layers/layer.hpp"
+#include "cr_reach_flow/layers/semantic/regions/regionizer.hpp"
 #include "cr_reach_flow/layers/semantic/semantic_splittable.hpp"
 #include "cr_reach_flow/layers/semantic/splitters/minterm_base_set_splitter.hpp"
+#include "cr_reach_flow/layers/semantic/splitters/semantic_splitter_parameters.hpp"
 #include "cr_reach_flow/model_checking/finite_automaton.hpp"
 #include "cr_reach_flow/sets/base_set.hpp"
 
@@ -16,8 +18,6 @@ namespace reach_flow::layers::semantic {
 
 class SemanticSplitterBase {
   private:
-    reach_flow::layers::semantic::splitters::MintermBaseSetSplitter splitter;
-
     /**
      * Deduplicate base sets and merge annotations of duplicates.
      *
@@ -29,6 +29,7 @@ class SemanticSplitterBase {
         std::vector<std::pair<reach_flow::sets::BaseSet, reach_flow::model_checking::StateSet>> base_sets);
 
   protected:
+    reach_flow::layers::semantic::splitters::MintermBaseSetSplitter splitter;
     std::shared_ptr<reach_flow::model_checking::FiniteAutomaton> automaton;
 
   public:
@@ -38,9 +39,11 @@ class SemanticSplitterBase {
      * @param automaton The specification automaton.
      * @param world A world object representing the scenario.
      * @param ego_ccs The curvilinear coordinate system of the ego vehicle.
+     * @param params Numeric parameters for the semantic splitter.
      */
     SemanticSplitterBase(std::shared_ptr<reach_flow::model_checking::FiniteAutomaton> automaton,
-                         std::shared_ptr<World> world, std::shared_ptr<geometry::CurvilinearCoordinateSystem> ego_ccs);
+                         std::shared_ptr<World> world, std::shared_ptr<geometry::CurvilinearCoordinateSystem> ego_ccs,
+                         const splitters::SemanticSplitterParameters &params = splitters::SemanticSplitterParameters{});
 
     /**
      * Split the given base set along the transitions of the automaton states of its propagation source.
@@ -67,9 +70,11 @@ template <SemanticSplittable T> class SemanticSplitter : public Layer<T>, privat
      * @param automaton The specification automaton.
      * @param world A world object representing the scenario.
      * @param ego_ccs The curvilinear coordinate system of the ego vehicle.
+     * @param params Numeric parameters for the semantic splitter.
      */
     SemanticSplitter(std::shared_ptr<reach_flow::model_checking::FiniteAutomaton> automaton,
-                     std::shared_ptr<World> world, std::shared_ptr<geometry::CurvilinearCoordinateSystem> ego_ccs);
+                     std::shared_ptr<World> world, std::shared_ptr<geometry::CurvilinearCoordinateSystem> ego_ccs,
+                     const splitters::SemanticSplitterParameters &params = splitters::SemanticSplitterParameters{});
 
     /**
      * Split and restrict the given node so that the finite automaton stored in this layer can take a transition.
@@ -80,13 +85,23 @@ template <SemanticSplittable T> class SemanticSplitter : public Layer<T>, privat
      * @return Vector containing the split nodes.
      */
     std::vector<T> process(int time_step, T &node, bool initialize = false) override;
+
+    /**
+     * Get the lanelet regions used for lanelet related predicates.
+     *
+     * @return Vector of lanelet regions.
+     */
+    const std::vector<std::shared_ptr<reach_flow::layers::semantic::regions::Region>> &get_lanelet_regions() const {
+        return splitter.get_regions();
+    }
 };
 
 template <SemanticSplittable T>
 SemanticSplitter<T>::SemanticSplitter(std::shared_ptr<reach_flow::model_checking::FiniteAutomaton> automaton,
                                       std::shared_ptr<World> world,
-                                      std::shared_ptr<geometry::CurvilinearCoordinateSystem> ego_ccs)
-    : SemanticSplitterBase(automaton, world, ego_ccs) {}
+                                      std::shared_ptr<geometry::CurvilinearCoordinateSystem> ego_ccs,
+                                      const splitters::SemanticSplitterParameters &params)
+    : SemanticSplitterBase(automaton, world, ego_ccs, params) {}
 
 template <SemanticSplittable T> std::vector<T> SemanticSplitter<T>::process(int time_step, T &node, bool initialize) {
     auto &set = node.get_set();

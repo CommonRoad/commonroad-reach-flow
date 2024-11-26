@@ -10,7 +10,7 @@
 
 namespace reach_flow::layers::propagation {
 struct PointMassParameters {
-    double a_lon_min{-11.5};
+    double a_lon_min{-10.0};
     double a_lon_max{11.5};
     double a_lat_min{-2.0};
     double a_lat_max{2.0};

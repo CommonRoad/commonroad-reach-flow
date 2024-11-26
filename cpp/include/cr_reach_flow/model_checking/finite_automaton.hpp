@@ -14,7 +14,8 @@
 #include <unordered_map>
 
 namespace reach_flow::model_checking {
-using State = unsigned int;
+using State = std::vector<unsigned int>;
+template <typename T> using StateMap = std::unordered_map<State, T, boost::hash<State>>;
 using StateSet = std::set<State>;
 template <typename T> using StateSetMap = std::unordered_map<StateSet, T, boost::hash<StateSet>>;
 
@@ -23,8 +24,8 @@ template <typename T> using StateSetMap = std::unordered_map<StateSet, T, boost:
  */
 class FiniteAutomaton {
   private:
-    spot::twa_graph_ptr spot_automaton;
-    spot::bdd_dict_ptr bdict;
+    std::vector<spot::twa_graph_ptr> spot_automata;
+    const spot::bdd_dict_ptr bdict;
 
     StateSetMap<MintermMap<StateSet>> multi_transitions_cache;
 
@@ -41,11 +42,33 @@ class FiniteAutomaton {
     std::vector<Minterm> edge_condition_to_minterms(bdd cond) const;
 
     /**
+     * Compute the product of the outgoing edges of the automata.
+     *
+     * @param out_edges The outgoing edges of the automata as map from destination state to condition.
+     * @param partial_product_state The current partial state of the product automaton. Should initially be empty.
+     * @param map_state_to_conditions The output map that maps each product destination state to its condition.
+     * @param cond The condition that has been accumulated so far.
+     */
+    static void compute_edge_product(const std::vector<std::unordered_map<unsigned int, bdd>> &out_edges,
+                                     State &partial_product_state, StateMap<bdd> &map_state_to_conditions,
+                                     bdd cond = bdd_true());
+
+    /**
+     * Find all transitions outgoing from the given states.
+     *
+     * Tries to minimize the minterms by combining the conditions of outgoing edges leading to the same destination.
+     *
+     * @param states The source states.
+     * @returns A list of pairs of minterms and destination states.
+     */
+    std::vector<std::pair<Minterm, State>> transitions_from(const StateSet &states);
+
+    /**
      * Create a configured translator for converting LTLf formulas to automata.
      *
      * @returns The translator.
      */
-    static spot::translator get_translator();
+    spot::translator get_translator() const;
 
   public:
     /**
@@ -56,6 +79,7 @@ class FiniteAutomaton {
      *            0 = decide automatically
      *            1 = translate individually and then compute the product automaton (faster)
      *            2 = form conjunction of the formulas and translate the result (probably smaller automaton)
+     *            3 = translate individually and then compute the product automaton on-the-fly
      */
     explicit FiniteAutomaton(const std::vector<std::string> &ltlf_formulas, int mode = 0);
 
@@ -65,16 +89,6 @@ class FiniteAutomaton {
      * @returns The initial state.
      */
     State initial_state() const;
-
-    /**
-     * Find all transitions outgoing from the given states.
-     *
-     * Tries to minimize the minterms by combining the conditions of outgoing edges leading to the same destination.
-     *
-     * @param states The source states.
-     * @returns A list of pairs of minterms and destination states.
-     */
-    std::vector<std::pair<Minterm, State>> transitions_from(const StateSet &states) const;
 
     /**
      * Based on the transitions outgoing from the given states get a mapping from minterms to the states they reach.

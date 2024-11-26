@@ -17,6 +17,7 @@
 using namespace reach_flow::executors;
 
 using reach_flow::layers::propagation::PointMassParameters;
+using reach_flow::layers::semantic::splitters::SemanticSplitterParameters;
 using reach_flow::nodes::CollisionReachNode;
 using reach_flow::nodes::DynamicReachNode;
 using reach_flow::nodes::SemanticReachNode;
@@ -26,10 +27,11 @@ template <typename T> auto export_reach_executor(py::module &module, const char 
     return py::class_<ReachExecutor<T>, std::shared_ptr<ReachExecutor<T>>>(module, name)
         .def(
             "initialize",
-            [](ReachExecutor<T> &self, size_t step, double x, double y, double v, double orientation) {
-                self.initialize(State{step, x, y, v, 0, orientation});
+            [](ReachExecutor<T> &self, size_t step, double x, double y, double v, double acc, double orientation) {
+                self.initialize(State{step, x, y, v, acc, orientation});
             },
-            py::arg("time_step"), py::arg("x_pos"), py::arg("y_pos"), py::arg("velocity"), py::arg("orientation"))
+            py::arg("time_step"), py::arg("x_pos"), py::arg("y_pos"), py::arg("velocity"), py::arg("acceleration"),
+            py::arg("orientation"))
         .def("compute", py::overload_cast<int>(&ReachExecutor<T>::compute), py::arg("time_step"))
         .def("compute", py::overload_cast<int, int>(&ReachExecutor<T>::compute), py::arg("from"), py::arg("to"))
         .def("get_post_processed_reach_graph", &ReachExecutor<T>::get_post_processed_reach_graph)
@@ -40,10 +42,12 @@ template <typename T> auto export_otf_corridor_extractor(py::module &module, con
     return py::class_<OtfCorridorExtractor<T>, std::shared_ptr<OtfCorridorExtractor<T>>>(module, name)
         .def(
             "initialize",
-            [](OtfCorridorExtractor<T> &self, size_t step, double x, double y, double v, double orientation) {
-                self.initialize(State{step, x, y, v, 0, orientation});
+            [](OtfCorridorExtractor<T> &self, size_t step, double x, double y, double v, double acc,
+               double orientation) {
+                self.initialize(State{step, x, y, v, acc, orientation});
             },
-            py::arg("time_step"), py::arg("x_pos"), py::arg("y_pos"), py::arg("velocity"), py::arg("orientation"))
+            py::arg("time_step"), py::arg("x_pos"), py::arg("y_pos"), py::arg("velocity"), py::arg("acceleration"),
+            py::arg("orientation"))
         // .def("compute_next_corridor", py::overload_cast<int>(&OtfCorridorExtractor<T>::compute_next_corridor),
         //      py::arg("time_step"))
         .def("compute_next_corridor",
@@ -121,27 +125,31 @@ void export_executors(py::module &module) {
 
     export_reach_executor<SemanticReachNode>(executors, "SemanticReachExecutor")
         .def(py::init([](double dt, const PointMassParameters &point_mass_params,
+                         const SemanticSplitterParameters &splitter_params,
                          const collision::CollisionCheckerPtr &collision_checker, double initial_uncertainty,
                          const std::vector<std::string> &ltlf_specifications, const std::string &scenario_path,
                          const CLCSWrapper &ccs) {
                  auto world = pybind_helper::open_world(scenario_path, dt);
                  return ReachExecutor<SemanticReachNode>{ReachSuiteFactory::make_semantic_reach_suite(
-                     dt, point_mass_params, collision_checker, initial_uncertainty, ltlf_specifications, world,
-                     ccs.inner)};
+                     dt, point_mass_params, splitter_params, collision_checker, initial_uncertainty,
+                     ltlf_specifications, world, ccs.inner)};
              }),
-             py::arg("dt"), py::arg("point_mass_parameters"), py::arg("collision_checker"),
-             py::arg("initial_uncertainty"), py::arg("ltlf_specifications"), py::arg("scenario_path"), py::arg("ccs"));
+             py::arg("dt"), py::arg("point_mass_parameters"), py::arg("splitter_parameters"),
+             py::arg("collision_checker"), py::arg("initial_uncertainty"), py::arg("ltlf_specifications"),
+             py::arg("scenario_path"), py::arg("ccs"));
 
     export_otf_corridor_extractor<SemanticReachNode>(executors, "SemanticOtfCorridorExtractor")
         .def(py::init([](double dt, const PointMassParameters &point_mass_params,
+                         const SemanticSplitterParameters &splitter_params,
                          const collision::CollisionCheckerPtr &collision_checker, double initial_uncertainty,
                          const std::vector<std::string> &ltlf_specifications, const std::string &scenario_path,
                          const CLCSWrapper &ccs) {
                  auto world = pybind_helper::open_world(scenario_path, dt);
                  return OtfCorridorExtractor<SemanticReachNode>{ReachSuiteFactory::make_semantic_reach_suite(
-                     dt, point_mass_params, collision_checker, initial_uncertainty, ltlf_specifications, world,
-                     ccs.inner)};
+                     dt, point_mass_params, splitter_params, collision_checker, initial_uncertainty,
+                     ltlf_specifications, world, ccs.inner)};
              }),
-             py::arg("dt"), py::arg("point_mass_parameters"), py::arg("collision_checker"),
-             py::arg("initial_uncertainty"), py::arg("ltlf_specifications"), py::arg("scenario_path"), py::arg("ccs"));
+             py::arg("dt"), py::arg("point_mass_parameters"), py::arg("splitter_parameters"),
+             py::arg("collision_checker"), py::arg("initial_uncertainty"), py::arg("ltlf_specifications"),
+             py::arg("scenario_path"), py::arg("ccs"));
 }

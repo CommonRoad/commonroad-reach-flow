@@ -10,7 +10,7 @@ using geometry::CurvilinearCoordinateSystem;
 using reach_flow::sets::BaseSet;
 
 BehindObstaclePredicate::BehindObstaclePredicate(bool negated, size_t obstacle_id, double ego_length)
-    : Predicate(negated), obstacle_id(obstacle_id), ego_length(ego_length) {}
+    : RegionIndependentPredicate(negated), obstacle_id(obstacle_id), ego_length(ego_length) {}
 
 std::vector<BaseSet> BehindObstaclePredicate::restrict_base_set_positive(
     int step, reach_flow::sets::BaseSet base_set, const std::shared_ptr<World> &world,
@@ -26,7 +26,7 @@ std::vector<BaseSet> BehindObstaclePredicate::restrict_base_set_positive(
     return {std::move(base_set)};
 }
 
-std::vector<BaseSet> BehindObstaclePredicate::restrict_reach_node_negative(
+std::vector<BaseSet> BehindObstaclePredicate::restrict_base_set_negative(
     int step, reach_flow::sets::BaseSet base_set, const std::shared_ptr<World> &world,
     const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs) const {
     auto obstacle_behind = get_obstacle_rear(step, world, ego_ccs);

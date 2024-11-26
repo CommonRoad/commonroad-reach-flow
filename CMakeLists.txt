@@ -254,7 +254,6 @@ else ()
 endif ()
 
 # Include pybind if we are not invoked by pip/setup.py
-# This is necessary for the fallback to Python predicates in the C++ code (needs pybind11::embed)
 if (NOT SKBUILD)
     include(ExternalPybind)
 endif ()

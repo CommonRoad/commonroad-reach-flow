@@ -9,8 +9,9 @@ using reach_flow::sets::BaseSet;
 
 SemanticSplitterBase::SemanticSplitterBase(std::shared_ptr<reach_flow::model_checking::FiniteAutomaton> automaton,
                                            std::shared_ptr<World> world,
-                                           std::shared_ptr<geometry::CurvilinearCoordinateSystem> ego_ccs)
-    : automaton(std::move(automaton)), splitter(std::move(world), std::move(ego_ccs)) {}
+                                           std::shared_ptr<geometry::CurvilinearCoordinateSystem> ego_ccs,
+                                           const splitters::SemanticSplitterParameters &params)
+    : splitter(std::move(world), std::move(ego_ccs), params), automaton(std::move(automaton)) {}
 
 std::vector<std::pair<BaseSet, StateSet>> SemanticSplitterBase::split_base_set(int step, BaseSet &base_set,
                                                                                const StateSet &source_states) {
@@ -42,9 +43,7 @@ SemanticSplitterBase::deduplicate_base_sets(std::vector<std::pair<BaseSet, State
     for (auto &[base_set, labels] : base_sets) {
         bool is_duplicate = false;
         for (auto &[other, other_labels] : unique_base_sets) {
-            auto equal_lon = base_set.lon_polygon().vertices() == other.lon_polygon().vertices();
-            auto equal_lat = base_set.lat_polygon().vertices() == other.lat_polygon().vertices();
-            if (equal_lon && equal_lat) {
+            if (other.approx_equal(base_set)) {
                 std::ranges::move(labels, std::inserter(other_labels, other_labels.begin()));
                 is_duplicate = true;
                 break;

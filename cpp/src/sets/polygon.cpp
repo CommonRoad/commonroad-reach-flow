@@ -26,6 +26,15 @@ Polygon::Polygon(double x_min, double y_min, double x_max, double y_max)
 Polygon::Polygon(std::tuple<double, double, double, double> const &rectangle)
     : Polygon(std::get<0>(rectangle), std::get<1>(rectangle), std::get<2>(rectangle), std::get<3>(rectangle)) {}
 
+Polygon Polygon::from_boost_polygon(const polygon_type &boost_polygon) {
+    std::vector<Vertex> vertices;
+    vertices.reserve(boost_polygon.outer().size());
+    for (auto const &point : boost_polygon.outer()) {
+        vertices.emplace_back(point.x(), point.y());
+    }
+    return Polygon{vertices};
+}
+
 Polygon Polygon::convex_union(std::vector<Polygon> polygons) {
     if (polygons.empty()) {
         return {};
@@ -394,4 +403,22 @@ bool Polygon::contains_point(double x, double y) const {
     }
     // If we intersect an edge an odd number of times, the point is inside the polygon
     return intersections % 2 == 1;
+}
+
+bool Polygon::approx_equal(Polygon &other, double epsilon) {
+    if (vec_vertices.size() != other.vec_vertices.size()) {
+        return false;
+    }
+
+    sort_vertices_bottom_left_first();
+    other.sort_vertices_bottom_left_first();
+
+    for (size_t i = 0; i < vec_vertices.size(); i++) {
+        if (std::abs(vec_vertices[i].x - other.vec_vertices[i].x) > epsilon ||
+            std::abs(vec_vertices[i].y - other.vec_vertices[i].y) > epsilon) {
+            return false;
+        }
+    }
+
+    return true;
 }

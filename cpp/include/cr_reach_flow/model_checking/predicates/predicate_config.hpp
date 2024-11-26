@@ -22,7 +22,7 @@ struct PredicateConfiguration {
     /**
      * Width of the ego vehicle.
      */
-    double ego_width{2.0};
+    double ego_width{1.8};
 
     /**
      * Reaction time of the ego vehicle.
@@ -33,11 +33,6 @@ struct PredicateConfiguration {
      * Maximal feasible deceleration of the ego vehicle.
      */
     double ego_deceleration{-10.0};
-
-    /**
-     * Assumed maximal feasible deceleration of other vehicles.
-     */
-    double vehicle_deceleration{-10.5};
 
     /**
      * Construct predicate configuration with all default values.

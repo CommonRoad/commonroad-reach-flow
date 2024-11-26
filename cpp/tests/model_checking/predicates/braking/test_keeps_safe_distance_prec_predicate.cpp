@@ -7,11 +7,9 @@ using reach_flow::sets::Polygon;
 
 KeepsSafeDistancePrecPredicateTest::KeepsSafeDistancePrecPredicateTest()
     : positive_pred(std::make_unique<KeepsSafeDistancePrecPredicate>(false, TestEnvironments::id_obstacle_one,
-                                                                     ego_length, ego_reaction_time, ego_deceleration,
-                                                                     other_deceleration)),
+                                                                     ego_length, ego_reaction_time, ego_deceleration)),
       negative_pred(std::make_unique<KeepsSafeDistancePrecPredicate>(true, TestEnvironments::id_obstacle_one,
-                                                                     ego_length, ego_reaction_time, ego_deceleration,
-                                                                     other_deceleration)),
+                                                                     ego_length, ego_reaction_time, ego_deceleration)),
       base_set_one{Polygon{0, 0, 50, 5}, Polygon{0, 0, 4, 1}} {}
 
 TEST_F(KeepsSafeDistancePrecPredicateTest, Positive) {
@@ -55,7 +53,7 @@ TEST_F(KeepsSafeDistancePrecPredicateTest, Negative) {
 
 double KeepsSafeDistancePrecPredicateTest::safe_position_world_one(double ego_velocity) {
     // others velocity is 5 --> so its square is 25
-    auto safe_dist = 25.0 / (-2 * abs(other_deceleration)) - pow(ego_velocity, 2) / (-2 * abs(ego_deceleration)) +
+    auto safe_dist = 25.0 / (-2 * abs(-10.5)) - pow(ego_velocity, 2) / (-2 * abs(ego_deceleration)) +
                      ego_reaction_time * ego_velocity;
 
     // others lon position is 20 and its length is 5

@@ -18,7 +18,6 @@ class KeepsSafeDistancePrecPredicateTest : public testing::Test {
     static constexpr double ego_length = 4.5;
     static constexpr double ego_reaction_time = 0.3;
     static constexpr double ego_deceleration = -10.0;
-    static constexpr double other_deceleration = -10.5;
 
     TestEnvironments test_envs;
 

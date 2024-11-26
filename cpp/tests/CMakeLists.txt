@@ -20,17 +20,25 @@ set(CR_REACH_FLOW_TEST_SRC_FILES
         layers/repartition/test_position_repartitioner.cpp
         layers/repartition/helper/test_segment_tree.cpp
         layers/repartition/helper/test_sweep_line.cpp
+        layers/semantic/test_regionizer.cpp
         layers/semantic/test_semantic_splitter.cpp
 
         model_checking/predicates/predicate_test_setup.cpp
         model_checking/predicates/braking/test_keeps_safe_distance_prec_predicate.cpp
+        model_checking/predicates/ego_independent/test_ego_independent_predicate.cpp
+        model_checking/predicates/general/test_cut_in_predicate.cpp
         model_checking/predicates/position/test_behind_obstacle_predicate.cpp
         model_checking/predicates/position/test_in_front_of_obstacle_predicate.cpp
+        model_checking/predicates/position/test_in_lanelet_predicate.cpp
+        model_checking/predicates/position/test_in_same_lane_predicate.cpp
         model_checking/predicates/position/test_left_of_obstacle_predicate.cpp
+        model_checking/predicates/position/test_on_lanelet_with_type_predicate.cpp
+        model_checking/predicates/position/test_on_main_carriageway_right_lane_predicate.cpp
         model_checking/predicates/position/test_right_of_obstacle_predicate.cpp
 
         model_checking/test_spot_helper.cpp
 
+        post_processors/test_center_to_rear_shifter.cpp
         post_processors/meta/test_sequential.cpp
         post_processors/pruning/test_dangling_node_pruner.cpp
         post_processors/pruning/test_semantic_final_state_pruner.cpp

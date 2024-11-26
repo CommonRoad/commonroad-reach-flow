@@ -1,13 +1,13 @@
 #pragma once
 
-#include "cr_reach_flow/model_checking/predicates/predicate.hpp"
+#include "cr_reach_flow/model_checking/predicates/region_independent_predicate.hpp"
 
 namespace reach_flow::model_checking::predicates::position {
 
 /**
  * Predicate that is true if and only if the ego vehicle's left is right of the obstacle's right.
  */
-class RightOfObstaclePredicate : public Predicate {
+class RightOfObstaclePredicate : public RegionIndependentPredicate {
   private:
     size_t obstacle_id;
     double ego_width;
@@ -31,8 +31,8 @@ class RightOfObstaclePredicate : public Predicate {
                                const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs) const override;
 
     [[nodiscard]] std::vector<reach_flow::sets::BaseSet>
-    restrict_reach_node_negative(int step, reach_flow::sets::BaseSet base_set, const std::shared_ptr<World> &world,
-                                 const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs) const override;
+    restrict_base_set_negative(int step, reach_flow::sets::BaseSet base_set, const std::shared_ptr<World> &world,
+                               const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs) const override;
 
   public:
     /**

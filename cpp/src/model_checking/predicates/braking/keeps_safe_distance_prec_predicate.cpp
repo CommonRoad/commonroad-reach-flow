@@ -9,17 +9,17 @@ using namespace reach_flow::model_checking::predicates::braking;
 using geometry::CurvilinearCoordinateSystem;
 using reach_flow::sets::BaseSet;
 
-KeepsSafeDistancePrecPredicate ::KeepsSafeDistancePrecPredicate(bool negated, size_t obstacle_id, double ego_length,
-                                                                double ego_reaction_time, double ego_deceleration,
-                                                                double vehicle_deceleration)
-    : Predicate(negated), obstacle_id(obstacle_id), ego_length(ego_length), ego_reaction_time(ego_reaction_time),
-      ego_deceleration(ego_deceleration), other_deceleration(vehicle_deceleration) {}
+KeepsSafeDistancePrecPredicate::KeepsSafeDistancePrecPredicate(bool negated, size_t obstacle_id, double ego_length,
+                                                               double ego_reaction_time, double ego_deceleration)
+    : RegionIndependentPredicate(negated), obstacle_id(obstacle_id), ego_length(ego_length),
+      ego_reaction_time(ego_reaction_time), ego_deceleration(ego_deceleration) {}
 
 std::vector<BaseSet> KeepsSafeDistancePrecPredicate::restrict_base_set_positive(
     int step, reach_flow::sets::BaseSet base_set, const std::shared_ptr<World> &world,
     const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs) const {
 
-    auto pos_v_opt = get_other_position_and_velocity(step, world, ego_ccs);
+    auto obstacle = world->findObstacle(obstacle_id);
+    auto pos_v_opt = get_other_position_and_velocity(step, obstacle, ego_ccs);
     if (!pos_v_opt.has_value()) {
         spdlog::warn("No prediction for obstacle {} at step {}, assuming the vehicle is far away.", obstacle_id, step);
         return {std::move(base_set)};
@@ -29,10 +29,12 @@ std::vector<BaseSet> KeepsSafeDistancePrecPredicate::restrict_base_set_positive(
     auto min_ego_velocity = base_set.v_lon_min();
     auto ego_velocity_range = base_set.v_lon_max() - base_set.v_lon_min();
     auto ego_velocity_increment = ego_velocity_range / static_cast<double>(NUM_SUPPORT_POINTS - 1);
+    auto a_min_obstacle = obstacle->getAminLong();
     for (int i = 0; i < NUM_SUPPORT_POINTS; i++) {
         auto ego_velocity_support = min_ego_velocity + i * ego_velocity_increment;
 
-        auto safe_position = determine_safe_position(ego_velocity_support, other_position, other_velocity);
+        auto safe_position =
+            determine_safe_position(ego_velocity_support, other_position, other_velocity, a_min_obstacle);
         auto slope = determine_slope(ego_velocity_support);
 
         auto [a, b, c] = compute_halfspace_coefficients(ego_velocity_support, slope, safe_position);
@@ -41,10 +43,12 @@ std::vector<BaseSet> KeepsSafeDistancePrecPredicate::restrict_base_set_positive(
     return {std::move(base_set)};
 }
 
-std::vector<BaseSet> KeepsSafeDistancePrecPredicate::restrict_reach_node_negative(
+std::vector<BaseSet> KeepsSafeDistancePrecPredicate::restrict_base_set_negative(
     int step, reach_flow::sets::BaseSet base_set, const std::shared_ptr<World> &world,
     const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs) const {
-    auto pos_v_opt = get_other_position_and_velocity(step, world, ego_ccs);
+
+    auto obstacle = world->findObstacle(obstacle_id);
+    auto pos_v_opt = get_other_position_and_velocity(step, obstacle, ego_ccs);
     if (!pos_v_opt.has_value()) {
         spdlog::warn("No prediction for obstacle {} at step {}, assuming the vehicle is far away.", obstacle_id, step);
         return {};
@@ -56,12 +60,14 @@ std::vector<BaseSet> KeepsSafeDistancePrecPredicate::restrict_reach_node_negativ
     auto min_ego_velocity = base_set.v_lon_min();
     auto ego_velocity_range = base_set.v_lon_max() - base_set.v_lon_min();
     auto ego_velocity_increment = ego_velocity_range / static_cast<double>(NUM_SUPPORT_POINTS - 1);
+    auto a_min_obstacle = obstacle->getAminLong();
     for (int i = 0; i < NUM_SUPPORT_POINTS - 1; i++) {
         auto ego_velocity_support = min_ego_velocity + i * ego_velocity_increment;
         auto next_support = min_ego_velocity + (i + 1) * ego_velocity_increment;
 
-        auto safe_position = determine_safe_position(ego_velocity_support, other_position, other_velocity);
-        auto next_safe_position = determine_safe_position(next_support, other_position, other_velocity);
+        auto safe_position =
+            determine_safe_position(ego_velocity_support, other_position, other_velocity, a_min_obstacle);
+        auto next_safe_position = determine_safe_position(next_support, other_position, other_velocity, a_min_obstacle);
         auto secant_slope =
             determine_secant_slope(ego_velocity_support, next_support, safe_position, next_safe_position);
 
@@ -75,7 +81,7 @@ std::vector<BaseSet> KeepsSafeDistancePrecPredicate::restrict_reach_node_negativ
 }
 
 double KeepsSafeDistancePrecPredicate::determine_safe_position(double ego_velocity, double other_position,
-                                                               double other_velocity) const {
+                                                               double other_velocity, double other_deceleration) const {
     double safe_dist = (other_velocity * other_velocity) / (-2 * abs(other_deceleration)) -
                        (ego_velocity * ego_velocity) / (-2 * abs(ego_deceleration)) + ego_velocity * ego_reaction_time;
 
@@ -95,13 +101,15 @@ double KeepsSafeDistancePrecPredicate::determine_secant_slope(double lower_suppo
 }
 
 std::optional<std::pair<double, double>> KeepsSafeDistancePrecPredicate::get_other_position_and_velocity(
-    int step, const std::shared_ptr<World> &world,
-    const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs) const {
-    auto obstacle = world->findObstacle(obstacle_id);
+    int step, const std::shared_ptr<Obstacle> &obstacle,
+    const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs) {
     std::shared_ptr<State> obstacle_state;
     try {
         obstacle_state = obstacle->getStateByTimeStep(step);
     } catch (std::logic_error &e) {
+        return std::nullopt;
+    }
+    if (!ego_ccs->cartesianPointInProjectionDomain(obstacle_state->getXPosition(), obstacle_state->getYPosition())) {
         return std::nullopt;
     }
     return std::make_pair(obstacle->rearS(step, ego_ccs), obstacle_state->getVelocity());

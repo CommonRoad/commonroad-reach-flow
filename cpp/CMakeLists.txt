@@ -13,6 +13,8 @@ set(CR_REACH_FLOW_SRC_FILES
         src/layers/repartition/position_repartitioner.cpp
         src/layers/repartition/helper/segment_tree.cpp
         src/layers/repartition/helper/sweep_line.cpp
+        src/layers/semantic/regions/region.cpp
+        src/layers/semantic/regions/regionizer.cpp
         src/layers/semantic/semantic_splitter.cpp
         src/layers/semantic/splitters/minterm_base_set_splitter.cpp
 
@@ -64,9 +66,12 @@ set(CR_REACH_FLOW_HDR_FILES
         include/cr_reach_flow/layers/repartition/position_repartitioner.hpp
         include/cr_reach_flow/layers/repartition/helper/segment_tree.hpp
         include/cr_reach_flow/layers/repartition/helper/sweep_line.hpp
+        include/cr_reach_flow/layers/semantic/regions/region.hpp
+        include/cr_reach_flow/layers/semantic/regions/regionizer.hpp
         include/cr_reach_flow/layers/semantic/semantic_splittable.hpp
         include/cr_reach_flow/layers/semantic/semantic_splitter.hpp
         include/cr_reach_flow/layers/semantic/splitters/minterm_base_set_splitter.hpp
+        include/cr_reach_flow/layers/semantic/splitters/semantic_splitter_parameters.hpp
 
         include/cr_reach_flow/model_checking/finite_automaton.hpp
         include/cr_reach_flow/model_checking/minterm.hpp
@@ -77,6 +82,7 @@ set(CR_REACH_FLOW_HDR_FILES
         include/cr_reach_flow/nodes/semantic_reach_node.hpp
         include/cr_reach_flow/nodes/dynamic_reach_node.hpp
 
+        include/cr_reach_flow/post_processors/center_to_rear_shifter.hpp
         include/cr_reach_flow/post_processors/post_processor.hpp
         include/cr_reach_flow/post_processors/meta/sequential.hpp
         include/cr_reach_flow/post_processors/pruning/dangling_node_pruner.hpp
@@ -96,12 +102,22 @@ set(CR_REACH_FLOW_HDR_FILES
 set(CR_REACH_FLOW_PREDICATES_SRC_FILES
         src/model_checking/predicates/predicate.cpp
         src/model_checking/predicates/predicate_factory.cpp
+        src/model_checking/predicates/region_dependent_predicate.cpp
+        src/model_checking/predicates/region_independent_predicate.cpp
 
         src/model_checking/predicates/braking/keeps_safe_distance_prec_predicate.cpp
 
+        src/model_checking/predicates/ego_independent/ego_independent_predicate.cpp
+
+        src/model_checking/predicates/general/cut_in_predicate.cpp
+
         src/model_checking/predicates/position/behind_obstacle_predicate.cpp
         src/model_checking/predicates/position/in_front_of_obstacle_predicate.cpp
+        src/model_checking/predicates/position/in_lanelet_predicate.cpp
+        src/model_checking/predicates/position/in_same_lane_predicate.cpp
         src/model_checking/predicates/position/left_of_obstacle_predicate.cpp
+        src/model_checking/predicates/position/on_lanelet_with_type_predicate.cpp
+        src/model_checking/predicates/position/on_main_carriageway_right_lane_predicate.cpp
         src/model_checking/predicates/position/right_of_obstacle_predicate.cpp
 )
 
@@ -109,12 +125,22 @@ set(CR_REACH_FLOW_PREDICATES_HDR_FILES
         include/cr_reach_flow/model_checking/predicates/predicate.hpp
         include/cr_reach_flow/model_checking/predicates/predicate_config.hpp
         include/cr_reach_flow/model_checking/predicates/predicate_factory.hpp
+        include/cr_reach_flow/model_checking/predicates/region_dependent_predicate.hpp
+        include/cr_reach_flow/model_checking/predicates/region_independent_predicate.hpp
 
         include/cr_reach_flow/model_checking/predicates/braking/keeps_safe_distance_prec_predicate.hpp
 
+        include/cr_reach_flow/model_checking/predicates/ego_independent/ego_independent_predicate.hpp
+
+        include/cr_reach_flow/model_checking/predicates/general/cut_in_predicate.hpp
+
         include/cr_reach_flow/model_checking/predicates/position/behind_obstacle_predicate.hpp
         include/cr_reach_flow/model_checking/predicates/position/in_front_of_obstacle_predicate.hpp
+        include/cr_reach_flow/model_checking/predicates/position/in_lanelet_predicate.hpp
+        include/cr_reach_flow/model_checking/predicates/position/in_same_lane_predicate.hpp
         include/cr_reach_flow/model_checking/predicates/position/left_of_obstacle_predicate.hpp
+        include/cr_reach_flow/model_checking/predicates/position/on_lanelet_with_type_predicate.hpp
+        include/cr_reach_flow/model_checking/predicates/position/on_main_carriageway_right_lane_predicate.hpp
         include/cr_reach_flow/model_checking/predicates/position/right_of_obstacle_predicate.hpp
 )
 
@@ -160,7 +186,6 @@ target_link_libraries(cr_reach_flow
         Spot::Spot
         Boost::headers
         Eigen3::Eigen
-        pybind11::embed
 )
 
 add_library(CommonRoadReachFlow::cr_reach_flow ALIAS cr_reach_flow)

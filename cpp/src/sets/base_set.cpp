@@ -74,3 +74,7 @@ void BaseSet::clamp_v_lat_max(double max_value) {
         polygon_lat.intersect_halfspace(0, 1, max_value);
     }
 }
+
+bool BaseSet::approx_equal(BaseSet &other, double epsilon) {
+    return polygon_lon.approx_equal(other.polygon_lon, epsilon) && polygon_lat.approx_equal(other.polygon_lat);
+}

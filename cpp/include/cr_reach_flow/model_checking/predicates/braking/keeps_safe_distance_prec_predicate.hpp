@@ -1,32 +1,31 @@
 #pragma once
 
-#include "cr_reach_flow/model_checking/predicates/predicate.hpp"
+#include "cr_reach_flow/model_checking/predicates/region_independent_predicate.hpp"
 
 namespace reach_flow::model_checking::predicates::braking {
 
 /**
  * Predicate that is true if and only if the ego vehicle keeps a safe distance to the other vehicle.
  */
-class KeepsSafeDistancePrecPredicate : public Predicate {
+class KeepsSafeDistancePrecPredicate : public RegionIndependentPredicate {
   private:
     /**
      * The number of support points to use for linearization of the safe position function.
      */
-    static constexpr int NUM_SUPPORT_POINTS = 10;
+    static constexpr int NUM_SUPPORT_POINTS = 3;
 
     size_t obstacle_id;
     double ego_length;
     double ego_reaction_time;
     double ego_deceleration;
-    double other_deceleration; // deceleration of other vehicle specified by obstacle_id
 
     [[nodiscard]] std::vector<reach_flow::sets::BaseSet>
     restrict_base_set_positive(int step, reach_flow::sets::BaseSet base_set, const std::shared_ptr<World> &world,
                                const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs) const override;
 
     [[nodiscard]] std::vector<reach_flow::sets::BaseSet>
-    restrict_reach_node_negative(int step, reach_flow::sets::BaseSet base_set, const std::shared_ptr<World> &world,
-                                 const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs) const override;
+    restrict_base_set_negative(int step, reach_flow::sets::BaseSet base_set, const std::shared_ptr<World> &world,
+                               const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs) const override;
 
     /**
      * Evaluate the safe position function at the given velocity.
@@ -34,10 +33,11 @@ class KeepsSafeDistancePrecPredicate : public Predicate {
      * @param ego_velocity Velocity at which to evaluate the safe position function
      * @param other_position Longitudinal position of the rear bumper of the other vehicle
      * @param other_velocity Velocity of the other vehicle
+     * @param other_deceleration Maximum deceleration of the other vehicle
      * @return Maximal longitudinal position of the ego vehicle is still safe at the given velocity
      */
-    [[nodiscard]] double determine_safe_position(double ego_velocity, double other_position,
-                                                 double other_velocity) const;
+    [[nodiscard]] double determine_safe_position(double ego_velocity, double other_position, double other_velocity,
+                                                 double other_deceleration) const;
 
     /**
      * Determine the slope (derivative) of the safe position function at the given velocity.
@@ -63,15 +63,15 @@ class KeepsSafeDistancePrecPredicate : public Predicate {
      * Get the position and velocity of the other vehicle at the given time step.
      *
      * @param step Time step
-     * @param world Environment model
+     * @param obstacle Obstacle representing the other vehicle
      * @param ego_ccs Curvilinear coordinate system of the ego vehicle
      * @return Position and velocity of the other vehicle at the given time step, or nullopt if there are issues with
      * the prediction or projection domain.
      * @throw std::logic_error If the obstacle does not exist in the world.
      */
-    [[nodiscard]] std::optional<std::pair<double, double>>
-    get_other_position_and_velocity(int step, const std::shared_ptr<World> &world,
-                                    const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs) const;
+    [[nodiscard]] static std::optional<std::pair<double, double>>
+    get_other_position_and_velocity(int step, const std::shared_ptr<Obstacle> &obstacle,
+                                    const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs);
 
     /**
      * Compute the coefficients of the halfspace that defines the safe region.
@@ -93,9 +93,8 @@ class KeepsSafeDistancePrecPredicate : public Predicate {
      * @param ego_length Length of the ego vehicle.
      * @param ego_reaction_time Reaction time of the ego vehicle.
      * @param ego_deceleration Deceleration of the ego vehicle.
-     * @param vehicle_deceleration Deceleration of the other vehicle.
      */
     KeepsSafeDistancePrecPredicate(bool negated, size_t obstacle_id, double ego_length, double ego_reaction_time,
-                                   double ego_deceleration, double vehicle_deceleration);
+                                   double ego_deceleration);
 };
 } // namespace reach_flow::model_checking::predicates::braking

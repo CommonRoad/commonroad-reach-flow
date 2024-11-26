@@ -69,33 +69,13 @@ You can also use your favorite IDE to debug the C++ code.
 
 To set up a debugging configuration with CLion, follow the steps described
 under [option 2 here](https://www.jetbrains.com/help/clion/debugging-python-extensions.html#debug-custom-py).
-Make sure to use the Python and pip executables from your Anaconda environment.
+Make sure to use the Python executable from your Anaconda environment.
+You do not need to set up an external build tool in CLion, i.e., you can skip step 5.
+Moreover, remove "Build" from the "Before launch" section in the run configuration.
+CLion will now just use your manual debug installation with automatic rebuilds enabled from above.
 
-When setting up the external build tool in CLion, we recommend to choose a different build directory to avoid
-interference with your manual builds.
-You also have to make sure that CMake uses the correct compiler version (see the note at the top of
-the [README](../README.md)).
-Below, you find the pip arguments of an example configuration:
-
-```
-install
--v
---no-build-isolation
---config-settings=editable.rebuild=true
---config-settings=cmake.build-type="Debug"
---config-settings=cmake.define.CMAKE_CXX_COMPILER=/usr/bin/g++-10
---config-settings=build-dir=build/CLion
--e
-.
-```
-
-> **Note:** Do not disable the automatic rebuilds. Otherwise, CLion appears to not recognize the breakpoints you set.
+> **Note:** Do not disable the automatic rebuilds.
+> Otherwise, CLion appears to not recognize the breakpoints you set.
 > It also appears that breakpoints are not recognized if you start debugging immediately after changing the code.
 > In this case, restarting the debugging session should help.
-
-Alternatively, you can omit the build step in the CLion configuration and just relay on the automatic rebuilds of your
-manual debug installation.
-With this, the breakpoints seem to work more reliably.
-To do so, edit your run configuration and remove "Build" from the "Before launch" section.
-
-If all else fails, uninstalling and reinstalling the package also seems to fix the breakpoint recognition.
+> If all else fails, uninstalling and reinstalling the package also seems to fix the breakpoint recognition.

@@ -24,6 +24,7 @@ using reach_flow::layers::propagation::PointMassParameters;
 using reach_flow::layers::propagation::PointMassPropagator;
 using reach_flow::layers::repartition::PositionRepartitioner;
 using reach_flow::layers::semantic::SemanticSplitter;
+using reach_flow::layers::semantic::splitters::SemanticSplitterParameters;
 using reach_flow::model_checking::FiniteAutomaton;
 using reach_flow::nodes::CollisionReachNode;
 using reach_flow::nodes::SemanticReachNode;
@@ -47,19 +48,22 @@ ReachSuite<CollisionReachNode> ReachSuiteFactory::make_collision_reach_suite(
             std::make_unique<DanglingNodePruner<CollisionReachNode>>()};
 }
 ReachSuite<SemanticReachNode> ReachSuiteFactory::make_semantic_reach_suite(
-    double dt, const PointMassParameters &point_mass_params, const collision::CollisionCheckerPtr &collision_checker,
-    double initial_uncertainty, const std::shared_ptr<FiniteAutomaton> &automaton, const std::shared_ptr<World> &world,
+    double dt, const PointMassParameters &point_mass_params, const SemanticSplitterParameters &splitter_params,
+    const collision::CollisionCheckerPtr &collision_checker, double initial_uncertainty,
+    const std::shared_ptr<FiniteAutomaton> &automaton, const std::shared_ptr<World> &world,
     const geometry::CurvilinearCoordinateSystemPtr &ccs) {
     return {std::make_unique<CurvilinearUncertaintyInitializer<SemanticReachNode>>(ccs, initial_uncertainty),
-            make_semantic_processing_layer(dt, point_mass_params, collision_checker, automaton, world, ccs),
+            make_semantic_processing_layer(dt, point_mass_params, splitter_params, collision_checker, automaton, world,
+                                           ccs),
             make_semantic_post_processor(automaton)};
 }
 
 ReachSuite<reach_flow::nodes::SemanticReachNode> ReachSuiteFactory::make_semantic_reach_suite(
-    double dt, const PointMassParameters &point_mass_params, const collision::CollisionCheckerPtr &collision_checker,
-    double initial_uncertainty, const std::vector<std::string> &ltlf_specifications,
-    const std::shared_ptr<World> &world, const geometry::CurvilinearCoordinateSystemPtr &ccs) {
-    return make_semantic_reach_suite(dt, point_mass_params, collision_checker, initial_uncertainty,
+    double dt, const PointMassParameters &point_mass_params, const SemanticSplitterParameters &splitter_params,
+    const collision::CollisionCheckerPtr &collision_checker, double initial_uncertainty,
+    const std::vector<std::string> &ltlf_specifications, const std::shared_ptr<World> &world,
+    const geometry::CurvilinearCoordinateSystemPtr &ccs) {
+    return make_semantic_reach_suite(dt, point_mass_params, splitter_params, collision_checker, initial_uncertainty,
                                      std::make_shared<FiniteAutomaton>(ltlf_specifications), world, ccs);
 }
 
@@ -73,12 +77,12 @@ ReachSuiteFactory::make_collision_processing_layer(double dt, const PointMassPar
     return std::make_unique<layers::meta::Sequential<CollisionReachNode>>(std::move(layers));
 }
 std::unique_ptr<Layer<SemanticReachNode>> ReachSuiteFactory::make_semantic_processing_layer(
-    double dt, const PointMassParameters &point_mass_params, const collision::CollisionCheckerPtr &collision_checker,
-    const std::shared_ptr<FiniteAutomaton> &automaton, const std::shared_ptr<World> &world,
-    const geometry::CurvilinearCoordinateSystemPtr &ccs) {
+    double dt, const PointMassParameters &point_mass_params, const SemanticSplitterParameters &splitter_params,
+    const collision::CollisionCheckerPtr &collision_checker, const std::shared_ptr<FiniteAutomaton> &automaton,
+    const std::shared_ptr<World> &world, const geometry::CurvilinearCoordinateSystemPtr &ccs) {
     auto layers = std::vector<std::shared_ptr<layers::Layer<SemanticReachNode>>>{};
     layers.emplace_back(std::make_unique<PointMassPropagator<SemanticReachNode>>(dt, point_mass_params));
-    layers.emplace_back(std::make_unique<SemanticSplitter<SemanticReachNode>>(automaton, world, ccs));
+    layers.emplace_back(std::make_unique<SemanticSplitter<SemanticReachNode>>(automaton, world, ccs, splitter_params));
     layers.emplace_back(std::make_unique<CollisionFilter<SemanticReachNode>>(collision_checker));
     layers.emplace_back(
         std::make_unique<Grouped<SemanticReachNode, 0>>(std::make_unique<PositionRepartitioner<SemanticReachNode>>()));

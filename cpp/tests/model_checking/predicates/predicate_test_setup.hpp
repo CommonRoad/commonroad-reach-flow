@@ -1,9 +1,11 @@
 #pragma once
 
-#include "commonroad_cpp/world.h"
-#include "geometry/curvilinear_coordinate_system.h"
+#include <commonroad_cpp/world.h>
+#include <geometry/curvilinear_coordinate_system.h>
 
 struct TestEnvironments {
+    using Environment = std::pair<std::shared_ptr<World>, std::shared_ptr<geometry::CurvilinearCoordinateSystem>>;
+
     static constexpr size_t time_step = 0;
 
     static constexpr size_t id_obstacle_one = 100;
@@ -12,5 +14,26 @@ struct TestEnvironments {
     std::shared_ptr<World> world_one;
     std::shared_ptr<geometry::CurvilinearCoordinateSystem> ccs_one;
 
+    static constexpr size_t two_id_lb = 1;
+    static constexpr size_t two_id_lt = 2;
+    static constexpr size_t two_id_rb = 3;
+    static constexpr size_t two_id_rt = 4;
+    static constexpr size_t two_id_obstacle = 100;
+
+    std::shared_ptr<World> world_two;
+    std::shared_ptr<geometry::CurvilinearCoordinateSystem> ccs_two;
+
+    static constexpr size_t cut_in_id_l = 1;
+    static constexpr size_t cut_in_id_r = 2;
+    static constexpr size_t cut_in_id_obs_cutting = 100;
+    static constexpr size_t cut_in_id_obs_not_cutting = 101;
+
+    std::shared_ptr<World> world_cut_in;
+    std::shared_ptr<geometry::CurvilinearCoordinateSystem> ccs_cut_in;
+
     TestEnvironments();
+
+    static Environment setup_env_one();
+    static Environment setup_env_two();
+    static Environment setup_env_cut_in();
 };

@@ -4,6 +4,7 @@ from typing import Tuple
 from commonroad.common.util import Interval
 from commonroad.planning.planning_problem import PlanningProblemSet
 from commonroad.scenario.scenario import Scenario
+from commonroad.scenario.state import InitialState
 from commonroad.scenario.trajectory import Trajectory
 
 
@@ -23,10 +24,11 @@ def resample_scenario(
     if step_width == 1:
         return scenario_downsampled, pps_downsampled
 
-    for planning_problem in planning_problems.planning_problem_dict.values():
+    for planning_problem in pps_downsampled.planning_problem_dict.values():
         planning_problem.initial_state.time_step = planning_problem.initial_state.time_step // step_width
         planning_problem.goal.state_list = _resample_state_list(planning_problem.goal.state_list, step_width)
 
+    scenario_downsampled.dt = new_dt
     for obs in scenario_downsampled.dynamic_obstacles:
         prediction_state_list = obs.prediction.trajectory.state_list
         if obs.initial_state.time_step % step_width != 0:
@@ -36,8 +38,9 @@ def resample_scenario(
                 for state in prediction_state_list
                 if state.time_step % step_width == 0 and state.time_step >= obs.initial_state.time_step
             )
-            obs.initial_state = obs.prediction.trajectory.state_at_time_step(step)
-            prediction_state_list.remove(obs.initial_state)
+            initial_state = obs.prediction.trajectory.state_at_time_step(step)
+            prediction_state_list.remove(initial_state)
+            obs.initial_state = initial_state.convert_state_to_state(InitialState())
 
             obs.initial_signal_state = obs.signal_state_at_time_step(step)
             if obs.initial_signal_state:
@@ -55,7 +58,7 @@ def resample_scenario(
                 resampled_prediction_state_list[0].time_step, resampled_prediction_state_list
             )
         else:
-            obs.prediction.trajectory = None
+            obs.prediction = None
         obs.history = _resample_state_list(obs.history, step_width)
         obs.signal_series = _resample_state_list(obs.signal_series, step_width)
         obs.signal_history = _resample_state_list(obs.signal_history, step_width)
