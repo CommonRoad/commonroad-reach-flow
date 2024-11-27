@@ -26,4 +26,7 @@ void export_model_checking(py::module &module) {
         .def_readwrite("ego_width", &PredicateConfiguration::ego_width)
         .def_readwrite("ego_reaction_time", &PredicateConfiguration::ego_reaction_time)
         .def_readwrite("ego_deceleration", &PredicateConfiguration::ego_deceleration);
+    .def("transitions_from", &FiniteAutomaton::transitions_from, py::arg("states"))
+        .def("multi_transitions_from", &FiniteAutomaton::multi_transitions_from, py::arg("states"))
+        .def("count_trap_states", &FiniteAutomaton::count_trap_states);
 }
