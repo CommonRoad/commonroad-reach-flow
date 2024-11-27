@@ -38,8 +38,7 @@ def main() -> None:
     splitter_params.minimum_region_area = 0.01
     splitter_params.lanelet_inflation_radius = inflation_radius
     # read scenario
-    # scenario_path = "scenarios/ZAM_Tjunction-1_313_T-1.xml"
-    scenario_path = "scenarios/ZAM_Merge-1_1_T-1.xml"
+    scenario_path = "scenarios/ZAM_Tjunction-1_313_T-1.xml"
     scenario, planning_problems = CommonRoadFileReader(scenario_path).open()
     scenario, planning_problems = resample_scenario(scenario, planning_problems, dt)
     planning_problem = list(planning_problems.planning_problem_dict.values())[0]
@@ -57,12 +56,9 @@ def main() -> None:
     )
     # specs = ["G (!Behind_V8 -> LeftOf_V8)"]
     # specs = ["F G InFrontOf_V8"]
-    specs = ["F[10,10] G (LeftOf_V8 -> (Behind_V8 | InFrontOf_V8))"]
-    # specs = ["true"]
+    # specs = ["F[10,10] G (LeftOf_V8 -> (Behind_V8 | InFrontOf_V8))"]
+    specs = ["true"]
     automaton = core.model_checking.FiniteAutomaton(specs)
-    # trap_states_count = automaton.count_trap_states()
-    # print (trap_states_count)
-
     init = core.initializers.base_set.CurvilinearUncertaintyInitializer(wrapped_clcs, *([initial_uncertainty] * 4))
     layers = [
         core.layers.propagation.PointMassPropagator(dt, point_mass_params),

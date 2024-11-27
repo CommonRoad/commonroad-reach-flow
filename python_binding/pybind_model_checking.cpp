@@ -16,8 +16,7 @@ void export_model_checking(py::module &module) {
         .def(py::init<const std::vector<std::string> &, int>(), py::arg("ltlf_formulas"), py::arg("mode") = 0)
         .def_property_readonly("initial_state", &FiniteAutomaton::initial_state)
         .def("is_accepting_state", &FiniteAutomaton::is_accepting_state, py::arg("state"))
-        .def("multi_transitions_from", &FiniteAutomaton::multi_transitions_from, py::arg("states"))
-        .def("count_trap_states", &FiniteAutomaton::count_trap_states);
+        .def("multi_transitions_from", &FiniteAutomaton::multi_transitions_from, py::arg("states"));
 
     py::class_<PredicateConfiguration>(model_checking, "PredicateConfiguration")
         .def(py::init<>())
