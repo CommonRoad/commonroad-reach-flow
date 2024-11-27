@@ -111,13 +111,13 @@ template <typename Vertex> class HeuristicComputation {
         std::ranges::sort(conn_comps_area, [](const auto &lhs, const auto &rhs) { return lhs.second > rhs.second; });
 
         // Log the values in connected_components
-        std::cout << "Connected Components (time step " << time_step << "):" << std::endl;
+        // std::cout << "Connected Components (time step " << time_step << "):" << std::endl;
         for (const auto &[vertices, area] : conn_comps_area) {
-            std::cout << "Area utility: " << area << ", Vertices: {";
+            // std::cout << "Area utility: " << area << ", Vertices: {";
             for (const auto &vertex : vertices) {
-                std::cout << vertex << " ";
+                // std::cout << vertex << " ";
             }
-            std::cout << "}" << std::endl;
+            // std::cout << "}" << std::endl;
         }
         return conn_comps_area;
     }
@@ -205,13 +205,13 @@ template <typename Vertex> class HeuristicComputation {
                                                                                           velocity_utility.end()};
 
         // Log the values in connected_components
-        std::cout << "Connected Components Velocity (time step " << time_step << "):" << std::endl;
+        // std::cout << "Connected Components Velocity (time step " << time_step << "):" << std::endl;
         for (const auto &[vertices, vel] : velocity_utility) {
-            std::cout << "Velocity utility: " << vel << ", Vertices: {";
+            // std::cout << "Velocity utility: " << vel << ", Vertices: {";
             for (const auto &vertex : vertices) {
-                std::cout << vertex << " ";
+                // std::cout << vertex << " ";
             }
-            std::cout << "}" << std::endl;
+            // std::cout << "}" << std::endl;
         }
         return conn_comps_area;
     }
