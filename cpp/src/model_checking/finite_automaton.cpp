@@ -6,6 +6,7 @@
 #include <spot/twaalgos/product.hh>
 
 #include <ranges>
+#include <unordered_set>
 #include <utility>
 
 using namespace reach_flow::model_checking;
@@ -162,4 +163,26 @@ spot::translator FiniteAutomaton::get_translator() const {
     trans.set_type(spot::postprocessor::Buchi);
     trans.set_pref(spot::postprocessor::SBAcc | spot::postprocessor::Small);
     return trans;
+}
+
+int FiniteAutomaton::count_trap_states() const {
+    int trap_state_count = 0;
+
+    // Iterate over states by their indices
+    for (size_t state_index = 0; state_index < spot_automaton->num_states(); ++state_index) {
+        bool is_trap = true;
+
+        // Check outgoing transitions for this state index
+        for (const auto &edge : spot_automaton->out(state_index)) {
+            is_trap = false; // If there are outgoing transitions, it is not a trap
+            break;
+        }
+
+        // Increment the count if it is a trap state
+        if (is_trap) {
+            ++trap_state_count;
+        }
+    }
+
+    return trap_state_count;
 }

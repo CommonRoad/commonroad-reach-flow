@@ -31,6 +31,9 @@ template <typename Vertex> class HeuristicComputation {
         std::vector<std::pair<std::unordered_set<Vertex>, double>> area_utility;
         std::vector<std::pair<std::unordered_set<Vertex>, double>> velocity_utility;
         std::vector<std::pair<std::unordered_set<Vertex>, double>> conn_comps_area;
+
+        // compute_trap_states_count(conn_comps, reach_nodes, vertices, time_step);
+
         // Iterate and call each function based on the vector order
         for (const auto &func_name : lex_ordering) {
             if (func_name == "area") {
@@ -231,5 +234,38 @@ template <typename Vertex> class HeuristicComputation {
      */
     auto compute_reference_path_utilities(const auto &conn_comps, const auto &reach_nodes, const auto &vertices,
                                           int time_step);
+
+    // void compute_trap_states_count(const auto &conn_comps, const auto &reach_nodes, const auto &vertices,
+    //                                       int time_step) {
+
+    //     std::unordered_map<int, std::unordered_set<Vertex>> trap_states_per_component;
+
+    //     for (const auto &comp : conn_comps) {
+    //         for (const auto &idx : comp) {
+    //             std::unordered_set<Vertex> trap_states;
+    //             const auto& state = reach_nodes.at(idx);
+    //             auto outgoing_edges = state.get_neighbors();
+
+    //             // If no outgoing edges, it's a trap state
+    //             if (outgoing_edges.empty()) {
+    //                 trap_states.insert(idx);
+    //             } else {
+    //                 // Optionally, check for unreachable states
+    //                 bool is_trap = true;
+    //                 for (const auto& edge : outgoing_edges) {
+    //                     if (comp.find(edge.dst) != comp.end()) {
+    //                         is_trap = false;
+    //                         break;
+    //                     }
+    //                 }
+    //                 if (is_trap) {
+    //                     trap_states.insert(idx);
+    //                 }
+    //             }
+    //             trap_states_per_component[time_step] = trap_states; // Store trap states for the component
+    //             std::cout << "Number of trap states: " << trap_states.size() <<std::endl;
+    //         }
+    //     }
+    // }
 };
 } // namespace reach_flow::executors
