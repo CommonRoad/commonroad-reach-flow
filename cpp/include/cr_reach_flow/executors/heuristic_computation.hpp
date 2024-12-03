@@ -1,5 +1,7 @@
 #pragma once
 
+#include "cr_reach_flow/model_checking/finite_automaton.hpp"
+
 #include <cmath>
 #include <iostream>
 #include <ranges>
@@ -13,9 +15,13 @@ template <typename Vertex> class HeuristicComputation {
   private:
     double initial_velocity; // To store initial velocity for velocity utility calculation
 
-    std::vector<std::string> lex_ordering = {"area", "velocity", "position", "reference_path"};
+    std::vector<std::string> lex_ordering = {"area", "velocity", "minimum_violation", "position", "reference_path"};
+
+    using State = std::vector<unsigned int>;
 
   public:
+    // reach_flow::model_checking::FiniteAutomaton finite_automaton;
+
     // Constructor to initialize any required parameters
     HeuristicComputation(double initial_velocity) : initial_velocity(initial_velocity) {}
 
@@ -26,10 +32,11 @@ template <typename Vertex> class HeuristicComputation {
      * @param time_step The time step.
      */
     auto compute_utilities(const auto &conn_comps, const auto &reach_nodes, const auto &vertices, int time_step,
-                           double dt, double a_lon_max) {
+                           double dt, double a_lon_max, const reach_flow::model_checking::FiniteAutomaton &automaton) {
 
         std::vector<std::pair<std::unordered_set<Vertex>, double>> area_utility;
         std::vector<std::pair<std::unordered_set<Vertex>, double>> velocity_utility;
+        std::vector<std::pair<std::unordered_set<Vertex>, int>> min_violation_utility;
         std::vector<std::pair<std::unordered_set<Vertex>, double>> conn_comps_area;
         // Iterate and call each function based on the vector order
         for (const auto &func_name : lex_ordering) {
@@ -39,6 +46,9 @@ template <typename Vertex> class HeuristicComputation {
             if (func_name == "velocity") {
                 velocity_utility =
                     compute_velocity_utilities(conn_comps, reach_nodes, vertices, time_step, dt, a_lon_max);
+            }
+            if (func_name == "minimum_violation") {
+                min_violation_utility = order_by_minimum_violation(conn_comps, reach_nodes, vertices, automaton);
             }
         }
 
@@ -65,6 +75,7 @@ template <typename Vertex> class HeuristicComputation {
         }
 
         conn_comps_area = area_utility;
+
         return conn_comps_area;
     }
 
@@ -108,13 +119,13 @@ template <typename Vertex> class HeuristicComputation {
         std::ranges::sort(conn_comps_area, [](const auto &lhs, const auto &rhs) { return lhs.second > rhs.second; });
 
         // Log the values in connected_components
-        std::cout << "Connected Components (time step " << time_step << "):" << std::endl;
+        // std::cout << "Connected Components (time step " << time_step << "):" << std::endl;
         for (const auto &[vertices, area] : conn_comps_area) {
-            std::cout << "Area utility: " << area << ", Vertices: {";
+            // std::cout << "Area utility: " << area << ", Vertices: {";
             for (const auto &vertex : vertices) {
-                std::cout << vertex << " ";
+                // std::cout << vertex << " ";
             }
-            std::cout << "}" << std::endl;
+            // std::cout << "}" << std::endl;
         }
         return conn_comps_area;
     }
@@ -202,13 +213,13 @@ template <typename Vertex> class HeuristicComputation {
                                                                                           velocity_utility.end()};
 
         // Log the values in connected_components
-        std::cout << "Connected Components Velocity (time step " << time_step << "):" << std::endl;
+        // std::cout << "Connected Components Velocity (time step " << time_step << "):" << std::endl;
         for (const auto &[vertices, vel] : velocity_utility) {
-            std::cout << "Velocity utility: " << vel << ", Vertices: {";
+            // std::cout << "Velocity utility: " << vel << ", Vertices: {";
             for (const auto &vertex : vertices) {
-                std::cout << vertex << " ";
+                // std::cout << vertex << " ";
             }
-            std::cout << "}" << std::endl;
+            // std::cout << "}" << std::endl;
         }
         return conn_comps_area;
     }
@@ -231,5 +242,42 @@ template <typename Vertex> class HeuristicComputation {
      */
     auto compute_reference_path_utilities(const auto &conn_comps, const auto &reach_nodes, const auto &vertices,
                                           int time_step);
+
+    auto order_by_minimum_violation(const auto &conn_comps, const auto &reach_nodes, const auto &vertices,
+                                    const reach_flow::model_checking::FiniteAutomaton &automaton) {
+        std::vector<std::pair<std::unordered_set<Vertex>, int>> trap_count_per_component;
+
+        for (const auto &comp : conn_comps) {
+            int trap_count = 0;
+
+            // Count trap states using FiniteAutomaton's is_trap_state
+            for (const auto &idx : comp) {
+                const State state = {vertices.at(idx)};
+                try {
+                    if (automaton.is_trap_state(state)) {
+                        trap_count++;
+                    }
+                } catch (const std::exception &e) {
+                    std::cerr << "Exception caught: " << e.what() << "\n";
+                }
+            }
+            std::cout << "Trap state count: " << trap_count << std::endl;
+            auto comp_vertices =
+                comp | std::views::transform([&vertices](const auto &idx) { return vertices.at(idx); });
+            trap_count_per_component.emplace_back(
+                std::unordered_set<Vertex>{comp_vertices.begin(), comp_vertices.end()}, trap_count);
+        }
+
+        // Sort components by the number of trap states
+        std::sort(trap_count_per_component.begin(), trap_count_per_component.end(),
+                  [](const auto &lhs, const auto &rhs) { return lhs.second < rhs.second; });
+
+        // std::vector<std::unordered_set<Vertex>> sorted_components;
+        // for (const auto &[vertices, _] : trap_count_per_component) {
+        //     sorted_components.push_back(vertices);
+        // }
+
+        return trap_count_per_component;
+    }
 };
 } // namespace reach_flow::executors

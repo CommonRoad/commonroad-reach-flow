@@ -104,5 +104,12 @@ class FiniteAutomaton {
      * @returns True if and only if the state is accepting.
      */
     bool is_accepting_state(State state) const;
+
+    /**
+     * Check whether the given state is an trap state.
+     *
+     * @returns True if and only if the given state is a trap state.
+     */
+    bool is_trap_state(const State &state) const;
 };
 } // namespace reach_flow::model_checking

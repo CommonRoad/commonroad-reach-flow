@@ -38,7 +38,7 @@ def main() -> None:
     splitter_params.minimum_region_area = 0.01
     splitter_params.lanelet_inflation_radius = inflation_radius
     # read scenario
-    scenario_path = "scenarios/ZAM_Tjunction-1_313_T-1.xml"
+    scenario_path = "scenarios/ZAM_Merge-1_1_T-1.xml"
     scenario, planning_problems = CommonRoadFileReader(scenario_path).open()
     scenario, planning_problems = resample_scenario(scenario, planning_problems, dt)
     planning_problem = list(planning_problems.planning_problem_dict.values())[0]
@@ -59,6 +59,7 @@ def main() -> None:
     # specs = ["F[10,10] G (LeftOf_V8 -> (Behind_V8 | InFrontOf_V8))"]
     specs = ["true"]
     automaton = core.model_checking.FiniteAutomaton(specs)
+    print(type(automaton))
     init = core.initializers.base_set.CurvilinearUncertaintyInitializer(wrapped_clcs, *([initial_uncertainty] * 4))
     layers = [
         core.layers.propagation.PointMassPropagator(dt, point_mass_params),
@@ -96,7 +97,7 @@ def main() -> None:
     for _ in range(2):
         # compute reachable sets
         tic = time.perf_counter()
-        rs.compute_next_corridor(step_start + 1, step_end, dt, point_mass_params.a_lon_max)
+        rs.compute_next_corridor(step_start + 1, step_end, dt, point_mass_params.a_lon_max, automaton)
         toc = time.perf_counter()
         print(f"Reachable set computation took {toc - tic:3f} seconds")
 
