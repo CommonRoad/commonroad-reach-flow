@@ -2,6 +2,8 @@
 
 #include "cr_reach_flow/driving_corridor/driving_corridor.hpp"
 #include "cr_reach_flow/driving_corridor/driving_corridor_extractor.hpp"
+#include "cr_reach_flow/driving_corridor/utility_heuristic/area_utility.hpp"
+#include "cr_reach_flow/driving_corridor/utility_heuristic/reach_node_utility.hpp"
 #include "cr_reach_flow/executors/reach_executor.hpp"
 #include "cr_reach_flow/executors/tracks_parents.hpp"
 #include "cr_reach_flow/nodes/base_set_represented.hpp"
@@ -23,6 +25,9 @@ template <BaseSetAndParents T> class OtfCorridorExtractor {
     std::unordered_map<int, std::vector<std::pair<std::unordered_set<Vertex>, double>>> connected_components;
 
     std::unordered_map<int, bool> are_conn_comps_updated;
+
+    std::shared_ptr<reach_flow::driving_corridor::utility_heuristic::ReachNodeUtility<T>> drivability_heuristic{
+        std::make_shared<reach_flow::driving_corridor::utility_heuristic::AreaUtility<T>>()};
 
     /**
      * Select the vertices to process at the given time step.
@@ -209,10 +214,10 @@ template <BaseSetAndParents T> void OtfCorridorExtractor<T>::update_connected_co
 
     // Compute the area of connected components
     auto conn_comps_area_ =
-        conn_comps | std::views::transform([&reach_nodes, &vertices](const auto &comp) {
+        conn_comps | std::views::transform([this, &reach_nodes, &vertices](const auto &comp) {
             auto area = 0.0;
             for (const auto &idx : comp) {
-                area += reach_nodes.at(idx)->get_set().position_rectangle().area();
+                area += drivability_heuristic->compute_utility(*reach_nodes.at(idx));
             }
             auto comp_vertices =
                 comp | std::views::transform([&vertices](const auto &idx) { return vertices.at(idx); });
