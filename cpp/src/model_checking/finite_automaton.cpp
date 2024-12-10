@@ -162,7 +162,7 @@ spot::translator FiniteAutomaton::get_translator() const {
     options.set("simul", 0);
     spot::translator trans{bdict, &options};
     trans.set_type(spot::postprocessor::Buchi);
-    trans.set_pref(spot::postprocessor::SBAcc | spot::postprocessor::Small);
+    trans.set_pref(spot::postprocessor::SBAcc | spot::postprocessor::Small | spot::postprocessor::Complete);
     return trans;
 }
 

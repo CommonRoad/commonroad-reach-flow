@@ -8,6 +8,7 @@
 #include "cr_reach_flow/layers/propagation/point_mass_propagator.hpp"
 #include "cr_reach_flow/model_checking/finite_automaton.hpp"
 #include "cr_reach_flow/nodes/base_set_represented.hpp"
+#include "cr_reach_flow/nodes/semantic_reach_node.hpp"
 
 #include <commonroad_cpp/obstacle/state.h>
 
@@ -19,6 +20,7 @@ template <typename T> concept BaseSetAndParents = TracksParents<T> && reach_flow
 template <BaseSetAndParents T> class OtfCorridorExtractor {
   private:
     using Vertex = reach_flow::reach_graph::ReachGraph<T>::Vertex;
+    // using State = std::vector<unsigned int>;
 
     ReachExecutor<T> executor;
 
@@ -54,7 +56,7 @@ template <BaseSetAndParents T> class OtfCorridorExtractor {
      * @param start The start time step (inclusive).
      * @param end The end time step (inclusive).
      */
-    int compute_time(int start, int end);
+    int compute_time(int start, int end, const reach_flow::model_checking::FiniteAutomaton &automaton);
 
   public:
     /**
@@ -177,7 +179,7 @@ void OtfCorridorExtractor<T>::compute_next_corridor(int start, int end, double d
     // However, later we can start at any time step (selecting the one that seems most promising, e.g., the one with the
     // largest connected component)
 
-    auto start_time_step = compute_time(start, end);
+    auto start_time_step = compute_time(start, end, automaton);
 
     // Perform one full run from the selected start time
     for (auto step = start_time_step; step <= end; ++step) {
@@ -205,11 +207,23 @@ void OtfCorridorExtractor<T>::compute_next_corridor(int start, int end, double d
     }
 }
 
-template <BaseSetAndParents T> int OtfCorridorExtractor<T>::compute_time(int start, int end) {
+template <BaseSetAndParents T>
+int OtfCorridorExtractor<T>::compute_time(int start, int end,
+                                          const reach_flow::model_checking::FiniteAutomaton &automaton) {
     // Select start time step as largest time step for which the preceding step still has unprocessed nodes
     auto start_time_step = start;
+    const auto &reach_graph = executor.get_reach_graph();
+    HeuristicComputation<T> heuristic_computation(initial_velocity);
+
     for (auto step = end; step >= start; --step) {
-        if (processed_vertices[step - 1].size() < executor.get_reach_graph().get_vertices_at_step(step - 1).size()) {
+        // Getting the reach_graph's states
+        auto vertices = executor.get_reach_graph().get_vertices_at_step(step - 1);
+
+        //  Ordering based on min violation --> minimizing number of trap states
+        vertices = heuristic_computation.order_vertices_by_trap_count(reach_graph, vertices, automaton);
+
+        // std::cout << "Reach graph deets: " << states.size() << std::endl;
+        if (processed_vertices[step - 1].size() < vertices.size()) {
             start_time_step = step;
             break;
         }
@@ -257,9 +271,15 @@ OtfCorridorExtractor<T>::update_connected_components(int time_step, double dt, d
     std::vector<std::shared_ptr<T>> reach_nodes{reach_nodes_.begin(), reach_nodes_.end()};
     auto conn_comps = driving_corridor::ConnectedComponentExtractor<T>::connected_components_by_annotation(reach_nodes);
 
-    HeuristicComputation<Vertex> heuristic_computation(initial_velocity);
-    auto conn_comps_area =
-        heuristic_computation.compute_utilities(conn_comps, reach_nodes, vertices, time_step, dt, a_lon_max, automaton);
+    // std::cout << "Reach graph deets: " << typeid(reach_graph).name() << endl;
+    reach_flow::model_checking::StateSet states;
+    for (const auto &vertex : vertices) {
+        states = reach_graph[vertex].second->get_current_automaton_states();
+    }
+
+    HeuristicComputation<T> heuristic_computation(initial_velocity);
+    auto conn_comps_area = heuristic_computation.compute_utilities(conn_comps, reach_nodes, vertices, time_step, dt,
+                                                                   a_lon_max, automaton, states);
 
     connected_components[time_step] = std::move(conn_comps_area);
     are_conn_comps_updated[time_step] = true;

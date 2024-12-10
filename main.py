@@ -38,7 +38,8 @@ def main() -> None:
     splitter_params.minimum_region_area = 0.01
     splitter_params.lanelet_inflation_radius = inflation_radius
     # read scenario
-    scenario_path = "scenarios/ZAM_Merge-1_1_T-1.xml"
+    # scenario_path = "scenarios/ZAM_Merge-1_1_T-1.xml"
+    scenario_path = "scenarios/DEU_Test-1_1_T-1.xml"
     scenario, planning_problems = CommonRoadFileReader(scenario_path).open()
     scenario, planning_problems = resample_scenario(scenario, planning_problems, dt)
     planning_problem = list(planning_problems.planning_problem_dict.values())[0]
@@ -57,7 +58,8 @@ def main() -> None:
     # specs = ["G (!Behind_V8 -> LeftOf_V8)"]
     # specs = ["F G InFrontOf_V8"]
     # specs = ["F[10,10] G (LeftOf_V8 -> (Behind_V8 | InFrontOf_V8))"]
-    specs = ["true"]
+    specs = [" G !InLanelet_2 & G !InLanelet_4"]
+    # specs = ["true"]
     automaton = core.model_checking.FiniteAutomaton(specs)
     print(type(automaton))
     init = core.initializers.base_set.CurvilinearUncertaintyInitializer(wrapped_clcs, *([initial_uncertainty] * 4))
@@ -69,7 +71,7 @@ def main() -> None:
         core.layers.meta.GroupedByAutomatonStates(core.layers.repartition.PositionRepartitioner()),
     ]
     post = [
-        core.post_processors.pruning.SemanticFinalStatePruner(automaton),
+        # core.post_processors.pruning.SemanticFinalStatePruner(automaton),
         core.post_processors.pruning.DanglingNodePruner(),
     ]
     draw_with_regions(step_start, scenario, planning_problem, layers[1].lanelet_regions, clcs, plt.gca())

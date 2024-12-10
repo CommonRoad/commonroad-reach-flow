@@ -67,16 +67,16 @@ template <typename T> auto export_otf_corridor_extractor(py::module &module, con
             py::arg("max_corridors") = std::numeric_limits<int>::max());
 }
 
-template <typename Vertex> auto export_heuristic_computation(py::module &module, const char *name) {
-    return py::class_<HeuristicComputation<Vertex>, std::shared_ptr<HeuristicComputation<Vertex>>>(module, name)
+template <typename T> auto export_heuristic_computation(py::module &module, const char *name) {
+    return py::class_<HeuristicComputation<T>, std::shared_ptr<HeuristicComputation<T>>>(module, name)
         .def(py::init<double>(), py::arg("initial_velocity"))
-        .def("compute_utilities", &HeuristicComputation<Vertex>::compute_utilities, py::arg("conn_comps"),
+        .def("compute_utilities", &HeuristicComputation<T>::compute_utilities, py::arg("conn_comps"),
              py::arg("reach_nodes"), py::arg("vertices"), py::arg("time_step"), py::arg("dt"), py::arg("a_lon_max"),
              py::arg("automaton"))
-        .def("compute_area_utilities", &HeuristicComputation<Vertex>::compute_area_utilities, py::arg("conn_comps"),
+        .def("compute_area_utilities", &HeuristicComputation<T>::compute_area_utilities, py::arg("conn_comps"),
              py::arg("reach_nodes"), py::arg("vertices"), py::arg("time_step"))
-        .def("compute_velocity_utilities", &HeuristicComputation<Vertex>::compute_velocity_utilities,
-             py::arg("conn_comps"), py::arg("reach_nodes"), py::arg("vertices"), py::arg("time_step"));
+        .def("compute_velocity_utilities", &HeuristicComputation<T>::compute_velocity_utilities, py::arg("conn_comps"),
+             py::arg("reach_nodes"), py::arg("vertices"), py::arg("time_step"));
 }
 
 void export_executors(py::module &module) {
@@ -110,23 +110,24 @@ void export_executors(py::module &module) {
              }),
              py::arg("dt"), py::arg("point_mass_parameters"), py::arg("collision_checker"),
              py::arg("initial_uncertainty"), py::arg("ccs"));
-    export_otf_corridor_extractor<CollisionReachNode>(executors, "CollisionOtfCorridorExtractor")
-        .def(py::init([](double dt, const PointMassParameters &point_mass_params,
-                         const collision::CollisionCheckerPtr &collision_checker, double initial_uncertainty) {
-                 return OtfCorridorExtractor<CollisionReachNode>{
-                     ReachSuiteFactory::make_cartesian_collision_reach_suite(dt, point_mass_params, collision_checker,
-                                                                             initial_uncertainty)};
-             }),
-             py::arg("dt"), py::arg("point_mass_parameters"), py::arg("collision_checker"),
-             py::arg("initial_uncertainty"))
-        .def(py::init([](double dt, const PointMassParameters &point_mass_params,
-                         const collision::CollisionCheckerPtr &collision_checker, double initial_uncertainty,
-                         const CLCSWrapper &ccs) {
-                 return OtfCorridorExtractor<CollisionReachNode>{ReachSuiteFactory::make_collision_reach_suite(
-                     dt, point_mass_params, collision_checker, initial_uncertainty, ccs.inner)};
-             }),
-             py::arg("dt"), py::arg("point_mass_parameters"), py::arg("collision_checker"),
-             py::arg("initial_uncertainty"), py::arg("ccs"));
+    // export_otf_corridor_extractor<CollisionReachNode>(executors, "CollisionOtfCorridorExtractor")
+    //     .def(py::init([](double dt, const PointMassParameters &point_mass_params,
+    //                      const collision::CollisionCheckerPtr &collision_checker, double initial_uncertainty) {
+    //              return OtfCorridorExtractor<CollisionReachNode>{
+    //                  ReachSuiteFactory::make_cartesian_collision_reach_suite(dt, point_mass_params,
+    //                  collision_checker,
+    //                                                                          initial_uncertainty)};
+    //          }),
+    //          py::arg("dt"), py::arg("point_mass_parameters"), py::arg("collision_checker"),
+    //          py::arg("initial_uncertainty"))
+    //     .def(py::init([](double dt, const PointMassParameters &point_mass_params,
+    //                      const collision::CollisionCheckerPtr &collision_checker, double initial_uncertainty,
+    //                      const CLCSWrapper &ccs) {
+    //              return OtfCorridorExtractor<CollisionReachNode>{ReachSuiteFactory::make_collision_reach_suite(
+    //                  dt, point_mass_params, collision_checker, initial_uncertainty, ccs.inner)};
+    //          }),
+    //          py::arg("dt"), py::arg("point_mass_parameters"), py::arg("collision_checker"),
+    //          py::arg("initial_uncertainty"), py::arg("ccs"));
 
     export_reach_executor<SemanticReachNode>(executors, "SemanticReachExecutor")
         .def(py::init([](double dt, const PointMassParameters &point_mass_params,

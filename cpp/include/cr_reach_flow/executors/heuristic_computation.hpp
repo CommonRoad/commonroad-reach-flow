@@ -1,6 +1,14 @@
 #pragma once
 
+#include "cr_reach_flow/executors/reach_executor.hpp"
 #include "cr_reach_flow/model_checking/finite_automaton.hpp"
+#include "cr_reach_flow/nodes/semantic_reach_node.hpp"
+
+#include "cr_reach_flow/driving_corridor/driving_corridor.hpp"
+#include "cr_reach_flow/driving_corridor/driving_corridor_extractor.hpp"
+#include "cr_reach_flow/executors/tracks_parents.hpp"
+#include "cr_reach_flow/layers/propagation/point_mass_propagator.hpp"
+#include "cr_reach_flow/nodes/base_set_represented.hpp"
 
 #include <cmath>
 #include <iostream>
@@ -11,11 +19,13 @@
 
 namespace reach_flow::executors {
 
-template <typename Vertex> class HeuristicComputation {
+template <typename T> class HeuristicComputation {
   private:
     double initial_velocity; // To store initial velocity for velocity utility calculation
 
-    std::vector<std::string> lex_ordering = {"area", "velocity", "minimum_violation", "position", "reference_path"};
+    std::vector<std::string> lex_ordering = {"area", "velocity", "position", "reference_path"};
+
+    using Vertex = reach_flow::reach_graph::ReachGraph<T>::Vertex;
 
     using State = std::vector<unsigned int>;
 
@@ -32,11 +42,11 @@ template <typename Vertex> class HeuristicComputation {
      * @param time_step The time step.
      */
     auto compute_utilities(const auto &conn_comps, const auto &reach_nodes, const auto &vertices, int time_step,
-                           double dt, double a_lon_max, const reach_flow::model_checking::FiniteAutomaton &automaton) {
+                           double dt, double a_lon_max, const reach_flow::model_checking::FiniteAutomaton &automaton,
+                           const reach_flow::model_checking::StateSet &states) {
 
         std::vector<std::pair<std::unordered_set<Vertex>, double>> area_utility;
         std::vector<std::pair<std::unordered_set<Vertex>, double>> velocity_utility;
-        std::vector<std::pair<std::unordered_set<Vertex>, int>> min_violation_utility;
         std::vector<std::pair<std::unordered_set<Vertex>, double>> conn_comps_area;
         // Iterate and call each function based on the vector order
         for (const auto &func_name : lex_ordering) {
@@ -46,9 +56,6 @@ template <typename Vertex> class HeuristicComputation {
             if (func_name == "velocity") {
                 velocity_utility =
                     compute_velocity_utilities(conn_comps, reach_nodes, vertices, time_step, dt, a_lon_max);
-            }
-            if (func_name == "minimum_violation") {
-                min_violation_utility = order_by_minimum_violation(conn_comps, reach_nodes, vertices, automaton);
             }
         }
 
@@ -243,41 +250,102 @@ template <typename Vertex> class HeuristicComputation {
     auto compute_reference_path_utilities(const auto &conn_comps, const auto &reach_nodes, const auto &vertices,
                                           int time_step);
 
-    auto order_by_minimum_violation(const auto &conn_comps, const auto &reach_nodes, const auto &vertices,
-                                    const reach_flow::model_checking::FiniteAutomaton &automaton) {
+    // auto order_by_minimum_violation(const auto &conn_comps, const auto &reach_nodes, const auto &vertices,
+    //                                 const reach_flow::model_checking::FiniteAutomaton &automaton,
+    //                                 const reach_flow::model_checking::StateSet &states) {
+    //     std::vector<std::pair<std::unordered_set<Vertex>, int>> trap_count_per_component;
+
+    //     for (const auto &comp : conn_comps) {
+    //         int trap_count = 0;
+
+    //         // Count trap states using FiniteAutomaton's is_trap_state
+    //         for (const auto &state : states) {
+    //             // const State state = {vertices.at(idx)};
+    //             try {
+    //                 if (automaton.is_trap_state(state)) {
+    //                     trap_count++;
+    //                 }
+    //             } catch (const std::exception &e) {
+    //                 std::cerr << "Exception caught: " << e.what() << "\n";
+    //             }
+    //         }
+    //         std::cout << "Trap state count: " << trap_count << std::endl;
+    //         auto comp_vertices =
+    //             comp | std::views::transform([&vertices](const auto &idx) { return vertices.at(idx); });
+    //         trap_count_per_component.emplace_back(
+    //             std::unordered_set<Vertex>{comp_vertices.begin(), comp_vertices.end()}, trap_count);
+    //     }
+
+    //     // Sort components by the number of trap states
+    //     std::sort(trap_count_per_component.begin(), trap_count_per_component.end(),
+    //               [](const auto &lhs, const auto &rhs) { return lhs.second < rhs.second; });
+
+    //     // std::vector<std::unordered_set<Vertex>> sorted_components;
+    //     // for (const auto &[vertices, _] : trap_count_per_component) {
+    //     //     sorted_components.push_back(vertices);
+    //     // }
+
+    //     return trap_count_per_component;
+    // }
+
+    auto get_trap_state_count(const reach_flow::model_checking::FiniteAutomaton &automaton,
+                              const reach_flow::model_checking::StateSet &states) {
         std::vector<std::pair<std::unordered_set<Vertex>, int>> trap_count_per_component;
 
-        for (const auto &comp : conn_comps) {
-            int trap_count = 0;
+        int trap_count = 0;
 
-            // Count trap states using FiniteAutomaton's is_trap_state
-            for (const auto &idx : comp) {
-                const State state = {vertices.at(idx)};
-                try {
-                    if (automaton.is_trap_state(state)) {
-                        trap_count++;
-                    }
-                } catch (const std::exception &e) {
-                    std::cerr << "Exception caught: " << e.what() << "\n";
+        // Count trap states using FiniteAutomaton's is_trap_state
+        for (const auto &state : states) {
+            try {
+                if (automaton.is_trap_state(state)) {
+                    trap_count++;
                 }
+            } catch (const std::exception &e) {
+                std::cerr << "Exception caught: " << e.what() << "\n";
             }
-            std::cout << "Trap state count: " << trap_count << std::endl;
-            auto comp_vertices =
-                comp | std::views::transform([&vertices](const auto &idx) { return vertices.at(idx); });
-            trap_count_per_component.emplace_back(
-                std::unordered_set<Vertex>{comp_vertices.begin(), comp_vertices.end()}, trap_count);
+        }
+        std::cout << "Trap state count: " << trap_count << std::endl;
+        return trap_count;
+    }
+
+    auto order_vertices_by_trap_count(const reach_flow::reach_graph::ReachGraph<T> &reach_graph, const auto &vertices,
+                                      const reach_flow::model_checking::FiniteAutomaton &automaton) {
+
+        std::vector<std::pair<Vertex, int>> vertex_trap_counts; // Pair of vertex and its corresponding trap count
+
+        // Iterate over each vertex to calculate the trap count
+        for (const auto &vertex : vertices) {
+            // Retrieve the states for the current vertex
+            auto states = reach_graph[vertex].second->get_current_automaton_states();
+
+            // Calculate the trap count for the current states
+            int trap_count = get_trap_state_count(automaton, states);
+
+            // Output the trap count for debugging
+            std::cout << "Vertex " << vertex << " trap state count: " << trap_count << std::endl;
+
+            // Store the vertex and its trap count
+            vertex_trap_counts.emplace_back(vertex, trap_count);
         }
 
-        // Sort components by the number of trap states
-        std::sort(trap_count_per_component.begin(), trap_count_per_component.end(),
-                  [](const auto &lhs, const auto &rhs) { return lhs.second < rhs.second; });
+        // Sort the vertices based on their trap counts (ascending order)
+        std::sort(vertex_trap_counts.begin(), vertex_trap_counts.end(), [](const auto &lhs, const auto &rhs) {
+            return lhs.second < rhs.second; // Compare based on trap count
+        });
 
-        // std::vector<std::unordered_set<Vertex>> sorted_components;
-        // for (const auto &[vertices, _] : trap_count_per_component) {
-        //     sorted_components.push_back(vertices);
-        // }
+        // Output the sorted vertices and trap counts
+        std::cout << "\nVertices sorted by trap count:\n";
+        for (const auto &[vertex, trap_count] : vertex_trap_counts) {
+            std::cout << "Vertex " << vertex << ": Trap count = " << trap_count << std::endl;
+        }
 
-        return trap_count_per_component;
+        // Return the sorted vertices
+        std::vector<Vertex> sorted_vertices;
+        for (const auto &[vertex, trap_count] : vertex_trap_counts) {
+            sorted_vertices.push_back(vertex);
+        }
+
+        return sorted_vertices;
     }
 };
 } // namespace reach_flow::executors
