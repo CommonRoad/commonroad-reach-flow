@@ -3,6 +3,8 @@
 namespace reach_flow::driving_corridor::utility_heuristic {
 template <typename T> class ReachNodeUtility {
   public:
+    virtual ~ReachNodeUtility() = default;
+
     /**
      * Compute the utility of the given reach node.
      *
