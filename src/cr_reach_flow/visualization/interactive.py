@@ -82,9 +82,9 @@ class InteractiveVisualization:
         # for positioning of nodes: https://stackoverflow.com/a/74113567
         node_ids = dict()
         for i, (time_step, node) in enumerate(g.nodes.keys()):
-            try:
+            if hasattr(node, "current_automaton_states"):
                 group = frozenset(node.current_automaton_states).__hash__()
-            except AttributeError:
+            else:
                 group = None
             title = (
                 f"Lon: [{node.set.p_lon_min:.4f}; {node.set.p_lon_max:.4f}] "
