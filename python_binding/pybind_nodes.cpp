@@ -38,10 +38,27 @@ void export_dynamic_reach_node(py::module &module) {
         .def_property(
             "parent_ids", &DynamicReachNode::get_parent_ids,
             [](DynamicReachNode &node, std::unordered_set<size_t> &parent_ids) { node.get_parent_ids() = parent_ids; })
-        .def_property("current_automaton_states", &DynamicReachNode::get_current_automaton_states,
-                      [](DynamicReachNode &node, reach_flow::model_checking::StateSet &states) {
-                          node.set_current_automaton_states(states);
-                      });
+        .def_property(
+            "current_automaton_states",
+            [](const DynamicReachNode &node) {
+                auto states = node.get_current_automaton_states();
+                auto py_states = std::set<py::tuple>{};
+                for (const auto &state : states) {
+                    auto tuple = py::tuple(state.size());
+                    for (size_t i = 0; i < state.size(); ++i) {
+                        tuple[i] = state[i];
+                    }
+                    py_states.insert(tuple);
+                }
+                return py_states;
+            },
+            [](DynamicReachNode &node, const std::set<py::tuple> &py_states) {
+                auto states = reach_flow::model_checking::StateSet{};
+                for (const auto &py_state : py_states) {
+                    states.insert(py::cast<reach_flow::model_checking::State>(py_state));
+                }
+                node.set_current_automaton_states(states);
+            });
 }
 
 void export_semantic_reach_node(py::module &module) {
@@ -53,8 +70,25 @@ void export_semantic_reach_node(py::module &module) {
         .def_property(
             "parent_ids", &SemanticReachNode::get_parent_ids,
             [](SemanticReachNode &node, std::unordered_set<size_t> &parent_ids) { node.get_parent_ids() = parent_ids; })
-        .def_property("current_automaton_states", &SemanticReachNode::get_current_automaton_states,
-                      [](SemanticReachNode &node, reach_flow::model_checking::StateSet &states) {
-                          node.set_current_automaton_states(states);
-                      });
+        .def_property(
+            "current_automaton_states",
+            [](const SemanticReachNode &node) {
+                auto states = node.get_current_automaton_states();
+                auto py_states = std::set<py::tuple>{};
+                for (const auto &state : states) {
+                    auto tuple = py::tuple(state.size());
+                    for (size_t i = 0; i < state.size(); ++i) {
+                        tuple[i] = state[i];
+                    }
+                    py_states.insert(tuple);
+                }
+                return py_states;
+            },
+            [](SemanticReachNode &node, const std::set<py::tuple> &py_states) {
+                auto states = reach_flow::model_checking::StateSet{};
+                for (const auto &py_state : py_states) {
+                    states.insert(py::cast<reach_flow::model_checking::State>(py_state));
+                }
+                node.set_current_automaton_states(states);
+            });
 }
