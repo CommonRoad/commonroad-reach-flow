@@ -171,6 +171,9 @@ def run_otf_dc(
         toc = time.perf_counter()
         print(f"Driving corridor extraction took {toc - tic:3f} seconds")
 
+        if not driving_corridors:
+            break
+
         yield from driving_corridors
 
 

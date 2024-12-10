@@ -53,7 +53,7 @@ template <typename T> auto export_otf_corridor_extractor(py::module &module, con
         .def_property_readonly("reach_graph", &OtfCorridorExtractor<T>::get_reach_graph)
         .def(
             "extract_corridors",
-            [](const OtfCorridorExtractor<T> &self, int max_corridors) {
+            [](OtfCorridorExtractor<T> &self, int max_corridors) {
                 return self.extract_corridors(nullptr, max_corridors);
             },
             py::arg("max_corridors") = std::numeric_limits<int>::max());

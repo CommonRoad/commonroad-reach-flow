@@ -32,6 +32,8 @@ template <BaseSetAndParents T> class OtfCorridorExtractor {
     std::shared_ptr<reach_flow::driving_corridor::utility_heuristic::ReachNodeUtility<T>> drivability_heuristic{
         std::make_shared<reach_flow::driving_corridor::utility_heuristic::AreaUtility<T>>()};
 
+    std::vector<std::vector<std::unordered_set<std::shared_ptr<T>>>> returned_corridors;
+
     /**
      * Select the vertices to process at the given time step.
      *
@@ -114,7 +116,7 @@ template <BaseSetAndParents T> class OtfCorridorExtractor {
      */
     std::vector<reach_flow::driving_corridor::DrivingCorridor<T>>
     extract_corridors(const std::shared_ptr<Shape> &shape = nullptr,
-                      int max_corridors = std::numeric_limits<int>::max()) const;
+                      int max_corridors = std::numeric_limits<int>::max());
 
     /**
      * Get an immutable reference to the reachability graph.
@@ -239,7 +241,7 @@ template <BaseSetAndParents T> void OtfCorridorExtractor<T>::update_connected_co
 
     // Compute the area of connected components
     auto conn_comps_area_ =
-        conn_comps | std::views::transform([this, &reach_nodes, &vertices](const auto &comp) {
+        conn_comps | std::views::transform([this, &vertices](const auto &comp) {
             auto area = 0.0;
             for (const auto &idx : comp) {
                 area += get_vertex_heuristic(vertices[idx]);
@@ -259,13 +261,38 @@ template <BaseSetAndParents T> void OtfCorridorExtractor<T>::update_connected_co
 }
 
 template <BaseSetAndParents T> std::vector<reach_flow::driving_corridor::DrivingCorridor<T>>
-OtfCorridorExtractor<T>::extract_corridors(const std::shared_ptr<Shape> &shape, int max_corridors) const {
+OtfCorridorExtractor<T>::extract_corridors(const std::shared_ptr<Shape> &shape, int max_corridors) {
     // TODO: Maybe we can reuse the connected components here
     auto driving_corridor_extractor = reach_flow::driving_corridor::DrivingCorridorExtractor<T>{};
     auto reach_graph = this->get_post_processed_reach_graph();
-    // TODO: Filter out driving corridors that we already returned previously?
-    // (e.g. by storing which connected components for the final time step we already analyzed)
-    return driving_corridor_extractor.extract(reach_graph, shape, max_corridors);
+
+    auto driving_corridors = driving_corridor_extractor.extract(reach_graph, shape, max_corridors);
+
+    // Filter out driving corridors that we already returned previously
+    std::vector<reach_flow::driving_corridor::DrivingCorridor<T>> filtered_corridors;
+    filtered_corridors.reserve(driving_corridors.size());
+    for (auto corridor : driving_corridors) {
+        auto step_start = corridor.get_reach_graph().get_initial_time_step();
+        auto step_end = corridor.get_reach_graph().get_final_time_step();
+
+        // Get pointers to nodes contained in the corridor
+        std::vector<std::unordered_set<std::shared_ptr<T>>> contained_nodes;
+        contained_nodes.reserve(step_end - step_start + 1);
+        for (int step = step_start; step <= step_end; ++step) {
+            auto nodes_at_step = corridor.get_reach_graph().get_nodes_at_step(step);
+            std::unordered_set<std::shared_ptr<T>> contained_nodes_step;
+            std::ranges::move(nodes_at_step, std::inserter(contained_nodes_step, contained_nodes_step.end()));
+            contained_nodes.emplace_back(std::move(contained_nodes_step));
+        }
+
+        // If we haven't returned this corridor before, add it to the list of filtered corridors
+        if (std::ranges::find(returned_corridors, contained_nodes) == returned_corridors.end()) {
+            filtered_corridors.emplace_back(std::move(corridor));
+            returned_corridors.emplace_back(std::move(contained_nodes));
+        }
+    }
+
+    return filtered_corridors;
 }
 
 } // namespace reach_flow::executors
