@@ -17,13 +17,15 @@ keywords = [
     "temporal logic",
 ]
 dependencies = [
-    "commonroad-io>=2024.2",
-    "commonroad-drivability-checker>=2024.1",
-    "commonroad-route-planner>=2024.1",
-    "more-itertools~=10.5.0",
-    "matplotlib>=3.9.0",
-    "numpy>=1.22.0, <2.0",
-    "seaborn~=0.13.2",
+    "commonroad-io~=2024.2",
+    "commonroad-drivability-checker~=2024.1",
+    "commonroad-route-planner~=2024.1",
+    "more-itertools~=10.5",
+    "matplotlib~=3.9",
+    "networkx~=3.1",
+    "numpy~=1.22, <2.0",
+    "pyvis~=0.3.1",
+    "seaborn~=0.13",
 ]
 
 classifiers = [

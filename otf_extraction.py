@@ -9,7 +9,7 @@ from commonroad_route_planner.route_planner import RoutePlanner
 import cr_reach_flow.cr_reach_flow_core as core
 from cr_reach_flow.collision_checker.collision_checker_factory import CollisionCheckerFactory
 from cr_reach_flow.scenario.resampling import resample_scenario
-from cr_reach_flow.scenario.visualization import draw_with_slider
+from cr_reach_flow.visualization.scenario import draw_with_slider
 
 
 def main() -> None:
