@@ -20,10 +20,10 @@ template <reach_flow::executors::TracksParents T> class ReachGraph {
         bool deleted;
     };
     using Graph = boost::adjacency_list<boost::vecS, boost::vecS, boost::bidirectionalS, VertexProperty>;
-    using DegreeSizeType = boost::graph_traits<Graph>::degree_size_type;
+    using DegreeSizeType = typename boost::graph_traits<Graph>::degree_size_type;
 
   public:
-    using Vertex = boost::graph_traits<Graph>::vertex_descriptor;
+    using Vertex = typename boost::graph_traits<Graph>::vertex_descriptor;
 
     // Members
   private:
@@ -118,7 +118,7 @@ template <reach_flow::executors::TracksParents T> class ReachGraph {
      * Get the reach nodes at the given time step.
      *
      * @param time_step
-     * @return
+     * @return The reach nodes at the given time step.
      */
     std::vector<std::shared_ptr<T>> get_nodes_at_step(int time_step) const;
 
