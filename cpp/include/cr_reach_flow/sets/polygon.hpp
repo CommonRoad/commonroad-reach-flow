@@ -40,11 +40,10 @@ class Polygon {
     /**
      * Get a vertex by its cyclic index.
      *
-     * @param i Index of the vertex to get.
+     * @param idx Index of the vertex to get.
      * @return The vertex at the given index mod number of vertices.
      */
-    [[nodiscard]] Vertex &get_vertex_mod(size_t i);
-    [[nodiscard]] const Vertex &get_vertex_mod(size_t i) const;
+    [[nodiscard]] const Vertex &get_vertex_mod(int idx) const;
 
     /**
      * Get the index of the bottom left vertex.

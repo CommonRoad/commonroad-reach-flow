@@ -36,12 +36,10 @@ Polygon Polygon::from_env_model_polygon(const polygon_type &env_model_polygon) {
     return Polygon{vertices};
 }
 
-Vertex &Polygon::get_vertex_mod(const size_t i) {
-    return boost_polygon.outer()[(i + boost_polygon.outer().size()) % boost_polygon.outer().size()];
-}
-
-const Vertex &Polygon::get_vertex_mod(const size_t i) const {
-    return boost_polygon.outer()[(i + boost_polygon.outer().size()) % boost_polygon.outer().size()];
+const Vertex &Polygon::get_vertex_mod(const int idx) const {
+    const int num_vertices = static_cast<int>(boost_polygon.outer().size());
+    // We need to remainder operations, since we have: -1 % 5 = -1 and not 4 (as for example in Python)
+    return boost_polygon.outer()[(idx % num_vertices + num_vertices) % num_vertices];
 }
 
 size_t Polygon::vertex_idx_bottom_left() const {
@@ -95,8 +93,8 @@ void Polygon::intersect_halfspace(double a, double b, double c) {
 
     auto any_inside = false;
 
-    auto inside = [this, &a, &b, &c, &any_inside](const size_t i) {
-        const auto &vertex = get_vertex_mod(i);
+    auto inside = [this, &a, &b, &c, &any_inside](const int idx) {
+        const auto &vertex = get_vertex_mod(idx);
         const auto ret = a * vertex.x + b * vertex.y <= c;
         if (ret) {
             any_inside = true;
@@ -143,15 +141,15 @@ void Polygon::intersect_halfspace(double a, double b, double c) {
     }
 
     // Create new polygon by taking n elements from old and adding two intersection points.
-    const auto n = r >= q ? r - q + 1 : r + vertices.size() - q + 1;
+    const int n = r >= q ? r - q + 1 : r + static_cast<int>(vertices.size()) - q + 1;
     std::vector<Vertex> vertices_new;
     vertices_new.reserve(n + 2);
     // add intersection points with halfspace
     vertices_new.emplace_back(intersection(vertices[r], get_vertex_mod(r + 1)));
     vertices_new.emplace_back(intersection(vertices[q], get_vertex_mod(q - 1)));
     // add vertices from old polygon
-    for (size_t i = 0; i < n; i++) {
-        vertices_new.emplace_back(std::move(get_vertex_mod(q + i)));
+    for (int i = 0; i < n; i++) {
+        vertices_new.emplace_back(get_vertex_mod(q + i));
     }
 
     // Write the result to the backing boost polygon
@@ -172,20 +170,20 @@ void Polygon::minkowski_sum(const Polygon &other) {
         return;
     }
 
-    const auto bottom_left_self = vertex_idx_bottom_left();
-    const auto bottom_left_other = other.vertex_idx_bottom_left();
+    const int bottom_left_self = static_cast<int>(vertex_idx_bottom_left());
+    const int bottom_left_other = static_cast<int>(other.vertex_idx_bottom_left());
 
     auto &vertices_self = boost_polygon.outer();
     const auto &vertices_other = other.boost_polygon.outer();
 
-    const auto num_vertices_self = vertices_self.size();
-    const auto num_vertices_other = vertices_other.size();
+    const int num_vertices_self = static_cast<int>(vertices_self.size());
+    const int num_vertices_other = static_cast<int>(vertices_other.size());
 
     auto reach_end_self = false;
     auto reach_end_other = false;
 
-    size_t idx_self = bottom_left_self;
-    size_t idx_other = bottom_left_other;
+    int idx_self = bottom_left_self;
+    int idx_other = bottom_left_other;
 
     std::vector<Vertex> vertices_sum;
     while (true) {
@@ -246,10 +244,10 @@ bool Polygon::approx_equal(const Polygon &other, const double epsilon) const {
         return false;
     }
 
-    const auto own_bottom_left = vertex_idx_bottom_left();
-    const auto other_bottom_left = other.vertex_idx_bottom_left();
+    const int own_bottom_left = static_cast<int>(vertex_idx_bottom_left());
+    const int other_bottom_left = static_cast<int>(other.vertex_idx_bottom_left());
 
-    for (size_t i = 0; i < boost_polygon.outer().size(); i++) {
+    for (int i = 0; i < static_cast<int>(boost_polygon.outer().size()); i++) {
         const auto &own_vertex = get_vertex_mod(own_bottom_left + i);
         const auto &other_vertex = other.get_vertex_mod(other_bottom_left + i);
         if (std::abs(own_vertex.x - other_vertex.x) > epsilon || std::abs(own_vertex.y - other_vertex.y) > epsilon) {
