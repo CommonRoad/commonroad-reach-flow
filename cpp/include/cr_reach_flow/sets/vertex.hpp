@@ -36,7 +36,11 @@ struct Vertex {
      */
     Vertex operator+(Vertex const &other) const { return Vertex{x + other.x, y + other.y}; }
 
-    auto operator<= > (Vertex const &other) const = default;
+    // Disable clang-format here, since older versions of clang-format do not recognize the spaceship operator
+    // TODO: Switch to new clang-format version and remove this
+    // clang-format off
+    auto operator<=> (Vertex const &other) const = default;
+    // clang-format on
 
     /**
      * Compare the counter-clockwise polar angle of two vertices with respect to the positive x-axis.
