@@ -15,7 +15,7 @@ template <typename T> concept BaseSetAndParents = TracksParents<T> && reach_flow
 
 template <BaseSetAndParents T> class OtfCorridorExtractor {
   private:
-    using Vertex = reach_flow::reach_graph::ReachGraph<T>::Vertex;
+    using Vertex = typename reach_flow::reach_graph::ReachGraph<T>::Vertex;
     using VertexUtility = double;
 
     ReachExecutor<T> executor;
@@ -32,7 +32,7 @@ template <BaseSetAndParents T> class OtfCorridorExtractor {
     std::shared_ptr<reach_flow::driving_corridor::utility_heuristic::ReachNodeUtility<T>> drivability_heuristic{
         std::make_shared<reach_flow::driving_corridor::utility_heuristic::AreaUtility<T>>()};
 
-    std::vector<std::vector<std::unordered_set<std::shared_ptr<T>>>> returned_corridors;
+    std::unordered_set<std::set<std::shared_ptr<T>>, boost::hash<std::set<std::shared_ptr<T>>>> returned_corridors;
 
     /**
      * Select the vertices to process at the given time step.
@@ -215,7 +215,7 @@ std::vector<typename OtfCorridorExtractor<T>::Vertex> OtfCorridorExtractor<T>::s
     return {relevant_vertices.begin(), relevant_vertices.end()};
 }
 
-template <BaseSetAndParents T> OtfCorridorExtractor<T>::VertexUtility
+template <BaseSetAndParents T> typename OtfCorridorExtractor<T>::VertexUtility
 OtfCorridorExtractor<T>::get_vertex_heuristic(const OtfCorridorExtractor<T>::Vertex &vertex) {
     if (!vertex_utilities.contains(vertex)) {
         vertex_utilities[vertex] = drivability_heuristic->compute_utility(*executor.get_reach_graph()[vertex].second);
@@ -276,19 +276,16 @@ OtfCorridorExtractor<T>::extract_corridors(const std::shared_ptr<Shape> &shape, 
         auto step_end = corridor.get_reach_graph().get_final_time_step();
 
         // Get pointers to nodes contained in the corridor
-        std::vector<std::unordered_set<std::shared_ptr<T>>> contained_nodes;
-        contained_nodes.reserve(step_end - step_start + 1);
+        std::set<std::shared_ptr<T>> contained_nodes;
         for (int step = step_start; step <= step_end; ++step) {
             auto nodes_at_step = corridor.get_reach_graph().get_nodes_at_step(step);
-            std::unordered_set<std::shared_ptr<T>> contained_nodes_step;
-            std::ranges::move(nodes_at_step, std::inserter(contained_nodes_step, contained_nodes_step.end()));
-            contained_nodes.emplace_back(std::move(contained_nodes_step));
+            std::ranges::move(nodes_at_step, std::inserter(contained_nodes, contained_nodes.end()));
         }
 
         // If we haven't returned this corridor before, add it to the list of filtered corridors
-        if (std::ranges::find(returned_corridors, contained_nodes) == returned_corridors.end()) {
+        if (!returned_corridors.contains(contained_nodes)) {
             filtered_corridors.emplace_back(std::move(corridor));
-            returned_corridors.emplace_back(std::move(contained_nodes));
+            returned_corridors.emplace(std::move(contained_nodes));
         }
     }
 
