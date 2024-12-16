@@ -1,5 +1,8 @@
 #pragma once
 
+#include <boost/geometry.hpp>
+#include <boost/geometry/geometries/register/point.hpp>
+
 #include <ostream>
 #include <tuple>
 
@@ -15,7 +18,7 @@ struct Vertex {
 
     explicit Vertex(std::tuple<double, double> const &tuple) : x(std::get<0>(tuple)), y(std::get<1>(tuple)){};
 
-    Vertex(double x, double y) : x(x), y(y){};
+    Vertex(const double x, const double y) : x(x), y(y){};
 
     /**
      * Coordinate-wise subtraction of two vertices.
@@ -33,13 +36,7 @@ struct Vertex {
      */
     Vertex operator+(Vertex const &other) const { return Vertex{x + other.x, y + other.y}; }
 
-    /**
-     * Coordinate-wise comparison of two vertices.
-     *
-     * @param other Other vertex
-     * @return True iff both vertices have the same coordinates.
-     */
-    bool operator==(Vertex const &other) const { return x == other.x && y == other.y; }
+    auto operator<= > (Vertex const &other) const = default;
 
     /**
      * Compare the counter-clockwise polar angle of two vertices with respect to the positive x-axis.
@@ -56,3 +53,5 @@ inline std::ostream &operator<<(std::ostream &os, const Vertex &vertex) {
     return os;
 }
 } // namespace reach_flow::sets
+
+BOOST_GEOMETRY_REGISTER_POINT_2D(reach_flow::sets::Vertex, double, cs::cartesian, x, y)

@@ -2,6 +2,8 @@
 
 #include "cr_reach_flow/sets/vertex.hpp"
 
+#include <boost/geometry.hpp>
+#include <boost/geometry/geometries/register/box.hpp>
 #include <commonroad_cpp/geometry/shape.h>
 
 #include <memory>
@@ -94,3 +96,6 @@ inline std::ostream &operator<<(std::ostream &os, const Rectangle &rectangle) {
     return os;
 }
 } // namespace reach_flow::sets
+
+BOOST_GEOMETRY_REGISTER_BOX_2D_4VALUES(reach_flow::sets::Rectangle, reach_flow::sets::Vertex, x_min, y_min, x_max,
+                                       y_max)

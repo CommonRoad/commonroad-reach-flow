@@ -3,26 +3,29 @@
 #include "cr_reach_flow/sets/rectangle.hpp"
 #include "cr_reach_flow/sets/vertex.hpp"
 
+#include <boost/geometry/geometries/polygon.hpp>
 #include <commonroad_cpp/geometry/types.h>
 
-#include <cassert>
 #include <limits>
-#include <memory>
 #include <tuple>
 #include <vector>
 
 namespace reach_flow::sets {
-/// Polygon class that constitutes reachset nodes and position rectangles.
-/// When used to represent a reachset node, it is defined in the position-velocity domain, and can be used to represent
-/// a polygon in either the longitudinal or the lateral direction; When used to represent a position, it is defined in
-/// the longitudinal/lateral position domain.
+
+/**
+ *  Polygon class that constitutes reachset nodes and position rectangles.
+ *  When used to represent a reachset node, it is defined in the position-velocity domain, and can be used to represent
+ *  a polygon in either the longitudinal or the lateral direction; When used to represent a position, it is defined in
+ *  the longitudinal/lateral position domain.
+ */
 class Polygon {
   private:
-    // ccw = counterclockwise
-    enum class SortingState : uint8_t { unsorted, left_to_right, ccw, ccw_bottom_left_first };
-    SortingState sorting_state;
+    // Boost.Geometry polygon using Vertex as point type, counter-clockwise orientation, and not closed
+    // (i.e., first vertex is not repeated at the end)
+    using BoostPolygon = boost::geometry::model::polygon<Vertex, false, false>;
 
-    std::vector<Vertex> vec_vertices;
+    // Backing boost polygon
+    BoostPolygon boost_polygon;
 
     // axis-aligned box enclosing the polygon
     Rectangle box{.x_min = std::numeric_limits<double>::infinity(),
@@ -30,49 +33,45 @@ class Polygon {
                   .x_max = -std::numeric_limits<double>::infinity(),
                   .y_max = -std::numeric_limits<double>::infinity()};
 
+    explicit Polygon(BoostPolygon boost_polygon);
+
     // Vertex operations
 
-    [[nodiscard]] Vertex const &get_vertex_with_cyclic_index(size_t i) const;
-
-    void add_vertex(Vertex vertex);
-
-    void sort_vertices_left_to_right();
+    /**
+     * Get a vertex by its cyclic index.
+     *
+     * @param i Index of the vertex to get.
+     * @return The vertex at the given index mod number of vertices.
+     */
+    [[nodiscard]] Vertex &get_vertex_mod(size_t i);
+    [[nodiscard]] const Vertex &get_vertex_mod(size_t i) const;
 
     /**
-     * Sort the vertices counterclockwise, starting with the bottom-left vertex.
+     * Get the index of the bottom left vertex.
      *
-     * This is a preparation step for the Minkowski sum.
+     * @return Index of the bottom left vertex.
      */
-    void sort_vertices_bottom_left_first();
-
-    /// Removes an element if it is equal to its predecessor is equal. The first element is compared with the last
-    /// element. The meaning of the operation depends on how the vertex array is sorted.
-    void remove_duplicated_vertices();
+    [[nodiscard]] size_t vertex_idx_bottom_left() const;
 
     // Bounding box operations
 
-    /// Updates the bounding box of the polygon to consider a new vertex.
-    void update_bounding_box(Vertex const &vertex) {
-        box = {.x_min = std::min(x_min(), vertex.x),
-               .y_min = std::min(y_min(), vertex.y),
-               .x_max = std::max(x_max(), vertex.x),
-               .y_max = std::max(y_max(), vertex.y)};
-    };
-
+    /**
+     * Compute the bounding box of the polygon.
+     */
     void compute_bounding_box();
 
   public:
     // Constructors
 
-    Polygon();
+    Polygon() = default;
 
-    explicit Polygon(std::vector<Vertex> vec_vertices);
+    explicit Polygon(std::vector<Vertex> vertices);
 
     explicit Polygon(std::tuple<double, double, double, double> const &rectangle);
 
     Polygon(double x_min, double y_min, double x_max, double y_max);
 
-    static Polygon from_boost_polygon(const polygon_type &boost_polygon);
+    static Polygon from_env_model_polygon(const polygon_type &env_model_polygon);
 
     /**
      * Compute the convex union (union then convex hull) of the given polygons.
@@ -94,22 +93,20 @@ class Polygon {
 
     [[nodiscard]] double y_max() const { return this->box.y_max; }
 
-    [[nodiscard]] bool empty() const { return vec_vertices.empty(); }
+    [[nodiscard]] bool empty() const;
 
-    [[nodiscard]] const std::vector<Vertex> &vertices() const { return vec_vertices; }
+    [[nodiscard]] const std::vector<Vertex> &vertices() const;
 
     // High-level operations
 
     /**
      * Check whether this polygon is approximately equal to another polygon.
      *
-     * Will sort the vertices of both polygons before comparing them.
-     *
      * @param other The other polygon.
      * @param epsilon The maximum distance between corresponding vertices.
      * @return True iff the polygons are approximately equal.
      */
-    bool approx_equal(Polygon &other, double epsilon = 1e-6);
+    bool approx_equal(const Polygon &other, double epsilon = 1e-6) const;
 
     /**
      * Convexify the polygon.
@@ -120,24 +117,37 @@ class Polygon {
      */
     void convexify();
 
-    /// Intersects with the halfspace specified in the form of ax + by <= c.
+    /**
+     * Intersects with the halfspace specified in the form of ax + by <= c.
+     *
+     * @param a Coefficient of x in the halfspace equation.
+     * @param b Coefficient of y in the halfspace equation.
+     * @param c Constant term in the halfspace equation.
+     */
     void intersect_halfspace(double a, double b, double c);
 
     /**
      * Compute the Minkowski sum with the given polygon in-place.
      *
-     * @param polygon_other second summand (must be sorted counterclockwise with the bottom-left vertex first)
+     * @param other second summand
      */
-    void minkowski_sum(Polygon &polygon_other);
+    void minkowski_sum(const Polygon &other);
 
-    /// Linear mapping in two dimensional plane.
-    /// Computes the zero-input response of the system.
-    /// @note see <a
-    /// href="https://ieeexplore.ieee.org/abstract/document/8047450?casa_token=kfXwS_YEKoEAAAAA:k6TBp5W4m1BDxAZuMWI8S8T1I-fe38s3txJkzuNjiUMPv2T9Ccp1rzCmzNx8Z27VnnIgA4LU-Q">
-    /// *Computing the Drivable Area of Autonomous Road Vehicles in Dynamic Road Scenes*</a> , Sec.IV.A.
+    /**
+     * Linear mapping in two-dimensional plane.
+     * Computes the zero-input response of the system.
+     * @note see <a
+     * href="https://ieeexplore.ieee.org/abstract/document/8047450?casa_token=kfXwS_YEKoEAAAAA:k6TBp5W4m1BDxAZuMWI8S8T1I-fe38s3txJkzuNjiUMPv2T9Ccp1rzCmzNx8Z27VnnIgA4LU-Q">
+     * *Computing the Drivable Area of Autonomous Road Vehicles in Dynamic Road Scenes*</a> , Sec.IV.A.
+     */
     void linear_mapping(double a11, double a12, double a21, double a22);
 
-    /// Examines axis-aligned intersection
+    /**
+     * Checks whether the bounding boxes of two polygons intersect.
+     *
+     * @param other The other polygon.
+     * @return True iff the bounding boxes of the two polygons intersect.
+     */
     [[nodiscard]] bool bb_intersects(const Polygon &other) const;
 
     /**

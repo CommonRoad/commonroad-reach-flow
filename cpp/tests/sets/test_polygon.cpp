@@ -26,16 +26,16 @@ TEST_F(PolygonTest, FromBoostPolygon) {
     // create polygon from boost polygon
     polygon_type boost_polygon;
     boost::geometry::read_wkt("POLYGON((0 0, 5 -5, 10 10))", boost_polygon);
-    auto polygon = Polygon::from_boost_polygon(boost_polygon);
+    auto polygon = Polygon::from_env_model_polygon(boost_polygon);
 
     std::vector<Vertex> vec_vertices = {{0, 0}, {5, -5}, {10, 10}};
     EXPECT_THAT(polygon.vertices(), UnorderedElementsAreArray(vec_vertices));
 }
 
 TEST_F(PolygonTest, ConvexUnion) {
-    auto polygon_a = Polygon{{{0, 0}, {5, -5}, {10, 10}}};
-    auto polygon_b = Polygon{{{0, 10}, {5, 10}, {2, 15}}};
-    auto polygon_c = Polygon{{{1, 1}, {4, -4}, {9, 9}}};
+    auto polygon_a = Polygon{std::vector<Vertex>{{0, 0}, {5, -5}, {10, 10}}};
+    auto polygon_b = Polygon{std::vector<Vertex>{{0, 10}, {5, 10}, {2, 15}}};
+    auto polygon_c = Polygon{std::vector<Vertex>{{1, 1}, {4, -4}, {9, 9}}};
 
     auto unified_ab = Polygon::convex_union({polygon_a, polygon_b});
     std::vector<Vertex> expected_vertices_ab = {{0, 0}, {5, -5}, {10, 10}, {0, 10}, {2, 15}};
@@ -190,7 +190,7 @@ TEST_F(PolygonTest, IntersectHalfspaceHorizontal2) {
 }
 
 TEST_F(PolygonTest, ContainsPoint) {
-    auto polygon = Polygon{{{0, 0}, {15, 0}, {18, 3}, {12, 8}, {3, 7}}};
+    const auto polygon = Polygon{std::vector<Vertex>{{0, 0}, {15, 0}, {18, 3}, {12, 8}, {3, 7}}};
 
     EXPECT_TRUE(polygon.contains_point(18, 3)); // Vertex of the polygon
     EXPECT_TRUE(polygon.contains_point(16, 1)); // Point lies on an edge
