@@ -23,7 +23,7 @@ template <BaseSetAndParents T> class OtfCorridorExtractor {
 
     ReachExecutor<T> executor;
 
-    std::unordered_map<int, std::unordered_set<Vertex>> processed_vertices;
+    std::unordered_set<Vertex> unprocessed_vertices;
 
     // Should be kept sorted by area in descending order
     std::unordered_map<int, std::vector<std::pair<std::unordered_set<Vertex>, double>>> connected_components;
@@ -155,6 +155,8 @@ template <BaseSetAndParents T> OtfCorridorExtractor<T>::OtfCorridorExtractor(sui
 
 template <BaseSetAndParents T> void OtfCorridorExtractor<T>::initialize(const State &state) {
     executor.initialize(state);
+    std::ranges::move(executor.get_reach_graph().get_vertices(),
+                      std::inserter(unprocessed_vertices, unprocessed_vertices.end()));
 }
 
 template <BaseSetAndParents T> void OtfCorridorExtractor<T>::compute_next_corridor(int time_step) {
@@ -170,9 +172,11 @@ template <BaseSetAndParents T> void OtfCorridorExtractor<T>::compute_next_corrid
 
     auto new_vertices = executor.compute_successors(time_step, vertices_to_process);
 
-    // Mark processed vertices as processed
-    std::ranges::move(vertices_to_process,
-                      std::inserter(processed_vertices[time_step - 1], processed_vertices[time_step - 1].end()));
+    // Remove processed vertices from the unprocessed vertices
+    std::ranges::for_each(vertices_to_process, [this](const auto &vertex) { unprocessed_vertices.erase(vertex); });
+
+    // Newly generated vertices are not processed yet
+    std::ranges::move(new_vertices, std::inserter(unprocessed_vertices, unprocessed_vertices.end()));
 
     if (!new_vertices.empty()) {
         // Invalidate connected components, if there are new nodes
@@ -189,7 +193,8 @@ template <BaseSetAndParents T> void OtfCorridorExtractor<T>::compute_next_corrid
     // Select start time step as largest time step for which the preceding step still has unprocessed nodes
     auto start_time_step = start;
     for (auto step = end; step >= start; --step) {
-        if (processed_vertices[step - 1].size() < executor.get_reach_graph().get_vertices_at_step(step - 1).size()) {
+        if (std::ranges::any_of(executor.get_reach_graph().get_vertices_at_step(step - 1),
+                                [this](const auto &vertex) { return unprocessed_vertices.contains(vertex); })) {
             start_time_step = step;
             break;
         }
@@ -204,12 +209,10 @@ template <BaseSetAndParents T> void OtfCorridorExtractor<T>::compute_next_corrid
 template <BaseSetAndParents T>
 std::vector<typename OtfCorridorExtractor<T>::Vertex> OtfCorridorExtractor<T>::select_vertices(int time_step) {
     // Select the largest connected component of the previous time step that still has unprocessed nodes
-    auto &prev_processed_vertices = processed_vertices[time_step - 1];
-    const auto largest_cc_it = std::ranges::find_if_not(
-        connected_components.at(time_step - 1), [&prev_processed_vertices](const auto &conn_comp) {
-            return std::ranges::all_of(conn_comp.first, [&prev_processed_vertices](const auto &idx) {
-                return prev_processed_vertices.contains(idx);
-            });
+    const auto largest_cc_it =
+        std::ranges::find_if(connected_components.at(time_step - 1), [this](const auto &conn_comp) {
+            return std::ranges::any_of(conn_comp.first,
+                                       [this](const auto &idx) { return unprocessed_vertices.contains(idx); });
         });
     if (largest_cc_it == connected_components.at(time_step - 1).end()) {
         // All nodes are already processed
@@ -217,9 +220,8 @@ std::vector<typename OtfCorridorExtractor<T>::Vertex> OtfCorridorExtractor<T>::s
     }
 
     // Only nodes in the largest connected component that were not yet processed are relevant
-    auto relevant_vertices = largest_cc_it->first | std::views::filter([&prev_processed_vertices](const auto &idx) {
-                                 return !prev_processed_vertices.contains(idx);
-                             });
+    auto relevant_vertices = largest_cc_it->first |
+                             std::views::filter([this](const auto &idx) { return unprocessed_vertices.contains(idx); });
     return {relevant_vertices.begin(), relevant_vertices.end()};
 }
 
