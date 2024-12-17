@@ -12,22 +12,23 @@ class AreaUtilityBase {
      * @param base_set The base set.
      * @return The drivable area of the base set.
      */
-    static double compute_area(const reach_flow::sets::BaseSet &base_set);
+    static double compute_area(const sets::BaseSet &base_set);
 };
 
-template <reach_flow::nodes::BaseSetRepresented T> class AreaUtility : public ReachNodeUtility<T>,
-                                                                       private AreaUtilityBase {
+template <nodes::BaseSetRepresented T> class AreaUtility : public ReachNodeUtility<T, double>, private AreaUtilityBase {
   public:
     /**
      * Compute the drivable area of the given reach node.
      *
      * @param reach_node The reach node.
+     * @param time_step The current time step. (irrelevant for this heuristic)
      * @return The drivable area of the reach node.
      */
-    double compute_utility(const T &reach_node) const override;
+    double compute_utility(const T &reach_node, int time_step) const override;
 };
 
-template <reach_flow::nodes::BaseSetRepresented T> double AreaUtility<T>::compute_utility(const T &reach_node) const {
+template <nodes::BaseSetRepresented T>
+double AreaUtility<T>::compute_utility(const T &reach_node, int time_step) const {
     return compute_area(reach_node.get_set());
 }
 } // namespace reach_flow::driving_corridor::utility_heuristic
