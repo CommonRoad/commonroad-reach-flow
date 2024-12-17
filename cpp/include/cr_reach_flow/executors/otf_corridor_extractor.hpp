@@ -26,7 +26,7 @@ template <BaseSetAndParents T> class OtfCorridorExtractor {
     std::unordered_set<Vertex> unprocessed_vertices;
 
     // Should be kept sorted by area in descending order
-    std::unordered_map<int, std::vector<std::pair<std::unordered_set<Vertex>, double>>> connected_components;
+    std::unordered_map<int, std::vector<std::unordered_set<Vertex>>> connected_components;
 
     std::unordered_map<int, bool> are_conn_comps_updated;
 
@@ -211,7 +211,7 @@ std::vector<typename OtfCorridorExtractor<T>::Vertex> OtfCorridorExtractor<T>::s
     // Select the largest connected component of the previous time step that still has unprocessed nodes
     const auto largest_cc_it =
         std::ranges::find_if(connected_components.at(time_step - 1), [this](const auto &conn_comp) {
-            return std::ranges::any_of(conn_comp.first,
+            return std::ranges::any_of(conn_comp,
                                        [this](const auto &idx) { return unprocessed_vertices.contains(idx); });
         });
     if (largest_cc_it == connected_components.at(time_step - 1).end()) {
@@ -220,8 +220,8 @@ std::vector<typename OtfCorridorExtractor<T>::Vertex> OtfCorridorExtractor<T>::s
     }
 
     // Only nodes in the largest connected component that were not yet processed are relevant
-    auto relevant_vertices = largest_cc_it->first |
-                             std::views::filter([this](const auto &idx) { return unprocessed_vertices.contains(idx); });
+    auto relevant_vertices =
+        *largest_cc_it | std::views::filter([this](const auto &idx) { return unprocessed_vertices.contains(idx); });
     return {relevant_vertices.begin(), relevant_vertices.end()};
 }
 
@@ -264,7 +264,8 @@ template <BaseSetAndParents T> void OtfCorridorExtractor<T>::update_connected_co
     // Sort connected components by area in descending order
     std::ranges::sort(conn_comps_area, [](const auto &lhs, const auto &rhs) { return lhs.second > rhs.second; });
 
-    connected_components[time_step] = std::move(conn_comps_area);
+    connected_components[time_step].clear();
+    std::ranges::move(conn_comps_area | std::views::keys, std::back_inserter(connected_components[time_step]));
     are_conn_comps_updated[time_step] = true;
 }
 
