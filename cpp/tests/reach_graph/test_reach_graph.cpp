@@ -29,6 +29,14 @@ TEST_F(ReachGraphTest, InitialTimeStep) { EXPECT_EQ(reach_graph.get_initial_time
 
 TEST_F(ReachGraphTest, FinalTimeStep) { EXPECT_EQ(reach_graph.get_final_time_step(), 2); }
 
+TEST_F(ReachGraphTest, Vertices) {
+    auto vertices = reach_graph.get_vertices();
+    ASSERT_EQ(vertices.size(), 6);
+    reach_graph.remove_vertex(vertices[0]);
+    auto vertices_after = reach_graph.get_vertices();
+    EXPECT_EQ(vertices_after.size(), 5);
+}
+
 TEST_F(ReachGraphTest, VerticesAtStep) {
     auto vertices_0 = reach_graph.get_vertices_at_step(0);
     ASSERT_EQ(vertices_0.size(), 2);

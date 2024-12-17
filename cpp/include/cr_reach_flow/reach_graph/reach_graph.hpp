@@ -107,6 +107,13 @@ template <reach_flow::executors::TracksParents T> class ReachGraph {
     size_t num_nodes() const { return boost::num_vertices(filter_deleted()); }
 
     /**
+     * Get the vertex descriptors of all vertices in the graph.
+     *
+     * @return The vertex descriptors of all vertices in the graph.
+     */
+    std::vector<Vertex> get_vertices() const;
+
+    /**
      * Get the vertex descriptors of the vertices at the given time step.
      *
      * @param time_step The time step.
@@ -229,6 +236,12 @@ ReachGraph<T>::ReachGraph(std::unordered_map<int, std::vector<std::shared_ptr<T>
             }
         }
     }
+}
+
+template <reach_flow::executors::TracksParents T>
+std::vector<typename ReachGraph<T>::Vertex> ReachGraph<T>::get_vertices() const {
+    auto [begin, end] = boost::vertices(filter_deleted());
+    return std::vector<Vertex>{begin, end};
 }
 
 template <reach_flow::executors::TracksParents T>
