@@ -48,6 +48,7 @@ set(CR_REACH_FLOW_HDR_FILES
         include/cr_reach_flow/driving_corridor/utility_cache.hpp
         include/cr_reach_flow/driving_corridor/utility_heuristic/area_utility.hpp
         include/cr_reach_flow/driving_corridor/utility_heuristic/reach_node_utility.hpp
+        include/cr_reach_flow/driving_corridor/utility_heuristic/lexicographic_utility.hpp
         include/cr_reach_flow/driving_corridor/utility_heuristic/time_step_utility.hpp
 
         include/cr_reach_flow/executors/otf_corridor_extractor.hpp
