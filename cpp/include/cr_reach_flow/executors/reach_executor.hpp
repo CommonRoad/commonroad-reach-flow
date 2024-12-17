@@ -49,7 +49,7 @@ template <TracksParents T> class ReachExecutor {
      *
      * @param suite The reachability suite determining the initializer, processing layer, and post-processor.
      */
-    ReachExecutor(reach_flow::suites::ReachSuite<T> suite);
+    explicit ReachExecutor(reach_flow::suites::ReachSuite<T> suite);
 
     /**
      * Initialize the reachability analysis with the given initial state.
