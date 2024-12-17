@@ -226,9 +226,11 @@ void Polygon::linear_mapping(const double a11, const double a12, const double a2
 
 bool Polygon::bb_intersects(const Polygon &other) const { return bg::intersects(box, other.box); }
 
-bool Polygon::contains_point(const double x, const double y) const {
-    return bg::covered_by(Vertex{x, y}, boost_polygon);
-}
+bool Polygon::intersects(const Polygon &other) const { return bg::intersects(boost_polygon, other.boost_polygon); }
+
+bool Polygon::contains(const Polygon &other) const { return bg::covered_by(other.boost_polygon, boost_polygon); }
+
+bool Polygon::contains(const Vertex &point) const { return bg::covered_by(point, boost_polygon); }
 
 bool Polygon::approx_equal(const Polygon &other, const double epsilon) const {
     if (boost_polygon.outer().size() != other.boost_polygon.outer().size()) {

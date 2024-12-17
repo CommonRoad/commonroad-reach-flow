@@ -179,15 +179,38 @@ TEST_F(PolygonTest, IntersectHalfspaceHorizontal2) {
     ASSERT_THAT(polygon_halfspace_special.vertices(), UnorderedElementsAreArray(vec_vertices_expected));
 }
 
+TEST_F(PolygonTest, IntersectsPolygon) {
+    const auto polygon = Polygon{std::vector<Vertex>{{0, 0}, {15, 0}, {18, 3}, {12, 8}, {3, 7}}};
+
+    EXPECT_TRUE(polygon.intersects(polygon)); // Polygon intersects itself
+    EXPECT_TRUE(polygon.intersects(Polygon{std::vector<Vertex>{{0, 0}, {15, 0}, {16, 3}, {12, 6}, {3, 7}}}));
+    EXPECT_TRUE(polygon.intersects(Polygon{std::vector<Vertex>{{1, 1}, {1, 2}, {2, 2}, {2, 1}}}));
+    EXPECT_TRUE(polygon.intersects(Polygon{std::vector<Vertex>{{0, 0}, {15, 0}, {19, 3}, {12, 9}, {3, 7}}}));
+    EXPECT_TRUE(polygon.intersects(Polygon{std::vector<Vertex>{{0, 0}, {0, -2}, {-2, -2}, {-2, 0}}}));
+
+    EXPECT_FALSE(polygon.intersects(Polygon{std::vector<Vertex>{{-1, -1}, {-1, -2}, {-2, -2}, {-2, -1}}}));
+}
+
+TEST_F(PolygonTest, ContainsPolygon) {
+    const auto polygon = Polygon{std::vector<Vertex>{{0, 0}, {15, 0}, {18, 3}, {12, 8}, {3, 7}}};
+
+    EXPECT_TRUE(polygon.contains(polygon)); // Polygon contains itself
+    EXPECT_TRUE(polygon.contains(Polygon{std::vector<Vertex>{{0, 0}, {15, 0}, {16, 3}, {12, 6}, {3, 7}}}));
+    EXPECT_TRUE(polygon.contains(Polygon{std::vector<Vertex>{{1, 1}, {1, 2}, {2, 2}, {2, 1}}}));
+
+    EXPECT_FALSE(polygon.contains(Polygon{std::vector<Vertex>{{0, 0}, {15, 0}, {19, 3}, {12, 9}, {3, 7}}}));
+    EXPECT_FALSE(polygon.contains(Polygon{std::vector<Vertex>{{-1, -1}, {-1, -2}, {-2, -2}, {-2, -1}}}));
+}
+
 TEST_F(PolygonTest, ContainsPoint) {
     const auto polygon = Polygon{std::vector<Vertex>{{0, 0}, {15, 0}, {18, 3}, {12, 8}, {3, 7}}};
 
-    EXPECT_TRUE(polygon.contains_point(18, 3)); // Vertex of the polygon
-    EXPECT_TRUE(polygon.contains_point(16, 1)); // Point lies on an edge
-    EXPECT_TRUE(polygon.contains_point(10, 4)); // Point in the middle of the polygon
-    EXPECT_TRUE(polygon.contains_point(14, 6)); // Point lies close to edge
+    EXPECT_TRUE(polygon.contains({18, 3})); // Vertex of the polygon
+    EXPECT_TRUE(polygon.contains({16, 1})); // Point lies on an edge
+    EXPECT_TRUE(polygon.contains({10, 4})); // Point in the middle of the polygon
+    EXPECT_TRUE(polygon.contains({14, 6})); // Point lies close to edge
 
-    EXPECT_FALSE(polygon.contains_point(8, 9));  // Point lies far away
-    EXPECT_FALSE(polygon.contains_point(2, 5));  // Point lies close to an edge
-    EXPECT_FALSE(polygon.contains_point(8, -1)); // Point lies below the polygon
+    EXPECT_FALSE(polygon.contains({8, 9}));  // Point lies far away
+    EXPECT_FALSE(polygon.contains({2, 5}));  // Point lies close to an edge
+    EXPECT_FALSE(polygon.contains({8, -1})); // Point lies below the polygon
 }

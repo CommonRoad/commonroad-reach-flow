@@ -38,8 +38,8 @@ void export_rectangle(py::module &module) {
 
 void export_polygon(py::module &module) {
     py::class_<Polygon, std::shared_ptr<Polygon>>(module, "Polygon")
-        .def(py::init([](std::vector<std::tuple<double, double>> const &vertices) {
-                 auto vertices_ = vertices | std::views::transform([](auto const &vertex) {
+        .def(py::init([](const std::vector<std::tuple<double, double>> &vertices) {
+                 auto vertices_ = vertices | std::views::transform([](const auto &vertex) {
                                       return Vertex{std::get<0>(vertex), std::get<1>(vertex)};
                                   });
                  return Polygon{std::vector<Vertex>{vertices_.begin(), vertices_.end()}};
@@ -48,9 +48,9 @@ void export_polygon(py::module &module) {
         .def(py::init<double, double, double, double>(), py::arg("x_min"), py::arg("y_min"), py::arg("x_max"),
              py::arg("y_max"))
         .def_property_readonly("vertices",
-                               [](Polygon const &polygon) {
+                               [](const Polygon &polygon) {
                                    auto vertices_ =
-                                       polygon.vertices() | std::views::transform([](Vertex const &vertex) {
+                                       polygon.vertices() | std::views::transform([](const Vertex &vertex) {
                                            return std::make_tuple(vertex.x, vertex.y);
                                        });
                                    return std::vector<std::tuple<double, double>>{vertices_.begin(), vertices_.end()};
@@ -62,7 +62,14 @@ void export_polygon(py::module &module) {
         .def("minkowski_sum", &Polygon::minkowski_sum, py::arg("polygon_other"))
         .def("linear_mapping", &Polygon::linear_mapping, py::arg("a11"), py::arg("a12"), py::arg("a21"), py::arg("a22"))
         .def("bb_intersects", &Polygon::bb_intersects, py::arg("other"))
-        .def("contains_point", &Polygon::contains_point, py::arg("x"), py::arg("y"));
+        .def("intersects", &Polygon::intersects, py::arg("other"))
+        .def("contains", py::overload_cast<const Polygon &>(&Polygon::contains, py::const_), py::arg("other"))
+        .def(
+            "contains_point",
+            [](const Polygon &polygon, const std::tuple<double, double> &point) {
+                return polygon.contains(Vertex{std::get<0>(point), std::get<1>(point)});
+            },
+            py::arg("point"));
 }
 
 void export_base_set(py::module &module) {
@@ -80,6 +87,10 @@ void export_base_set(py::module &module) {
         .def_property_readonly("v_lat_min", &BaseSet::v_lat_min)
         .def_property_readonly("v_lat_max", &BaseSet::v_lat_max)
         .def_property_readonly("empty", &BaseSet::empty)
+        .def("intersects", &BaseSet::intersects, py::arg("other"))
+        .def("contains", py::overload_cast<const BaseSet &>(&BaseSet::contains, py::const_), py::arg("other"))
+        .def("contains_point", py::overload_cast<double, double, double, double>(&BaseSet::contains, py::const_),
+             py::arg("p_lon"), py::arg("p_lat"), py::arg("v_lon"), py::arg("v_lat"))
         .def(
             "clamp_positions",
             [](BaseSet &base_set, double p_lon_min, double p_lat_min, double p_lon_max, double p_lat_max) {

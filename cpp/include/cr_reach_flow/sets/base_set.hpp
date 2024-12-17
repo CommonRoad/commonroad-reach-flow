@@ -3,8 +3,6 @@
 #include "cr_reach_flow/sets/polygon.hpp"
 #include "cr_reach_flow/sets/rectangle.hpp"
 
-#include <utility>
-
 namespace reach_flow::sets {
 class BaseSet {
   private:
@@ -45,6 +43,44 @@ class BaseSet {
      * @return True iff the base sets are approximately equal.
      */
     bool approx_equal(const BaseSet &other, double epsilon = 1e-6) const;
+
+    /**
+     * Check whether the base set intersects with another base set.
+     *
+     * @param other The other base set.
+     * @return True iff the base sets intersect.
+     */
+    bool intersects(const BaseSet &other) const;
+
+    /**
+     * Check whether the base set fully contains the given base set.
+     *
+     * @param other The other base set.
+     * @return True iff the base set fully contains the other base set.
+     */
+    bool contains(const BaseSet &other) const;
+
+    /**
+     * Check whether the base set contains the given point.
+     *
+     * @param p_lon The longitudinal position of the point.
+     * @param p_lat The lateral position of the point.
+     * @param v_lon The longitudinal velocity of the point.
+     * @param v_lat The lateral velocity of the point.
+     * @return True iff the base set contains the point.
+     */
+    bool contains(double p_lon, double p_lat, double v_lon, double v_lat) const;
+
+    /**
+     * Check whether the base set contains the given point.
+     *
+     * @param point The point as tuple (p_lon, p_lat, v_lon, v_lat).
+     * @return True iff the base set contains the point.
+     */
+    bool contains(const std::tuple<double, double, double, double> &point) const {
+        const auto &[p_lon, p_lat, v_lon, v_lat] = point;
+        return contains(p_lon, p_lat, v_lon, v_lat);
+    }
 
     // Getters
 

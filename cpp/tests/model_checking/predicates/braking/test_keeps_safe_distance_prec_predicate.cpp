@@ -1,5 +1,7 @@
 #include "test_keeps_safe_distance_prec_predicate.hpp"
 
+#include <algorithm>
+
 using namespace reach_flow::model_checking::predicates::braking;
 
 using reach_flow::sets::BaseSet;
@@ -24,9 +26,9 @@ TEST_F(KeepsSafeDistancePrecPredicateTest, Positive) {
         auto velocity = i / 4.0;
         auto safe_position = safe_position_world_one(velocity);
         auto position_in = fmax(fmin(safe_position - tolerance, base_set_one.p_lon_max()), base_set_one.p_lon_min());
-        EXPECT_TRUE(restricted_node.lon_polygon().contains_point(position_in, velocity));
+        EXPECT_TRUE(restricted_node.lon_polygon().contains({position_in, velocity}));
         auto position_out = safe_position + overapprox_tolerance; // More tolerance here, because we overapproximate
-        EXPECT_FALSE(restricted_node.lon_polygon().contains_point(position_out, velocity));
+        EXPECT_FALSE(restricted_node.lon_polygon().contains({position_out, velocity}));
     }
 }
 
@@ -39,13 +41,13 @@ TEST_F(KeepsSafeDistancePrecPredicateTest, Negative) {
         auto velocity = i / 4.0;
         auto safe_position = safe_position_world_one(velocity);
         auto position_in = fmax(fmin(safe_position + tolerance, base_set_one.p_lon_max()), base_set_one.p_lon_min());
-        auto any_contains = std::any_of(restricted.begin(), restricted.end(), [&](auto &set) {
-            return set.lon_polygon().contains_point(position_in, velocity);
+        auto any_contains = std::ranges::any_of(restricted, [&](const auto &set) {
+            return set.lon_polygon().contains({position_in, velocity});
         });
         EXPECT_TRUE(any_contains);
         auto position_out = safe_position - overapprox_tolerance; // More tolerance here, because we overapproximate
-        auto none_contains = std::none_of(restricted.begin(), restricted.end(), [&](auto &set) {
-            return set.lon_polygon().contains_point(position_out, velocity);
+        auto none_contains = std::ranges::none_of(restricted, [&](const auto &set) {
+            return set.lon_polygon().contains({position_out, velocity});
         });
         EXPECT_TRUE(none_contains);
     }

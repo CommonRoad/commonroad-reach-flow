@@ -14,6 +14,38 @@ TEST_F(BaseSetTest, ConvexUnion) {
 
 TEST_F(BaseSetTest, PositionRectangle) { EXPECT_EQ(base_set.position_rectangle(), Rectangle(0, 7, 5, 15)); }
 
+TEST_F(BaseSetTest, Intersects) {
+    EXPECT_TRUE(base_set.intersects(base_set));
+    EXPECT_TRUE(base_set.intersects(BaseSet{Polygon{0, 0, 5, 5}, Polygon{10, 0, 15, 5}}));
+    EXPECT_TRUE(base_set.intersects(BaseSet{Polygon{5, 0, 10, 5}, Polygon{10, 0, 15, 5}}));
+    EXPECT_TRUE(base_set.intersects(BaseSet{Polygon{0, 0, 5, 5}, Polygon{10, 0, 16, 5}}));
+
+    EXPECT_FALSE(base_set.intersects(BaseSet{Polygon{6, 0, 10, 5}, Polygon{10, 0, 15, 5}}));
+    EXPECT_FALSE(base_set.intersects(BaseSet{Polygon{0, 0, 5, 5}, Polygon{16, 0, 20, 5}}));
+}
+
+TEST_F(BaseSetTest, ContainsBaseSet) {
+    EXPECT_TRUE(base_set.contains(base_set));
+    EXPECT_TRUE(base_set.contains(BaseSet{Polygon{0, 0, 5, 5}, Polygon{10, 0, 15, 5}}));
+
+    EXPECT_FALSE(base_set.contains(BaseSet{Polygon{5, 0, 10, 5}, Polygon{10, 0, 15, 5}}));
+    EXPECT_FALSE(base_set.contains(BaseSet{Polygon{0, 0, 5, 5}, Polygon{10, 0, 16, 5}}));
+    EXPECT_FALSE(base_set.contains(BaseSet{Polygon{6, 0, 10, 5}, Polygon{10, 0, 15, 5}}));
+    EXPECT_FALSE(base_set.contains(BaseSet{Polygon{0, 0, 5, 5}, Polygon{16, 0, 20, 5}}));
+}
+
+TEST_F(BaseSetTest, ContainsPoint) {
+    EXPECT_EQ(base_set.contains(1, 2, 3, 4), base_set.contains({1, 2, 3, 4}));
+
+    EXPECT_TRUE(base_set.contains(2, 10, 7, 0));
+
+    EXPECT_FALSE(base_set.contains(6, 10, 7, 0));
+    EXPECT_FALSE(base_set.contains(2, 16, 7, 0));
+    EXPECT_FALSE(base_set.contains(2, 10, 11, 0));
+    EXPECT_FALSE(base_set.contains(2, 10, 7, 6));
+    EXPECT_FALSE(base_set.contains(1, 2, 3, 4));
+}
+
 TEST_F(BaseSetTest, Limits) {
     EXPECT_EQ(base_set.p_lon_min(), 0);
     EXPECT_EQ(base_set.p_lon_max(), 5);

@@ -148,12 +148,27 @@ class Polygon {
     [[nodiscard]] bool bb_intersects(const Polygon &other) const;
 
     /**
+     * Check whether the polygon intersects with another polygon.
+     *
+     * @param other The other polygon.
+     * @return True iff the polygons intersect.
+     */
+    [[nodiscard]] bool intersects(const Polygon &other) const;
+
+    /**
+     * Check whether the polygon fully contains the given polygon.
+     *
+     * @param other The other polygon.
+     * @return True iff the polygon contains the other polygon.
+     */
+    [[nodiscard]] bool contains(const Polygon &other) const;
+
+    /**
      * Check whether the polygon contains the given point.
      *
-     * @param x The x-coordinate of the point.
-     * @param y The y-coordinate of the point.
+     * @param point The point.
      * @return True iff the polygon contains the point.
      */
-    [[nodiscard]] bool contains_point(double x, double y) const;
+    [[nodiscard]] bool contains(const Vertex &point) const;
 };
 } // namespace reach_flow::sets
