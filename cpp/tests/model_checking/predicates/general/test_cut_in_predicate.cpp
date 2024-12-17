@@ -19,7 +19,7 @@ CutInPredicateTest::CutInPredicateTest()
                    test_envs.world_two->getRoadNetwork()->findLaneletById(TestEnvironments::cut_in_id_l)},
                   {TestEnvironments::cut_in_id_r,
                    test_envs.world_two->getRoadNetwork()->findLaneletById(TestEnvironments::cut_in_id_r)}},
-                 Polygon{1, 2, 3, 4}})) {}
+                 polygon_type{{{1, 2}, {3, 2}, {3, 4}, {1, 4}}}})) {}
 
 TEST_F(CutInPredicateTest, Positive) {
     auto restricted = positive_pred_not_cutting->restrict_base_set(

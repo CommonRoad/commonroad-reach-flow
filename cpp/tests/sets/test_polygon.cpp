@@ -22,16 +22,6 @@ TEST_F(PolygonTest, InitBoundingBox) {
     EXPECT_EQ(polygon.bounding_box(), Rectangle(0, -5, 10, 10));
 }
 
-TEST_F(PolygonTest, FromBoostPolygon) {
-    // create polygon from boost polygon
-    polygon_type boost_polygon;
-    boost::geometry::read_wkt("POLYGON((0 0, 5 -5, 10 10))", boost_polygon);
-    auto polygon = Polygon::from_env_model_polygon(boost_polygon);
-
-    std::vector<Vertex> vec_vertices = {{0, 0}, {5, -5}, {10, 10}};
-    EXPECT_THAT(polygon.vertices(), UnorderedElementsAreArray(vec_vertices));
-}
-
 TEST_F(PolygonTest, ConvexUnion) {
     auto polygon_a = Polygon{std::vector<Vertex>{{0, 0}, {5, -5}, {10, 10}}};
     auto polygon_b = Polygon{std::vector<Vertex>{{0, 10}, {5, 10}, {2, 15}}};

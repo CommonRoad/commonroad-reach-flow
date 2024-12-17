@@ -27,15 +27,6 @@ Polygon::Polygon(double x_min, double y_min, double x_max, double y_max)
 Polygon::Polygon(const std::tuple<double, double, double, double> &rectangle)
     : Polygon(std::get<0>(rectangle), std::get<1>(rectangle), std::get<2>(rectangle), std::get<3>(rectangle)) {}
 
-Polygon Polygon::from_env_model_polygon(const polygon_type &env_model_polygon) {
-    std::vector<Vertex> vertices;
-    vertices.reserve(env_model_polygon.outer().size());
-    for (const auto &point : env_model_polygon.outer()) {
-        vertices.emplace_back(point.x(), point.y());
-    }
-    return Polygon{vertices};
-}
-
 const Vertex &Polygon::get_vertex_mod(const int idx) const {
     const int num_vertices = static_cast<int>(boost_polygon.outer().size());
     // We need to remainder operations, since we have: -1 % 5 = -1 and not 4 (as for example in Python)

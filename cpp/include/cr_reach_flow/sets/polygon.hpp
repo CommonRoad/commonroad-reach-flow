@@ -70,8 +70,6 @@ class Polygon {
 
     Polygon(double x_min, double y_min, double x_max, double y_max);
 
-    static Polygon from_env_model_polygon(const polygon_type &env_model_polygon);
-
     /**
      * Compute the convex union (union then convex hull) of the given polygons.
      *

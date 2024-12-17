@@ -44,7 +44,7 @@ class BaseSet {
      * @param epsilon The maximum distance between corresponding vertices.
      * @return True iff the base sets are approximately equal.
      */
-    bool approx_equal(BaseSet &other, double epsilon = 1e-6);
+    bool approx_equal(const BaseSet &other, double epsilon = 1e-6) const;
 
     // Getters
 

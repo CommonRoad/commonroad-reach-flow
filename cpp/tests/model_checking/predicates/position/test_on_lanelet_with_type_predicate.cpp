@@ -17,11 +17,11 @@ OnLaneletWithTypePredicateTest::OnLaneletWithTypePredicateTest()
                    test_envs.world_two->getRoadNetwork()->findLaneletById(TestEnvironments::two_id_rt)},
                   {TestEnvironments::two_id_lt,
                    test_envs.world_two->getRoadNetwork()->findLaneletById(TestEnvironments::two_id_lt)}},
-                 Polygon{1, 2, 3, 4}})),
+                 polygon_type{{{1, 2}, {3, 2}, {3, 4}, {1, 4}}}})),
       region_no_mcw(std::make_shared<Region>(
           Region{{{TestEnvironments::two_id_rt,
                    test_envs.world_two->getRoadNetwork()->findLaneletById(TestEnvironments::two_id_rt)}},
-                 Polygon{1, 2, 3, 4}})) {}
+                 polygon_type{{{1, 2}, {3, 2}, {3, 4}, {1, 4}}}})) {}
 
 TEST_F(OnLaneletWithTypePredicateTest, Positive) {
     auto restricted = positive_pred->restrict_base_set(TestEnvironments::time_step, base_set, test_envs.world_two,

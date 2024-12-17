@@ -7,7 +7,9 @@ using namespace reach_flow::sets;
 BaseSet::BaseSet(Polygon polygon_lon, Polygon polygon_lat)
     : polygon_lon(std::move(polygon_lon)), polygon_lat(std::move(polygon_lat)) {}
 
-Rectangle BaseSet::position_rectangle() const { return {p_lon_min(), p_lat_min(), p_lon_max(), p_lat_max()}; }
+Rectangle BaseSet::position_rectangle() const {
+    return {.x_min = p_lon_min(), .y_min = p_lat_min(), .x_max = p_lon_max(), .y_max = p_lat_max()};
+}
 
 BaseSet BaseSet::convex_union(std::vector<BaseSet> sets) {
     if (sets.empty()) {
@@ -75,6 +77,6 @@ void BaseSet::clamp_v_lat_max(double max_value) {
     }
 }
 
-bool BaseSet::approx_equal(BaseSet &other, double epsilon) {
+bool BaseSet::approx_equal(const BaseSet &other, double epsilon) const {
     return polygon_lon.approx_equal(other.polygon_lon, epsilon) && polygon_lat.approx_equal(other.polygon_lat);
 }
