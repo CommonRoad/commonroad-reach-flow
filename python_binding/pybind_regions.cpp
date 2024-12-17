@@ -13,5 +13,10 @@ void export_regions(py::module &module) {
 
     py::class_<Region, std::shared_ptr<Region>>(regions, "Region")
         .def_property_readonly("lanelet_ids", &Region::get_lanelet_ids)
-        .def_property_readonly("polygon", &Region::get_polygon);
+        .def_property_readonly("vertices", [](const Region &self) {
+            auto vertices = self.get_polygon().outer() | std::views::transform([](const auto &vertex) {
+                                return std::make_tuple(vertex.x(), vertex.y());
+                            });
+            return std::vector<std::tuple<double, double>>{vertices.begin(), vertices.end()};
+        });
 }

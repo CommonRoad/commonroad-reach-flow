@@ -91,7 +91,7 @@ def draw_with_regions(
     color_idx = 0
     for region in regions:
         region_params = ShapeParams(facecolor=colors[color_idx % len(colors)], edgecolor="black")
-        vertices = [clcs.convert_to_cartesian_coords(*v) for v in region.polygon.vertices]
+        vertices = [clcs.convert_to_cartesian_coords(*v) for v in region.vertices]
         polygon = Polygon(np.array(vertices))
         polygon.draw(rnd, region_params)
         color_idx += 1
