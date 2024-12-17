@@ -5,7 +5,8 @@
 #include <memory>
 
 namespace reach_flow::driving_corridor::utility_heuristic {
-template <typename T, typename... Us> class LexicographicUtility : public ReachNodeUtility<T, std::tuple<Us...>> {
+template <typename T, std::totally_ordered... Us> class LexicographicUtility
+    : public ReachNodeUtility<T, std::tuple<Us...>> {
   private:
     std::tuple<std::shared_ptr<ReachNodeUtility<T, Us>>...> utility_heuristics;
 
@@ -33,7 +34,7 @@ template <typename T, typename... Us> class LexicographicUtility : public ReachN
     std::tuple<Us...> compute_utility(const T &reach_node, int time_step) const override;
 };
 
-template <typename T, typename... Us>
+template <typename T, std::totally_ordered... Us>
 std::tuple<Us...> LexicographicUtility<T, Us...>::compute_utility(const T &reach_node, int time_step) const {
     return std::apply(
         [&reach_node, time_step](const auto &...utility_heuristic) {
