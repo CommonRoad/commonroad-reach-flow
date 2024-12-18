@@ -24,15 +24,6 @@ MATCHER(PositionRectangle, "") {
     return node.get_set().position_rectangle() == base_set.position_rectangle();
 }
 
-TEST_F(OtfCorridorExtractorTest, ComputeNextCorridorThrows) {
-    // Uninitialized extractor throws on compute_next_corridor
-    EXPECT_THROW(extractor.compute_next_corridor(initial_time_step), std::logic_error);
-
-    // Extractor is initialized, but time step is not the same
-    initialize_extractor();
-    EXPECT_THROW(extractor.compute_next_corridor(initial_time_step + 2), std::logic_error);
-}
-
 TEST_F(OtfCorridorExtractorTest, ComputeNextCorridorSingle) {
     initialize_extractor();
 
@@ -64,7 +55,7 @@ TEST_F(OtfCorridorExtractorTest, ComputeNextCorridorMulti) {
                                                        DynamicReachNode{base_set12, std::unordered_set<size_t>{2}}}));
     EXPECT_CALL(*processing_layer,
                 process_all(initial_time_step + 2, UnorderedPointwise(PositionRectangle(), {base_set13}), false))
-        .WillOnce(Return(std::vector<DynamicReachNode>{DynamicReachNode{std::nullopt, std::unordered_set<size_t>{0}}}));
+        .WillOnce(Return(std::vector<DynamicReachNode>{DynamicReachNode{base_set11, std::unordered_set<size_t>{0}}}));
 
     extractor.compute_next_corridor(initial_time_step + 1, initial_time_step + 2);
     EXPECT_EQ(extractor.get_reach_graph().get_nodes_at_step(initial_time_step + 1).size(), 2);
