@@ -2,8 +2,11 @@
 
 #include "cr_reach_flow/driving_corridor/utility_heuristic/connected_component/connected_component_utility.hpp"
 #include "cr_reach_flow/driving_corridor/utility_heuristic/reach_node/reach_node_utility.hpp"
-#include "cr_reach_flow/model_checking/predicates/position/behind_obstacle_predicate.hpp"
 #include "cr_reach_flow/nodes/base_set_represented.hpp"
+
+#include <Eigen/Dense>
+
+#include <numeric>
 
 namespace reach_flow::driving_corridor::utility_heuristic::connected_component {
 template <nodes::BaseSetRepresented T> class WeightedMeanUtility : public ConnectedComponentUtility<T, double> {
