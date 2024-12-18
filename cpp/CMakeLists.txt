@@ -45,11 +45,13 @@ set(CR_REACH_FLOW_HDR_FILES
         include/cr_reach_flow/driving_corridor/driving_corridor.hpp
         include/cr_reach_flow/driving_corridor/driving_corridor_extractor.hpp
         include/cr_reach_flow/driving_corridor/has_driving_corridor_group.hpp
-        include/cr_reach_flow/driving_corridor/utility_cache.hpp
-        include/cr_reach_flow/driving_corridor/utility_heuristic/area_utility.hpp
-        include/cr_reach_flow/driving_corridor/utility_heuristic/reach_node_utility.hpp
-        include/cr_reach_flow/driving_corridor/utility_heuristic/lexicographic_utility.hpp
-        include/cr_reach_flow/driving_corridor/utility_heuristic/time_step_utility.hpp
+        include/cr_reach_flow/driving_corridor/utility_heuristic/connected_component/connected_component_utility.hpp
+        include/cr_reach_flow/driving_corridor/utility_heuristic/connected_component/lexicographic_utility.hpp
+        include/cr_reach_flow/driving_corridor/utility_heuristic/connected_component/time_step_utility.hpp
+        include/cr_reach_flow/driving_corridor/utility_heuristic/connected_component/weighted_mean_utility.hpp
+        include/cr_reach_flow/driving_corridor/utility_heuristic/reach_node/area_utility.hpp
+        include/cr_reach_flow/driving_corridor/utility_heuristic/reach_node/cached_utility.hpp
+        include/cr_reach_flow/driving_corridor/utility_heuristic/reach_node/reach_node_utility.hpp
 
         include/cr_reach_flow/executors/otf_corridor_extractor.hpp
         include/cr_reach_flow/executors/reach_executor.hpp

@@ -1,9 +1,9 @@
 #pragma once
 
-#include <concepts>
+#include <memory>
 
-namespace reach_flow::driving_corridor::utility_heuristic {
-template <typename T, std::totally_ordered U> class ReachNodeUtility {
+namespace reach_flow::driving_corridor::utility_heuristic::reach_node {
+template <typename T> class ReachNodeUtility {
   public:
     virtual ~ReachNodeUtility() = default;
 
@@ -14,6 +14,6 @@ template <typename T, std::totally_ordered U> class ReachNodeUtility {
      * @param time_step The current time step.
      * @return The utility of the reach node.
      */
-    virtual U compute_utility(const T &reach_node, int time_step) const = 0;
+    virtual double compute_utility(const std::shared_ptr<T> &reach_node, int time_step) = 0;
 };
-} // namespace reach_flow::driving_corridor::utility_heuristic
+} // namespace reach_flow::driving_corridor::utility_heuristic::reach_node

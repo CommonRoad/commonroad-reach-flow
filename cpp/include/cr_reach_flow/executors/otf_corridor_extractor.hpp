@@ -2,11 +2,13 @@
 
 #include "cr_reach_flow/driving_corridor/driving_corridor.hpp"
 #include "cr_reach_flow/driving_corridor/driving_corridor_extractor.hpp"
-#include "cr_reach_flow/driving_corridor/utility_cache.hpp"
-#include "cr_reach_flow/driving_corridor/utility_heuristic/area_utility.hpp"
-#include "cr_reach_flow/driving_corridor/utility_heuristic/lexicographic_utility.hpp"
-#include "cr_reach_flow/driving_corridor/utility_heuristic/reach_node_utility.hpp"
-#include "cr_reach_flow/driving_corridor/utility_heuristic/time_step_utility.hpp"
+#include "cr_reach_flow/driving_corridor/utility_heuristic/connected_component/connected_component_utility.hpp"
+#include "cr_reach_flow/driving_corridor/utility_heuristic/connected_component/lexicographic_utility.hpp"
+#include "cr_reach_flow/driving_corridor/utility_heuristic/connected_component/time_step_utility.hpp"
+#include "cr_reach_flow/driving_corridor/utility_heuristic/connected_component/weighted_mean_utility.hpp"
+#include "cr_reach_flow/driving_corridor/utility_heuristic/reach_node/area_utility.hpp"
+#include "cr_reach_flow/driving_corridor/utility_heuristic/reach_node/cached_utility.hpp"
+#include "cr_reach_flow/driving_corridor/utility_heuristic/reach_node/reach_node_utility.hpp"
 #include "cr_reach_flow/executors/reach_executor.hpp"
 #include "cr_reach_flow/executors/tracks_parents.hpp"
 #include "cr_reach_flow/nodes/base_set_represented.hpp"
@@ -30,17 +32,25 @@ template <BaseSetAndParents T> class OtfCorridorExtractor {
 
     std::unordered_map<int, bool> are_conn_comps_updated;
 
-    static driving_corridor::UtilityCache<T, VertexUtility> make_utility_cache() {
-        std::shared_ptr<driving_corridor::utility_heuristic::ReachNodeUtility<T, int>> time_step_utility =
-            std::make_shared<driving_corridor::utility_heuristic::TimeStepUtility<T>>();
-        std::shared_ptr<driving_corridor::utility_heuristic::ReachNodeUtility<T, double>> area_utility =
-            std::make_shared<driving_corridor::utility_heuristic::AreaUtility<T>>();
-        std::shared_ptr<driving_corridor::utility_heuristic::ReachNodeUtility<T, VertexUtility>> lex_utility =
-            std::make_shared<driving_corridor::utility_heuristic::LexicographicUtility<T, int, double>>(
-                time_step_utility, area_utility);
-        return driving_corridor::UtilityCache<T, VertexUtility>{lex_utility};
+    using RNUPtr = std::shared_ptr<driving_corridor::utility_heuristic::reach_node::ReachNodeUtility<T>>;
+    template <std::totally_ordered U> using CCUPtr =
+        std::shared_ptr<driving_corridor::utility_heuristic::connected_component::ConnectedComponentUtility<T, U>>;
+
+    static CCUPtr<VertexUtility> make_utility_heuristic() {
+        CCUPtr<int> time_step_utility =
+            std::make_shared<driving_corridor::utility_heuristic::connected_component::TimeStepUtility<T>>();
+        RNUPtr area_utility = std::make_shared<driving_corridor::utility_heuristic::reach_node::AreaUtility<T>>();
+        RNUPtr cached_utility =
+            std::make_shared<driving_corridor::utility_heuristic::reach_node::CachedUtility<T>>(area_utility);
+        CCUPtr<double> weighted_mean_utility =
+            std::make_shared<driving_corridor::utility_heuristic::connected_component::WeightedMeanUtility<T>>(
+                cached_utility);
+        CCUPtr<VertexUtility> lex_utility = std::make_shared<
+            driving_corridor::utility_heuristic::connected_component::LexicographicUtility<T, int, double>>(
+            time_step_utility, weighted_mean_utility);
+        return lex_utility;
     }
-    driving_corridor::UtilityCache<T, VertexUtility> utility_cache = make_utility_cache();
+    CCUPtr<VertexUtility> utility_heuristic = make_utility_heuristic();
 
     std::unordered_set<std::set<std::shared_ptr<T>>, boost::hash<std::set<std::shared_ptr<T>>>> returned_corridors;
 
@@ -228,7 +238,7 @@ std::vector<typename OtfCorridorExtractor<T>::Vertex> OtfCorridorExtractor<T>::s
 template <BaseSetAndParents T>
 typename OtfCorridorExtractor<T>::VertexUtility OtfCorridorExtractor<T>::get_vertex_utility(const Vertex &vertex) {
     const auto &[time_step, reach_node] = executor.get_reach_graph()[vertex];
-    return utility_cache.get_utility(reach_node, time_step);
+    return utility_heuristic->compute_utility({reach_node}, time_step);
 }
 
 template <BaseSetAndParents T> void OtfCorridorExtractor<T>::update_connected_components(int time_step) {
