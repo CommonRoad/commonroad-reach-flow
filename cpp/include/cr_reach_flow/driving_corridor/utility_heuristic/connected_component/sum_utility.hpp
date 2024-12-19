@@ -2,12 +2,11 @@
 
 #include "cr_reach_flow/driving_corridor/utility_heuristic/connected_component/connected_component_utility.hpp"
 #include "cr_reach_flow/driving_corridor/utility_heuristic/reach_node/reach_node_utility.hpp"
-#include "cr_reach_flow/nodes/base_set_represented.hpp"
 
 #include <numeric>
 
 namespace reach_flow::driving_corridor::utility_heuristic::connected_component {
-template <nodes::BaseSetRepresented T> class SumUtility : public ConnectedComponentUtility<T, double> {
+template <typename T> class SumUtility : public ConnectedComponentUtility<T, double> {
   private:
     std::shared_ptr<reach_node::ReachNodeUtility<T>> reach_node_utility;
 
@@ -33,7 +32,7 @@ template <nodes::BaseSetRepresented T> class SumUtility : public ConnectedCompon
     double compute_utility(const std::unordered_set<std::shared_ptr<T>> &conn_comp, int time_step) override;
 };
 
-template <nodes::BaseSetRepresented T>
+template <typename T>
 double SumUtility<T>::compute_utility(const std::unordered_set<std::shared_ptr<T>> &conn_comp, int time_step) {
     return std::transform_reduce(conn_comp.begin(), conn_comp.end(), 0.0, std::plus(),
                                  [this, &time_step](const auto &reach_node) {
