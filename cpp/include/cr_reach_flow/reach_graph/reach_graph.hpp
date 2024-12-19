@@ -104,7 +104,7 @@ template <reach_flow::executors::TracksParents T> class ReachGraph {
      *
      * @return The number of nodes in the graph.
      */
-    size_t num_nodes() const { return boost::num_vertices(filter_deleted()); }
+    size_t num_nodes() const;
 
     /**
      * Get the vertex descriptors of all vertices in the graph.
@@ -236,6 +236,11 @@ ReachGraph<T>::ReachGraph(std::unordered_map<int, std::vector<std::shared_ptr<T>
             }
         }
     }
+}
+
+template <reach_flow::executors::TracksParents T> size_t ReachGraph<T>::num_nodes() const {
+    auto [begin, end] = boost::vertices(filter_deleted());
+    return std::distance(begin, end);
 }
 
 template <reach_flow::executors::TracksParents T>

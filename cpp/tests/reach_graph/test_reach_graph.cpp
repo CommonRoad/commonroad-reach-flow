@@ -32,9 +32,11 @@ TEST_F(ReachGraphTest, FinalTimeStep) { EXPECT_EQ(reach_graph.get_final_time_ste
 TEST_F(ReachGraphTest, Vertices) {
     auto vertices = reach_graph.get_vertices();
     ASSERT_EQ(vertices.size(), 6);
+    EXPECT_EQ(reach_graph.num_nodes(), 6);
     reach_graph.remove_vertex(vertices[0]);
     auto vertices_after = reach_graph.get_vertices();
     EXPECT_EQ(vertices_after.size(), 5);
+    EXPECT_EQ(reach_graph.num_nodes(), 5);
 }
 
 TEST_F(ReachGraphTest, VerticesAtStep) {
