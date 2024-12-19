@@ -8,7 +8,9 @@
 #include "cr_reach_flow/driving_corridor/utility_heuristic/connected_component/time_step_utility.hpp"
 #include "cr_reach_flow/driving_corridor/utility_heuristic/reach_node/area_utility.hpp"
 #include "cr_reach_flow/driving_corridor/utility_heuristic/reach_node/cached_utility.hpp"
+#include "cr_reach_flow/driving_corridor/utility_heuristic/reach_node/predictive_utility.hpp"
 #include "cr_reach_flow/driving_corridor/utility_heuristic/reach_node/reach_node_utility.hpp"
+#include "cr_reach_flow/driving_corridor/utility_heuristic/reach_set_predictor.hpp"
 #include "cr_reach_flow/executors/reach_executor.hpp"
 #include "cr_reach_flow/executors/tracks_parents.hpp"
 
@@ -311,6 +313,15 @@ OtfCorridorExtractor<T>::extract_corridors(const std::shared_ptr<Shape> &shape, 
     // TODO: Maybe we can reuse the connected components here
     auto driving_corridor_extractor = driving_corridor::DrivingCorridorExtractor<T>{};
     auto reach_graph = this->get_post_processed_reach_graph();
+
+    // TODO: Remove this (only for quick and dirty testing)
+    auto reach_set_predictor =
+        std::make_shared<driving_corridor::utility_heuristic::ReachSetPredictor<T>>(0, reach_graph);
+    auto area_utility = std::make_shared<driving_corridor::utility_heuristic::reach_node::AreaUtility<T>>();
+    auto predictive_utility = std::make_shared<driving_corridor::utility_heuristic::reach_node::PredictiveUtility<T>>(
+        area_utility, reach_set_predictor);
+    auto utility = predictive_utility->compute_utility(reach_graph.get_nodes_at_step(0)[0], 0);
+    // TODO: END remove
 
     auto driving_corridors = driving_corridor_extractor.extract(reach_graph, shape, max_corridors);
 
