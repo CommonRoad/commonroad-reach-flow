@@ -22,7 +22,7 @@ template <typename T> class PredictiveUtility : public ReachNodeUtility<T> {
      * @param future_weight The weight of the future utility in the overall utility.
      */
     PredictiveUtility(std::shared_ptr<ReachNodeUtility<T>> utility_heuristic,
-                      std::shared_ptr<ReachSetPredictor<T>> reach_set_predictor, double future_weight = 0.5)
+                      std::shared_ptr<ReachSetPredictor<T>> reach_set_predictor, double future_weight)
         : utility_heuristic(std::move(utility_heuristic)), reach_set_predictor(std::move(reach_set_predictor)),
           future_weight(future_weight), now_weight(1.0 - future_weight) {
         if (future_weight < 0.0 || future_weight > 1.0) {

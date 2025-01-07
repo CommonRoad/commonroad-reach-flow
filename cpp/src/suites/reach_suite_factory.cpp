@@ -76,6 +76,7 @@ ReachSuiteFactory::make_collision_processing_layer(double dt, const PointMassPar
     layers.emplace_back(std::make_unique<PositionRepartitioner<CollisionReachNode>>());
     return std::make_unique<layers::meta::Sequential<CollisionReachNode>>(std::move(layers));
 }
+
 std::unique_ptr<Layer<SemanticReachNode>> ReachSuiteFactory::make_semantic_processing_layer(
     double dt, const PointMassParameters &point_mass_params, const SemanticSplitterParameters &splitter_params,
     const collision::CollisionCheckerPtr &collision_checker, const std::shared_ptr<FiniteAutomaton> &automaton,

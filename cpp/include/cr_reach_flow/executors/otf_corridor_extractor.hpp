@@ -3,14 +3,8 @@
 #include "cr_reach_flow/driving_corridor/driving_corridor.hpp"
 #include "cr_reach_flow/driving_corridor/driving_corridor_extractor.hpp"
 #include "cr_reach_flow/driving_corridor/utility_heuristic/connected_component/connected_component_utility.hpp"
-#include "cr_reach_flow/driving_corridor/utility_heuristic/connected_component/lexicographic_utility.hpp"
-#include "cr_reach_flow/driving_corridor/utility_heuristic/connected_component/sum_utility.hpp"
-#include "cr_reach_flow/driving_corridor/utility_heuristic/connected_component/time_step_utility.hpp"
-#include "cr_reach_flow/driving_corridor/utility_heuristic/reach_node/area_utility.hpp"
-#include "cr_reach_flow/driving_corridor/utility_heuristic/reach_node/cached_utility.hpp"
-#include "cr_reach_flow/driving_corridor/utility_heuristic/reach_node/predictive_utility.hpp"
-#include "cr_reach_flow/driving_corridor/utility_heuristic/reach_node/reach_node_utility.hpp"
 #include "cr_reach_flow/driving_corridor/utility_heuristic/reach_set_predictor.hpp"
+#include "cr_reach_flow/driving_corridor/utility_heuristic/utility_factory.hpp"
 #include "cr_reach_flow/executors/reach_executor.hpp"
 #include "cr_reach_flow/executors/tracks_parents.hpp"
 
@@ -31,22 +25,14 @@ template <TracksParents T> class OtfCorridorExtractor {
 
     std::unordered_map<int, bool> are_conn_comps_updated;
 
-    using RNUPtr = std::shared_ptr<driving_corridor::utility_heuristic::reach_node::ReachNodeUtility<T>>;
     template <std::totally_ordered U> using CCUPtr =
         std::shared_ptr<driving_corridor::utility_heuristic::connected_component::ConnectedComponentUtility<T, U>>;
-
     static CCUPtr<VertexUtility> make_utility_heuristic() {
-        CCUPtr<int> time_step_utility =
-            std::make_shared<driving_corridor::utility_heuristic::connected_component::TimeStepUtility<T>>();
-        RNUPtr area_utility = std::make_shared<driving_corridor::utility_heuristic::reach_node::AreaUtility<T>>();
-        RNUPtr cached_utility =
-            std::make_shared<driving_corridor::utility_heuristic::reach_node::CachedUtility<T>>(area_utility);
-        CCUPtr<double> weighted_mean_utility =
-            std::make_shared<driving_corridor::utility_heuristic::connected_component::SumUtility<T>>(cached_utility);
-        CCUPtr<VertexUtility> lex_utility = std::make_shared<
-            driving_corridor::utility_heuristic::connected_component::LexicographicUtility<T, int, double>>(
-            time_step_utility, weighted_mean_utility);
-        return lex_utility;
+        driving_corridor::utility_heuristic::UtilityFactory<T> fac;
+
+        CCUPtr time_step_utility = fac.make_time_step_utility();
+        CCUPtr area_utility = fac.make_sum_utility(fac.make_cached_utility(fac.make_area_utility()));
+        return fac.make_lexicographic_utility(time_step_utility, area_utility);
     }
     CCUPtr<VertexUtility> utility_heuristic = make_utility_heuristic();
 
@@ -317,9 +303,8 @@ OtfCorridorExtractor<T>::extract_corridors(const std::shared_ptr<Shape> &shape, 
     // TODO: Remove this (only for quick and dirty testing)
     auto reach_set_predictor =
         std::make_shared<driving_corridor::utility_heuristic::ReachSetPredictor<T>>(0, reach_graph);
-    auto area_utility = std::make_shared<driving_corridor::utility_heuristic::reach_node::AreaUtility<T>>();
-    auto predictive_utility = std::make_shared<driving_corridor::utility_heuristic::reach_node::PredictiveUtility<T>>(
-        area_utility, reach_set_predictor);
+    driving_corridor::utility_heuristic::UtilityFactory<T> fac{reach_set_predictor};
+    auto predictive_utility = fac.make_predictive_utility(fac.make_area_utility(), reach_set_predictor, 0.5);
     auto utility = predictive_utility->compute_utility(reach_graph.get_nodes_at_step(0)[0], 0);
     // TODO: END remove
 
