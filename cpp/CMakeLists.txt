@@ -1,6 +1,4 @@
 set(CR_REACH_FLOW_SRC_FILES
-        src/hello.cpp
-
         src/collision_checker/collision_checker_factory.cpp
         src/collision_checker/conversion.cpp
 
@@ -36,8 +34,6 @@ set(CR_REACH_FLOW_SRC_FILES
 )
 
 set(CR_REACH_FLOW_HDR_FILES
-        include/cr_reach_flow/hello.hpp
-
         include/cr_reach_flow/collision_checker/collision_checker_factory.hpp
         include/cr_reach_flow/collision_checker/conversion.hpp
 

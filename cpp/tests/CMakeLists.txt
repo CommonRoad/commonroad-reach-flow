@@ -1,6 +1,4 @@
 set(CR_REACH_FLOW_TEST_SRC_FILES
-        test_hello.cpp
-
         collision_checker/test_collision_checker_factory.cpp
         collision_checker/test_conversion.cpp
 
