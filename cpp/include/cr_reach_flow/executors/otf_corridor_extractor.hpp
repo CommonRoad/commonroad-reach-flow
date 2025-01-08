@@ -30,8 +30,8 @@ template <TracksParents T> class OtfCorridorExtractor {
     static CCUPtr<VertexUtility> make_utility_heuristic() {
         driving_corridor::utility_heuristic::UtilityFactory<T> fac;
 
-        CCUPtr time_step_utility = fac.make_time_step_utility();
-        CCUPtr area_utility = fac.make_sum_utility(fac.make_cached_utility(fac.make_area_utility()));
+        CCUPtr<int> time_step_utility = fac.make_time_step_utility();
+        CCUPtr<double> area_utility = fac.make_sum_utility(fac.make_cached_utility(fac.make_area_utility()));
         return fac.make_lexicographic_utility(time_step_utility, area_utility);
     }
     CCUPtr<VertexUtility> utility_heuristic = make_utility_heuristic();
@@ -302,7 +302,7 @@ OtfCorridorExtractor<T>::extract_corridors(const std::shared_ptr<Shape> &shape, 
 
     // TODO: Remove this (only for quick and dirty testing)
     // auto reach_set_predictor =
-    //     std::make_shared<driving_corridor::utility_heuristic::ReachSetPredictor<T>>(0, reach_graph);
+    //     std::make_shared<driving_corridor::utility_heuristic::ReachSetPredictor<T>>(reach_graph, 0);
     // driving_corridor::utility_heuristic::UtilityFactory<T> fac{reach_set_predictor};
     // auto predictive_utility = fac.make_predictive_utility(fac.make_area_utility(), reach_set_predictor, 0.5);
     // auto utility = predictive_utility->compute_utility(reach_graph.get_nodes_at_step(0)[0], 0);

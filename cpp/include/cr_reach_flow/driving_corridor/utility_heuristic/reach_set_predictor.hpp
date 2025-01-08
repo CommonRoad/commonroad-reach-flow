@@ -28,10 +28,10 @@ template <nodes::BaseSetRepresented T> class ReachSetPredictor {
     /**
      * Construct a reach set predictor for the given time step offset and reach graph of the previous cycle.
      *
-     * @param time_step_offset The time step offset.
      * @param reach_graph_prev_cycle The reach graph of the previous cycle.
+     * @param time_step_offset The time step offset.
      */
-    ReachSetPredictor(const int time_step_offset, const reach_graph::ReachGraph<T> &reach_graph_prev_cycle)
+    explicit ReachSetPredictor(const reach_graph::ReachGraph<T> &reach_graph_prev_cycle, const int time_step_offset = 1)
         : time_step_offset(time_step_offset), reach_graph_prev_cycle(reach_graph_prev_cycle) {}
 
     /**
