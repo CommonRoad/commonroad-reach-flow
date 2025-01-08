@@ -13,12 +13,15 @@
 
 using namespace reach_flow::executors;
 
+using reach_flow::driving_corridor::utility_heuristic::connected_component::ConnectedComponentUtility;
 using reach_flow::layers::propagation::PointMassParameters;
 using reach_flow::layers::semantic::splitters::SemanticSplitterParameters;
 using reach_flow::nodes::CollisionReachNode;
 using reach_flow::nodes::DynamicReachNode;
 using reach_flow::nodes::SemanticReachNode;
 using reach_flow::suites::ReachSuiteFactory;
+
+template <typename T> using DrivabilityHeuristic = std::optional<std::shared_ptr<ConnectedComponentUtility<T, double>>>;
 
 template <typename T> auto export_reach_executor(py::module &module, const char *name) {
     return py::class_<ReachExecutor<T>, std::shared_ptr<ReachExecutor<T>>>(module, name)
@@ -67,11 +70,14 @@ void export_executors(py::module &module) {
                       std::shared_ptr<reach_flow::layers::Layer<DynamicReachNode>>,
                       std::optional<std::shared_ptr<reach_flow::post_processors::PostProcessor<DynamicReachNode>>>>(),
              py::arg("initializer"), py::arg("processing_layer"), py::arg("post_processor") = std::nullopt);
+
     export_otf_corridor_extractor<DynamicReachNode>(executors, "DynamicOtfCorridorExtractor")
         .def(py::init<std::shared_ptr<reach_flow::initializers::NodeInitializer<DynamicReachNode>>,
                       std::shared_ptr<reach_flow::layers::Layer<DynamicReachNode>>,
-                      std::optional<std::shared_ptr<reach_flow::post_processors::PostProcessor<DynamicReachNode>>>>(),
-             py::arg("initializer"), py::arg("processing_layer"), py::arg("post_processor") = std::nullopt);
+                      std::optional<std::shared_ptr<reach_flow::post_processors::PostProcessor<DynamicReachNode>>>,
+                      DrivabilityHeuristic<DynamicReachNode>>(),
+             py::arg("initializer"), py::arg("processing_layer"), py::arg("post_processor") = std::nullopt,
+             py::arg("drivability_heuristic") = std::nullopt);
 
     export_reach_executor<CollisionReachNode>(executors, "CollisionReachExecutor")
         .def(py::init([](double dt, const PointMassParameters &point_mass_params,
@@ -89,23 +95,29 @@ void export_executors(py::module &module) {
              }),
              py::arg("dt"), py::arg("point_mass_parameters"), py::arg("collision_checker"),
              py::arg("initial_uncertainty"), py::arg("ccs"));
+
     export_otf_corridor_extractor<CollisionReachNode>(executors, "CollisionOtfCorridorExtractor")
         .def(py::init([](double dt, const PointMassParameters &point_mass_params,
-                         const collision::CollisionCheckerPtr &collision_checker, double initial_uncertainty) {
+                         const collision::CollisionCheckerPtr &collision_checker, double initial_uncertainty,
+                         const DrivabilityHeuristic<CollisionReachNode> &drivability_heuristic) {
                  return OtfCorridorExtractor<CollisionReachNode>{
                      ReachSuiteFactory::make_cartesian_collision_reach_suite(dt, point_mass_params, collision_checker,
-                                                                             initial_uncertainty)};
+                                                                             initial_uncertainty),
+                     drivability_heuristic};
              }),
              py::arg("dt"), py::arg("point_mass_parameters"), py::arg("collision_checker"),
-             py::arg("initial_uncertainty"))
+             py::arg("initial_uncertainty"), py::arg("drivability_heuristic") = std::nullopt)
         .def(py::init([](double dt, const PointMassParameters &point_mass_params,
                          const collision::CollisionCheckerPtr &collision_checker, double initial_uncertainty,
-                         const geometry::CurvilinearCoordinateSystemPtr &ccs) {
-                 return OtfCorridorExtractor<CollisionReachNode>{ReachSuiteFactory::make_collision_reach_suite(
-                     dt, point_mass_params, collision_checker, initial_uncertainty, ccs)};
+                         const geometry::CurvilinearCoordinateSystemPtr &ccs,
+                         const DrivabilityHeuristic<CollisionReachNode> &drivability_heuristic) {
+                 return OtfCorridorExtractor<CollisionReachNode>{
+                     ReachSuiteFactory::make_collision_reach_suite(dt, point_mass_params, collision_checker,
+                                                                   initial_uncertainty, ccs),
+                     drivability_heuristic};
              }),
              py::arg("dt"), py::arg("point_mass_parameters"), py::arg("collision_checker"),
-             py::arg("initial_uncertainty"), py::arg("ccs"));
+             py::arg("initial_uncertainty"), py::arg("ccs"), py::arg("drivability_heuristic") = std::nullopt);
 
     export_reach_executor<SemanticReachNode>(executors, "SemanticReachExecutor")
         .def(py::init([](double dt, const PointMassParameters &point_mass_params,
@@ -127,13 +139,16 @@ void export_executors(py::module &module) {
                          const SemanticSplitterParameters &splitter_params,
                          const collision::CollisionCheckerPtr &collision_checker, double initial_uncertainty,
                          const std::vector<std::string> &ltlf_specifications, const std::string &scenario_path,
-                         const geometry::CurvilinearCoordinateSystemPtr &ccs) {
+                         const geometry::CurvilinearCoordinateSystemPtr &ccs,
+                         const DrivabilityHeuristic<SemanticReachNode> &drivability_heuristic) {
                  auto world = pybind_helper::open_world(scenario_path, dt);
-                 return OtfCorridorExtractor<SemanticReachNode>{ReachSuiteFactory::make_semantic_reach_suite(
-                     dt, point_mass_params, splitter_params, collision_checker, initial_uncertainty,
-                     ltlf_specifications, world, ccs)};
+                 return OtfCorridorExtractor<SemanticReachNode>{
+                     ReachSuiteFactory::make_semantic_reach_suite(dt, point_mass_params, splitter_params,
+                                                                  collision_checker, initial_uncertainty,
+                                                                  ltlf_specifications, world, ccs),
+                     drivability_heuristic};
              }),
              py::arg("dt"), py::arg("point_mass_parameters"), py::arg("splitter_parameters"),
              py::arg("collision_checker"), py::arg("initial_uncertainty"), py::arg("ltlf_specifications"),
-             py::arg("scenario_path"), py::arg("ccs"));
+             py::arg("scenario_path"), py::arg("ccs"), py::arg("drivability_heuristic") = std::nullopt);
 }

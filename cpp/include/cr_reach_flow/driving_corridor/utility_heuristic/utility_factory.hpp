@@ -13,20 +13,21 @@
 
 #include <concepts>
 #include <memory>
+#include <optional>
 
 namespace reach_flow::driving_corridor::utility_heuristic {
 template <typename T> class UtilityFactory {
   private:
-    std::shared_ptr<ReachSetPredictor<T>> reach_set_predictor;
+    std::optional<std::shared_ptr<ReachSetPredictor<T>>> reach_set_predictor;
 
   public:
     /**
      * Create a utility factory with the given default reach set predictor.
      *
-     * @param reach_set_predictor The default reach set predictor to use for predictive utility. May be nullptr to
-     * indicate that no default predictor is available.
+     * @param reach_set_predictor The default reach set predictor to use for predictive utility. May be std::nullopt to
+     *     indicate that no default predictor is available.
      */
-    explicit UtilityFactory(std::shared_ptr<ReachSetPredictor<T>> reach_set_predictor = nullptr)
+    explicit UtilityFactory(std::optional<std::shared_ptr<ReachSetPredictor<T>>> reach_set_predictor = std::nullopt)
         : reach_set_predictor(std::move(reach_set_predictor)) {}
 
     /**
@@ -59,13 +60,13 @@ template <typename T> class UtilityFactory {
      */
     std::shared_ptr<reach_node::ReachNodeUtility<T>>
     make_predictive_utility(std::shared_ptr<reach_node::ReachNodeUtility<T>> inner,
-                            std::shared_ptr<ReachSetPredictor<T>> reach_set_predictor,
+                            std::optional<std::shared_ptr<ReachSetPredictor<T>>> reach_set_predictor,
                             double future_weight = 0.5) const {
-        if (reach_set_predictor == nullptr) {
+        if (!reach_set_predictor.has_value()) {
             throw std::invalid_argument("No predictor provided for predictive utility.");
         }
-        return std::make_shared<reach_node::PredictiveUtility<T>>(std::move(inner), std::move(reach_set_predictor),
-                                                                  future_weight);
+        return std::make_shared<reach_node::PredictiveUtility<T>>(
+            std::move(inner), std::move(reach_set_predictor.value()), future_weight);
     }
 
     /**

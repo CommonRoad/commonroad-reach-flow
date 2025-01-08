@@ -15,6 +15,8 @@ template <TracksParents T> class OtfCorridorExtractor {
   private:
     using Vertex = typename reach_graph::ReachGraph<T>::Vertex;
     using VertexUtility = std::tuple<int, double>;
+    template <std::totally_ordered U> using CCUPtr =
+        std::shared_ptr<driving_corridor::utility_heuristic::connected_component::ConnectedComponentUtility<T, U>>;
 
     ReachExecutor<T> executor;
 
@@ -25,16 +27,8 @@ template <TracksParents T> class OtfCorridorExtractor {
 
     std::unordered_map<int, bool> are_conn_comps_updated;
 
-    template <std::totally_ordered U> using CCUPtr =
-        std::shared_ptr<driving_corridor::utility_heuristic::connected_component::ConnectedComponentUtility<T, U>>;
-    static CCUPtr<VertexUtility> make_utility_heuristic() {
-        driving_corridor::utility_heuristic::UtilityFactory<T> fac;
-
-        CCUPtr<int> time_step_utility = fac.make_time_step_utility();
-        CCUPtr<double> area_utility = fac.make_sum_utility(fac.make_cached_utility(fac.make_area_utility()));
-        return fac.make_lexicographic_utility(time_step_utility, area_utility);
-    }
-    CCUPtr<VertexUtility> utility_heuristic = make_utility_heuristic();
+    const CCUPtr<double> drivability_heuristic;
+    const CCUPtr<VertexUtility> utility_heuristic;
 
     std::unordered_set<std::set<std::shared_ptr<T>>, boost::hash<std::set<std::shared_ptr<T>>>> returned_corridors;
 
@@ -71,6 +65,28 @@ template <TracksParents T> class OtfCorridorExtractor {
      */
     void update_connected_components(int time_step);
 
+    const static inline driving_corridor::utility_heuristic::UtilityFactory<T> utility_factory{};
+
+    /**
+     * Create the default drivability heuristic (sum of drivable area).
+     *
+     * @return The default drivability heuristic.
+     */
+    static CCUPtr<double> make_default_drivability_heuristic() {
+        return utility_factory.make_sum_utility(utility_factory.make_area_utility());
+    }
+
+    /**
+     * Create the utility heuristic to use for on-the-fly driving corridor extraction from a drivability heuristic.
+     *
+     * @param drivability_heuristic The drivability heuristic.
+     * @return The utility heuristic for on-the-fly driving corridor extraction.
+     */
+    static CCUPtr<VertexUtility> make_utility_heuristic(CCUPtr<double> drivability_heuristic) {
+        return utility_factory.make_lexicographic_utility(utility_factory.make_time_step_utility(),
+                                                          std::move(drivability_heuristic));
+    }
+
   public:
     /**
      * Create an on-the-fly driving corridor extractor.
@@ -79,18 +95,24 @@ template <TracksParents T> class OtfCorridorExtractor {
      * @param processing_layer Processing layer indicating the actions for each time step.
      * @param post_processor Optional post-processor to apply to the reachability graph before extracting driving
      *     corridors.
+     * @param drivability_heuristic Optional utility heuristic to determine the drivability of a connected component.
+     *     If this is std::nullopt, we use the sum of the drivable area by default.
      */
     OtfCorridorExtractor(
         std::shared_ptr<initializers::NodeInitializer<T>> initializer,
         std::shared_ptr<layers::Layer<T>> processing_layer,
-        std::optional<std::shared_ptr<post_processors::PostProcessor<T>>> post_processor = std::nullopt);
+        std::optional<std::shared_ptr<post_processors::PostProcessor<T>>> post_processor = std::nullopt,
+        std::optional<CCUPtr<double>> drivability_heuristic = std::nullopt);
 
     /**
      * Create an on-the-fly driving corridor extractor from a reachability suite.
      *
      * @param suite The reachability suite determining the initializer, processing layer, and post-processor.
+     * @param drivability_heuristic Optional utility heuristic to determine the drivability of a connected component.
+     *     If this is std::nullopt, we use the sum of the drivable area by default.
      */
-    explicit OtfCorridorExtractor(suites::ReachSuite<T> suite);
+    explicit OtfCorridorExtractor(suites::ReachSuite<T> suite,
+                                  std::optional<CCUPtr<double>> drivability_heuristic = std::nullopt);
 
     /**
      * Initialize the reachability analysis with the given initial state.
@@ -149,12 +171,17 @@ template <TracksParents T> class OtfCorridorExtractor {
 
 template <TracksParents T> OtfCorridorExtractor<T>::OtfCorridorExtractor(
     std::shared_ptr<initializers::NodeInitializer<T>> initializer, std::shared_ptr<layers::Layer<T>> processing_layer,
-    std::optional<std::shared_ptr<post_processors::PostProcessor<T>>> post_processor)
-    : executor(initializer, processing_layer, post_processor) {}
+    std::optional<std::shared_ptr<post_processors::PostProcessor<T>>> post_processor,
+    std::optional<CCUPtr<double>> drivability_heuristic)
+    : executor(initializer, processing_layer, post_processor),
+      drivability_heuristic(std::move(drivability_heuristic.value_or(make_default_drivability_heuristic()))),
+      utility_heuristic(make_utility_heuristic(this->drivability_heuristic)) {}
 
-template <TracksParents T> OtfCorridorExtractor<T>::OtfCorridorExtractor(suites::ReachSuite<T> suite)
+template <TracksParents T>
+OtfCorridorExtractor<T>::OtfCorridorExtractor(suites::ReachSuite<T> suite,
+                                              std::optional<CCUPtr<double>> drivability_heuristic)
     : OtfCorridorExtractor(std::move(suite.initializer), std::move(suite.processing_layer),
-                           std::move(suite.post_processor)) {}
+                           std::move(suite.post_processor), drivability_heuristic) {}
 
 template <TracksParents T> void OtfCorridorExtractor<T>::initialize(const State &state) {
     executor.initialize(state);
@@ -308,6 +335,7 @@ OtfCorridorExtractor<T>::extract_corridors(const std::shared_ptr<Shape> &shape, 
     // auto utility = predictive_utility->compute_utility(reach_graph.get_nodes_at_step(0)[0], 0);
     // TODO: END remove
 
+    // TODO: Use the drivability heuristic in the driving corridor extractor
     auto driving_corridors = driving_corridor_extractor.extract(reach_graph, shape, max_corridors);
 
     // Filter out driving corridors that we already returned previously
