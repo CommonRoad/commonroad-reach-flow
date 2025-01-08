@@ -9,14 +9,16 @@ from commonroad_route_planner.route_planner import RoutePlanner
 import cr_reach_flow.cr_reach_flow_core as core
 from cr_reach_flow.collision_checker.collision_checker_factory import CollisionCheckerFactory
 from cr_reach_flow.scenario.resampling import resample_scenario
+from cr_reach_flow.types import DrivabilityUtility
 from cr_reach_flow.visualization.scenario import draw_with_slider
 
 
 def main() -> None:
     # config values
     dt = 0.2
+    planning_cycle_steps = 1  # planning happens every x-th step
     step_start = 0
-    step_end = 15
+    step_end = 15 - planning_cycle_steps
     initial_uncertainty = 0.01
     point_mass_params = core.layers.propagation.PointMassParameters()
     point_mass_params.a_lon_min = -9.5
@@ -52,19 +54,20 @@ def main() -> None:
     clcs = pycrccosy.CurvilinearCoordinateSystem(reference_path)
 
     # create reach set executor
-    cc = CollisionCheckerFactory(step_start, step_end, inflation_radius).create_curvilinear_collision_checker(
-        scenario, clcs
-    )
+    cc = CollisionCheckerFactory(
+        step_start, step_end + planning_cycle_steps, inflation_radius
+    ).create_curvilinear_collision_checker(scenario, clcs)
     # specs = ["G (!Behind_V8 -> LeftOf_V8)"]
     # specs = ["F G InFrontOf_V8"]
     # specs = ["G InLanelet_1"]
-    specs = ["F[10,10] G (LeftOf_V8 -> (Behind_V8 | InFrontOf_V8))"]
+    # specs = ["F[10,10] G (LeftOf_V8 -> (Behind_V8 | InFrontOf_V8))"]
     # specs = [
     #     """
     #     G (OnMainCarriageway & Behind_V8 & OnAccessRamp_V8 & F OnMainCarriageway_V8 ->
     #         !(!OnRightLane & F OnRightLane))
     #     """
     # ]
+    specs = ["F[9, 9] (!InLanelet_1 | G InLanelet_1)"]
     # specs = ["true"]
     automaton = core.model_checking.FiniteAutomaton(specs)
     init = core.initializers.base_set.CurvilinearUncertaintyInitializer(clcs, *([initial_uncertainty] * 4))
@@ -80,6 +83,24 @@ def main() -> None:
         core.post_processors.pruning.DanglingNodePruner(),
     ]
 
+    print("Running regular reachability analysis for the previous planning cycle")
+    graph_prev_cycle = run_reach(
+        planning_problem,
+        init,
+        core.layers.meta.Sequential(layers),
+        core.post_processors.meta.Sequential(post),
+        step_start,
+        step_end,
+    )
+    draw_with_slider(step_start, step_end, scenario, planning_problem, graph_prev_cycle, clcs)
+
+    # update the planning problem to the next planning cycle
+    planning_problem.initial_state.time_step += planning_cycle_steps
+    planning_problem.initial_state.position[0] += planning_problem.initial_state.velocity * dt * planning_cycle_steps
+    step_start += planning_cycle_steps
+    step_end += planning_cycle_steps
+
+    # print("Running sequential driving corridor extraction")
     # driving_corridors = run_sequential_dc(
     #     planning_problem,
     #     init,
@@ -88,11 +109,26 @@ def main() -> None:
     #     step_start,
     #     step_end,
     # )
+
+    # create predictive utility heuristic
+    utility_factory = core.driving_corridor.utility_heuristic.DynamicUtilityFactory(
+        graph_prev_cycle, planning_cycle_steps
+    )
+    # ignoring the future development of a reach node by setting the future weight to 0.0
+    # will cause a different corridor to be selected first
+    drivability_heuristic = utility_factory.make_sum_utility(
+        utility_factory.make_cached_utility(
+            utility_factory.make_predictive_utility(utility_factory.make_area_utility(), 0.5)
+        )
+    )
+
+    print("Running on-the-fly driving corridor extraction")
     driving_corridors = run_otf_dc(
         planning_problem,
         init,
         core.layers.meta.Sequential(layers),
         core.post_processors.meta.Sequential(post),
+        drivability_heuristic,
         step_start,
         step_end,
     )
@@ -101,14 +137,14 @@ def main() -> None:
         draw_with_slider(step_start, step_end, scenario, planning_problem, corridor.reach_graph, clcs)
 
 
-def run_sequential_dc(
+def run_reach(
     planning_problem: PlanningProblem,
     initializer: core.initializers.NodeInitializer,
     reach_layer: core.layers.Layer,
     post_processor: core.post_processors.PostProcessor,
     step_start: int,
     step_end: int,
-) -> Iterator[core.driving_corridor.DynamicDrivingCorridor]:
+) -> core.reach_graph.DynamicReachGraph:
     # create executor
     rs = core.executors.DynamicReachExecutor(initializer, reach_layer, post_processor)
 
@@ -130,6 +166,19 @@ def run_sequential_dc(
     toc = time.perf_counter()
     print(f"Graph creation took {toc - tic:3f} seconds")
 
+    return graph
+
+
+def run_sequential_dc(
+    planning_problem: PlanningProblem,
+    initializer: core.initializers.NodeInitializer,
+    reach_layer: core.layers.Layer,
+    post_processor: core.post_processors.PostProcessor,
+    step_start: int,
+    step_end: int,
+) -> Iterator[core.driving_corridor.DynamicDrivingCorridor]:
+    graph = run_reach(planning_problem, initializer, reach_layer, post_processor, step_start, step_end)
+
     # extract driving corridors
     tic = time.perf_counter()
     dc_extractor = core.driving_corridor.DynamicDrivingCorridorExtractor()
@@ -146,11 +195,12 @@ def run_otf_dc(
     initializer: core.initializers.NodeInitializer,
     reach_layer: core.layers.Layer,
     post_processor: core.post_processors.PostProcessor,
+    drivability_heuristic: DrivabilityUtility,
     step_start: int,
     step_end: int,
 ) -> Iterator[core.driving_corridor.DynamicDrivingCorridor]:
     # create executor
-    rs = core.executors.DynamicOtfCorridorExtractor(initializer, reach_layer, post_processor)
+    rs = core.executors.DynamicOtfCorridorExtractor(initializer, reach_layer, post_processor, drivability_heuristic)
 
     # initialize executor
     tic = time.perf_counter()
