@@ -203,14 +203,14 @@ void OtfCorridorExtractor<T>::process_vertices(int time_step, const std::vector<
     std::ranges::for_each(vertices,
                           [this, &time_step](const auto &vertex) { unprocessed_vertices[time_step].erase(vertex); });
 
+    // If there are new vertices, we need to recompute the connected components at the next time step
+    if (!new_vertices.empty()) {
+        are_conn_comps_updated[next_step] = false;
+    }
+
     // Newly generated vertices are not processed yet
     std::ranges::move(new_vertices,
                       std::inserter(unprocessed_vertices[next_step], unprocessed_vertices[next_step].end()));
-
-    if (!new_vertices.empty()) {
-        // Invalidate connected components, if there are new nodes
-        are_conn_comps_updated[next_step] = false;
-    }
 }
 
 template <TracksParents T> std::optional<std::pair<int, std::vector<typename OtfCorridorExtractor<T>::Vertex>>>
