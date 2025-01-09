@@ -56,7 +56,9 @@ ReachSetPredictor<T>::predict_reach_node_evolution(int time_step, const std::sha
     auto candidates = reach_graph_prev_cycle.get_vertices_at_step(time_step + time_step_offset);
     std::unordered_set<std::pair<int, std::shared_ptr<T>>, boost::hash<std::pair<int, std::shared_ptr<T>>>> successors;
     for (const auto &candidate : candidates) {
-        if (!reach_graph_prev_cycle[candidate].second->get_set().intersects(reach_node->get_set())) {
+        // Skip candidates that do not intersect with the reach node
+        // We use the interior intersection here to avoid considering nodes that only touch on a boundary
+        if (!reach_graph_prev_cycle[candidate].second->get_set().interior_intersects(reach_node->get_set())) {
             continue;
         }
         for (const auto &succ : get_reachable_successors(candidate)) {
