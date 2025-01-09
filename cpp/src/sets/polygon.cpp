@@ -228,6 +228,11 @@ bool Polygon::bb_intersects(const Polygon &other) const { return bg::intersects(
 
 bool Polygon::intersects(const Polygon &other) const { return bg::intersects(boost_polygon, other.boost_polygon); }
 
+bool Polygon::interior_intersects(const Polygon &other) const {
+    return bg::overlaps(boost_polygon, other.boost_polygon) || bg::within(boost_polygon, other.boost_polygon) ||
+           bg::within(other.boost_polygon, boost_polygon);
+}
+
 bool Polygon::contains(const Polygon &other) const { return bg::covered_by(other.boost_polygon, boost_polygon); }
 
 bool Polygon::contains(const Vertex &point) const { return bg::covered_by(point, boost_polygon); }

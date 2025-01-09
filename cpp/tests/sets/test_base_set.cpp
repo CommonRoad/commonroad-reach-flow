@@ -17,11 +17,23 @@ TEST_F(BaseSetTest, PositionRectangle) { EXPECT_EQ(base_set.position_rectangle()
 TEST_F(BaseSetTest, Intersects) {
     EXPECT_TRUE(base_set.intersects(base_set));
     EXPECT_TRUE(base_set.intersects(BaseSet{Polygon{0, 0, 5, 5}, Polygon{10, 0, 15, 5}}));
-    EXPECT_TRUE(base_set.intersects(BaseSet{Polygon{5, 0, 10, 5}, Polygon{10, 0, 15, 5}}));
     EXPECT_TRUE(base_set.intersects(BaseSet{Polygon{0, 0, 5, 5}, Polygon{10, 0, 16, 5}}));
+    EXPECT_TRUE(base_set.intersects(BaseSet{Polygon{5, 0, 10, 5}, Polygon{10, 0, 15, 5}}));
+    EXPECT_TRUE(base_set.intersects(BaseSet{Polygon{5, 0, 10, 5}, Polygon{15, 0, 20, 5}}));
 
     EXPECT_FALSE(base_set.intersects(BaseSet{Polygon{6, 0, 10, 5}, Polygon{10, 0, 15, 5}}));
     EXPECT_FALSE(base_set.intersects(BaseSet{Polygon{0, 0, 5, 5}, Polygon{16, 0, 20, 5}}));
+}
+
+TEST_F(BaseSetTest, InteriorIntersects) {
+    EXPECT_TRUE(base_set.interior_intersects(base_set));
+    EXPECT_TRUE(base_set.interior_intersects(BaseSet{Polygon{0, 0, 5, 5}, Polygon{10, 0, 15, 5}}));
+    EXPECT_TRUE(base_set.interior_intersects(BaseSet{Polygon{0, 0, 5, 5}, Polygon{10, 0, 16, 5}}));
+
+    EXPECT_FALSE(base_set.interior_intersects(BaseSet{Polygon{5, 0, 10, 5}, Polygon{10, 0, 15, 5}}));
+    EXPECT_FALSE(base_set.interior_intersects(BaseSet{Polygon{5, 0, 10, 5}, Polygon{15, 0, 20, 5}}));
+    EXPECT_FALSE(base_set.interior_intersects(BaseSet{Polygon{6, 0, 10, 5}, Polygon{10, 0, 15, 5}}));
+    EXPECT_FALSE(base_set.interior_intersects(BaseSet{Polygon{0, 0, 5, 5}, Polygon{16, 0, 20, 5}}));
 }
 
 TEST_F(BaseSetTest, ContainsBaseSet) {

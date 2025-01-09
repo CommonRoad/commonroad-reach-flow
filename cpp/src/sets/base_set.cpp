@@ -37,6 +37,10 @@ bool BaseSet::intersects(const BaseSet &other) const {
     return polygon_lon.intersects(other.polygon_lon) && polygon_lat.intersects(other.polygon_lat);
 }
 
+bool BaseSet::interior_intersects(const BaseSet &other) const {
+    return polygon_lon.interior_intersects(other.polygon_lon) && polygon_lat.interior_intersects(other.polygon_lat);
+}
+
 bool BaseSet::contains(const BaseSet &other) const {
     return polygon_lon.contains(other.polygon_lon) && polygon_lat.contains(other.polygon_lat);
 }

@@ -186,9 +186,25 @@ TEST_F(PolygonTest, IntersectsPolygon) {
     EXPECT_TRUE(polygon.intersects(Polygon{std::vector<Vertex>{{0, 0}, {15, 0}, {16, 3}, {12, 6}, {3, 7}}}));
     EXPECT_TRUE(polygon.intersects(Polygon{std::vector<Vertex>{{1, 1}, {1, 2}, {2, 2}, {2, 1}}}));
     EXPECT_TRUE(polygon.intersects(Polygon{std::vector<Vertex>{{0, 0}, {15, 0}, {19, 3}, {12, 9}, {3, 7}}}));
+    EXPECT_TRUE(polygon.intersects(Polygon{std::vector<Vertex>{{1, 1}, {1, -2}, {-2, -2}, {-2, 1}}}));
     EXPECT_TRUE(polygon.intersects(Polygon{std::vector<Vertex>{{0, 0}, {0, -2}, {-2, -2}, {-2, 0}}}));
+    EXPECT_TRUE(polygon.intersects(Polygon{std::vector<Vertex>{{0, 0}, {2, 0}, {2, -2}, {2, -2}}}));
 
     EXPECT_FALSE(polygon.intersects(Polygon{std::vector<Vertex>{{-1, -1}, {-1, -2}, {-2, -2}, {-2, -1}}}));
+}
+
+TEST_F(PolygonTest, InteriorIntersectsPolygon) {
+    const auto polygon = Polygon{std::vector<Vertex>{{0, 0}, {15, 0}, {18, 3}, {12, 8}, {3, 7}}};
+
+    EXPECT_TRUE(polygon.interior_intersects(polygon)); // Polygon intersects its own interior
+    EXPECT_TRUE(polygon.interior_intersects(Polygon{std::vector<Vertex>{{0, 0}, {15, 0}, {16, 3}, {12, 6}, {3, 7}}}));
+    EXPECT_TRUE(polygon.interior_intersects(Polygon{std::vector<Vertex>{{1, 1}, {1, 2}, {2, 2}, {2, 1}}}));
+    EXPECT_TRUE(polygon.interior_intersects(Polygon{std::vector<Vertex>{{0, 0}, {15, 0}, {19, 3}, {12, 9}, {3, 7}}}));
+    EXPECT_TRUE(polygon.interior_intersects(Polygon{std::vector<Vertex>{{1, 1}, {1, -2}, {-2, -2}, {-2, 1}}}));
+
+    EXPECT_FALSE(polygon.interior_intersects(Polygon{std::vector<Vertex>{{0, 0}, {0, -2}, {-2, -2}, {-2, 0}}}));
+    EXPECT_FALSE(polygon.interior_intersects(Polygon{std::vector<Vertex>{{0, 0}, {2, 0}, {2, -2}, {2, -2}}}));
+    EXPECT_FALSE(polygon.interior_intersects(Polygon{std::vector<Vertex>{{-1, -1}, {-1, -2}, {-2, -2}, {-2, -1}}}));
 }
 
 TEST_F(PolygonTest, ContainsPolygon) {

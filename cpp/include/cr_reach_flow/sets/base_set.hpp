@@ -53,6 +53,17 @@ class BaseSet {
     bool intersects(const BaseSet &other) const;
 
     /**
+     * Check whether the interiors of the base set intersects with the interior of another base set.
+     *
+     * In contrast to intersects, this method returns false if the base sets only share a boundary.
+     * In other words, the 4D-volume of the intersection must be greater than zero.
+     *
+     * @param other The other base set.
+     * @return True iff the interiors of the base sets intersect.
+     */
+    bool interior_intersects(const BaseSet &other) const;
+
+    /**
      * Check whether the base set fully contains the given base set.
      *
      * @param other The other base set.

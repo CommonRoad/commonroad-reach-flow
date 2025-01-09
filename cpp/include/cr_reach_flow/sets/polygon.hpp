@@ -4,7 +4,6 @@
 #include "cr_reach_flow/sets/vertex.hpp"
 
 #include <boost/geometry/geometries/polygon.hpp>
-#include <commonroad_cpp/geometry/types.h>
 
 #include <limits>
 #include <tuple>
@@ -154,6 +153,17 @@ class Polygon {
      * @return True iff the polygons intersect.
      */
     [[nodiscard]] bool intersects(const Polygon &other) const;
+
+    /**
+     * Check whether the interiors of the polygon intersects with the interior of another polygon.
+     *
+     * In contrast to intersects, this method returns false if the polygons only share a boundary.
+     * In other words, the area of the intersection must be greater than zero.
+     *
+     * @param other The other polygon.
+     * @return True iff the interiors of the polygons intersect.
+     */
+    [[nodiscard]] bool interior_intersects(const Polygon &other) const;
 
     /**
      * Check whether the polygon fully contains the given polygon.
