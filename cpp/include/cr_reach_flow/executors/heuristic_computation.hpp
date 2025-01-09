@@ -135,7 +135,7 @@ template <typename T> class HeuristicComputation {
         // Iterate and call each function based on the vector order
         for (const auto &func_name : lex_ordering) {
             if (func_name == "area") {
-                area_utility = compute_area_utilities(conn_comps, reach_nodes, vertices, time_step);
+                area_utility = compute_area_utilities(conn_comps, reach_nodes, vertices);
             } // "position", "reference_path"
             if (func_name == "velocity") {
                 velocity_utility =
