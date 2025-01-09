@@ -178,25 +178,20 @@ bool FiniteAutomaton::is_trap_state(const State &state) const {
     std::stack<State> stack;        // Stack for DFS traversal
     stack.push(state);
 
-    std::cout << "Starting trap state detection...\n";
-
     while (!stack.empty()) {
         State current = stack.top();
         stack.pop();
 
         // Check if the current state is accepting
         if (is_accepting_state(current)) {
-            std::cout << "Accepting state found: not a trap state.\n";
             return false;
         }
 
         // Mark the current state as visited
         visited_states.insert(current);
-        std::cout << "current.size() = " << current.size() << std::endl;
 
         // Explore outgoing transitions for each automaton
         for (size_t i = 0; i < spot_automata.size(); ++i) {
-            std::cout << i << std::endl;
             auto automaton = spot_automata[i];
 
             // Ensure automaton is valid
@@ -225,7 +220,6 @@ bool FiniteAutomaton::is_trap_state(const State &state) const {
 
                 // Push unvisited states onto the stack
                 if (visited_states.find(next_state) == visited_states.end()) {
-                    std::cout << "Transition from state " << current[i] << " to " << edge.dst << "\n";
                     stack.push(next_state);
                 }
             }
@@ -233,50 +227,5 @@ bool FiniteAutomaton::is_trap_state(const State &state) const {
     }
 
     // If no accepting state is reachable, it is a trap state
-    std::cout << "No accepting state found: this is a trap state.\n";
     return true;
 }
-
-// bool FiniteAutomaton::is_trap_state(const State &state) const {
-//     if (state.size() == spot_automata.size()) {
-//         std::set<State> visited_states;
-//         std::stack<State> stack;
-//         stack.push(state);
-//         std::cout << "in trap state function" << std::endl;
-
-//         while (!stack.empty()) {
-//             State current = stack.top();
-//             stack.pop();
-
-//             // If this state is accepting, it is not a trap state
-//             if (is_accepting_state(current)) {
-//                 return false;
-//             }
-
-//             visited_states.insert(current);
-
-//             // Explore all outgoing transitions
-//             for (size_t i = 0; i < spot_automata.size(); ++i) {
-//                 auto automaton = spot_automata[i];
-//                 if (automaton){
-//                     if ((automaton->num_states() > 0) && (i < current.size()) && (current[i] <
-//                     automaton->num_states())) {
-//                         for (const auto &edge : automaton->out(current[i])) {
-//                             std::cout << "Transition from " << current[i] << " to " << edge.dst << std::endl;
-
-//                             State next_state = current;
-//                             next_state[i] = edge.dst;
-
-//                             // Push the next state onto the stack if it hasn't been visited
-//                             if (visited_states.find(next_state) == visited_states.end()) {
-//                                 stack.push(next_state);
-//                             }
-//                         }
-//                     }
-//                 }
-//             }
-//         }
-//     }
-//     // If no accepting state is reachable, the state is a trap
-//     return true;
-// }

@@ -26,13 +26,17 @@ template <BaseSetAndParents T> class OtfCorridorExtractor {
 
     std::unordered_map<int, std::unordered_set<Vertex>> processed_vertices;
 
+    // This vector will contain the  vertices ordered based on Minimum violation, timestep and drivability utilities
+    // (Area, Velocity, etc)
+    std::vector<Vertex> ordered_vertices;
     // Should be kept sorted by area in descending order
-    std::unordered_map<int, std::vector<std::pair<std::unordered_set<Vertex>, double>>> connected_components;
+    std::unordered_map<int, std::vector<std::pair<std::unordered_set<Vertex>, int>>> connected_components;
 
     std::unordered_map<int, bool> are_conn_comps_updated;
 
     double initial_velocity;
     double dt;
+    double a_lon_max;
 
     /**
      * Select the vertices to process at the given time step.
@@ -47,8 +51,7 @@ template <BaseSetAndParents T> class OtfCorridorExtractor {
      *
      * @param time_step The time step.
      */
-    void update_connected_components(int time_step, double dt, double a_lon_max,
-                                     const reach_flow::model_checking::FiniteAutomaton &automaton);
+    void update_connected_components(int time_step, const reach_flow::model_checking::FiniteAutomaton &automaton);
 
     /**
      * Sort processed vertices in descending order of the timesteps.
@@ -104,7 +107,7 @@ template <BaseSetAndParents T> class OtfCorridorExtractor {
      * @param start The start time step (inclusive).
      * @param end The end time step (inclusive).
      */
-    void compute_next_corridor(int start, int end, double dt, double a_lon_max,
+    void compute_next_corridor(int start, int end, double delt, double acc_lon_max,
                                const reach_flow::model_checking::FiniteAutomaton &automaton);
 
     /**
@@ -148,54 +151,32 @@ template <BaseSetAndParents T> OtfCorridorExtractor<T>::OtfCorridorExtractor(sui
     : OtfCorridorExtractor(std::move(suite.initializer), std::move(suite.processing_layer),
                            std::move(suite.post_processor)) {}
 
-// template <BaseSetAndParents T> void OtfCorridorExtractor<T>::compute_next_corridor(int time_step) {
-//     if (!executor.get_computed_time_steps().contains(time_step - 1)) {
-//         throw std::invalid_argument(
-//             "Reachable sets for the previous time step (" + std::to_string(time_step - 1) +
-//             ") are not computed yet. Call initialize() to initialize the initial reachable sets.");
-//     }
-
-//     update_connected_components(time_step - 1);
-
-//     auto vertices_to_process = select_vertices(time_step);
-
-//     auto new_vertices = executor.compute_successors(time_step, vertices_to_process);
-
-//     // Mark processed vertices as processed
-//     std::ranges::move(vertices_to_process,
-//                       std::inserter(processed_vertices[time_step - 1], processed_vertices[time_step - 1].end()));
-
-//     if (!new_vertices.empty()) {
-//         // Invalidate connected components, if there are new nodes
-//         are_conn_comps_updated[time_step] = false;
-//     }
-// }
-
 template <BaseSetAndParents T>
-void OtfCorridorExtractor<T>::compute_next_corridor(int start, int end, double dt, double a_lon_max,
+void OtfCorridorExtractor<T>::compute_next_corridor(int start, int end, double delt, double acc_lon_max,
                                                     const reach_flow::model_checking::FiniteAutomaton &automaton) {
     // TODO: Every time compute_next_corridor is called, we need to select a starting point for the process
     // Initially, this will be the initial set at the initial time step
     // However, later we can start at any time step (selecting the one that seems most promising, e.g., the one with the
     // largest connected component)
 
-    auto start_time_step = compute_time(start, end, automaton);
-
+    int start_time_step = compute_time(start, end, automaton);
+    dt = delt;
+    a_lon_max = acc_lon_max;
     // Perform one full run from the selected start time
     for (auto step = start_time_step; step <= end; ++step) {
-        // compute_next_corridor(step);
         if (!executor.get_computed_time_steps().contains(step - 1)) {
             throw std::invalid_argument(
                 "Reachable sets for the previous time step (" + std::to_string(step - 1) +
                 ") are not computed yet. Call initialize() to compute_next_corridor the initial reachable sets.");
         }
 
-        update_connected_components(step - 1, dt, a_lon_max, automaton);
+        update_connected_components(step - 1, automaton);
 
         auto vertices_to_process = select_vertices(step);
 
         auto new_vertices = executor.compute_successors(step, vertices_to_process);
 
+        std::cout << "New Vertices = " << new_vertices.size() << std::endl;
         // Mark processed vertices as processed
         std::ranges::move(vertices_to_process,
                           std::inserter(processed_vertices[step - 1], processed_vertices[step - 1].end()));
@@ -210,24 +191,36 @@ void OtfCorridorExtractor<T>::compute_next_corridor(int start, int end, double d
 template <BaseSetAndParents T>
 int OtfCorridorExtractor<T>::compute_time(int start, int end,
                                           const reach_flow::model_checking::FiniteAutomaton &automaton) {
+
     // Select start time step as largest time step for which the preceding step still has unprocessed nodes
+
+    // // Extract reach nodes for all time steps and sort them based on min number of trap states.
+    // ordered_vertices = {};
+    // auto vertices = reach_graph.get_vertices_at_step(0);
+    // ordered_vertices.insert(ordered_vertices.end(), vertices.begin(), vertices.end());
+    // for (auto step = start; step <= end; ++step) {
+    //     std::cout << "Vertices = " << vertices.size() << " at time step " << step << std::endl;
+    //     vertices = executor.compute_successors(step, vertices);
+    //     ordered_vertices.insert(ordered_vertices.end(), vertices.begin(), vertices.end());
+    //     std::cout << "New Vertices = " << vertices.size() << " at time step " << step << std::endl;
+    // }
+
+    // auto node_count = reach_graph.num_nodes();
+    // std::cout << "Node count = " << node_count << std::endl;
+
+    // // Ordering vertices based on min violation and time step --> minimizing number of trap states
+    // ordered_vertices = heuristic_computation->order_vertices_by_trap_count(reach_graph, ordered_vertices, automaton);
+
+    // std::cout << "Ordered vertices size = " << ordered_vertices.size() << std::endl;
+
     auto start_time_step = start;
-    const auto &reach_graph = executor.get_reach_graph();
-    HeuristicComputation<T> heuristic_computation(initial_velocity);
-
     for (auto step = end; step >= start; --step) {
-        // Getting the reach_graph's states
-        auto vertices = executor.get_reach_graph().get_vertices_at_step(step - 1);
-
-        //  Ordering based on min violation --> minimizing number of trap states
-        vertices = heuristic_computation.order_vertices_by_trap_count(reach_graph, vertices, automaton);
-
-        // std::cout << "Reach graph deets: " << states.size() << std::endl;
-        if (processed_vertices[step - 1].size() < vertices.size()) {
+        if (processed_vertices[step - 1].size() < executor.get_reach_graph().get_vertices_at_step(step - 1).size()) {
             start_time_step = step;
             break;
         }
     }
+
     return start_time_step;
 }
 
@@ -254,7 +247,7 @@ std::vector<typename OtfCorridorExtractor<T>::Vertex> OtfCorridorExtractor<T>::s
 }
 
 template <BaseSetAndParents T> void
-OtfCorridorExtractor<T>::update_connected_components(int time_step, double dt, double a_lon_max,
+OtfCorridorExtractor<T>::update_connected_components(int time_step,
                                                      const reach_flow::model_checking::FiniteAutomaton &automaton) {
     if (are_conn_comps_updated.contains(time_step) && are_conn_comps_updated.at(time_step)) {
         return;
@@ -264,24 +257,11 @@ OtfCorridorExtractor<T>::update_connected_components(int time_step, double dt, d
 
     const auto &reach_graph = executor.get_reach_graph();
 
-    // Compute connected components on drivable area rectangles
-    const auto &vertices = reach_graph.get_vertices_at_step(time_step);
-    auto reach_nodes_ =
-        vertices | std::views::transform([&reach_graph](const auto &vertex) { return reach_graph[vertex].second; });
-    std::vector<std::shared_ptr<T>> reach_nodes{reach_nodes_.begin(), reach_nodes_.end()};
-    auto conn_comps = driving_corridor::ConnectedComponentExtractor<T>::connected_components_by_annotation(reach_nodes);
-
-    // std::cout << "Reach graph deets: " << typeid(reach_graph).name() << endl;
-    reach_flow::model_checking::StateSet states;
-    for (const auto &vertex : vertices) {
-        states = reach_graph[vertex].second->get_current_automaton_states();
-    }
-
     HeuristicComputation<T> heuristic_computation(initial_velocity);
-    auto conn_comps_area = heuristic_computation.compute_utilities(conn_comps, reach_nodes, vertices, time_step, dt,
-                                                                   a_lon_max, automaton, states);
+    auto conn_comps_utilities =
+        heuristic_computation.compute_utilities(reach_graph, time_step, dt, a_lon_max, automaton);
 
-    connected_components[time_step] = std::move(conn_comps_area);
+    connected_components[time_step] = std::move(conn_comps_utilities);
     are_conn_comps_updated[time_step] = true;
 }
 
@@ -292,7 +272,7 @@ OtfCorridorExtractor<T>::extract_corridors(const std::shared_ptr<Shape> &shape, 
     auto reach_graph = this->get_post_processed_reach_graph();
     // TODO: Filter out driving corridors that we already returned previously?
     // (e.g. by storing which connected components for the final time step we already analyzed)
-    return driving_corridor_extractor.extract(reach_graph, shape, max_corridors);
+    return driving_corridor_extractor.extract(reach_graph, shape, max_corridors, initial_velocity, dt, a_lon_max);
 }
 
 } // namespace reach_flow::executors

@@ -2,6 +2,7 @@
 
 #include "cr_reach_flow/driving_corridor/connected_component_extractor.hpp"
 #include "cr_reach_flow/driving_corridor/driving_corridor.hpp"
+#include "cr_reach_flow/executors/heuristic_computation.hpp"
 #include "cr_reach_flow/nodes/base_set_represented.hpp"
 #include "cr_reach_flow/reach_graph/reach_graph.hpp"
 #include "cr_reach_flow/sets/rectangle.hpp"
@@ -20,6 +21,7 @@ template <reach_flow::nodes::BaseSetRepresented T> class DrivingCorridorExtracto
   private:
     using VertexSet = std::unordered_set<typename reach_flow::reach_graph::ReachGraph<T>::Vertex>;
     using VertexSetVector = std::vector<VertexSet>;
+    double initial_velocity, dt, a_lon_max;
 
     /**
      * Determine the vertices that overlap with the given shape.
@@ -43,7 +45,8 @@ template <reach_flow::nodes::BaseSetRepresented T> class DrivingCorridorExtracto
      * @return A vector of sets of vertices, each representing a driving corridor.
      */
     VertexSetVector extract_up_to_time(const reach_flow::reach_graph::ReachGraph<T> &reach_graph, int time_step,
-                                       const VertexSet &current_vertices, int max_corridors) const;
+                                       const VertexSet &current_vertices, int max_corridors,
+                                       double initial_velocity = 0.0, double dt = 0.0, double acc_lon_max = 0.0) const;
 
     /**
      * Determine which vertices are connected in the position domain.
@@ -77,7 +80,9 @@ template <reach_flow::nodes::BaseSetRepresented T> class DrivingCorridorExtracto
      */
     std::vector<DrivingCorridor<T>> extract(const reach_flow::reach_graph::ReachGraph<T> &reach_graph,
                                             const std::shared_ptr<Shape> &shape = nullptr,
-                                            int max_corridors = std::numeric_limits<int>::max()) const;
+                                            int max_corridors = std::numeric_limits<int>::max(),
+                                            double initial_velocity = 0.0, double dt = 0.0,
+                                            double a_lon_max = 0.0) const;
 
     /**
      * Extract lateral driving corridors using a longitudinal driving corridor and a longitudinal trajectory.
@@ -94,14 +99,16 @@ template <reach_flow::nodes::BaseSetRepresented T> class DrivingCorridorExtracto
 
 template <reach_flow::nodes::BaseSetRepresented T> std::vector<DrivingCorridor<T>>
 DrivingCorridorExtractor<T>::extract(const reach_flow::reach_graph::ReachGraph<T> &reach_graph,
-                                     const std::shared_ptr<Shape> &shape, int max_corridors) const {
+                                     const std::shared_ptr<Shape> &shape, int max_corridors, double initial_velocity,
+                                     double dt, double a_lon_max) const {
     // Find nodes at the final time step overlapping with the goal shape
     auto terminal_step = reach_graph.get_final_time_step();
     auto terminal_vertices = reach_graph.get_vertices_at_step(terminal_step);
     auto overlapping_vertices = get_overlapping_vertices(reach_graph, shape, terminal_vertices);
 
     // Compute sets of vertices, each representing a driving corridor
-    auto all_dc_vertices = extract_up_to_time(reach_graph, terminal_step, overlapping_vertices, max_corridors);
+    auto all_dc_vertices = extract_up_to_time(reach_graph, terminal_step, overlapping_vertices, max_corridors,
+                                              initial_velocity, dt, a_lon_max);
 
     // Convert to actual driving corridors by extracting the corresponding subgraph from the reachability graph
     auto driving_corridors = all_dc_vertices | std::views::transform([&reach_graph](const auto &vertices) {
@@ -138,8 +145,8 @@ DrivingCorridorExtractor<T>::VertexSet DrivingCorridorExtractor<T>::get_overlapp
 
 template <reach_flow::nodes::BaseSetRepresented T> DrivingCorridorExtractor<T>::VertexSetVector
 DrivingCorridorExtractor<T>::extract_up_to_time(const reach_flow::reach_graph::ReachGraph<T> &reach_graph,
-                                                int time_step, const VertexSet &current_vertices,
-                                                int max_corridors) const {
+                                                int time_step, const VertexSet &current_vertices, int max_corridors,
+                                                double initial_velocity, double dt, double a_lon_max) const {
     if (time_step < reach_graph.get_initial_time_step()) {
         // If we surpassed the initial step, return an empty set of vertices, which initiates a new corridor
         return {{}};
@@ -151,14 +158,24 @@ DrivingCorridorExtractor<T>::extract_up_to_time(const reach_flow::reach_graph::R
     // Compute the size of the drivable area of each component and sort by size descending
     std::vector<std::pair<VertexSet, double>> conn_comps_area;
     conn_comps_area.reserve(conn_comps.size());
-    std::transform(std::make_move_iterator(conn_comps.begin()), std::make_move_iterator(conn_comps.end()),
-                   std::back_inserter(conn_comps_area), [this, &reach_graph](auto conn_comp) {
-                       auto area = drivable_area_of_vertices(reach_graph, conn_comp);
-                       return std::make_pair(std::move(conn_comp), area);
-                   });
-    std::sort(conn_comps_area.begin(), conn_comps_area.end(),
-              [](const auto &lhs, const auto &rhs) { return lhs.second > rhs.second; });
 
+    // This part needs to be modified
+    //  Call a function from heuristic computation to return sorted conn_comps based only on drivability heuristics
+
+    auto heuristic_computation = reach_flow::executors::HeuristicComputation<T>{initial_velocity};
+    // reach_flow::executors::HeuristicComputation<T> heuristic_computation{initial_velocity};
+    conn_comps_area = heuristic_computation.compute_drivability_utilities(reach_graph, conn_comps, current_vertices,
+                                                                          time_step, dt, a_lon_max);
+
+    // std::transform(std::make_move_iterator(conn_comps.begin()), std::make_move_iterator(conn_comps.end()),
+    //                std::back_inserter(conn_comps_area), [this, &reach_graph](auto conn_comp) {
+    //                    auto area = drivable_area_of_vertices(reach_graph, conn_comp);
+    //                    return std::make_pair(std::move(conn_comp), area);
+    //                });
+    // std::sort(conn_comps_area.begin(), conn_comps_area.end(),
+    //           [](const auto &lhs, const auto &rhs) { return lhs.second > rhs.second; });
+
+    // till here
     VertexSetVector all_dc_vertices;
     for (const auto &conn_comp : conn_comps_area | std::views::keys) {
         if (all_dc_vertices.size() >= max_corridors) {
@@ -175,7 +192,8 @@ DrivingCorridorExtractor<T>::extract_up_to_time(const reach_flow::reach_graph::R
 
         // Recursively compute the driving corridors for the parents
         auto all_dc_vertices_rec =
-            extract_up_to_time(reach_graph, time_step - 1, predecessors, max_corridors - all_dc_vertices.size());
+            extract_up_to_time(reach_graph, time_step - 1, predecessors, max_corridors - all_dc_vertices.size(),
+                               initial_velocity, dt, a_lon_max);
 
         // Add the vertices of the current connected component to all driving corridors
         for (auto &dc_vertices : all_dc_vertices_rec) {

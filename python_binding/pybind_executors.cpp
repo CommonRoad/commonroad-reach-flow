@@ -52,13 +52,13 @@ template <typename T> auto export_otf_corridor_extractor(py::module &module, con
         //      py::arg("time_step"))
         .def(
             "compute_next_corridor",
-            [](OtfCorridorExtractor<T> &self, int from, int to, double dt, double a_lon_max,
+            [](OtfCorridorExtractor<T> &self, int from, int to, double delt, double acc_lon_max,
                const reach_flow::model_checking::FiniteAutomaton &automaton) {
-                self.compute_next_corridor(from, to, dt, a_lon_max, automaton);
+                self.compute_next_corridor(from, to, delt, acc_lon_max, automaton);
             },
             py::arg("from"), py::arg("to"), py::arg("dt"), py::arg("a_lon_max"), py::arg("automaton"))
         .def("get_post_processed_reach_graph", &OtfCorridorExtractor<T>::get_post_processed_reach_graph)
-        .def_property_readonly("reach_graph", &OtfCorridorExtractor<T>::get_reach_graph)
+        // .def_property_readonly("reach_graph", &OtfCorridorExtractor<T>::get_reach_graph)
         .def(
             "extract_corridors",
             [](const OtfCorridorExtractor<T> &self, int max_corridors) {
@@ -67,17 +67,20 @@ template <typename T> auto export_otf_corridor_extractor(py::module &module, con
             py::arg("max_corridors") = std::numeric_limits<int>::max());
 }
 
-template <typename T> auto export_heuristic_computation(py::module &module, const char *name) {
-    return py::class_<HeuristicComputation<T>, std::shared_ptr<HeuristicComputation<T>>>(module, name)
-        .def(py::init<double>(), py::arg("initial_velocity"))
-        .def("compute_utilities", &HeuristicComputation<T>::compute_utilities, py::arg("conn_comps"),
-             py::arg("reach_nodes"), py::arg("vertices"), py::arg("time_step"), py::arg("dt"), py::arg("a_lon_max"),
-             py::arg("automaton"))
-        .def("compute_area_utilities", &HeuristicComputation<T>::compute_area_utilities, py::arg("conn_comps"),
-             py::arg("reach_nodes"), py::arg("vertices"), py::arg("time_step"))
-        .def("compute_velocity_utilities", &HeuristicComputation<T>::compute_velocity_utilities, py::arg("conn_comps"),
-             py::arg("reach_nodes"), py::arg("vertices"), py::arg("time_step"));
-}
+// template <typename T> auto export_heuristic_computation(py::module &module, const char *name) {
+//     return py::class_<HeuristicComputation<T>, std::shared_ptr<HeuristicComputation<T>>>(module, name)
+//         .def(py::init<double>(), py::arg("initial_velocity"))
+//         .def("compute_utilities", &HeuristicComputation<T>::compute_utilities, py::arg("reach_graph"),
+//              py::arg("time_step"), py::arg("dt"), py::arg("a_lon_max"), py::arg("automaton"))
+//         .def("compute_drivability_utilities", &HeuristicComputation<T>::compute_drivability_utilities,
+//              py::arg("reach_graph"), py::arg("conn_comps"), py::arg("vertices"), py::arg("time_step"),
+//              py::arg("dt"), py::arg("a_lon_max"))
+//         .def("compute_area_utilities", &HeuristicComputation<T>::compute_area_utilities, py::arg("conn_comps"),
+//              py::arg("reach_nodes"), py::arg("vertices"))
+//         .def("compute_velocity_utilities", &HeuristicComputation<T>::compute_velocity_utilities,
+//         py::arg("conn_comps"),
+//              py::arg("reach_nodes"), py::arg("vertices"), py::arg("time_step"));
+// }
 
 void export_executors(py::module &module) {
     auto executors = module.def_submodule("executors", "Executors for reachability analysis.");
@@ -128,6 +131,7 @@ void export_executors(py::module &module) {
     //          }),
     //          py::arg("dt"), py::arg("point_mass_parameters"), py::arg("collision_checker"),
     //          py::arg("initial_uncertainty"), py::arg("ccs"));
+    // export_heuristic_computation<CollisionReachNode>(executors, "CollisionHeuristicComputation");
 
     export_reach_executor<SemanticReachNode>(executors, "SemanticReachExecutor")
         .def(py::init([](double dt, const PointMassParameters &point_mass_params,
@@ -158,4 +162,5 @@ void export_executors(py::module &module) {
              py::arg("dt"), py::arg("point_mass_parameters"), py::arg("splitter_parameters"),
              py::arg("collision_checker"), py::arg("initial_uncertainty"), py::arg("ltlf_specifications"),
              py::arg("scenario_path"), py::arg("ccs"));
+    // export_heuristic_computation<SemanticReachNode>(executors, "SemanticHeuristicComputation");
 }
