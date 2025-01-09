@@ -16,7 +16,7 @@ from cr_reach_flow.visualization.scenario import draw_with_slider
 def main() -> None:
     # config values
     dt = 0.2
-    planning_cycle_steps = 1  # planning happens every x-th step
+    planning_cycle_steps = 2  # planning happens every x-th step
     step_start = 0
     step_end = 15 - planning_cycle_steps
     initial_uncertainty = 0.01
@@ -111,9 +111,8 @@ def main() -> None:
     # )
 
     # create predictive utility heuristic
-    utility_factory = core.driving_corridor.utility_heuristic.DynamicUtilityFactory(
-        graph_prev_cycle, planning_cycle_steps
-    )
+    # time offset is always 0, because we do not reset the initial time step to 0 for the second cycle
+    utility_factory = core.driving_corridor.utility_heuristic.DynamicUtilityFactory(graph_prev_cycle, 0)
     # ignoring the future development of a reach node by setting the future weight to 0.0
     # will cause a different corridor to be selected first
     drivability_heuristic = utility_factory.make_sum_utility(
