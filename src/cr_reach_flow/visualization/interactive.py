@@ -155,6 +155,7 @@ class InteractiveVisualization:
 
         filename = f"reach_node_{node_id:010d}.svg"
         plt.savefig(absolute_figure_path / filename, format="svg", bbox_inches="tight", transparent=True)
+        plt.close()
         return relative_figure_path / filename
 
     @staticmethod
