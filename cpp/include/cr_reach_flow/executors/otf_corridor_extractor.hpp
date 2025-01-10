@@ -327,14 +327,6 @@ OtfCorridorExtractor<T>::extract_corridors(const std::shared_ptr<Shape> &shape, 
     auto driving_corridor_extractor = driving_corridor::DrivingCorridorExtractor<T>{};
     auto reach_graph = this->get_post_processed_reach_graph();
 
-    // TODO: Remove this (only for quick and dirty testing)
-    // auto reach_set_predictor =
-    //     std::make_shared<driving_corridor::utility_heuristic::ReachSetPredictor<T>>(reach_graph, 0);
-    // driving_corridor::utility_heuristic::UtilityFactory<T> fac{reach_set_predictor};
-    // auto predictive_utility = fac.make_predictive_utility(fac.make_area_utility(), reach_set_predictor, 0.5);
-    // auto utility = predictive_utility->compute_utility(reach_graph.get_nodes_at_step(0)[0], 0);
-    // TODO: END remove
-
     // TODO: Use the drivability heuristic in the driving corridor extractor
     auto driving_corridors = driving_corridor_extractor.extract(reach_graph, shape, max_corridors);
 
