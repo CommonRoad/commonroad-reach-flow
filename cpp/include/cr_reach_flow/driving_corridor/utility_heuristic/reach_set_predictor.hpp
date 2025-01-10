@@ -58,7 +58,10 @@ ReachSetPredictor<T>::predict_reach_node_evolution(int time_step, const std::sha
     for (const auto &candidate : candidates) {
         // Skip candidates that do not intersect with the reach node
         // We use the interior intersection here to avoid considering nodes that only touch on a boundary
-        if (!reach_graph_prev_cycle[candidate].second->get_set().interior_intersects(reach_node->get_set())) {
+        const auto &candidate_set = reach_graph_prev_cycle[candidate].second->get_set();
+        const auto &node_set = reach_node->get_set();
+        if (!node_set.lon_polygon().bounding_box().interior_intersects(candidate_set.lon_polygon().bounding_box()) ||
+            !node_set.lat_polygon().bounding_box().interior_intersects(candidate_set.lat_polygon().bounding_box())) {
             continue;
         }
         for (const auto &succ : get_reachable_successors(candidate)) {

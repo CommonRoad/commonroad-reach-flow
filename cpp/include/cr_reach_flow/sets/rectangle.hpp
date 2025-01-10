@@ -70,6 +70,16 @@ struct Rectangle {
     }
 
     /**
+     * Check whether the interior of the rectangle intersects with another rectangle.
+     *
+     * @param other The other rectangle.
+     * @return True iff the interiors intersect.
+     */
+    [[nodiscard]] bool interior_intersects(const Rectangle &other) const {
+        return x_max > other.x_min && x_min < other.x_max && y_max > other.y_min && y_min < other.y_max;
+    }
+
+    /**
      * Check whether the rectangle intersects with a shape from the environment model.
      *
      * @param shape A shape from the environment model.
