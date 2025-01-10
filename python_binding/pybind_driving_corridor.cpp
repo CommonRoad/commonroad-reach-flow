@@ -28,11 +28,13 @@ template <typename T> void export_driving_corridor(py::module &module, const cha
 }
 
 template <typename T> void export_driving_corridor_extractor(py::module &module, const char *name) {
-    py::class_<DrivingCorridorExtractor<T>, std::shared_ptr<DrivingCorridorExtractor<T>>>(module, name)
-        .def(py::init<>())
+    py::class_<DrivingCorridorExtractor<T, double>, std::shared_ptr<DrivingCorridorExtractor<T, double>>>(module, name)
+        .def(py::init<std::optional<
+                 std::shared_ptr<utility_heuristic::connected_component::ConnectedComponentUtility<T, double>>>>(),
+             py::arg("utility_heuristic") = std::nullopt)
         .def(
             "extract",
-            [](const DrivingCorridorExtractor<T> &self, const ReachGraph<T> &reach_graph,
+            [](const DrivingCorridorExtractor<T, double> &self, const ReachGraph<T> &reach_graph,
                const std::optional<std::pair<std::pair<double, double>, double>> &goal_circle, int max_corridors) {
                 std::shared_ptr<Circle> circle = nullptr;
                 if (goal_circle.has_value()) {
@@ -43,7 +45,7 @@ template <typename T> void export_driving_corridor_extractor(py::module &module,
             },
             py::arg("reach_graph"), py::arg("goal_circle") = std::nullopt,
             py::arg("max_corridors") = std::numeric_limits<int>::max())
-        .def("extract_lateral", &DrivingCorridorExtractor<T>::extract_lateral, py::arg("driving_corridor"),
+        .def("extract_lateral", &DrivingCorridorExtractor<T, double>::extract_lateral, py::arg("driving_corridor"),
              py::arg("lon_trajectory"), py::arg("max_corridors") = std::numeric_limits<int>::max());
 }
 

@@ -15,7 +15,7 @@ template <TracksParents T> class OtfCorridorExtractor {
   private:
     using Vertex = typename reach_graph::ReachGraph<T>::Vertex;
     using VertexUtility = std::tuple<int, double>;
-    template <std::totally_ordered U> using CCUPtr =
+    template <std::totally_ordered U> using UtilityPtr =
         std::shared_ptr<driving_corridor::utility_heuristic::connected_component::ConnectedComponentUtility<T, U>>;
 
     ReachExecutor<T> executor;
@@ -27,8 +27,7 @@ template <TracksParents T> class OtfCorridorExtractor {
 
     std::unordered_map<int, bool> are_conn_comps_updated;
 
-    const CCUPtr<double> drivability_heuristic;
-    const CCUPtr<VertexUtility> utility_heuristic;
+    const UtilityPtr<VertexUtility> utility_heuristic;
 
     std::unordered_set<std::set<std::shared_ptr<T>>, boost::hash<std::set<std::shared_ptr<T>>>> returned_corridors;
 
@@ -72,7 +71,7 @@ template <TracksParents T> class OtfCorridorExtractor {
      *
      * @return The default drivability heuristic.
      */
-    static CCUPtr<double> make_default_drivability_heuristic() {
+    static UtilityPtr<double> make_default_drivability_heuristic() {
         return utility_factory.make_sum_utility(utility_factory.make_area_utility());
     }
 
@@ -82,7 +81,7 @@ template <TracksParents T> class OtfCorridorExtractor {
      * @param drivability_heuristic The drivability heuristic.
      * @return The utility heuristic for on-the-fly driving corridor extraction.
      */
-    static CCUPtr<VertexUtility> make_utility_heuristic(CCUPtr<double> drivability_heuristic) {
+    static UtilityPtr<VertexUtility> make_utility_heuristic(UtilityPtr<double> drivability_heuristic) {
         return utility_factory.make_lexicographic_utility(utility_factory.make_time_step_utility(),
                                                           std::move(drivability_heuristic));
     }
@@ -102,7 +101,7 @@ template <TracksParents T> class OtfCorridorExtractor {
         std::shared_ptr<initializers::NodeInitializer<T>> initializer,
         std::shared_ptr<layers::Layer<T>> processing_layer,
         std::optional<std::shared_ptr<post_processors::PostProcessor<T>>> post_processor = std::nullopt,
-        std::optional<CCUPtr<double>> drivability_heuristic = std::nullopt);
+        std::optional<UtilityPtr<double>> drivability_heuristic = std::nullopt);
 
     /**
      * Create an on-the-fly driving corridor extractor from a reachability suite.
@@ -112,7 +111,7 @@ template <TracksParents T> class OtfCorridorExtractor {
      *     If this is std::nullopt, we use the sum of the drivable area by default.
      */
     explicit OtfCorridorExtractor(suites::ReachSuite<T> suite,
-                                  std::optional<CCUPtr<double>> drivability_heuristic = std::nullopt);
+                                  std::optional<UtilityPtr<double>> drivability_heuristic = std::nullopt);
 
     /**
      * Initialize the reachability analysis with the given initial state.
@@ -172,14 +171,14 @@ template <TracksParents T> class OtfCorridorExtractor {
 template <TracksParents T> OtfCorridorExtractor<T>::OtfCorridorExtractor(
     std::shared_ptr<initializers::NodeInitializer<T>> initializer, std::shared_ptr<layers::Layer<T>> processing_layer,
     std::optional<std::shared_ptr<post_processors::PostProcessor<T>>> post_processor,
-    std::optional<CCUPtr<double>> drivability_heuristic)
+    std::optional<UtilityPtr<double>> drivability_heuristic)
     : executor(initializer, processing_layer, post_processor),
-      drivability_heuristic(std::move(drivability_heuristic.value_or(make_default_drivability_heuristic()))),
-      utility_heuristic(make_utility_heuristic(this->drivability_heuristic)) {}
+      utility_heuristic(
+          make_utility_heuristic(std::move(drivability_heuristic.value_or(make_default_drivability_heuristic())))) {}
 
 template <TracksParents T>
 OtfCorridorExtractor<T>::OtfCorridorExtractor(suites::ReachSuite<T> suite,
-                                              std::optional<CCUPtr<double>> drivability_heuristic)
+                                              std::optional<UtilityPtr<double>> drivability_heuristic)
     : OtfCorridorExtractor(std::move(suite.initializer), std::move(suite.processing_layer),
                            std::move(suite.post_processor), drivability_heuristic) {}
 
@@ -324,7 +323,7 @@ template <TracksParents T> void OtfCorridorExtractor<T>::update_connected_compon
 template <TracksParents T> std::vector<driving_corridor::DrivingCorridor<T>>
 OtfCorridorExtractor<T>::extract_corridors(const std::shared_ptr<Shape> &shape, int max_corridors) {
     // TODO: Maybe we can reuse the connected components here
-    auto driving_corridor_extractor = driving_corridor::DrivingCorridorExtractor<T>{};
+    auto driving_corridor_extractor = driving_corridor::DrivingCorridorExtractor<T, VertexUtility>{utility_heuristic};
     auto reach_graph = this->get_post_processed_reach_graph();
 
     // TODO: Use the drivability heuristic in the driving corridor extractor
