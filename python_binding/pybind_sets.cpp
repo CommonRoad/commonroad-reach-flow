@@ -31,7 +31,11 @@ void export_rectangle(py::module &module) {
                                })
         .def_property_readonly("length", &Rectangle::length)
         .def_property_readonly("width", &Rectangle::width)
-        .def_property_readonly("center", &Rectangle::center)
+        .def_property_readonly("center",
+                               [](const Rectangle &rectangle) {
+                                   const auto &[x, y] = rectangle.center();
+                                   return std::make_tuple(x, y);
+                               })
         .def_property_readonly("diagonal", &Rectangle::diagonal)
         .def("__eq__", &Rectangle::operator==);
 }
