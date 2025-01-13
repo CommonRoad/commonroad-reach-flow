@@ -42,10 +42,7 @@ struct Event {
      * @param other Other event
      * @return Comparison result
      */
-    // older clang-format versions do not support the <=> operator
-    // clang-format off
     std::partial_ordering operator<=>(const Event &other) const;
-    // clang-format on
 
     bool operator==(const Event &other) const = default;
 };

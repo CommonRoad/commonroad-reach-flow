@@ -8,10 +8,7 @@ using namespace reach_flow::layers::repartition::helper;
 Event::Event(EventType event_type, double x_pos, double y_low, double y_high)
     : type(event_type), x_pos(x_pos), y_low(y_low), y_high(y_high) {}
 
-// older clang-format versions do not support the <=> operator
-// clang-format off
-std::partial_ordering
-Event::operator<=>(const Event &other) const {
+std::partial_ordering Event::operator<=>(const Event &other) const {
     if (auto cmp = this->x_pos <=> other.x_pos; cmp != 0) {
         return cmp;
     }
@@ -23,7 +20,6 @@ Event::operator<=>(const Event &other) const {
     }
     return this->y_high <=> other.y_high;
 }
-// clang-format on
 
 std::vector<Line>
 SweepLine::obtain_vertical_segments_from_rectangles(std::vector<reach_flow::sets::Rectangle> const &vec_rectangles) {
