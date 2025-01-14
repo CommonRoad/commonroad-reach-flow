@@ -38,25 +38,28 @@ template <typename T> auto export_reach_executor(py::module &module, const char 
         .def_property_readonly("reach_graph", &ReachExecutor<T>::get_reach_graph);
 }
 
-template <typename T> auto export_otf_corridor_extractor(py::module &module, const char *name) {
-    return py::class_<OtfCorridorExtractor<T>, std::shared_ptr<OtfCorridorExtractor<T>>>(module, name)
+template <typename T, bool MinViolation> auto export_otf_corridor_extractor(py::module &module, const char *name) {
+    return py::class_<OtfCorridorExtractor<T, MinViolation>, std::shared_ptr<OtfCorridorExtractor<T, MinViolation>>>(
+               module, name)
         .def(
             "initialize",
-            [](OtfCorridorExtractor<T> &self, size_t step, double x, double y, double v, double acc,
+            [](OtfCorridorExtractor<T, MinViolation> &self, size_t step, double x, double y, double v, double acc,
                double orientation) {
                 self.initialize(State{step, x, y, v, acc, orientation});
             },
             py::arg("time_step"), py::arg("x_pos"), py::arg("y_pos"), py::arg("velocity"), py::arg("acceleration"),
             py::arg("orientation"))
-        .def("compute_next_corridor", py::overload_cast<int>(&OtfCorridorExtractor<T>::compute_next_corridor),
+        .def("compute_next_corridor",
+             py::overload_cast<int>(&OtfCorridorExtractor<T, MinViolation>::compute_next_corridor),
              py::arg("time_step"))
-        .def("compute_next_corridor", py::overload_cast<int, int>(&OtfCorridorExtractor<T>::compute_next_corridor),
+        .def("compute_next_corridor",
+             py::overload_cast<int, int>(&OtfCorridorExtractor<T, MinViolation>::compute_next_corridor),
              py::arg("from"), py::arg("to"))
-        .def("get_post_processed_reach_graph", &OtfCorridorExtractor<T>::get_post_processed_reach_graph)
-        .def_property_readonly("reach_graph", &OtfCorridorExtractor<T>::get_reach_graph)
+        .def("get_post_processed_reach_graph", &OtfCorridorExtractor<T, MinViolation>::get_post_processed_reach_graph)
+        .def_property_readonly("reach_graph", &OtfCorridorExtractor<T, MinViolation>::get_reach_graph)
         .def(
             "extract_corridors",
-            [](OtfCorridorExtractor<T> &self, int max_corridors) {
+            [](OtfCorridorExtractor<T, MinViolation> &self, int max_corridors) {
                 return self.extract_corridors(nullptr, max_corridors);
             },
             py::arg("max_corridors") = std::numeric_limits<int>::max());
@@ -71,13 +74,22 @@ void export_executors(py::module &module) {
                       std::optional<std::shared_ptr<reach_flow::post_processors::PostProcessor<DynamicReachNode>>>>(),
              py::arg("initializer"), py::arg("processing_layer"), py::arg("post_processor") = std::nullopt);
 
-    export_otf_corridor_extractor<DynamicReachNode>(executors, "DynamicOtfCorridorExtractor")
+    export_otf_corridor_extractor<DynamicReachNode, false>(executors, "DynamicOtfCorridorExtractor")
         .def(py::init<std::shared_ptr<reach_flow::initializers::NodeInitializer<DynamicReachNode>>,
                       std::shared_ptr<reach_flow::layers::Layer<DynamicReachNode>>,
                       std::optional<std::shared_ptr<reach_flow::post_processors::PostProcessor<DynamicReachNode>>>,
                       DrivabilityHeuristic<DynamicReachNode>>(),
              py::arg("initializer"), py::arg("processing_layer"), py::arg("post_processor") = std::nullopt,
              py::arg("drivability_heuristic") = std::nullopt);
+
+    export_otf_corridor_extractor<DynamicReachNode, true>(executors, "DynamicMinViolationCorridorExtractor")
+        .def(py::init<std::shared_ptr<reach_flow::model_checking::FiniteAutomaton>,
+                      std::shared_ptr<reach_flow::initializers::NodeInitializer<DynamicReachNode>>,
+                      std::shared_ptr<reach_flow::layers::Layer<DynamicReachNode>>,
+                      std::optional<std::shared_ptr<reach_flow::post_processors::PostProcessor<DynamicReachNode>>>,
+                      DrivabilityHeuristic<DynamicReachNode>>(),
+             py::arg("automaton"), py::arg("initializer"), py::arg("processing_layer"),
+             py::arg("post_processor") = std::nullopt, py::arg("drivability_heuristic") = std::nullopt);
 
     export_reach_executor<CollisionReachNode>(executors, "CollisionReachExecutor")
         .def(py::init([](double dt, const PointMassParameters &point_mass_params,
@@ -96,7 +108,7 @@ void export_executors(py::module &module) {
              py::arg("dt"), py::arg("point_mass_parameters"), py::arg("collision_checker"),
              py::arg("initial_uncertainty"), py::arg("ccs"));
 
-    export_otf_corridor_extractor<CollisionReachNode>(executors, "CollisionOtfCorridorExtractor")
+    export_otf_corridor_extractor<CollisionReachNode, false>(executors, "CollisionOtfCorridorExtractor")
         .def(py::init([](double dt, const PointMassParameters &point_mass_params,
                          const collision::CollisionCheckerPtr &collision_checker, double initial_uncertainty,
                          const DrivabilityHeuristic<CollisionReachNode> &drivability_heuristic) {
@@ -134,7 +146,7 @@ void export_executors(py::module &module) {
              py::arg("collision_checker"), py::arg("initial_uncertainty"), py::arg("ltlf_specifications"),
              py::arg("scenario_path"), py::arg("ccs"));
 
-    export_otf_corridor_extractor<SemanticReachNode>(executors, "SemanticOtfCorridorExtractor")
+    export_otf_corridor_extractor<SemanticReachNode, false>(executors, "SemanticOtfCorridorExtractor")
         .def(py::init([](double dt, const PointMassParameters &point_mass_params,
                          const SemanticSplitterParameters &splitter_params,
                          const collision::CollisionCheckerPtr &collision_checker, double initial_uncertainty,
@@ -147,6 +159,26 @@ void export_executors(py::module &module) {
                                                                   collision_checker, initial_uncertainty,
                                                                   ltlf_specifications, world, ccs),
                      drivability_heuristic};
+             }),
+             py::arg("dt"), py::arg("point_mass_parameters"), py::arg("splitter_parameters"),
+             py::arg("collision_checker"), py::arg("initial_uncertainty"), py::arg("ltlf_specifications"),
+             py::arg("scenario_path"), py::arg("ccs"), py::arg("drivability_heuristic") = std::nullopt);
+
+    export_otf_corridor_extractor<SemanticReachNode, true>(executors, "SemanticMinViolationCorridorExtractor")
+        .def(py::init([](double dt, const PointMassParameters &point_mass_params,
+                         const SemanticSplitterParameters &splitter_params,
+                         const collision::CollisionCheckerPtr &collision_checker, double initial_uncertainty,
+                         const std::vector<std::string> &ltlf_specifications, const std::string &scenario_path,
+                         const geometry::CurvilinearCoordinateSystemPtr &ccs,
+                         const DrivabilityHeuristic<SemanticReachNode> &drivability_heuristic) {
+                 auto world = pybind_helper::open_world(scenario_path, dt);
+                 auto automaton =
+                     std::make_shared<reach_flow::model_checking::FiniteAutomaton>(ltlf_specifications, true);
+                 auto suite = ReachSuiteFactory::make_semantic_reach_suite(dt, point_mass_params, splitter_params,
+                                                                           collision_checker, initial_uncertainty,
+                                                                           automaton, world, ccs);
+                 return OtfCorridorExtractor<SemanticReachNode, true>{std::move(automaton), std::move(suite),
+                                                                      drivability_heuristic};
              }),
              py::arg("dt"), py::arg("point_mass_parameters"), py::arg("splitter_parameters"),
              py::arg("collision_checker"), py::arg("initial_uncertainty"), py::arg("ltlf_specifications"),
