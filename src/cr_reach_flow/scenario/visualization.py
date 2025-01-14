@@ -61,6 +61,7 @@ def draw_with_reach_set(
 
     # draw reachable set
     reach_set_params = ShapeParams(facecolor="deepskyblue", edgecolor="black")
+    # print(step, " --> " , graph.get_nodes_at_step(step))
     for node in graph.get_nodes_at_step(step):
         drivable_area = node.set.position_rectangle
         cart_polygons = convert_to_cartesian_polygons(drivable_area, clcs, split_wrt_angle=True)

@@ -42,17 +42,17 @@ template <typename T> class HeuristicComputation {
      * @param conn_comps_area_ A vector containing areas of the connected components for a specific timestep.
      * @param time_step The time step.
      */
-    auto compute_utilities(const auto &reach_graph, int time_step, double dt, double a_lon_max,
-                           const reach_flow::model_checking::FiniteAutomaton &automaton) {
+    auto compute_utilities(const reach_flow::reach_graph::ReachGraph<T> &reach_graph, int time_step, double dt,
+                           double a_lon_max, const reach_flow::model_checking::FiniteAutomaton &automaton) {
 
         std::vector<std::pair<Vertex, int>> trap_counts;
         std::vector<std::pair<std::unordered_set<Vertex>, int>> min_violation_utility;
         std::vector<std::pair<std::unordered_set<Vertex>, double>> area_utility;
         std::vector<std::pair<std::unordered_set<Vertex>, double>> velocity_utility;
-        std::vector<std::pair<std::unordered_set<Vertex>, double>> conn_comps_area;
+        std::vector<std::pair<std::unordered_set<Vertex>, double>> conn_comps_drivability_utilities;
 
         // Compute connected components on drivable area rectangles
-        const auto &vertices = reach_graph.get_vertices_at_step(time_step);
+        const std::vector<Vertex> &vertices = reach_graph.get_vertices_at_step(time_step);
         auto reach_nodes_ =
             vertices | std::views::transform([&reach_graph](const auto &vertex) { return reach_graph[vertex].second; });
         std::vector<std::shared_ptr<T>> reach_nodes{reach_nodes_.begin(), reach_nodes_.end()};
@@ -69,9 +69,8 @@ template <typename T> class HeuristicComputation {
                 std::vector<std::unordered_set<Vertex>> component_vertices_list;
 
                 for (const auto &comp : conn_comps) {
-                    std::cout << "New comp: " << std::endl;
                     std::unordered_set<Vertex> comp_vertices;
-                    auto tc = 0;
+                    int tc = 0;
                     for (const auto &idx : comp) {
                         auto vertex = vertices.at(idx);
                         comp_vertices.insert(vertex);
@@ -80,7 +79,6 @@ template <typename T> class HeuristicComputation {
                         if (it != trap_counts.end()) {
                             tc += it->second;
                         }
-                        std::cout << "vertex : " << vertex << " Trap count: " << tc << std::endl;
                     }
                     min_violation_utility.emplace_back(comp_vertices, tc);
                 }
@@ -118,15 +116,43 @@ template <typename T> class HeuristicComputation {
             min_violation_utility[i].second = std::get<1>(combined_utility[i]);
         }
 
-        return min_violation_utility;
+        // Combine the vectors into a vector of tuples for obtaining drivability conn_comps
+        std::vector<std::tuple<std::unordered_set<Vertex>, double, double>> combined_utility_drivability_utilities;
+        for (size_t i = 0; i < area_utility.size(); ++i) {
+            combined_utility_drivability_utilities.emplace_back(area_utility[i].first, area_utility[i].second,
+                                                                velocity_utility[i].second);
+        }
+
+        // Sort the combined vector lexicographically
+        std::sort(combined_utility_drivability_utilities.begin(), combined_utility_drivability_utilities.end(),
+                  [](const auto &lhs, const auto &rhs) {
+                      // Lexicographical comparison by area, then velocity
+                      if (std::get<1>(lhs) != std::get<1>(rhs)) {
+                          return std::get<1>(lhs) > std::get<1>(rhs); // Compare area_utility's double descending
+                      }
+                      return std::get<2>(lhs) > std::get<2>(rhs); // Compare velocity_utility's double descending
+                  });
+
+        // Split the sorted tuples back into the original vectors
+        for (size_t i = 0; i < combined_utility_drivability_utilities.size(); ++i) {
+            area_utility[i].first = std::get<0>(combined_utility_drivability_utilities[i]);
+            area_utility[i].second = std::get<1>(combined_utility_drivability_utilities[i]);
+        }
+
+        return std::make_pair(min_violation_utility, area_utility);
     }
 
-    auto compute_drivability_utilities(const auto &reach_graph, const auto &conn_comps, const auto &vertices,
-                                       int time_step, double dt, double a_lon_max) {
+    std::vector<std::pair<std::unordered_set<Vertex>, double>>
+    compute_drivability_utilities(const reach_flow::reach_graph::ReachGraph<T> &reach_graph, int time_step, double dt,
+                                  double a_lon_max) {
 
+        // Compute connected components on drivable area rectangles
+        const std::vector<Vertex> &vertices = reach_graph.get_vertices_at_step(time_step);
         auto reach_nodes_ =
             vertices | std::views::transform([&reach_graph](const auto &vertex) { return reach_graph[vertex].second; });
         std::vector<std::shared_ptr<T>> reach_nodes{reach_nodes_.begin(), reach_nodes_.end()};
+        auto conn_comps =
+            driving_corridor::ConnectedComponentExtractor<T>::connected_components_by_annotation(reach_nodes);
 
         std::vector<std::pair<std::unordered_set<Vertex>, double>> area_utility;
         std::vector<std::pair<std::unordered_set<Vertex>, double>> velocity_utility;
@@ -205,6 +231,18 @@ template <typename T> class HeuristicComputation {
         }
         // Sort connected components by area in descending order
         std::ranges::sort(conn_comps_area, [](const auto &lhs, const auto &rhs) { return lhs.second > rhs.second; });
+        // for (const auto &[lhs,rhs]: conn_comps_area){
+        //         std::cout << "In here " ;
+        //         if(lhs.size() != 0) {
+        //             for (const auto& element : lhs) {
+        //                 std::cout << element << " x ";
+        //             }
+        //         }
+        //         else {
+        //             std::cout << " lhs is empty, ";
+        //         }
+        //     std::cout << " , "<< rhs << std::endl;
+        // }
 
         return conn_comps_area;
     }
@@ -294,39 +332,30 @@ template <typename T> class HeuristicComputation {
         // Sort connected components by area in descending order
         std::ranges::sort(conn_comps_vel, [](const auto &lhs, const auto &rhs) { return lhs.second > rhs.second; });
 
-        // Log the values in connected_components
-        // std::cout << "Connected Components Velocity (time step " << time_step << "):" << std::endl;
-        // for (const auto &[vertices, vel] : velocity_utility) {
-        // std::cout << "Velocity utility: " << vel << ", Vertices: {";
-        // for (const auto &vertex : vertices) {
-        // std::cout << vertex << " ";
-        // }
-        // std::cout << "}" << std::endl;
-        // }
         return conn_comps_vel;
     }
 
-    /**
-     * Compute the position utilities of the connected components of the reachability graph at the given time step.
-     *
-     * @param conn_comps_area_ A vector containing areas of the connected components for a specific timestep.
-     * @param time_step The time step.
-     */
-    auto compute_position_utilities(const auto &conn_comps, const auto &reach_nodes, const auto &vertices,
-                                    int time_step);
+    // /**
+    //  * Compute the position utilities of the connected components of the reachability graph at the given time step.
+    //  *
+    //  * @param conn_comps_area_ A vector containing areas of the connected components for a specific timestep.
+    //  * @param time_step The time step.
+    //  */
+    // auto compute_position_utilities(const auto &conn_comps, const auto &reach_nodes, const auto &vertices,
+    //                                 int time_step);
 
-    /**
-     * Compute the reference path utilities of the connected components of the reachability graph at the given time
-     * step.
-     *
-     * @param conn_comps_area_ A vector containing areas of the connected components for a specific timestep.
-     * @param time_step The time step.
-     */
-    auto compute_reference_path_utilities(const auto &conn_comps, const auto &reach_nodes, const auto &vertices,
-                                          int time_step);
+    // /**
+    //  * Compute the reference path utilities of the connected components of the reachability graph at the given time
+    //  * step.
+    //  *
+    //  * @param conn_comps_area_ A vector containing areas of the connected components for a specific timestep.
+    //  * @param time_step The time step.
+    //  */
+    // auto compute_reference_path_utilities(const auto &conn_comps, const auto &reach_nodes, const auto &vertices,
+    //                                       int time_step);
 
-    auto compute_trap_counts(const auto &reach_graph, const auto &conn_comps, const auto &vertices,
-                             const reach_flow::model_checking::FiniteAutomaton &automaton) {
+    auto compute_trap_counts(const reach_flow::reach_graph::ReachGraph<T> &reach_graph, const auto &conn_comps,
+                             const auto &vertices, const reach_flow::model_checking::FiniteAutomaton &automaton) {
 
         std::vector<std::tuple<Vertex, int, int>> vertex_trap_counts_time;
         std::vector<std::pair<Vertex, int>> vertex_trap_counts; // Pair of vertex and its corresponding trap count
@@ -377,5 +406,80 @@ template <typename T> class HeuristicComputation {
             [](const std::tuple<Vertex, int, int> &tup) { return std::make_pair(std::get<0>(tup), std::get<1>(tup)); });
         return vertex_trap_counts;
     }
+
+    // auto compute_trap_counts(const reach_flow::reach_graph::ReachGraph<T> &reach_graph,
+    //                             const auto &conn_comps,
+    //                             const auto &vertices,
+    //                             const reach_flow::model_checking::FiniteAutomaton &automaton) {
+
+    //     std::vector<std::tuple<Vertex, int, int>> vertex_trap_counts_time;
+    //     std::vector<std::pair<Vertex, int>> vertex_trap_counts;
+
+    //     std::unordered_set<Vertex> compliant_nodes;
+    //     std::unordered_set<Vertex> violating_nodes;
+
+    //     // Iterate over each component
+    //     for (const auto &comp : conn_comps) {
+    //         for (const auto &idx : comp) {
+    //             auto vertex = vertices.at(idx);
+
+    //             // Retrieve the states for the current vertex
+    //             auto states = reach_graph[vertaex].second->get_current_automaton_states();
+    //             auto timestep = reach_graph[vertex].first;
+
+    //             int trap_count = 0;
+    //             bool is_compliant = true;
+
+    //             // Check if the current state is a trap state
+    //             for (const auto &state : states) {
+    //                 try {
+    //                     if (automaton.is_trap_state(state)) {
+    //                         trap_count++;
+    //                         is_compliant = false; // Mark as violating if any state is a trap state
+    //                     }
+    //                 } catch (const std::exception &e) {
+    //                     std::cerr << "Exception caught: " << e.what() << "\n";
+    //                 }
+    //             }
+
+    //             // Categorize nodes
+    //             if (is_compliant) {
+    //                 compliant_nodes.insert(vertex);
+    //             } else {
+    //                 violating_nodes.insert(vertex);
+    //             }
+
+    //             // Store vertex, trap count, and timestep
+    //             vertex_trap_counts_time.emplace_back(vertex, trap_count, timestep);
+    //         }
+    //     }
+
+    //     // Sort with a priority on rule compliance
+    //     if (!vertex_trap_counts_time.empty()) {
+    //         std::sort(vertex_trap_counts_time.begin(), vertex_trap_counts_time.end(),
+    //                 [&compliant_nodes](const auto &lhs, const auto &rhs) {
+    //                     bool lhs_compliant = compliant_nodes.contains(std::get<0>(lhs));
+    //                     bool rhs_compliant = compliant_nodes.contains(std::get<0>(rhs));
+
+    //                     if (lhs_compliant != rhs_compliant) {
+    //                         return lhs_compliant > rhs_compliant; // Prioritize compliant nodes
+    //                     }
+
+    //                     // Lexicographical comparison by trap count, then time_step
+    //                     if (std::get<1>(lhs) != std::get<1>(rhs)) {
+    //                         return std::get<1>(lhs) < std::get<1>(rhs); // Compare trap count (ascending)
+    //                     }
+    //                     return std::get<2>(lhs) > std::get<2>(rhs); // Compare time_step (descending)
+    //                 });
+    //     }
+
+    //     // Transform into the output format
+    //     std::transform(
+    //         vertex_trap_counts_time.begin(), vertex_trap_counts_time.end(), std::back_inserter(vertex_trap_counts),
+    //         [](const std::tuple<Vertex, int, int> &tup) { return std::make_pair(std::get<0>(tup), std::get<1>(tup));
+    //         });
+
+    //     return vertex_trap_counts;
+    // }
 };
 } // namespace reach_flow::executors

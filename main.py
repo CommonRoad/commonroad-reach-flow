@@ -17,14 +17,14 @@ def main() -> None:
     # config values
     dt = 0.2
     step_start = 0
-    step_end = 15
+    step_end = 20
     initial_uncertainty = 0.01
     point_mass_params = core.layers.propagation.PointMassParameters()
     point_mass_params.a_lon_min = -9.5
     point_mass_params.a_lon_max = 11.5
     point_mass_params.a_lat_min = -2.0
     point_mass_params.a_lat_max = 2.0
-    point_mass_params.v_lon_min = 0.0
+    point_mass_params.v_lon_min = 10.0
     point_mass_params.v_lon_max = 50.8
     point_mass_params.v_lat_min = -4.0
     point_mass_params.v_lat_max = 4.0
@@ -57,9 +57,9 @@ def main() -> None:
     )
     # specs = ["G (!Behind_V8 -> LeftOf_V8)"]
     # specs = ["F G InFrontOf_V8"]
-    # specs = ["F[10,10] G (LeftOf_V8 -> (Behind_V8 | InFrontOf_V8))"]
-    # specs = [" G !InLanelet_2 & G !InLanelet_4"]
-    specs = ["true"]
+    # specs = ["F[10,10] G (LeftOf_V7 -> (InLanelet_3))"]
+    specs = [" G !InLanelet_2 & G !InLanelet_4"]
+    # specs = ["true"]
     automaton = core.model_checking.FiniteAutomaton(specs)
     init = core.initializers.base_set.CurvilinearUncertaintyInitializer(wrapped_clcs, *([initial_uncertainty] * 4))
     layers = [
@@ -95,7 +95,7 @@ def main() -> None:
     toc = time.perf_counter()
     print(f"Initialization took {toc - tic:3f} seconds")
 
-    for _ in range(2):
+    for _ in range(10):
         # compute reachable sets
         tic = time.perf_counter()
         rs.compute_next_corridor(step_start + 1, step_end, dt, point_mass_params.a_lon_max, automaton)
