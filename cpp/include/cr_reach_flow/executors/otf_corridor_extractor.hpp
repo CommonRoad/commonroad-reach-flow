@@ -3,18 +3,21 @@
 #include "cr_reach_flow/driving_corridor/driving_corridor.hpp"
 #include "cr_reach_flow/driving_corridor/driving_corridor_extractor.hpp"
 #include "cr_reach_flow/driving_corridor/utility_heuristic/connected_component/connected_component_utility.hpp"
-#include "cr_reach_flow/driving_corridor/utility_heuristic/reach_set_predictor.hpp"
 #include "cr_reach_flow/driving_corridor/utility_heuristic/utility_factory.hpp"
 #include "cr_reach_flow/executors/reach_executor.hpp"
 #include "cr_reach_flow/executors/tracks_parents.hpp"
+#include "cr_reach_flow/model_checking/finite_automaton.hpp"
 
 #include <ranges>
 
 namespace reach_flow::executors {
-template <TracksParents T> class OtfCorridorExtractor {
+template <TracksParents T, bool MinViolation = false> class OtfCorridorExtractor {
   private:
     using Vertex = typename reach_graph::ReachGraph<T>::Vertex;
-    using VertexUtility = driving_corridor::utility_heuristic::connected_component::LazyLexValue<T, int, double>;
+    using VertexUtility =
+        std::conditional_t<MinViolation,
+                           driving_corridor::utility_heuristic::connected_component::LazyLexValue<T, int, int, double>,
+                           driving_corridor::utility_heuristic::connected_component::LazyLexValue<T, int, double>>;
     template <std::totally_ordered U> using UtilityPtr =
         std::shared_ptr<driving_corridor::utility_heuristic::connected_component::ConnectedComponentUtility<T, U>>;
 
@@ -81,8 +84,27 @@ template <TracksParents T> class OtfCorridorExtractor {
      * @param drivability_heuristic The drivability heuristic.
      * @return The utility heuristic for on-the-fly driving corridor extraction.
      */
-    static UtilityPtr<VertexUtility> make_utility_heuristic(UtilityPtr<double> drivability_heuristic) {
+    static UtilityPtr<VertexUtility> make_utility_heuristic(UtilityPtr<double> drivability_heuristic)
+        requires(!MinViolation)
+    {
         return utility_factory.make_lexicographic_utility(utility_factory.make_time_step_utility(),
+                                                          std::move(drivability_heuristic));
+    }
+
+    /**
+     * Create the utility heuristic to use for on-the-fly driving corridor extraction from a drivability heuristic when
+     * minimum violation corridor extraction is enabled.
+     *
+     * @param drivability_heuristic The drivability heuristic.
+     * @param automaton The specification automaton for minimum violation analysis.
+     * @return The utility heuristic for on-the-fly driving corridor extraction.
+     */
+    static UtilityPtr<VertexUtility> make_utility_heuristic(UtilityPtr<double> drivability_heuristic,
+                                                            std::shared_ptr<model_checking::FiniteAutomaton> automaton)
+        requires(MinViolation)
+    {
+        return utility_factory.make_lexicographic_utility(utility_factory.make_trap_state_utility(std::move(automaton)),
+                                                          utility_factory.make_time_step_utility(),
                                                           std::move(drivability_heuristic));
     }
 
@@ -101,7 +123,12 @@ template <TracksParents T> class OtfCorridorExtractor {
         std::shared_ptr<initializers::NodeInitializer<T>> initializer,
         std::shared_ptr<layers::Layer<T>> processing_layer,
         std::optional<std::shared_ptr<post_processors::PostProcessor<T>>> post_processor = std::nullopt,
-        std::optional<UtilityPtr<double>> drivability_heuristic = std::nullopt);
+        std::optional<UtilityPtr<double>> drivability_heuristic = std::nullopt)
+        requires(!MinViolation)
+        : executor(initializer, processing_layer, post_processor),
+          utility_heuristic(
+              make_utility_heuristic(std::move(drivability_heuristic.value_or(make_default_drivability_heuristic())))) {
+    }
 
     /**
      * Create an on-the-fly driving corridor extractor from a reachability suite.
@@ -111,7 +138,47 @@ template <TracksParents T> class OtfCorridorExtractor {
      *     If this is std::nullopt, we use the sum of the drivable area by default.
      */
     explicit OtfCorridorExtractor(suites::ReachSuite<T> suite,
-                                  std::optional<UtilityPtr<double>> drivability_heuristic = std::nullopt);
+                                  std::optional<UtilityPtr<double>> drivability_heuristic = std::nullopt)
+        requires(!MinViolation)
+        : OtfCorridorExtractor(std::move(suite.initializer), std::move(suite.processing_layer),
+                               std::move(suite.post_processor), drivability_heuristic) {}
+
+    /**
+     * Create a minimum violation on-the-fly driving corridor extractor.
+     *
+     * @param automaton The specification automaton to use for minimum violation analysis.
+     * @param initializer Initializer object to determine the initial reachable sets from the initial state.
+     * @param processing_layer Processing layer indicating the actions for each time step.
+     * @param post_processor Optional post-processor to apply to the reachability graph before extracting driving
+     *     corridors.
+     * @param drivability_heuristic Optional utility heuristic to determine the drivability of a connected component.
+     *     If this is std::nullopt, we use the sum of the drivable area by default.
+     */
+    OtfCorridorExtractor(
+        std::shared_ptr<model_checking::FiniteAutomaton> automaton,
+        std::shared_ptr<initializers::NodeInitializer<T>> initializer,
+        std::shared_ptr<layers::Layer<T>> processing_layer,
+        std::optional<std::shared_ptr<post_processors::PostProcessor<T>>> post_processor = std::nullopt,
+        std::optional<UtilityPtr<double>> drivability_heuristic = std::nullopt)
+        requires(MinViolation)
+        : executor(initializer, processing_layer, post_processor),
+          utility_heuristic(make_utility_heuristic(
+              std::move(drivability_heuristic.value_or(make_default_drivability_heuristic())), std::move(automaton))) {}
+
+    /**
+     * Create a minimum violation on-the-fly driving corridor extractor from a reachability suite.
+     *
+     * @param automaton The specification automaton to use for minimum violation analysis.
+     * @param suite The reachability suite determining the initializer, processing layer, and post-processor.
+     * @param drivability_heuristic Optional utility heuristic to determine the drivability of a connected component.
+     *     If this is std::nullopt, we use the sum of the drivable area by default.
+     */
+    explicit OtfCorridorExtractor(std::shared_ptr<model_checking::FiniteAutomaton> automaton,
+                                  suites::ReachSuite<T> suite,
+                                  std::optional<UtilityPtr<double>> drivability_heuristic = std::nullopt)
+        requires(MinViolation)
+        : OtfCorridorExtractor(std::move(automaton), std::move(suite.initializer), std::move(suite.processing_layer),
+                               std::move(suite.post_processor), drivability_heuristic) {}
 
     /**
      * Initialize the reachability analysis with the given initial state.
@@ -168,21 +235,8 @@ template <TracksParents T> class OtfCorridorExtractor {
     }
 };
 
-template <TracksParents T> OtfCorridorExtractor<T>::OtfCorridorExtractor(
-    std::shared_ptr<initializers::NodeInitializer<T>> initializer, std::shared_ptr<layers::Layer<T>> processing_layer,
-    std::optional<std::shared_ptr<post_processors::PostProcessor<T>>> post_processor,
-    std::optional<UtilityPtr<double>> drivability_heuristic)
-    : executor(initializer, processing_layer, post_processor),
-      utility_heuristic(
-          make_utility_heuristic(std::move(drivability_heuristic.value_or(make_default_drivability_heuristic())))) {}
-
-template <TracksParents T>
-OtfCorridorExtractor<T>::OtfCorridorExtractor(suites::ReachSuite<T> suite,
-                                              std::optional<UtilityPtr<double>> drivability_heuristic)
-    : OtfCorridorExtractor(std::move(suite.initializer), std::move(suite.processing_layer),
-                           std::move(suite.post_processor), drivability_heuristic) {}
-
-template <TracksParents T> void OtfCorridorExtractor<T>::initialize(const State &state) {
+template <TracksParents T, bool MinViolation>
+void OtfCorridorExtractor<T, MinViolation>::initialize(const State &state) {
     executor.initialize(state);
     const auto &reach_graph = executor.get_reach_graph();
     for (auto &vertex : reach_graph.get_vertices()) {
@@ -191,11 +245,13 @@ template <TracksParents T> void OtfCorridorExtractor<T>::initialize(const State 
     }
 }
 
-template <TracksParents T> void OtfCorridorExtractor<T>::compute_next_corridor(int time_step) {
+template <TracksParents T, bool MinViolation>
+void OtfCorridorExtractor<T, MinViolation>::compute_next_corridor(int time_step) {
     compute_next_corridor(time_step, time_step);
 }
 
-template <TracksParents T> void OtfCorridorExtractor<T>::compute_next_corridor(int start, int end) {
+template <TracksParents T, bool MinViolation>
+void OtfCorridorExtractor<T, MinViolation>::compute_next_corridor(int start, int end) {
     // start and end refer to the new time steps we want to compute
     // However, we need them in terms of the already computed time steps, so decrement both
     --start;
@@ -218,8 +274,8 @@ template <TracksParents T> void OtfCorridorExtractor<T>::compute_next_corridor(i
     }
 }
 
-template <TracksParents T>
-void OtfCorridorExtractor<T>::process_vertices(int time_step, const std::vector<Vertex> &vertices) {
+template <TracksParents T, bool MinViolation>
+void OtfCorridorExtractor<T, MinViolation>::process_vertices(int time_step, const std::vector<Vertex> &vertices) {
     int next_step = time_step + 1;
 
     // Compute the successors of the selected vertices for the next time step
@@ -239,8 +295,9 @@ void OtfCorridorExtractor<T>::process_vertices(int time_step, const std::vector<
                       std::inserter(unprocessed_vertices[next_step], unprocessed_vertices[next_step].end()));
 }
 
-template <TracksParents T> std::optional<std::pair<int, std::vector<typename OtfCorridorExtractor<T>::Vertex>>>
-OtfCorridorExtractor<T>::select_vertices(int start, int end) {
+template <TracksParents T, bool MinViolation>
+std::optional<std::pair<int, std::vector<typename OtfCorridorExtractor<T, MinViolation>::Vertex>>>
+OtfCorridorExtractor<T, MinViolation>::select_vertices(int start, int end) {
     // Find time steps in the relevant range that have unprocessed vertices
     auto unprocessed_time_steps_ = unprocessed_vertices | std::views::filter([&start, &end](const auto &kv_pair) {
                                        return start <= kv_pair.first && kv_pair.first <= end && !kv_pair.second.empty();
@@ -273,15 +330,17 @@ OtfCorridorExtractor<T>::select_vertices(int start, int end) {
     return std::make_pair(time_step, std::vector<Vertex>{best_conn_comp.begin(), best_conn_comp.end()});
 }
 
-template <TracksParents T> typename OtfCorridorExtractor<T>::VertexUtility
-OtfCorridorExtractor<T>::get_connected_component_utility(const std::unordered_set<Vertex> &conn_comp, int time_step) {
+template <TracksParents T, bool MinViolation> typename OtfCorridorExtractor<T, MinViolation>::VertexUtility
+OtfCorridorExtractor<T, MinViolation>::get_connected_component_utility(const std::unordered_set<Vertex> &conn_comp,
+                                                                       int time_step) {
     auto reach_nodes = conn_comp | std::views::transform([this](const auto &vertex) {
                            return executor.get_reach_graph()[vertex].second;
                        });
     return utility_heuristic->compute_utility({reach_nodes.begin(), reach_nodes.end()}, time_step);
 }
 
-template <TracksParents T> void OtfCorridorExtractor<T>::update_connected_components(int time_step) {
+template <TracksParents T, bool MinViolation>
+void OtfCorridorExtractor<T, MinViolation>::update_connected_components(int time_step) {
     if (are_conn_comps_updated.contains(time_step) && are_conn_comps_updated.at(time_step)) {
         return;
     }
@@ -328,8 +387,8 @@ template <TracksParents T> void OtfCorridorExtractor<T>::update_connected_compon
     are_conn_comps_updated[time_step] = true;
 }
 
-template <TracksParents T> std::vector<driving_corridor::DrivingCorridor<T>>
-OtfCorridorExtractor<T>::extract_corridors(const std::shared_ptr<Shape> &shape, int max_corridors) {
+template <TracksParents T, bool MinViolation> std::vector<driving_corridor::DrivingCorridor<T>>
+OtfCorridorExtractor<T, MinViolation>::extract_corridors(const std::shared_ptr<Shape> &shape, int max_corridors) {
     // TODO: Maybe we can reuse the connected components here
     auto driving_corridor_extractor = driving_corridor::DrivingCorridorExtractor<T, VertexUtility>{utility_heuristic};
     auto reach_graph = this->get_post_processed_reach_graph();
