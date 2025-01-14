@@ -35,8 +35,8 @@ template <typename T, std::totally_ordered... Us> class LazyLexValue {
             rhs = std::get<I>(other.utility_heuristics)->compute_utility(other.conn_comp, other.time_step);
         }
         if constexpr (I + 1 != sizeof...(Us)) {
-            if (lhs.value() != rhs.value()) {
-                return lhs.value() <=> rhs.value();
+            if (auto cmp = lhs.value() <=> rhs.value(); cmp != 0) {
+                return cmp;
             } else {
                 return compare<I + 1>(other);
             }
