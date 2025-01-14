@@ -9,10 +9,13 @@ namespace reach_flow::driving_corridor::utility_heuristic {
 template <nodes::BaseSetRepresented T> class ReachSetPredictor {
   private:
     using Vertex = typename reach_graph::ReachGraph<T>::Vertex;
+    using TimedNode = std::pair<int, std::shared_ptr<T>>;
+    using TimedNodeSet = std::unordered_set<TimedNode, boost::hash<TimedNode>>;
 
     const int time_step_offset;
     const reach_graph::ReachGraph<T> reach_graph_prev_cycle;
-    std::unordered_map<Vertex, std::set<Vertex>> reachable_successors;
+    mutable std::unordered_map<Vertex, std::set<Vertex>> reachable_successors;
+    mutable std::unordered_map<TimedNode, TimedNodeSet, boost::hash<TimedNode>> cache;
 
     /**
      * Compute all vertices that can be reached from a given vertex.
@@ -22,7 +25,7 @@ template <nodes::BaseSetRepresented T> class ReachSetPredictor {
      * @param vertex The source vertex.
      * @return All vertices that are reachable from the source vertex (excluding the source itself).
      */
-    std::set<Vertex> get_reachable_successors(const Vertex &vertex);
+    std::set<Vertex> get_reachable_successors(const Vertex &vertex) const;
 
   public:
     /**
@@ -46,13 +49,15 @@ template <nodes::BaseSetRepresented T> class ReachSetPredictor {
      * @param reach_node The reach node to predict the future evolution for.
      * @return The predicted future evolution of the reach node.
      */
-    std::unordered_set<std::pair<int, std::shared_ptr<T>>, boost::hash<std::pair<int, std::shared_ptr<T>>>>
-    predict_reach_node_evolution(int time_step, const std::shared_ptr<T> &reach_node);
+    TimedNodeSet predict_reach_node_evolution(int time_step, const std::shared_ptr<T> &reach_node) const;
 };
 
-template <nodes::BaseSetRepresented T>
-std::unordered_set<std::pair<int, std::shared_ptr<T>>, boost::hash<std::pair<int, std::shared_ptr<T>>>>
-ReachSetPredictor<T>::predict_reach_node_evolution(int time_step, const std::shared_ptr<T> &reach_node) {
+template <nodes::BaseSetRepresented T> typename ReachSetPredictor<T>::TimedNodeSet
+ReachSetPredictor<T>::predict_reach_node_evolution(int time_step, const std::shared_ptr<T> &reach_node) const {
+    auto key = std::make_pair(time_step, reach_node);
+    if (cache.contains(key)) {
+        return cache.at(key);
+    }
     auto candidates = reach_graph_prev_cycle.get_vertices_at_step(time_step + time_step_offset);
     std::unordered_set<std::pair<int, std::shared_ptr<T>>, boost::hash<std::pair<int, std::shared_ptr<T>>>> successors;
     for (const auto &candidate : candidates) {
@@ -68,11 +73,12 @@ ReachSetPredictor<T>::predict_reach_node_evolution(int time_step, const std::sha
             successors.emplace(reach_graph_prev_cycle[succ]);
         }
     }
+    cache[std::move(key)] = successors;
     return successors;
 }
 
-template <nodes::BaseSetRepresented T>
-std::set<typename ReachSetPredictor<T>::Vertex> ReachSetPredictor<T>::get_reachable_successors(const Vertex &vertex) {
+template <nodes::BaseSetRepresented T> std::set<typename ReachSetPredictor<T>::Vertex>
+ReachSetPredictor<T>::get_reachable_successors(const Vertex &vertex) const {
     if (reachable_successors.contains(vertex)) {
         return reachable_successors.at(vertex);
     }
