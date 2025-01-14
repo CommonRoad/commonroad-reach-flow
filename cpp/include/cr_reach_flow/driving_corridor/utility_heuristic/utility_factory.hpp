@@ -4,12 +4,14 @@
 #include "cr_reach_flow/driving_corridor/utility_heuristic/connected_component/lexicographic_utility.hpp"
 #include "cr_reach_flow/driving_corridor/utility_heuristic/connected_component/sum_utility.hpp"
 #include "cr_reach_flow/driving_corridor/utility_heuristic/connected_component/time_step_utility.hpp"
+#include "cr_reach_flow/driving_corridor/utility_heuristic/connected_component/trap_state_utility.hpp"
 #include "cr_reach_flow/driving_corridor/utility_heuristic/connected_component/weighted_mean_utility.hpp"
 #include "cr_reach_flow/driving_corridor/utility_heuristic/reach_node/area_utility.hpp"
 #include "cr_reach_flow/driving_corridor/utility_heuristic/reach_node/cached_utility.hpp"
 #include "cr_reach_flow/driving_corridor/utility_heuristic/reach_node/predictive_utility.hpp"
 #include "cr_reach_flow/driving_corridor/utility_heuristic/reach_node/reach_node_utility.hpp"
 #include "cr_reach_flow/driving_corridor/utility_heuristic/reach_set_predictor.hpp"
+#include "cr_reach_flow/model_checking/finite_automaton.hpp"
 
 #include <concepts>
 #include <memory>
@@ -116,6 +118,17 @@ template <typename T> class UtilityFactory {
      */
     std::shared_ptr<connected_component::ConnectedComponentUtility<T, int>> make_time_step_utility() const {
         return std::make_shared<connected_component::TimeStepUtility<T>>();
+    }
+
+    /**
+     * Create a utility heuristic that returns the number of non-trapped specification automaton states.
+     *
+     * @param automaton The specification automaton.
+     * @return The time step utility heuristic.
+     */
+    std::shared_ptr<connected_component::ConnectedComponentUtility<T, int>>
+    make_trap_state_utility(std::shared_ptr<model_checking::FiniteAutomaton> automaton) const {
+        return std::make_shared<connected_component::TrapStateUtility<T>>(std::move(automaton));
     }
 
     /**
