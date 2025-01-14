@@ -45,7 +45,8 @@ template <nodes::BaseSetRepresented T> class ConnectedComponentExtractor {
 
 template <nodes::BaseSetRepresented T> std::vector<std::unordered_set<size_t>>
 ConnectedComponentExtractor<T>::connected_components_by_annotation(const std::vector<std::shared_ptr<T>> &reach_nodes)
-    requires(HasDrivingCorridorGroup<T>) {
+    requires(HasDrivingCorridorGroup<T>)
+{
     // Group reach nodes by their driving corridor group
     std::unordered_map<size_t, std::pair<std::vector<std::shared_ptr<T>>, std::vector<size_t>>> reach_nodes_by_group;
     for (size_t i = 0; i < reach_nodes.size(); ++i) {
@@ -74,7 +75,8 @@ ConnectedComponentExtractor<T>::connected_components_by_annotation(const std::ve
 
 template <nodes::BaseSetRepresented T> std::vector<std::unordered_set<size_t>>
 ConnectedComponentExtractor<T>::connected_components_by_annotation(const std::vector<std::shared_ptr<T>> &reach_nodes)
-    requires(!HasDrivingCorridorGroup<T>) {
+    requires(!HasDrivingCorridorGroup<T>)
+{
     return ConnectedComponentExtractor<T>::connected_components(reach_nodes);
 }
 

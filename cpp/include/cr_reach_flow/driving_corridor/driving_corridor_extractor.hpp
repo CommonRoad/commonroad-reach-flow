@@ -78,7 +78,9 @@ template <nodes::BaseSetRepresented T, std::totally_ordered U> class DrivingCorr
      *
      * @return The default drivability heuristic.
      */
-    static UtilityPtr make_default_drivability_heuristic() requires std::same_as<U, double> {
+    static UtilityPtr make_default_drivability_heuristic()
+        requires std::same_as<U, double>
+    {
         return utility_factory.make_sum_utility(utility_factory.make_area_utility());
     }
 
@@ -99,7 +101,8 @@ template <nodes::BaseSetRepresented T, std::totally_ordered U> class DrivingCorr
      * @param utility_heuristic Utility heuristic to determine the suitability of a connected component for motion
      *     planning.
      */
-    explicit DrivingCorridorExtractor(UtilityPtr utility_heuristic) requires(!std::same_as<U, double>)
+    explicit DrivingCorridorExtractor(UtilityPtr utility_heuristic)
+        requires(!std::same_as<U, double>)
         : utility_heuristic(std::move(utility_heuristic)) {}
 
     /**
