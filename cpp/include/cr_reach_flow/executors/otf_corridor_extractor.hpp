@@ -22,8 +22,8 @@ template <TracksParents T> class OtfCorridorExtractor {
 
     std::unordered_map<int, std::unordered_set<Vertex>> unprocessed_vertices;
 
-    // Vectors should be kept sorted by utility heuristic in descending order
-    std::unordered_map<int, std::vector<std::pair<std::unordered_set<Vertex>, VertexUtility>>> connected_components;
+    // Vectors should be kept sorted by utility heuristic in ascending order
+    std::unordered_map<int, std::vector<std::pair<std::unordered_set<Vertex>, VertexUtility>>> unprocessed_conn_comps;
 
     std::unordered_map<int, bool> are_conn_comps_updated;
 
@@ -257,21 +257,19 @@ OtfCorridorExtractor<T>::select_vertices(int start, int end) {
                           [this](const auto &time_step) { update_connected_components(time_step); });
 
     // Consider the first connected component of each of the time steps that still has unprocessed vertices ...
-    auto best_unprocessed_cc_per_step =
-        unprocessed_time_steps | std::views::transform([this](const auto &step) {
-            const auto &unprocessed = unprocessed_vertices.at(step);
-            // We can safely dereference the iterator, since we know that there is at least one unprocessed vertex
-            // for the time steps we consider
-            const auto &[conn_comp, utility] =
-                *std::ranges::find_if(connected_components.at(step), [&unprocessed](const auto &cc) {
-                    return std::ranges::any_of(
-                        cc.first, [&unprocessed](const auto &vertex) { return unprocessed.contains(vertex); });
-                });
-            return std::make_tuple(step, conn_comp, utility);
-        });
+    auto best_cc_per_step = unprocessed_time_steps | std::views::transform([this](const auto &step) {
+                                // back() must exist, since there is at least one unprocessed vertex for the time steps
+                                // we consider
+                                const auto &[conn_comp, utility] = unprocessed_conn_comps.at(step).back();
+                                return std::make_tuple(step, conn_comp, utility);
+                            });
     // ... and take the one with the largest utility
     const auto &[time_step, best_conn_comp, _] =
-        std::ranges::max(best_unprocessed_cc_per_step, {}, [](const auto &tuple) { return std::get<2>(tuple); });
+        std::ranges::max(best_cc_per_step, {}, [](const auto &tuple) { return std::get<2>(tuple); });
+
+    // Remove the selected connected component from the unprocessed connected components
+    unprocessed_conn_comps[time_step].pop_back();
+
     return std::make_pair(time_step, std::vector<Vertex>{best_conn_comp.begin(), best_conn_comp.end()});
 }
 
@@ -299,23 +297,33 @@ template <TracksParents T> void OtfCorridorExtractor<T>::update_connected_compon
     std::vector<std::shared_ptr<T>> reach_nodes{reach_nodes_.begin(), reach_nodes_.end()};
     auto conn_comps = driving_corridor::ConnectedComponentExtractor<T>::connected_components_by_annotation(reach_nodes);
 
-    // Compute the utility of connected components
     auto conn_comps_utility_ =
-        conn_comps | std::views::transform([this, &vertices, &time_step](const auto &comp) {
-            auto comp_vertices_ =
+        // Map the connected components to the corresponding vertex sets
+        conn_comps | std::views::transform([this, &vertices](const auto &comp) {
+            auto comp_vertices =
                 comp | std::views::transform([&vertices](const auto &idx) { return vertices.at(idx); });
-            std::unordered_set<Vertex> comp_vertices{comp_vertices_.begin(), comp_vertices_.end()};
+            return std::unordered_set<Vertex>{comp_vertices.begin(), comp_vertices.end()};
+        }) |
+        // Remove connected components that do not contain any unprocessed vertices
+        std::views::filter([this, &time_step](const auto &comp_vertices) {
+            const auto &unprocessed_at_step = unprocessed_vertices.at(time_step);
+            return std::ranges::any_of(comp_vertices, [this, &unprocessed_at_step](const auto &vertex) {
+                return unprocessed_at_step.contains(vertex);
+            });
+        }) |
+        // Compute the utility of the connected components
+        std::views::transform([this, &time_step](const auto &comp_vertices) {
             auto utility = get_connected_component_utility(comp_vertices, time_step);
             return std::make_pair(std::move(comp_vertices), std::move(utility));
         });
     auto conn_comps_utility = std::vector<std::pair<std::unordered_set<Vertex>, VertexUtility>>{
         conn_comps_utility_.begin(), conn_comps_utility_.end()};
 
-    // Sort connected components by utility in descending order
-    std::ranges::sort(conn_comps_utility, std::greater{}, [](const auto &pair) { return pair.second; });
+    // Sort connected components by utility in ascending order
+    std::ranges::sort(conn_comps_utility, {}, [](const auto &pair) { return pair.second; });
 
-    connected_components[time_step].clear();
-    std::ranges::move(conn_comps_utility, std::back_inserter(connected_components[time_step]));
+    unprocessed_conn_comps[time_step].clear();
+    std::ranges::move(conn_comps_utility, std::back_inserter(unprocessed_conn_comps[time_step]));
 
     are_conn_comps_updated[time_step] = true;
 }
