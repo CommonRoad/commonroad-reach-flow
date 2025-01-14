@@ -13,10 +13,12 @@ void export_model_checking(py::module &module) {
     auto model_checking = module.def_submodule("model_checking", "Utility classes related to LTLf model checking.");
 
     py::class_<FiniteAutomaton, std::shared_ptr<FiniteAutomaton>>(model_checking, "FiniteAutomaton")
-        .def(py::init<const std::vector<std::string> &, int>(), py::arg("ltlf_formulas"), py::arg("mode") = 0)
+        .def(py::init<const std::vector<std::string> &, bool, int>(), py::arg("ltlf_formulas"),
+             py::arg("complete") = false, py::arg("mode") = 0)
         .def_property_readonly("initial_state", &FiniteAutomaton::initial_state)
         .def("is_accepting_state", &FiniteAutomaton::is_accepting_state, py::arg("state"))
-        .def("multi_transitions_from", &FiniteAutomaton::multi_transitions_from, py::arg("states"));
+        .def("multi_transitions_from", &FiniteAutomaton::multi_transitions_from, py::arg("states"))
+        .def("num_trapped", &FiniteAutomaton::num_trapped, py::arg("state"));
 
     py::class_<PredicateConfiguration>(model_checking, "PredicateConfiguration")
         .def(py::init<>())
