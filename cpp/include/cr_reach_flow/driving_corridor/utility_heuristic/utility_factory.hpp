@@ -127,7 +127,8 @@ template <typename T> class UtilityFactory {
      * @return The lexicographic utility heuristic.
      */
     template <std::totally_ordered... Us>
-    std::shared_ptr<connected_component::ConnectedComponentUtility<T, std::tuple<Us...>>> make_lexicographic_utility(
+    std::shared_ptr<connected_component::ConnectedComponentUtility<T, connected_component::LazyLexValue<T, Us...>>>
+    make_lexicographic_utility(
         std::shared_ptr<connected_component::ConnectedComponentUtility<T, Us>>... utility_heuristics) const {
         return std::make_shared<connected_component::LexicographicUtility<T, Us...>>(std::move(utility_heuristics)...);
     }

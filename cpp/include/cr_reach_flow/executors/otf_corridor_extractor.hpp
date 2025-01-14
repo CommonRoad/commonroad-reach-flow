@@ -14,7 +14,7 @@ namespace reach_flow::executors {
 template <TracksParents T> class OtfCorridorExtractor {
   private:
     using Vertex = typename reach_graph::ReachGraph<T>::Vertex;
-    using VertexUtility = std::tuple<int, double>;
+    using VertexUtility = driving_corridor::utility_heuristic::connected_component::LazyLexValue<T, int, double>;
     template <std::totally_ordered U> using UtilityPtr =
         std::shared_ptr<driving_corridor::utility_heuristic::connected_component::ConnectedComponentUtility<T, U>>;
 
