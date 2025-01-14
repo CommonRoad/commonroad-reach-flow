@@ -1,5 +1,5 @@
 import time
-from typing import Iterator, Tuple
+from typing import Iterator, List, Tuple
 
 import commonroad_dc.pycrccosy as pycrccosy
 import numpy as np
@@ -29,7 +29,7 @@ class Runner:
     planning_problem: PlanningProblem
     ccs: pycrccosy.CurvilinearCoordinateSystem
     collision_checker: pycrcc.CollisionChecker
-    automaton: core.model_checking.FiniteAutomaton
+    specs: List[str]
 
     @property
     def inflation_radius(self) -> float:
@@ -44,14 +44,14 @@ class Runner:
         self.dt = 0.2
         self.planning_cycle_steps = 2
         self.step_start = 0
-        self.step_end = 15 - self.planning_cycle_steps
+        self.step_end = 20 - self.planning_cycle_steps
         self.initial_uncertainty = 0.01
         self.point_mass_params = core.layers.propagation.PointMassParameters()
         self.point_mass_params.a_lon_min = -9.5
         self.point_mass_params.a_lon_max = 11.5
         self.point_mass_params.a_lat_min = -2.0
         self.point_mass_params.a_lat_max = 2.0
-        self.point_mass_params.v_lon_min = 0.0
+        self.point_mass_params.v_lon_min = 10.0
         self.point_mass_params.v_lon_max = 50.8
         self.point_mass_params.v_lat_min = -4.0
         self.point_mass_params.v_lat_max = 4.0
@@ -59,7 +59,8 @@ class Runner:
         self.splitter_params = core.layers.semantic.SemanticSplitterParameters()
         self.splitter_params.minimum_region_area = 0.01
         self.splitter_params.lanelet_inflation_radius = self.inflation_radius
-        self.scenario_path = "scenarios/ZAM_Merge-1_1_T-1.xml"
+        # self.scenario_path = "scenarios/ZAM_Merge-1_1_T-1.xml"
+        self.scenario_path = "scenarios/DEU_Test-1_1_T-1.xml"
         # self.scenario_path = "scenarios/ZAM_Yield-1_1_T-1.xml"
         # self.scenario_path = "scenarios/USA_US101-6_1_T-1.xml"
         # self.scenario_path = "scenarios/ZAM_Tutorial-1_2_T-1.xml"
@@ -79,16 +80,16 @@ class Runner:
         ).create_curvilinear_collision_checker(self.scenario, self.ccs)
 
         # create specification automaton
-        # specs = ["F[10,10] G (LeftOf_V8 -> (Behind_V8 | InFrontOf_V8))"]
-        # specs = [
+        # self.specs = ["F[10,10] G (LeftOf_V8 -> (Behind_V8 | InFrontOf_V8))"]
+        # self.specs = [
         #     """
         #     G (OnMainCarriageway & Behind_V8 & OnAccessRamp_V8 & F OnMainCarriageway_V8 ->
         #         !(!OnRightLane & F OnRightLane))
         #     """
         # ]
-        specs = ["F[9, 9] (!InLanelet_1 | G InLanelet_1)"]
-        # specs = ["true"]
-        self.automaton = core.model_checking.FiniteAutomaton(specs)
+        # self.specs = ["F[9, 9] (!InLanelet_1 | G InLanelet_1)"]
+        self.specs = ["G (!InLanelet_2 & !InLanelet_4)"]
+        # self.specs = ["true"]
 
     def run_reach(
         self,
@@ -135,6 +136,7 @@ class Runner:
 
     def run_otf_dc(
         self,
+        min_violation: bool = False,
     ) -> Iterator[core.driving_corridor.DynamicDrivingCorridor]:
         print("Running regular reachability analysis for the previous planning cycle")
         graph_prev_cycle = self.run_reach()
@@ -153,9 +155,20 @@ class Runner:
                 utility_factory.make_predictive_utility(utility_factory.make_area_utility(), 0.5)
             )
         )
+        # drivability_heuristic = utility_factory.make_sum_utility(
+        #     utility_factory.make_cached_utility(
+        #         utility_factory.make_area_utility()
+        #     )
+        # )
 
         # create executor
-        rs = core.executors.DynamicOtfCorridorExtractor(*self._create_layers(), drivability_heuristic)
+        if min_violation:
+            automaton = core.model_checking.FiniteAutomaton(self.specs, complete=True)
+            rs = core.executors.DynamicMinViolationCorridorExtractor(
+                automaton, *self._create_layers(min_violation, automaton), drivability_heuristic
+            )
+        else:
+            rs = core.executors.DynamicOtfCorridorExtractor(*self._create_layers(min_violation), drivability_heuristic)
 
         # initialize executor
         tic = time.perf_counter()
@@ -199,21 +212,24 @@ class Runner:
 
     def _create_layers(
         self,
+        min_violation: bool = False,
+        automaton: core.model_checking.FiniteAutomaton = None,
     ) -> Tuple[core.initializers.NodeInitializer, core.layers.Layer, core.post_processors.PostProcessor]:
+        if automaton is None:
+            automaton = core.model_checking.FiniteAutomaton(self.specs, complete=min_violation)
+
         init = core.initializers.base_set.CurvilinearUncertaintyInitializer(self.ccs, *([self.initial_uncertainty] * 4))
         layers = [
             core.layers.propagation.PointMassPropagator(self.dt, self.point_mass_params),
             core.layers.semantic.SemanticSplitter(
-                self.automaton, self.scenario_path, self.dt, self.ccs, self.splitter_params
+                automaton, self.scenario_path, self.dt, self.ccs, self.splitter_params
             ),
             core.layers.meta.GroupedByAutomatonStates(core.layers.repartition.PositionRepartitioner()),
             core.layers.collision.CollisionFilter(self.collision_checker),
             core.layers.meta.GroupedByAutomatonStates(core.layers.repartition.PositionRepartitioner()),
         ]
-        post = [
-            core.post_processors.pruning.SemanticFinalStatePruner(self.automaton),
-            core.post_processors.pruning.DanglingNodePruner(),
-        ]
+        post = [core.post_processors.pruning.SemanticFinalStatePruner(automaton)] if not min_violation else []
+        post += [core.post_processors.pruning.DanglingNodePruner()]
         return init, core.layers.meta.Sequential(layers), core.post_processors.meta.Sequential(post)
 
     def _initialize(
@@ -235,7 +251,14 @@ def main() -> None:
 
     print("\n=====On-the-Fly Driving Corridor Extraction=====\n")
     runner_otf = Runner()
-    driving_corridors = list(runner_otf.run_otf_dc())
+    driving_corridors = list(runner_otf.run_otf_dc(min_violation=False))
+    print(f"Found {len(driving_corridors)} driving corridors")
+    for corridor in driving_corridors:
+        runner_otf.draw_with_slider(corridor.reach_graph)
+
+    print("\n=====On-the-Fly Driving Corridor Extraction with Minimum Violation=====\n")
+    runner_otf = Runner()
+    driving_corridors = list(runner_otf.run_otf_dc(min_violation=True))
     print(f"Found {len(driving_corridors)} driving corridors")
     for corridor in driving_corridors:
         runner_otf.draw_with_slider(corridor.reach_graph)
