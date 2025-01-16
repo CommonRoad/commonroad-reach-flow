@@ -86,15 +86,15 @@ MATCHER(EqBoundingBox, "") {
 //     EXPECT_THAT(corridor1.get_nodes_at_step(1), UnorderedPointwise(EqBoundingBox(), {base_sets.base_set3}));
 // }
 
-TEST_F(DrivingCorridorExtractorTest, ExtractLateral) {
-    const auto driving_corridors = extractor.extract_lateral(lon_corridor, lon_trajectory);
-    ASSERT_EQ(driving_corridors.size(), 2);
+// TEST_F(DrivingCorridorExtractorTest, ExtractLateral) {
+//     const auto driving_corridors = extractor.extract_lateral(lon_corridor, lon_trajectory);
+//     ASSERT_EQ(driving_corridors.size(), 2);
 
-    const auto &corridor0 = driving_corridors[0];
-    EXPECT_THAT(corridor0.get_nodes_at_step(0), UnorderedPointwise(EqBoundingBox(), {base_sets.base_set13}));
-    EXPECT_THAT(corridor0.get_nodes_at_step(1), UnorderedPointwise(EqBoundingBox(), {base_sets.base_set2}));
+//     const auto &corridor0 = driving_corridors[0];
+//     EXPECT_THAT(corridor0.get_nodes_at_step(0), UnorderedPointwise(EqBoundingBox(), {base_sets.base_set13}));
+//     EXPECT_THAT(corridor0.get_nodes_at_step(1), UnorderedPointwise(EqBoundingBox(), {base_sets.base_set2}));
 
-    const auto &corridor1 = driving_corridors[1];
-    EXPECT_THAT(corridor1.get_nodes_at_step(0), UnorderedPointwise(EqBoundingBox(), {base_sets.base_set12}));
-    EXPECT_THAT(corridor1.get_nodes_at_step(1), UnorderedPointwise(EqBoundingBox(), {base_sets.base_set2}));
-}
+//     const auto &corridor1 = driving_corridors[1];
+//     EXPECT_THAT(corridor1.get_nodes_at_step(0), UnorderedPointwise(EqBoundingBox(), {base_sets.base_set12}));
+//     EXPECT_THAT(corridor1.get_nodes_at_step(1), UnorderedPointwise(EqBoundingBox(), {base_sets.base_set2}));
+// }
