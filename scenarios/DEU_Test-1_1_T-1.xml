@@ -3733,7 +3733,7 @@
       <position>
         <point>
           <x>35.1</x>
-          <y>2.1</y>
+          <y>2.8</y>
         </point>
       </position>
       <orientation>
@@ -3743,7 +3743,7 @@
         <exact>0</exact>
       </time>
       <velocity>
-        <exact>12</exact>
+        <exact>20</exact>
       </velocity>
       <yawRate>
         <exact>0.0</exact>

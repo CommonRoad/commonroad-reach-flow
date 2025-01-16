@@ -37,7 +37,7 @@ template <BaseSetAndParents T> class OtfCorridorExtractor {
     double initial_velocity;
     double dt;
     double a_lon_max;
-
+    int start_time, end_time;
     /**
      * Select the vertices to process at the given time step.
      *
@@ -159,6 +159,8 @@ void OtfCorridorExtractor<T>::compute_next_corridor(int start, int end, double d
     // However, later we can start at any time step (selecting the one that seems most promising, e.g., the one with the
     // largest connected component)
 
+    start_time = start;
+    end_time = end;
     int start_time_step = compute_time(start, end, automaton);
     dt = delt;
     a_lon_max = acc_lon_max;
@@ -253,7 +255,13 @@ OtfCorridorExtractor<T>::extract_corridors(const std::shared_ptr<Shape> &shape, 
     auto reach_graph = this->get_post_processed_reach_graph();
     // TODO: Filter out driving corridors that we already returned previously?
     // (e.g. by storing which connected components for the final time step we already analyzed)
-    return driving_corridor_extractor.extract(reach_graph, shape, max_corridors, &conn_comps_drivability_utilities);
+    std::unordered_map<int, std::vector<std::pair<std::unordered_set<Vertex>, double>>> conn_comps_driv_utils;
+    HeuristicComputation<T> heuristic_computation(initial_velocity);
+    for (int time_step = start_time; time_step <= end_time; ++time_step) {
+        conn_comps_driv_utils[time_step] =
+            heuristic_computation.compute_drivability_utilities(reach_graph, time_step, dt, a_lon_max);
+    }
+    return driving_corridor_extractor.extract(reach_graph, shape, max_corridors, &conn_comps_driv_utils);
 }
 
 } // namespace reach_flow::executors

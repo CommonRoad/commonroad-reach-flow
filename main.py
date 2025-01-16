@@ -95,7 +95,8 @@ def main() -> None:
     toc = time.perf_counter()
     print(f"Initialization took {toc - tic:3f} seconds")
 
-    for _ in range(10):
+    for i in range(7):
+        print("Iteration -->", i)
         # compute reachable sets
         tic = time.perf_counter()
         rs.compute_next_corridor(step_start + 1, step_end, dt, point_mass_params.a_lon_max, automaton)
@@ -106,7 +107,7 @@ def main() -> None:
         tic = time.perf_counter()
         driving_corridors = rs.extract_corridors()
         toc = time.perf_counter()
-        print(f"Driving corridor extraction took {toc - tic:3f} seconds")
+        print("Driving corridor extraction of ", len(driving_corridors), f"corridors took {toc - tic:3f} seconds")
 
         for corridor in driving_corridors:
             draw_with_slider(step_start, step_end, scenario, planning_problem, corridor.reach_graph, clcs)

@@ -175,7 +175,6 @@ DrivingCorridorExtractor<T>::VertexSetVector DrivingCorridorExtractor<T>::extrac
     // This part needs to be modified
     //  Call a function from heuristic computation to return sorted conn_comps based only on drivability heuristics
 
-    // auto heuristic_computation = reach_flow::executors::HeuristicComputation<T>{initial_velocity};
     if (conn_comps_drivability_utilities->find(time_step) != conn_comps_drivability_utilities->end()) {
         conn_comps_area = (*conn_comps_drivability_utilities).at(time_step);
     } else {
