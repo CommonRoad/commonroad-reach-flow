@@ -1,4 +1,4 @@
-from typing import List
+from typing import List, Tuple
 
 import numpy as np
 import seaborn as sns
@@ -62,7 +62,7 @@ def draw_with_reach_set(
     # draw reachable set
     reach_set_params = ShapeParams(facecolor="deepskyblue", edgecolor="black")
     for node in graph.get_nodes_at_step(step):
-        drivable_area = node.set.position_rectangle
+        drivable_area = node.set.position_rectangle.bounds
         cart_polygons = convert_to_cartesian_polygons(drivable_area, clcs, split_wrt_angle=True)
         for polygon in cart_polygons:
             polygon.draw(rnd, reach_set_params)
@@ -100,24 +100,14 @@ def draw_with_regions(
 
 
 def convert_to_cartesian_polygons(
-    rectangle_cvln, CLCS: CurvilinearCoordinateSystem, split_wrt_angle: bool
+    rectangle: Tuple[float, float, float, float], CLCS: CurvilinearCoordinateSystem, split_wrt_angle: bool
 ) -> List[Polygon]:
-    """
-    Returns a list of rectangles converted to Cartesian coordinate system.
-
-    If `split_wrt_angle` set to True, the converted rectangles will be further split into smaller ones if their
-    upper and lower edges has a difference in angle greater than a threshold. This is to smoothen the plotting.
-    """
-    return convert_to_cartesian_polygon(rectangle_cvln.bounds, CLCS, split_wrt_angle)
-
-
-def convert_to_cartesian_polygon(tuple_vertices, CLCS: CurvilinearCoordinateSystem, split_wrt_angle) -> List[Polygon]:
-    """Converts a curvilinear polygon into list of cartesian polygons.
+    """Converts a curvilinear rectangle into list of cartesian polygons.
 
     If split_wrt_angle is set to True, the converted rectangle will be recursively split if its upper and lower edges
-    have a difference in angle greater than the threshold.
+    have a difference in angle greater than the threshold. This is to smoothen the plotting.
     """
-    p_lon_min, p_lat_min, p_lon_max, p_lat_max = tuple_vertices
+    p_lon_min, p_lat_min, p_lon_max, p_lat_max = rectangle
 
     try:
         vertex1 = CLCS.convert_to_cartesian_coords(p_lon_min, p_lat_min)
@@ -139,10 +129,10 @@ def convert_to_cartesian_polygon(tuple_vertices, CLCS: CurvilinearCoordinateSyst
         if split_wrt_angle and np.abs(angle) > 0.2:
             p_lon_mid = (p_lon_min + p_lon_max) / 2
 
-            list_polygons_p_lon_min = convert_to_cartesian_polygon(
+            list_polygons_p_lon_min = convert_to_cartesian_polygons(
                 (p_lon_min, p_lat_min, p_lon_mid, p_lat_max), CLCS, True
             )
-            list_polygon_p_lon_max = convert_to_cartesian_polygon(
+            list_polygon_p_lon_max = convert_to_cartesian_polygons(
                 (p_lon_mid, p_lat_min, p_lon_max, p_lat_max), CLCS, True
             )
 

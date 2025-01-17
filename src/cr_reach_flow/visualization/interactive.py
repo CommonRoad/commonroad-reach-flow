@@ -143,7 +143,7 @@ class InteractiveVisualization:
         self.planning_problem.draw(rnd)
 
         reach_set_params = ShapeParams(facecolor="deepskyblue", edgecolor="black")
-        drivable_area = reach_node.set.position_rectangle
+        drivable_area = reach_node.set.position_rectangle.bounds
         cart_polygons = convert_to_cartesian_polygons(drivable_area, self.ccs, split_wrt_angle=True)
         for polygon in cart_polygons:
             polygon.draw(rnd, reach_set_params)
