@@ -24,7 +24,7 @@ void export_post_processors(py::module &module) {
 
     py::class_<CenterToRearShifter<DynamicReachNode>, std::shared_ptr<CenterToRearShifter<DynamicReachNode>>,
                PostProcessor<DynamicReachNode>>(post_processors, "CenterToRearShifter")
-        .def(py::init<double>(), py::arg("wheelbase"));
+        .def(py::init<double>(), py::arg("rear_wheelbase"));
 
     export_meta_post_processors(post_processors);
     export_pruning(post_processors);
