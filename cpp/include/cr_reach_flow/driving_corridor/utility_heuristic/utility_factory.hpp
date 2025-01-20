@@ -124,11 +124,12 @@ template <typename T> class UtilityFactory {
      * Create a utility heuristic that returns the number of non-trapped specification automaton states.
      *
      * @param automaton The specification automaton.
+     * @param final_time_step The final time step of the reachability analysis.
      * @return The time step utility heuristic.
      */
     std::shared_ptr<connected_component::ConnectedComponentUtility<T, int>>
-    make_trap_state_utility(std::shared_ptr<model_checking::FiniteAutomaton> automaton) const {
-        return std::make_shared<connected_component::TrapStateUtility<T>>(std::move(automaton));
+    make_trap_state_utility(std::shared_ptr<model_checking::FiniteAutomaton> automaton, int final_time_step) const {
+        return std::make_shared<connected_component::TrapStateUtility<T>>(std::move(automaton), final_time_step);
     }
 
     /**

@@ -164,7 +164,7 @@ class Runner:
         if min_violation:
             automaton = core.model_checking.FiniteAutomaton(self.specs, complete=True)
             rs = core.executors.DynamicMinViolationCorridorExtractor(
-                automaton, *self._create_layers(min_violation, automaton), drivability_heuristic
+                automaton, self.step_end, *self._create_layers(min_violation, automaton), drivability_heuristic
             )
         else:
             rs = core.executors.DynamicOtfCorridorExtractor(*self._create_layers(min_violation), drivability_heuristic)

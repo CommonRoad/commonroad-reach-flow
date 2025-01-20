@@ -118,9 +118,17 @@ class FiniteAutomaton {
     bool is_accepting_state(const State &state) const;
 
     /**
+     * Determine the number of sub-automata that are in an accepting state for the given state.
+     *
+     * @param state The state.
+     * @return The number of accepting sub-automata.
+     */
+    size_t num_accepting(const State &state) const;
+
+    /**
      * Determine the number of trapped sub-automata in the given state.
      *
-     * @param state The state:
+     * @param state The state.
      * @return The number of trapped sub-automata.
      */
     size_t num_trapped(const State &state) const;

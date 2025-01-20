@@ -97,15 +97,17 @@ template <TracksParents T, bool MinViolation = false> class OtfCorridorExtractor
      *
      * @param drivability_heuristic The drivability heuristic.
      * @param automaton The specification automaton for minimum violation analysis.
+     * @param final_time_step The final time step of the reachability analysis.
      * @return The utility heuristic for on-the-fly driving corridor extraction.
      */
     static UtilityPtr<VertexUtility> make_utility_heuristic(UtilityPtr<double> drivability_heuristic,
-                                                            std::shared_ptr<model_checking::FiniteAutomaton> automaton)
+                                                            std::shared_ptr<model_checking::FiniteAutomaton> automaton,
+                                                            int final_time_step)
         requires(MinViolation)
     {
-        return utility_factory.make_lexicographic_utility(utility_factory.make_trap_state_utility(std::move(automaton)),
-                                                          utility_factory.make_time_step_utility(),
-                                                          std::move(drivability_heuristic));
+        return utility_factory.make_lexicographic_utility(
+            utility_factory.make_trap_state_utility(std::move(automaton), final_time_step),
+            utility_factory.make_time_step_utility(), std::move(drivability_heuristic));
     }
 
   public:
@@ -147,6 +149,7 @@ template <TracksParents T, bool MinViolation = false> class OtfCorridorExtractor
      * Create a minimum violation on-the-fly driving corridor extractor.
      *
      * @param automaton The specification automaton to use for minimum violation analysis.
+     * @param final_time_step The final time step of the reachability analysis.
      * @param initializer Initializer object to determine the initial reachable sets from the initial state.
      * @param processing_layer Processing layer indicating the actions for each time step.
      * @param post_processor Optional post-processor to apply to the reachability graph before extracting driving
@@ -155,30 +158,33 @@ template <TracksParents T, bool MinViolation = false> class OtfCorridorExtractor
      *     If this is std::nullopt, we use the sum of the drivable area by default.
      */
     OtfCorridorExtractor(
-        std::shared_ptr<model_checking::FiniteAutomaton> automaton,
+        std::shared_ptr<model_checking::FiniteAutomaton> automaton, int final_time_step,
         std::shared_ptr<initializers::NodeInitializer<T>> initializer,
         std::shared_ptr<layers::Layer<T>> processing_layer,
         std::optional<std::shared_ptr<post_processors::PostProcessor<T>>> post_processor = std::nullopt,
         std::optional<UtilityPtr<double>> drivability_heuristic = std::nullopt)
         requires(MinViolation)
         : executor(initializer, processing_layer, post_processor),
-          utility_heuristic(make_utility_heuristic(
-              std::move(drivability_heuristic.value_or(make_default_drivability_heuristic())), std::move(automaton))) {}
+          utility_heuristic(
+              make_utility_heuristic(std::move(drivability_heuristic.value_or(make_default_drivability_heuristic())),
+                                     std::move(automaton), final_time_step)) {}
 
     /**
      * Create a minimum violation on-the-fly driving corridor extractor from a reachability suite.
      *
      * @param automaton The specification automaton to use for minimum violation analysis.
+     * @param final_time_step The final time step of the reachability analysis.
      * @param suite The reachability suite determining the initializer, processing layer, and post-processor.
      * @param drivability_heuristic Optional utility heuristic to determine the drivability of a connected component.
      *     If this is std::nullopt, we use the sum of the drivable area by default.
      */
-    explicit OtfCorridorExtractor(std::shared_ptr<model_checking::FiniteAutomaton> automaton,
+    explicit OtfCorridorExtractor(std::shared_ptr<model_checking::FiniteAutomaton> automaton, int final_time_step,
                                   suites::ReachSuite<T> suite,
                                   std::optional<UtilityPtr<double>> drivability_heuristic = std::nullopt)
         requires(MinViolation)
-        : OtfCorridorExtractor(std::move(automaton), std::move(suite.initializer), std::move(suite.processing_layer),
-                               std::move(suite.post_processor), drivability_heuristic) {}
+        : OtfCorridorExtractor(std::move(automaton), final_time_step, std::move(suite.initializer),
+                               std::move(suite.processing_layer), std::move(suite.post_processor),
+                               drivability_heuristic) {}
 
     /**
      * Initialize the reachability analysis with the given initial state.
@@ -399,7 +405,7 @@ OtfCorridorExtractor<T, MinViolation>::extract_corridors(const std::shared_ptr<S
     // Filter out driving corridors that we already returned previously
     std::vector<driving_corridor::DrivingCorridor<T>> filtered_corridors;
     filtered_corridors.reserve(driving_corridors.size());
-    for (auto corridor : driving_corridors) {
+    for (auto &corridor : driving_corridors) {
         auto step_start = corridor.get_reach_graph().get_initial_time_step();
         auto step_end = corridor.get_reach_graph().get_final_time_step();
 

@@ -158,6 +158,17 @@ bool FiniteAutomaton::is_accepting_state(const State &state) const {
     }
     return true;
 }
+
+size_t FiniteAutomaton::num_accepting(const State &state) const {
+    size_t accepting = 0;
+    for (size_t i = 0; i < spot_automata.size(); ++i) {
+        if (spot_automata[i]->state_is_accepting(state[i])) {
+            ++accepting;
+        }
+    }
+    return accepting;
+}
+
 size_t FiniteAutomaton::num_trapped(const State &state) const {
     size_t trapped = 0;
     for (size_t i = 0; i < spot_automata.size(); ++i) {
