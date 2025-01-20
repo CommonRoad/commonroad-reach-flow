@@ -40,7 +40,7 @@ template <TracksParents T, bool MinViolation = false> class OtfCorridorExtractor
      * @param time_step The time step of the vertices.
      * @param vertices The vertices to process.
      */
-    void process_vertices(int time_step, const std::vector<Vertex> &vertices);
+    void expand_vertices(int time_step, const std::vector<Vertex> &vertices);
 
     /**
      * Select the vertices in the specified time range to process next.
@@ -237,7 +237,16 @@ template <TracksParents T, bool MinViolation = false> class OtfCorridorExtractor
      * @return The post-processed reachability graph.
      */
     reach_graph::ReachGraph<T> get_post_processed_reach_graph() const {
-        return executor.get_post_processed_reach_graph();
+        auto reach_graph = executor.get_reach_graph();
+        // Delete all unprocessed vertices
+        for (const auto &[_, vertices] : unprocessed_vertices) {
+            for (const auto &vertex : vertices) {
+                reach_graph.remove_vertex(vertex);
+            }
+        }
+        // Apply regular post-processing
+        executor.post_process(reach_graph);
+        return reach_graph;
     }
 };
 
@@ -263,33 +272,34 @@ void OtfCorridorExtractor<T, MinViolation>::compute_next_corridor(int start, int
     --start;
     --end;
     while (true) {
-        auto selected_opt = select_vertices(start, end);
+        auto selected_opt = select_vertices(start, end + 1);
         if (!selected_opt.has_value()) {
             // No unprocessed vertices left
             return;
         }
         const auto &[time_step, vertices] = selected_opt.value();
 
-        // Process the selected vertices
-        process_vertices(time_step, vertices);
+        // Remove selected vertices from the unprocessed vertices
+        std::ranges::for_each(
+            vertices, [this, &time_step](const auto &vertex) { unprocessed_vertices[time_step].erase(vertex); });
 
-        // If we produced new vertices for the final time step, there are new corridors, so return control to the user
-        if (time_step == end) {
+        if (time_step != end + 1) {
+            // Expand the selected vertices by computing their successors
+            expand_vertices(time_step, vertices);
+        } else {
+            // We selected vertices of the final time step for expansion
+            // Thus, there might be new corridors, and we need to return control to the user
             return;
         }
     }
 }
 
 template <TracksParents T, bool MinViolation>
-void OtfCorridorExtractor<T, MinViolation>::process_vertices(int time_step, const std::vector<Vertex> &vertices) {
+void OtfCorridorExtractor<T, MinViolation>::expand_vertices(int time_step, const std::vector<Vertex> &vertices) {
     int next_step = time_step + 1;
 
     // Compute the successors of the selected vertices for the next time step
     auto new_vertices = executor.compute_successors(next_step, vertices);
-
-    // Remove processed vertices from the unprocessed vertices
-    std::ranges::for_each(vertices,
-                          [this, &time_step](const auto &vertex) { unprocessed_vertices[time_step].erase(vertex); });
 
     // If there are new vertices, we need to recompute the connected components at the next time step
     if (!new_vertices.empty()) {
@@ -396,10 +406,10 @@ void OtfCorridorExtractor<T, MinViolation>::update_connected_components(int time
 template <TracksParents T, bool MinViolation> std::vector<driving_corridor::DrivingCorridor<T>>
 OtfCorridorExtractor<T, MinViolation>::extract_corridors(const std::shared_ptr<Shape> &shape, int max_corridors) {
     // TODO: Maybe we can reuse the connected components here
+    // TODO: Disable predictive components of the utility heuristic
     auto driving_corridor_extractor = driving_corridor::DrivingCorridorExtractor<T, VertexUtility>{utility_heuristic};
     auto reach_graph = this->get_post_processed_reach_graph();
 
-    // TODO: Use the drivability heuristic in the driving corridor extractor
     auto driving_corridors = driving_corridor_extractor.extract(reach_graph, shape, max_corridors);
 
     // Filter out driving corridors that we already returned previously

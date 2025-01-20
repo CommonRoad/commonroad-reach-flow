@@ -34,6 +34,7 @@ template <typename T> auto export_reach_executor(py::module &module, const char 
             py::arg("orientation"))
         .def("compute", py::overload_cast<int>(&ReachExecutor<T>::compute), py::arg("time_step"))
         .def("compute", py::overload_cast<int, int>(&ReachExecutor<T>::compute), py::arg("from"), py::arg("to"))
+        .def("post_process", &ReachExecutor<T>::post_process, py::arg("reach_graph"))
         .def("get_post_processed_reach_graph", &ReachExecutor<T>::get_post_processed_reach_graph)
         .def_property_readonly("reach_graph", &ReachExecutor<T>::get_reach_graph);
 }
