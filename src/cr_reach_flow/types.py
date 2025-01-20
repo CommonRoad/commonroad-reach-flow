@@ -14,3 +14,8 @@ DrivabilityUtility = (
     | core.driving_corridor.utility_heuristic.SemanticDrivabilityUtility
     | core.driving_corridor.utility_heuristic.CollisionDrivabilityUtility
 )
+DrivingCorridor = (
+    core.driving_corridor.DynamicDrivingCorridor
+    | core.driving_corridor.SemanticDrivingCorridor
+    | core.driving_corridor.CollisionDrivingCorridor
+)
