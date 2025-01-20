@@ -17,6 +17,8 @@
 #include <unordered_set>
 #include <vector>
 
+#include <chrono>
+
 namespace reach_flow::executors {
 
 template <typename T> class HeuristicComputation {
@@ -49,7 +51,8 @@ template <typename T> class HeuristicComputation {
         std::vector<std::pair<std::unordered_set<Vertex>, int>> min_violation_utility;
         std::vector<std::pair<std::unordered_set<Vertex>, double>> area_utility;
         std::vector<std::pair<std::unordered_set<Vertex>, double>> velocity_utility;
-        std::vector<std::pair<std::unordered_set<Vertex>, double>> conn_comps_drivability_utilities;
+
+        std::unordered_map<std::string, double> heuristics_time;
 
         // Compute connected components on drivable area rectangles
         const std::vector<Vertex> &vertices = reach_graph.get_vertices_at_step(time_step);
@@ -62,6 +65,7 @@ template <typename T> class HeuristicComputation {
         // Iterate and call each function based on the vector order
         for (const auto &func_name : lex_ordering) {
             if (func_name == "min_violation") {
+                auto tic = std::chrono::high_resolution_clock::now();
                 trap_counts = compute_trap_counts(reach_graph, conn_comps, vertices, automaton);
 
                 // group the vertices based on their respective conn_comps and assign a trap count from its set of
@@ -82,13 +86,21 @@ template <typename T> class HeuristicComputation {
                     }
                     min_violation_utility.emplace_back(comp_vertices, tc);
                 }
+                auto toc = std::chrono::high_resolution_clock::now();
+                heuristics_time["Minimum_Violation"] = (std::chrono::duration<double>(toc - tic)).count();
             }
             if (func_name == "area") {
+                auto tic = std::chrono::high_resolution_clock::now();
                 area_utility = compute_area_utilities(conn_comps, reach_nodes, vertices);
+                auto toc = std::chrono::high_resolution_clock::now();
+                heuristics_time["Area"] = (std::chrono::duration<double>(toc - tic)).count();
             } // "position", "reference_path"
             if (func_name == "velocity") {
+                auto tic = std::chrono::high_resolution_clock::now();
                 velocity_utility =
                     compute_velocity_utilities(conn_comps, reach_nodes, vertices, time_step, dt, a_lon_max);
+                auto toc = std::chrono::high_resolution_clock::now();
+                heuristics_time["Velocity"] = (std::chrono::duration<double>(toc - tic)).count();
             }
         }
 
@@ -139,12 +151,11 @@ template <typename T> class HeuristicComputation {
             area_utility[i].second = std::get<1>(combined_utility_drivability_utilities[i]);
         }
 
-        return std::make_pair(min_violation_utility, area_utility);
+        return std::make_pair(min_violation_utility, heuristics_time);
     }
 
-    std::vector<std::pair<std::unordered_set<Vertex>, double>>
-    compute_drivability_utilities(const reach_flow::reach_graph::ReachGraph<T> &reach_graph, int time_step, double dt,
-                                  double a_lon_max) {
+    auto compute_drivability_utilities(const reach_flow::reach_graph::ReachGraph<T> &reach_graph, int time_step,
+                                       double dt, double a_lon_max) {
 
         // Compute connected components on drivable area rectangles
         const std::vector<Vertex> &vertices = reach_graph.get_vertices_at_step(time_step);
@@ -158,14 +169,22 @@ template <typename T> class HeuristicComputation {
         std::vector<std::pair<std::unordered_set<Vertex>, double>> velocity_utility;
         std::vector<std::pair<std::unordered_set<Vertex>, double>> conn_comps_area;
 
+        std::unordered_map<std::string, double> heuristics_time;
+
         // Iterate and call each function based on the vector order
         for (const auto &func_name : lex_ordering) {
             if (func_name == "area") {
+                auto tic = std::chrono::high_resolution_clock::now();
                 area_utility = compute_area_utilities(conn_comps, reach_nodes, vertices);
+                auto toc = std::chrono::high_resolution_clock::now();
+                heuristics_time["Area"] = (std::chrono::duration<double>(toc - tic)).count();
             } // "position", "reference_path"
             if (func_name == "velocity") {
+                auto tic = std::chrono::high_resolution_clock::now();
                 velocity_utility =
                     compute_velocity_utilities(conn_comps, reach_nodes, vertices, time_step, dt, a_lon_max);
+                auto toc = std::chrono::high_resolution_clock::now();
+                heuristics_time["Velocity"] = (std::chrono::duration<double>(toc - tic)).count();
             }
         }
 
@@ -190,7 +209,7 @@ template <typename T> class HeuristicComputation {
             area_utility[i].second = std::get<1>(combined_utility[i]);
         }
 
-        return area_utility;
+        return std::make_pair(area_utility, heuristics_time);
     }
 
     /**
@@ -231,18 +250,6 @@ template <typename T> class HeuristicComputation {
         }
         // Sort connected components by area in descending order
         std::ranges::sort(conn_comps_area, [](const auto &lhs, const auto &rhs) { return lhs.second > rhs.second; });
-        // for (const auto &[lhs,rhs]: conn_comps_area){
-        //         std::cout << "In here " ;
-        //         if(lhs.size() != 0) {
-        //             for (const auto& element : lhs) {
-        //                 std::cout << element << " x ";
-        //             }
-        //         }
-        //         else {
-        //             std::cout << " lhs is empty, ";
-        //         }
-        //     std::cout << " , "<< rhs << std::endl;
-        // }
 
         return conn_comps_area;
     }

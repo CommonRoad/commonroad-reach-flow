@@ -54,7 +54,7 @@ template <typename T> auto export_otf_corridor_extractor(py::module &module, con
             "compute_next_corridor",
             [](OtfCorridorExtractor<T> &self, int from, int to, double delt, double acc_lon_max,
                const reach_flow::model_checking::FiniteAutomaton &automaton) {
-                self.compute_next_corridor(from, to, delt, acc_lon_max, automaton);
+                return self.compute_next_corridor(from, to, delt, acc_lon_max, automaton);
             },
             py::arg("from"), py::arg("to"), py::arg("dt"), py::arg("a_lon_max"), py::arg("automaton"))
         .def("get_post_processed_reach_graph", &OtfCorridorExtractor<T>::get_post_processed_reach_graph)
