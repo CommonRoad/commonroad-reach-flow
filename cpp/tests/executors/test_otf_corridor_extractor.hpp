@@ -12,6 +12,7 @@
 class OtfCorridorExtractorTest : public testing::Test {
   protected:
     static constexpr int initial_time_step{1};
+    static constexpr int final_time_step{initial_time_step + 1};
 
     void initialize_extractor();
 
@@ -34,5 +35,5 @@ class OtfCorridorExtractorTest : public testing::Test {
         std::make_shared<MockPostProcessor<reach_flow::nodes::DynamicReachNode>>();
 
     reach_flow::executors::OtfCorridorExtractor<reach_flow::nodes::DynamicReachNode> extractor{
-        initializer, processing_layer, post_processor};
+        initial_time_step, final_time_step, initializer, processing_layer, post_processor};
 };

@@ -12,6 +12,7 @@
 class ReachExecutorTest : public testing::Test {
   protected:
     static constexpr int initial_time_step{1};
+    static constexpr int final_time_step{initial_time_step + 3};
 
     void initialize_executor();
 
@@ -25,5 +26,5 @@ class ReachExecutorTest : public testing::Test {
         std::make_shared<MockPostProcessor<reach_flow::nodes::DynamicReachNode>>();
 
     reach_flow::executors::ReachExecutor<reach_flow::nodes::DynamicReachNode> reach_executor{
-        initializer, processing_layer, post_processor};
+        initial_time_step, final_time_step, initializer, processing_layer, post_processor};
 };

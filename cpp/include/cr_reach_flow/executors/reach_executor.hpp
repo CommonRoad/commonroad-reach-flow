@@ -22,6 +22,9 @@ template <TracksParents T> class ReachExecutor {
   private:
     using Vertex = typename reach_graph::ReachGraph<T>::Vertex;
 
+    const int initial_time_step;
+    const int final_time_step;
+
     std::shared_ptr<initializers::NodeInitializer<T>> initializer;
 
     std::shared_ptr<layers::Layer<T>> layer;
@@ -36,20 +39,29 @@ template <TracksParents T> class ReachExecutor {
     /**
      * Create a reachability analysis executor.
      *
+     * @param initial_time_step The initial time step of the reachability analysis.
+     * @param final_time_step The final time step of the reachability analysis.
      * @param initializer Initializer object to determine the initial reachable sets from the initial state.
      * @param processing_layer Processing layer indicating the actions for each time step.
      * @param post_processor Optional post-processor to apply to the reachability graph.
      */
-    ReachExecutor(std::shared_ptr<initializers::NodeInitializer<T>> initializer,
+    ReachExecutor(int initial_time_step, int final_time_step,
+                  std::shared_ptr<initializers::NodeInitializer<T>> initializer,
                   std::shared_ptr<layers::Layer<T>> processing_layer,
                   std::optional<std::shared_ptr<post_processors::PostProcessor<T>>> post_processor = std::nullopt);
 
     /**
      * Create a reachability analysis executor from a reachability suite.
      *
+     * @param initial_time_step The initial time step of the reachability analysis.
+     * @param final_time_step The final time step of the reachability analysis.
      * @param suite The reachability suite determining the initializer, processing layer, and post-processor.
      */
-    explicit ReachExecutor(suites::ReachSuite<T> suite);
+    ReachExecutor(int initial_time_step, int final_time_step, suites::ReachSuite<T> suite);
+
+    int get_initial_time_step() const { return initial_time_step; }
+
+    int get_final_time_step() const { return final_time_step; }
 
     /**
      * Initialize the reachability analysis with the given initial state.
@@ -93,6 +105,11 @@ template <TracksParents T> class ReachExecutor {
     void compute(int start, int end);
 
     /**
+     * Compute the reachable sets for all time steps.
+     */
+    void compute();
+
+    /**
      * Apply the post-processing steps to the given reachability graph.
      *
      * @param reach_graph The reachability graph to process.
@@ -122,18 +139,22 @@ template <TracksParents T> class ReachExecutor {
 };
 
 template <TracksParents T>
-ReachExecutor<T>::ReachExecutor(std::shared_ptr<initializers::NodeInitializer<T>> initializer,
+ReachExecutor<T>::ReachExecutor(int initial_time_step, int final_time_step,
+                                std::shared_ptr<initializers::NodeInitializer<T>> initializer,
                                 std::shared_ptr<layers::Layer<T>> processing_layer,
                                 std::optional<std::shared_ptr<post_processors::PostProcessor<T>>> post_processor)
-    : initializer(std::move(initializer)), layer(std::move(processing_layer)),
-      post_processor(std::move(post_processor)) {}
+    : initial_time_step(initial_time_step), final_time_step(final_time_step), initializer(std::move(initializer)),
+      layer(std::move(processing_layer)), post_processor(std::move(post_processor)),
+      reach_graph(initial_time_step, final_time_step) {}
 
-template <TracksParents T> ReachExecutor<T>::ReachExecutor(suites::ReachSuite<T> suite)
-    : ReachExecutor(std::move(suite.initializer), std::move(suite.processing_layer), std::move(suite.post_processor)) {}
+template <TracksParents T>
+ReachExecutor<T>::ReachExecutor(int initial_time_step, int final_time_step, suites::ReachSuite<T> suite)
+    : ReachExecutor(initial_time_step, final_time_step, std::move(suite.initializer), std::move(suite.processing_layer),
+                    std::move(suite.post_processor)) {}
 
 template <TracksParents T> void ReachExecutor<T>::initialize(const State &state) {
     // Clear the reachability graph and computed time steps
-    reach_graph = reach_graph::ReachGraph<T>{};
+    reach_graph = reach_graph::ReachGraph<T>{initial_time_step, final_time_step};
     computed_time_steps.clear();
 
     int time_step = static_cast<int>(state.getTimeStep());
@@ -147,6 +168,10 @@ template <TracksParents T> void ReachExecutor<T>::initialize(const State &state)
 template <TracksParents T>
 std::vector<ReachNodeTracker<T>> ReachExecutor<T>::compute_initial_nodes(const State &state) {
     auto time_step = static_cast<int>(state.getTimeStep());
+    if (time_step != initial_time_step) {
+        throw std::invalid_argument("The initial time step must be " + std::to_string(initial_time_step) +
+                                    ", but was " + std::to_string(time_step) + ".");
+    }
 
     auto initial_nodes = initializer->initialize(state);
     // The initial nodes have no parents
@@ -216,6 +241,10 @@ ReachExecutor<T>::add_nodes(int time_step, std::vector<ReachNodeTracker<T>> node
 }
 
 template <TracksParents T> void ReachExecutor<T>::compute(int time_step) {
+    if (time_step <= initial_time_step || time_step > final_time_step) {
+        throw std::invalid_argument("The time step must be in the range (" + std::to_string(initial_time_step) + ", " +
+                                    std::to_string(final_time_step) + "].");
+    }
     if (!computed_time_steps.contains(time_step - 1)) {
         throw std::invalid_argument(
             "Reachable sets for the previous time step (" + std::to_string(time_step - 1) +
@@ -233,6 +262,8 @@ template <TracksParents T> void ReachExecutor<T>::compute(int start, int end) {
         compute(step);
     }
 }
+
+template <TracksParents T> void ReachExecutor<T>::compute() { compute(initial_time_step + 1, final_time_step); }
 
 template <TracksParents T> void ReachExecutor<T>::post_process(reach_graph::ReachGraph<T> &reach_graph) const {
     if (post_processor.has_value()) {

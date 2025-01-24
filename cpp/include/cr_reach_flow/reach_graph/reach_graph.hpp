@@ -68,6 +68,15 @@ template <reach_flow::executors::TracksParents T> class ReachGraph {
         : initial_time_step(std::numeric_limits<int>::max()), final_time_step(std::numeric_limits<int>::min()) {}
 
     /**
+     * Create an empty reachability graph for the given time range.
+     *
+     * @param initial_time_step The initial time step.
+     * @param final_time_step The final time step.
+     */
+    ReachGraph(int initial_time_step, int final_time_step)
+        : initial_time_step(initial_time_step), final_time_step(final_time_step) {}
+
+    /**
      * Create a reachability graph from a map of reach nodes over time.
      *
      * @param nodes_over_time A map of time steps to the reach nodes representing the reachable set at that time step.
