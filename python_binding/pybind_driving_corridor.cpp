@@ -2,6 +2,7 @@
 
 #include "cr_reach_flow/driving_corridor/driving_corridor.hpp"
 #include "cr_reach_flow/driving_corridor/driving_corridor_extractor.hpp"
+#include "cr_reach_flow/driving_corridor/filtering_driving_corridor_extractor.hpp"
 #include "cr_reach_flow/driving_corridor/utility_heuristic/connected_component/connected_component_utility.hpp"
 #include "cr_reach_flow/driving_corridor/utility_heuristic/reach_node/reach_node_utility.hpp"
 #include "cr_reach_flow/driving_corridor/utility_heuristic/utility_factory.hpp"
@@ -27,14 +28,14 @@ template <typename T> void export_driving_corridor(py::module &module, const cha
         .def("get_nodes_at_step", &DrivingCorridor<T>::get_nodes_at_step, py::arg("time_step"));
 }
 
-template <typename T> void export_driving_corridor_extractor(py::module &module, const char *name) {
-    py::class_<DrivingCorridorExtractor<T, double>, std::shared_ptr<DrivingCorridorExtractor<T, double>>>(module, name)
+template <typename D, typename T> void export_driving_corridor_extractor(py::module &module, const char *name) {
+    py::class_<D, std::shared_ptr<D>>(module, name)
         .def(py::init<std::optional<
                  std::shared_ptr<utility_heuristic::connected_component::ConnectedComponentUtility<T, double>>>>(),
              py::arg("utility_heuristic") = std::nullopt)
         .def(
             "extract",
-            [](const DrivingCorridorExtractor<T, double> &self, const ReachGraph<T> &reach_graph,
+            [](D &self, const ReachGraph<T> &reach_graph,
                const std::optional<std::pair<std::pair<double, double>, double>> &goal_circle, int max_corridors) {
                 std::shared_ptr<Circle> circle = nullptr;
                 if (goal_circle.has_value()) {
@@ -45,8 +46,16 @@ template <typename T> void export_driving_corridor_extractor(py::module &module,
             },
             py::arg("reach_graph"), py::arg("goal_circle") = std::nullopt,
             py::arg("max_corridors") = std::numeric_limits<int>::max())
-        .def("extract_lateral", &DrivingCorridorExtractor<T, double>::extract_lateral, py::arg("driving_corridor"),
-             py::arg("lon_trajectory"), py::arg("max_corridors") = std::numeric_limits<int>::max());
+        .def("extract_lateral", &D::extract_lateral, py::arg("driving_corridor"), py::arg("lon_trajectory"),
+             py::arg("max_corridors") = std::numeric_limits<int>::max());
+}
+
+template <typename T> void export_regular_driving_corridor_extractor(py::module &module, const char *name) {
+    export_driving_corridor_extractor<DrivingCorridorExtractor<T, double>, T>(module, name);
+}
+
+template <typename T> void export_filtering_driving_corridor_extractor(py::module &module, const char *name) {
+    export_driving_corridor_extractor<FilteringDrivingCorridorExtractor<T, double>, T>(module, name);
 }
 
 void export_driving_corridor(py::module &module) {
@@ -59,9 +68,17 @@ void export_driving_corridor(py::module &module) {
     export_driving_corridor<DynamicReachNode>(driving_corridor, "DynamicDrivingCorridor");
     export_driving_corridor<SemanticReachNode>(driving_corridor, "SemanticDrivingCorridor");
 
-    export_driving_corridor_extractor<CollisionReachNode>(driving_corridor, "CollisionDrivingCorridorExtractor");
-    export_driving_corridor_extractor<DynamicReachNode>(driving_corridor, "DynamicDrivingCorridorExtractor");
-    export_driving_corridor_extractor<SemanticReachNode>(driving_corridor, "SemanticDrivingCorridorExtractor");
+    export_regular_driving_corridor_extractor<CollisionReachNode>(driving_corridor,
+                                                                  "CollisionDrivingCorridorExtractor");
+    export_regular_driving_corridor_extractor<DynamicReachNode>(driving_corridor, "DynamicDrivingCorridorExtractor");
+    export_regular_driving_corridor_extractor<SemanticReachNode>(driving_corridor, "SemanticDrivingCorridorExtractor");
+
+    export_filtering_driving_corridor_extractor<CollisionReachNode>(driving_corridor,
+                                                                    "CollisionFilteringDrivingCorridorExtractor");
+    export_filtering_driving_corridor_extractor<DynamicReachNode>(driving_corridor,
+                                                                  "DynamicFilteringDrivingCorridorExtractor");
+    export_filtering_driving_corridor_extractor<SemanticReachNode>(driving_corridor,
+                                                                   "SemanticFilteringDrivingCorridorExtractor");
 }
 
 template <typename T> void export_reach_node_utility(py::module &module, const char *name) {

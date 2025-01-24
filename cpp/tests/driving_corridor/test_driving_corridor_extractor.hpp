@@ -16,5 +16,5 @@ class DrivingCorridorExtractorTest : public testing::Test {
     const reach_flow::reach_graph::ReachGraph<reach_flow::nodes::DynamicReachNode> reach_graph;
     const reach_flow::driving_corridor::DrivingCorridor<reach_flow::nodes::DynamicReachNode> lon_corridor;
     const std::unordered_map<int, double> lon_trajectory;
-    const reach_flow::driving_corridor::DrivingCorridorExtractor<reach_flow::nodes::DynamicReachNode, double> extractor;
+    reach_flow::driving_corridor::DrivingCorridorExtractor<reach_flow::nodes::DynamicReachNode, double> extractor;
 };

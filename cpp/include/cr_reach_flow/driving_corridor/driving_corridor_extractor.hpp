@@ -116,7 +116,7 @@ template <nodes::BaseSetRepresented T, std::totally_ordered U> class DrivingCorr
      */
     std::vector<DrivingCorridor<T>> extract(const reach_graph::ReachGraph<T> &reach_graph,
                                             const std::shared_ptr<Shape> &shape = nullptr,
-                                            int max_corridors = std::numeric_limits<int>::max()) const;
+                                            int max_corridors = std::numeric_limits<int>::max());
 
     /**
      * Extract lateral driving corridors using a longitudinal driving corridor and a longitudinal trajectory.
@@ -128,13 +128,13 @@ template <nodes::BaseSetRepresented T, std::totally_ordered U> class DrivingCorr
      */
     std::vector<DrivingCorridor<T>> extract_lateral(const DrivingCorridor<T> &driving_corridor,
                                                     const std::unordered_map<int, double> &lon_trajectory,
-                                                    int max_corridors = std::numeric_limits<int>::max()) const;
+                                                    int max_corridors = std::numeric_limits<int>::max());
 };
 
 template <nodes::BaseSetRepresented T, std::totally_ordered U>
 std::vector<DrivingCorridor<T>> DrivingCorridorExtractor<T, U>::extract(const reach_graph::ReachGraph<T> &reach_graph,
                                                                         const std::shared_ptr<Shape> &shape,
-                                                                        int max_corridors) const {
+                                                                        int max_corridors) {
     if (reach_graph.get_initial_time_step() > reach_graph.get_final_time_step()) {
         // No corridors if graph is empty
         return {};
@@ -158,7 +158,7 @@ std::vector<DrivingCorridor<T>> DrivingCorridorExtractor<T, U>::extract(const re
 template <nodes::BaseSetRepresented T, std::totally_ordered U> std::vector<DrivingCorridor<T>>
 DrivingCorridorExtractor<T, U>::extract_lateral(const DrivingCorridor<T> &driving_corridor,
                                                 const std::unordered_map<int, double> &lon_trajectory,
-                                                int max_corridors) const {
+                                                int max_corridors) {
     // Remove all nodes from the reach graph of the corridor that do not overlap with the longitudinal trajectory
     auto reach_graph = driving_corridor.get_reach_graph().filter_by_lon_trajectory(lon_trajectory);
     // ... and then process as usual
