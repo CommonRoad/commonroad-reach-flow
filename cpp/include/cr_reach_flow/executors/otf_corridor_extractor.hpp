@@ -299,7 +299,8 @@ void OtfCorridorExtractor<T, MinViolation>::expand_vertices(int time_step, const
     int next_step = time_step + 1;
 
     // Compute the successors of the selected vertices for the next time step
-    auto new_vertices = executor.compute_successors(next_step, vertices);
+    auto with_parents = executor.compute_successors(next_step, vertices);
+    auto new_vertices = executor.add_nodes(next_step, std::move(with_parents));
 
     // If there are new vertices, we need to recompute the connected components at the next time step
     if (!new_vertices.empty()) {

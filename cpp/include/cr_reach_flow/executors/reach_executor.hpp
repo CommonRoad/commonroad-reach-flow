@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <optional>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -55,6 +56,12 @@ template <TracksParents T> class ReachExecutor {
      */
     void initialize(const State &state);
 
+    // TODO: Make next three methods private (and add OTF as friend)
+
+    // TODO: Docs
+    std::vector<std::pair<T, std::unordered_set<Vertex>>> compute_initial_nodes(const State &state);
+
+    // TODO: Update docs
     /**
      * Compute the successors of the given vertices and add them to the reachability graph.
      *
@@ -63,7 +70,12 @@ template <TracksParents T> class ReachExecutor {
      *     Undefined behavior if not all vertices are from the time step preceding the given time step.
      * @return The new vertices added to the reachability graph.
      */
-    std::vector<Vertex> compute_successors(int time_step, const std::vector<Vertex> &vertices);
+    std::vector<std::pair<T, std::unordered_set<Vertex>>> compute_successors(int time_step,
+                                                                             const std::vector<Vertex> &vertices);
+
+    // TODO: Docs
+    std::vector<Vertex> add_nodes(int time_step,
+                                  std::vector<std::pair<T, std::unordered_set<Vertex>>> nodes_with_parents);
 
     /**
      * Compute the reachable sets for the given time step.
@@ -120,9 +132,20 @@ template <TracksParents T> ReachExecutor<T>::ReachExecutor(suites::ReachSuite<T>
     : ReachExecutor(std::move(suite.initializer), std::move(suite.processing_layer), std::move(suite.post_processor)) {}
 
 template <TracksParents T> void ReachExecutor<T>::initialize(const State &state) {
-    // Clear the reachability graph
+    // Clear the reachability graph and computed time steps
     reach_graph = reach_graph::ReachGraph<T>{};
+    computed_time_steps.clear();
 
+    int time_step = static_cast<int>(state.getTimeStep());
+
+    auto with_parents = compute_initial_nodes(state);
+    add_nodes(time_step, std::move(with_parents));
+
+    computed_time_steps.emplace(time_step);
+}
+
+template <TracksParents T> std::vector<std::pair<T, std::unordered_set<typename ReachExecutor<T>::Vertex>>>
+ReachExecutor<T>::compute_initial_nodes(const State &state) {
     auto time_step = static_cast<int>(state.getTimeStep());
 
     auto initial_nodes = initializer->initialize(state);
@@ -133,21 +156,23 @@ template <TracksParents T> void ReachExecutor<T>::initialize(const State &state)
 
     auto processed = layer->process_all(time_step, initial_nodes, true);
 
-    reach_graph.add_nodes(time_step, std::move(processed));
-    // We don't need to add edges, since the initial nodes do not have parents
+    std::vector<std::pair<T, std::unordered_set<Vertex>>> with_parents;
+    with_parents.reserve(processed.size());
+    for (size_t i = 0; i < processed.size(); ++i) {
+        with_parents.emplace_back(std::move(processed[i]), std::unordered_set<Vertex>{});
+    }
 
-    computed_time_steps.clear();
-    computed_time_steps.emplace(time_step);
+    return with_parents;
 }
 
-template <TracksParents T> std::vector<typename ReachExecutor<T>::Vertex>
+template <TracksParents T> std::vector<std::pair<T, std::unordered_set<typename ReachExecutor<T>::Vertex>>>
 ReachExecutor<T>::compute_successors(int time_step, const std::vector<Vertex> &vertices) {
     // Deep copy of the previous sets
     std::vector<T> new_nodes;
     new_nodes.reserve(vertices.size());
     for (size_t i = 0; i < vertices.size(); ++i) {
         // Copy node
-        auto new_node = *(reach_graph[vertices[i]].second);
+        auto new_node = *reach_graph[vertices[i]].second;
         auto &parents = new_node.get_parent_ids();
         parents.clear();
         parents.emplace(i);
@@ -156,14 +181,36 @@ ReachExecutor<T>::compute_successors(int time_step, const std::vector<Vertex> &v
 
     auto processed = layer->process_all(time_step, new_nodes, false);
 
-    const auto &new_vertices = reach_graph.add_nodes(time_step, std::move(processed));
-    for (const auto &vert : new_vertices) {
-        for (const auto &parent_id : reach_graph[vert].second->get_parent_ids()) {
-            reach_graph.add_edge(vertices[parent_id], vert);
-        }
+    std::vector<std::pair<T, std::unordered_set<Vertex>>> with_parents;
+    with_parents.reserve(processed.size());
+    for (size_t i = 0; i < processed.size(); ++i) {
+        auto parents_ =
+            processed[i].get_parent_ids() | std::views::transform([&vertices](size_t idx) { return vertices[idx]; });
+        std::unordered_set<Vertex> parents{parents_.begin(), parents_.end()};
+        with_parents.emplace_back(std::move(processed[i]), std::move(parents));
     }
 
-    computed_time_steps.emplace(time_step);
+    return with_parents;
+}
+
+template <TracksParents T> std::vector<typename ReachExecutor<T>::Vertex>
+ReachExecutor<T>::add_nodes(int time_step, std::vector<std::pair<T, std::unordered_set<Vertex>>> nodes_with_parents) {
+    std::vector<T> nodes;
+    nodes.reserve(nodes_with_parents.size());
+    std::vector<std::unordered_set<Vertex>> parents;
+    parents.reserve(nodes_with_parents.size());
+    for (auto &[node, parent_vertices] : nodes_with_parents) {
+        nodes.emplace_back(std::move(node));
+        parents.emplace_back(std::move(parent_vertices));
+    }
+
+    auto new_vertices = reach_graph.add_nodes(time_step, std::move(nodes));
+    for (size_t i = 0; i < new_vertices.size(); ++i) {
+        const auto &vert = new_vertices[i];
+        for (const auto &parent_vert : parents[i]) {
+            reach_graph.add_edge(parent_vert, vert);
+        }
+    }
 
     return new_vertices;
 }
@@ -175,7 +222,10 @@ template <TracksParents T> void ReachExecutor<T>::compute(int time_step) {
             ") are not computed yet. Call initialize() to initialize the initial reachable sets.");
     }
 
-    compute_successors(time_step, reach_graph.get_vertices_at_step(time_step - 1));
+    auto with_parents = compute_successors(time_step, reach_graph.get_vertices_at_step(time_step - 1));
+    add_nodes(time_step, std::move(with_parents));
+
+    computed_time_steps.emplace(time_step);
 }
 
 template <TracksParents T> void ReachExecutor<T>::compute(int start, int end) {
