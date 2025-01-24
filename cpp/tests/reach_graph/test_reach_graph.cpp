@@ -104,11 +104,11 @@ TEST_F(ReachGraphTest, Predecessors) {
 }
 
 TEST_F(ReachGraphTest, AddNodes) {
-    auto vertices = reach_graph.add_nodes(3, {DynamicReachNode{base_set1}});
+    const auto vertices = reach_graph.add_nodes(3, {std::make_shared<DynamicReachNode>(base_set1)});
     ASSERT_EQ(vertices.size(), 1);
-    const auto &prop = reach_graph[vertices[0]];
-    EXPECT_EQ(prop.first, 3);
-    EXPECT_EQ(prop.second->get_set().position_rectangle(), base_set1.position_rectangle());
+    const auto &[time_step, node] = reach_graph[vertices[0]];
+    EXPECT_EQ(time_step, 3);
+    EXPECT_EQ(node->get_set().position_rectangle(), base_set1.position_rectangle());
     EXPECT_EQ(reach_graph.get_initial_time_step(), 0);
     EXPECT_EQ(reach_graph.get_final_time_step(), 3);
 }

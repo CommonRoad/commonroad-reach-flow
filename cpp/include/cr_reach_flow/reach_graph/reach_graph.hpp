@@ -136,7 +136,7 @@ template <reach_flow::executors::TracksParents T> class ReachGraph {
      * @param nodes The new nodes.
      * @return The vertices associated with the new nodes.
      */
-    std::vector<Vertex> add_nodes(int time_step, std::vector<T> nodes);
+    std::vector<Vertex> add_nodes(int time_step, std::vector<std::shared_ptr<T>> nodes);
 
     /**
      * Add an edge between two vertices.
@@ -272,14 +272,14 @@ std::vector<std::shared_ptr<T>> ReachGraph<T>::get_nodes_at_step(int time_step) 
     return nodes;
 }
 
-template <reach_flow::executors::TracksParents T>
-std::vector<typename ReachGraph<T>::Vertex> ReachGraph<T>::add_nodes(int time_step, std::vector<T> nodes) {
+template <reach_flow::executors::TracksParents T> std::vector<typename ReachGraph<T>::Vertex>
+ReachGraph<T>::add_nodes(int time_step, std::vector<std::shared_ptr<T>> nodes) {
     initial_time_step = std::min(initial_time_step, time_step);
     final_time_step = std::max(final_time_step, time_step);
     std::vector<Vertex> vertices;
     vertices.reserve(nodes.size());
     for (auto &node : nodes) {
-        const auto &vertex = boost::add_vertex({time_step, std::make_shared<T>(std::move(node)), false}, boost_graph);
+        const auto &vertex = boost::add_vertex({time_step, std::move(node), false}, boost_graph);
         vertices.emplace_back(vertex);
     }
     return vertices;

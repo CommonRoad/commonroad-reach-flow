@@ -135,6 +135,10 @@ template <nodes::BaseSetRepresented T, std::totally_ordered U>
 std::vector<DrivingCorridor<T>> DrivingCorridorExtractor<T, U>::extract(const reach_graph::ReachGraph<T> &reach_graph,
                                                                         const std::shared_ptr<Shape> &shape,
                                                                         int max_corridors) const {
+    if (reach_graph.get_initial_time_step() > reach_graph.get_final_time_step()) {
+        // No corridors if graph is empty
+        return {};
+    }
     // Find nodes at the final time step overlapping with the goal shape
     auto terminal_step = reach_graph.get_final_time_step();
     auto terminal_vertices = reach_graph.get_vertices_at_step(terminal_step);

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "cr_reach_flow/executors/reach_node_tracker.hpp"
 #include "cr_reach_flow/executors/tracks_parents.hpp"
 #include "cr_reach_flow/initializers/node_initializer.hpp"
 #include "cr_reach_flow/layers/layer.hpp"
@@ -16,6 +17,7 @@
 #include <vector>
 
 namespace reach_flow::executors {
+
 template <TracksParents T> class ReachExecutor {
   private:
     using Vertex = typename reach_graph::ReachGraph<T>::Vertex;
@@ -59,7 +61,7 @@ template <TracksParents T> class ReachExecutor {
     // TODO: Make next three methods private (and add OTF as friend)
 
     // TODO: Docs
-    std::vector<std::pair<T, std::unordered_set<Vertex>>> compute_initial_nodes(const State &state);
+    std::vector<ReachNodeTracker<T>> compute_initial_nodes(const State &state);
 
     // TODO: Update docs
     /**
@@ -70,12 +72,10 @@ template <TracksParents T> class ReachExecutor {
      *     Undefined behavior if not all vertices are from the time step preceding the given time step.
      * @return The new vertices added to the reachability graph.
      */
-    std::vector<std::pair<T, std::unordered_set<Vertex>>> compute_successors(int time_step,
-                                                                             const std::vector<Vertex> &vertices);
+    std::vector<ReachNodeTracker<T>> compute_successors(int time_step, const std::vector<Vertex> &vertices);
 
     // TODO: Docs
-    std::vector<Vertex> add_nodes(int time_step,
-                                  std::vector<std::pair<T, std::unordered_set<Vertex>>> nodes_with_parents);
+    std::vector<Vertex> add_nodes(int time_step, std::vector<ReachNodeTracker<T>> nodes_with_parents);
 
     /**
      * Compute the reachable sets for the given time step.
@@ -144,8 +144,8 @@ template <TracksParents T> void ReachExecutor<T>::initialize(const State &state)
     computed_time_steps.emplace(time_step);
 }
 
-template <TracksParents T> std::vector<std::pair<T, std::unordered_set<typename ReachExecutor<T>::Vertex>>>
-ReachExecutor<T>::compute_initial_nodes(const State &state) {
+template <TracksParents T>
+std::vector<ReachNodeTracker<T>> ReachExecutor<T>::compute_initial_nodes(const State &state) {
     auto time_step = static_cast<int>(state.getTimeStep());
 
     auto initial_nodes = initializer->initialize(state);
@@ -156,16 +156,16 @@ ReachExecutor<T>::compute_initial_nodes(const State &state) {
 
     auto processed = layer->process_all(time_step, initial_nodes, true);
 
-    std::vector<std::pair<T, std::unordered_set<Vertex>>> with_parents;
+    std::vector<ReachNodeTracker<T>> with_parents;
     with_parents.reserve(processed.size());
     for (size_t i = 0; i < processed.size(); ++i) {
-        with_parents.emplace_back(std::move(processed[i]), std::unordered_set<Vertex>{});
+        with_parents.emplace_back(std::make_shared<T>(std::move(processed[i])), std::unordered_set<Vertex>{});
     }
 
     return with_parents;
 }
 
-template <TracksParents T> std::vector<std::pair<T, std::unordered_set<typename ReachExecutor<T>::Vertex>>>
+template <TracksParents T> std::vector<ReachNodeTracker<T>>
 ReachExecutor<T>::compute_successors(int time_step, const std::vector<Vertex> &vertices) {
     // Deep copy of the previous sets
     std::vector<T> new_nodes;
@@ -181,21 +181,21 @@ ReachExecutor<T>::compute_successors(int time_step, const std::vector<Vertex> &v
 
     auto processed = layer->process_all(time_step, new_nodes, false);
 
-    std::vector<std::pair<T, std::unordered_set<Vertex>>> with_parents;
+    std::vector<ReachNodeTracker<T>> with_parents;
     with_parents.reserve(processed.size());
     for (size_t i = 0; i < processed.size(); ++i) {
         auto parents_ =
             processed[i].get_parent_ids() | std::views::transform([&vertices](size_t idx) { return vertices[idx]; });
         std::unordered_set<Vertex> parents{parents_.begin(), parents_.end()};
-        with_parents.emplace_back(std::move(processed[i]), std::move(parents));
+        with_parents.emplace_back(std::make_shared<T>(std::move(processed[i])), std::move(parents));
     }
 
     return with_parents;
 }
 
 template <TracksParents T> std::vector<typename ReachExecutor<T>::Vertex>
-ReachExecutor<T>::add_nodes(int time_step, std::vector<std::pair<T, std::unordered_set<Vertex>>> nodes_with_parents) {
-    std::vector<T> nodes;
+ReachExecutor<T>::add_nodes(int time_step, std::vector<ReachNodeTracker<T>> nodes_with_parents) {
+    std::vector<std::shared_ptr<T>> nodes;
     nodes.reserve(nodes_with_parents.size());
     std::vector<std::unordered_set<Vertex>> parents;
     parents.reserve(nodes_with_parents.size());
