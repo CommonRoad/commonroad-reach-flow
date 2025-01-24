@@ -84,7 +84,7 @@ def main() -> None:
     plt.show()
 
     rs = core.executors.DynamicReachExecutor(
-        init, core.layers.meta.Sequential(layers), core.post_processors.meta.Sequential(post)
+        step_start, step_end, init, core.layers.meta.Sequential(layers), core.post_processors.meta.Sequential(post)
     )
     # rs = core.executors.DynamicOtfCorridorExtractor(
     #     init, core.layers.meta.Sequential(layers), core.post_processors.meta.Sequential(post)
@@ -119,7 +119,7 @@ def main() -> None:
 
     # compute reachable sets
     tic = time.perf_counter()
-    rs.compute(step_start + 1, step_end)
+    rs.compute()
     toc = time.perf_counter()
     print(f"Reachable set computation took {toc - tic:3f} seconds")
 

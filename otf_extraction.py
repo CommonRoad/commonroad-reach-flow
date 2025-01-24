@@ -94,7 +94,7 @@ class Runner:
         self,
     ) -> core.reach_graph.DynamicReachGraph:
         # create executor
-        rs = core.executors.DynamicReachExecutor(*self._create_layers())
+        rs = core.executors.DynamicReachExecutor(self.step_start, self.step_end, *self._create_layers())
 
         # initialize executor
         tic = time.perf_counter()
@@ -104,7 +104,7 @@ class Runner:
 
         # compute reachable sets
         tic = time.perf_counter()
-        rs.compute(self.step_start + 1, self.step_end)
+        rs.compute()
         toc = time.perf_counter()
         print(f"Reachable set computation took {toc - tic:3f} seconds")
 
@@ -164,10 +164,16 @@ class Runner:
         if min_violation:
             automaton = core.model_checking.FiniteAutomaton(self.specs, complete=True)
             rs = core.executors.DynamicMinViolationCorridorExtractor(
-                automaton, self.step_end, *self._create_layers(min_violation, automaton), drivability_heuristic
+                self.step_start,
+                self.step_end,
+                automaton,
+                *self._create_layers(min_violation, automaton),
+                drivability_heuristic,
             )
         else:
-            rs = core.executors.DynamicOtfCorridorExtractor(*self._create_layers(min_violation), drivability_heuristic)
+            rs = core.executors.DynamicOtfCorridorExtractor(
+                self.step_start, self.step_end, *self._create_layers(min_violation), drivability_heuristic
+            )
 
         # initialize executor
         tic = time.perf_counter()
@@ -178,7 +184,7 @@ class Runner:
         while True:
             # compute reachable sets
             tic = time.perf_counter()
-            rs.compute_next_corridor(self.step_start + 1, self.step_end)
+            rs.run_to_next_goal()
             toc = time.perf_counter()
             print(f"Reachable set computation took {toc - tic:3f} seconds")
 
