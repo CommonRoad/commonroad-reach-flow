@@ -1,11 +1,9 @@
 #pragma once
 
 #include "cr_reach_flow/driving_corridor/utility_heuristic/connected_component/connected_component_utility.hpp"
-#include "cr_reach_flow/executors/frontiers/best_first_frontier.hpp"
 #include "cr_reach_flow/executors/frontiers/frontier.hpp"
 #include "cr_reach_flow/executors/reach_executor.hpp"
 #include "cr_reach_flow/executors/tracks_parents.hpp"
-#include "cr_reach_flow/model_checking/finite_automaton.hpp"
 
 namespace reach_flow::executors {
 enum class StepResult : std::uint8_t {
@@ -14,7 +12,7 @@ enum class StepResult : std::uint8_t {
     OK, // Success without reaching a goal
 };
 
-template <TracksParents T, bool MinViolation = false> class ReachabilityAnalysis {
+template <TracksParents T> class ReachabilityAnalysis {
   private:
     using Vertex = typename reach_graph::ReachGraph<T>::Vertex;
     template <std::totally_ordered U> using UtilityPtr =
@@ -37,79 +35,31 @@ template <TracksParents T, bool MinViolation = false> class ReachabilityAnalysis
      *
      * @param initial_time_step The initial time step of the reachability analysis.
      * @param final_time_step The final time step of the reachability analysis.
+     * @param frontier The frontier to use for the reachability analysis.
      * @param initializer Initializer object to determine the initial reachable sets from the initial state.
      * @param processing_layer Processing layer indicating the actions for each time step.
      * @param post_processor Optional post-processor to apply to the reachability graph.
-     * @param drivability_heuristic Optional utility heuristic to determine the drivability of a connected component.
-     *     If this is std::nullopt, we use the sum of the drivable area by default.
      */
     ReachabilityAnalysis(
-        int initial_time_step, int final_time_step, std::shared_ptr<initializers::NodeInitializer<T>> initializer,
+        int initial_time_step, int final_time_step, std::shared_ptr<frontiers::Frontier<T>> frontier,
+        std::shared_ptr<initializers::NodeInitializer<T>> initializer,
         std::shared_ptr<layers::Layer<T>> processing_layer,
-        std::optional<std::shared_ptr<post_processors::PostProcessor<T>>> post_processor = std::nullopt,
-        std::optional<UtilityPtr<double>> drivability_heuristic = std::nullopt)
-        requires(!MinViolation)
+        std::optional<std::shared_ptr<post_processors::PostProcessor<T>>> post_processor = std::nullopt)
         : executor(initial_time_step, final_time_step, initializer, processing_layer, post_processor),
-          frontier(std::make_shared<frontiers::BestFirstFrontier<T, MinViolation>>(std::move(drivability_heuristic))) {}
+          frontier(std::move(frontier)) {}
 
     /**
      * Create a reachability analysis from a reachability suite.
      *
      * @param initial_time_step The initial time step of the reachability analysis.
      * @param final_time_step The final time step of the reachability analysis.
+     * @param frontier The frontier to use for the reachability analysis.
      * @param suite The reachability suite determining the initializer, processing layer, and post-processor.
-     * @param drivability_heuristic Optional utility heuristic to determine the drivability of a connected component.
-     *     If this is std::nullopt, we use the sum of the drivable area by default.
-     */
-    explicit ReachabilityAnalysis(int initial_time_step, int final_time_step, suites::ReachSuite<T> suite,
-                                  std::optional<UtilityPtr<double>> drivability_heuristic = std::nullopt)
-        requires(!MinViolation)
-        : ReachabilityAnalysis(initial_time_step, final_time_step, std::move(suite.initializer),
-                               std::move(suite.processing_layer), std::move(suite.post_processor),
-                               drivability_heuristic) {}
-
-    /**
-     * Create a minimum violation on-the-fly driving corridor extractor.
-     *
-     * @param initial_time_step The initial time step of the reachability analysis.
-     * @param final_time_step The final time step of the reachability analysis.
-     * @param automaton The specification automaton to use for minimum violation analysis.
-     * @param initializer Initializer object to determine the initial reachable sets from the initial state.
-     * @param processing_layer Processing layer indicating the actions for each time step.
-     * @param post_processor Optional post-processor to apply to the reachability graph before extracting driving
-     *     corridors.
-     * @param drivability_heuristic Optional utility heuristic to determine the drivability of a connected component.
-     *     If this is std::nullopt, we use the sum of the drivable area by default.
-     */
-    ReachabilityAnalysis(
-        int initial_time_step, int final_time_step, std::shared_ptr<model_checking::FiniteAutomaton> automaton,
-        std::shared_ptr<initializers::NodeInitializer<T>> initializer,
-        std::shared_ptr<layers::Layer<T>> processing_layer,
-        std::optional<std::shared_ptr<post_processors::PostProcessor<T>>> post_processor = std::nullopt,
-        std::optional<UtilityPtr<double>> drivability_heuristic = std::nullopt)
-        requires(MinViolation)
-        : executor(initial_time_step, final_time_step, initializer, processing_layer, post_processor),
-          frontier(std::make_shared<frontiers::BestFirstFrontier<T, MinViolation>>(
-              std::move(automaton), final_time_step, std::move(drivability_heuristic))) {}
-
-    /**
-     * Create a minimum violation on-the-fly driving corridor extractor from a reachability suite.
-     *
-     * @param initial_time_step The initial time step of the reachability analysis.
-     * @param final_time_step The final time step of the reachability analysis.
-     * @param automaton The specification automaton to use for minimum violation analysis.
-     * @param suite The reachability suite determining the initializer, processing layer, and post-processor.
-     * @param drivability_heuristic Optional utility heuristic to determine the drivability of a connected component.
-     *     If this is std::nullopt, we use the sum of the drivable area by default.
      */
     explicit ReachabilityAnalysis(int initial_time_step, int final_time_step,
-                                  std::shared_ptr<model_checking::FiniteAutomaton> automaton,
-                                  suites::ReachSuite<T> suite,
-                                  std::optional<UtilityPtr<double>> drivability_heuristic = std::nullopt)
-        requires(MinViolation)
-        : ReachabilityAnalysis(initial_time_step, final_time_step, std::move(automaton), std::move(suite.initializer),
-                               std::move(suite.processing_layer), std::move(suite.post_processor),
-                               drivability_heuristic) {}
+                                  std::shared_ptr<frontiers::Frontier<T>> frontier, suites::ReachSuite<T> suite)
+        : ReachabilityAnalysis(initial_time_step, final_time_step, std::move(frontier), std::move(suite.initializer),
+                               std::move(suite.processing_layer), std::move(suite.post_processor)) {}
 
     /**
      * Initialize the reachability analysis with the given initial state.
@@ -152,13 +102,12 @@ template <TracksParents T, bool MinViolation = false> class ReachabilityAnalysis
     }
 };
 
-template <TracksParents T, bool MinViolation>
-void ReachabilityAnalysis<T, MinViolation>::initialize(const State &state) {
+template <TracksParents T> void ReachabilityAnalysis<T>::initialize(const State &state) {
     auto time_step = static_cast<int>(state.getTimeStep());
     auto initial_nodes = executor.compute_initial_nodes(state);
     frontier->add(time_step, std::move(initial_nodes));
 }
-template <TracksParents T, bool MinViolation> StepResult ReachabilityAnalysis<T, MinViolation>::compute_next_step() {
+template <TracksParents T> StepResult ReachabilityAnalysis<T>::compute_next_step() {
     auto selected_opt = frontier->pop_next_nodes(executor.get_initial_time_step(), executor.get_final_time_step());
     if (!selected_opt.has_value()) {
         // No unprocessed nodes left
@@ -176,7 +125,7 @@ template <TracksParents T, bool MinViolation> StepResult ReachabilityAnalysis<T,
     return StepResult::OK;
 }
 
-template <TracksParents T, bool MinViolation> bool ReachabilityAnalysis<T, MinViolation>::run_to_next_goal() {
+template <TracksParents T> bool ReachabilityAnalysis<T>::run_to_next_goal() {
     auto last_result = StepResult::OK;
     while (last_result == StepResult::OK) {
         last_result = compute_next_step();
@@ -184,8 +133,8 @@ template <TracksParents T, bool MinViolation> bool ReachabilityAnalysis<T, MinVi
     return last_result == StepResult::GOAL_REACHED;
 }
 
-template <TracksParents T, bool MinViolation>
-void ReachabilityAnalysis<T, MinViolation>::expand_vertices(int time_step, const std::vector<Vertex> &vertices) {
+template <TracksParents T>
+void ReachabilityAnalysis<T>::expand_vertices(int time_step, const std::vector<Vertex> &vertices) {
     int next_step = time_step + 1;
 
     // Compute the successors of the selected vertices for the next time step

@@ -14,22 +14,15 @@
 
 namespace reach_flow::executors::frontiers {
 
-template <typename T, bool MinViolation = false> class BestFirstFrontier : public Frontier<T> {
+template <typename T, std::totally_ordered U> class BestFirstFrontier : public Frontier<T> {
   private:
-    using UtilityValue =
-        std::conditional_t<MinViolation,
-                           driving_corridor::utility_heuristic::connected_component::LazyLexValue<T, int, int, double>,
-                           driving_corridor::utility_heuristic::connected_component::LazyLexValue<T, int, double>>;
-    template <std::totally_ordered U> using UtilityPtr =
+    using UtilityPtr =
         std::shared_ptr<driving_corridor::utility_heuristic::connected_component::ConnectedComponentUtility<T, U>>;
 
-    const UtilityPtr<UtilityValue> utility_heuristic;
+    const UtilityPtr utility_heuristic;
 
     // Vectors should be kept sorted by utility heuristic in ascending order
-    std::unordered_map<int, std::vector<std::pair<std::vector<ReachNodeTracker<T>>, UtilityValue>>>
-        connected_components;
-
-    const static inline driving_corridor::utility_heuristic::UtilityFactory<T> utility_factory{};
+    std::unordered_map<int, std::vector<std::pair<std::vector<ReachNodeTracker<T>>, U>>> connected_components;
 
     /**
      * Get the utility value of the given connected component at the current time step.
@@ -38,41 +31,15 @@ template <typename T, bool MinViolation = false> class BestFirstFrontier : publi
      * @param conn_comp The connected component.
      * @return The utility value.
      */
-    UtilityValue get_connected_component_utility(int time_step, const std::vector<ReachNodeTracker<T>> &conn_comp);
-
-    /**
-     * Create the default drivability heuristic (sum of drivable area).
-     *
-     * @return The default drivability heuristic.
-     */
-    static UtilityPtr<double> make_default_drivability_heuristic() {
-        return utility_factory.make_sum_utility(utility_factory.make_area_utility());
-    }
+    U get_connected_component_utility(int time_step, const std::vector<ReachNodeTracker<T>> &conn_comp);
 
   public:
     /**
-     * Create a best-first frontier using the given drivability heuristic.
+     * Create a best-first frontier using the given utility heuristic.
      *
-     * @param drivability_heuristic The drivability heuristic.
+     * @param utility_heuristic The utility heuristic.
      */
-    explicit BestFirstFrontier(std::optional<UtilityPtr<double>> drivability_heuristic = std::nullopt)
-        requires(!MinViolation)
-        : utility_heuristic(utility_factory.make_speedy_search_utility(
-              std::move(drivability_heuristic.value_or(make_default_drivability_heuristic())))) {}
-
-    /**
-     * Create a best-first frontier using the given drivability heuristic for minimum violation reachability analysis.
-     *
-     * @param automaton The specification automaton of the traffic rules.
-     * @param final_time_step The final time step of the reachability analysis.
-     * @param drivability_heuristic The drivability heuristic.
-     */
-    BestFirstFrontier(std::shared_ptr<model_checking::FiniteAutomaton> automaton, int final_time_step,
-                      std::optional<UtilityPtr<double>> drivability_heuristic = std::nullopt)
-        requires(MinViolation)
-        : utility_heuristic(utility_factory.make_speedy_search_min_violation_utility(
-              std::move(drivability_heuristic.value_or(make_default_drivability_heuristic())), automaton,
-              final_time_step)) {}
+    explicit BestFirstFrontier(UtilityPtr utility_heuristic) : utility_heuristic(utility_heuristic) {}
 
     void add(int time_step, std::vector<ReachNodeTracker<T>> nodes) override;
 
@@ -88,8 +55,8 @@ template <typename T, bool MinViolation = false> class BestFirstFrontier : publi
     std::optional<std::pair<int, std::vector<ReachNodeTracker<T>>>> pop_next_nodes(int start, int end) override;
 };
 
-template <typename T, bool MinViolation>
-void BestFirstFrontier<T, MinViolation>::add(int time_step, std::vector<ReachNodeTracker<T>> nodes) {
+template <typename T, std::totally_ordered U>
+void BestFirstFrontier<T, U>::add(int time_step, std::vector<ReachNodeTracker<T>> nodes) {
     nodes.reserve(nodes.size() + std::transform_reduce(connected_components[time_step].begin(),
                                                        connected_components[time_step].end(), 0, std::plus(),
                                                        [](const auto &pair) { return pair.first.size(); }));
@@ -116,8 +83,8 @@ void BestFirstFrontier<T, MinViolation>::add(int time_step, std::vector<ReachNod
     std::ranges::sort(connected_components[time_step], {}, [](const auto &pair) { return pair.second; });
 }
 
-template <typename T, bool MinViolation> std::optional<std::pair<int, std::vector<ReachNodeTracker<T>>>>
-BestFirstFrontier<T, MinViolation>::pop_next_nodes(int start, int end) {
+template <typename T, std::totally_ordered U> std::optional<std::pair<int, std::vector<ReachNodeTracker<T>>>>
+BestFirstFrontier<T, U>::pop_next_nodes(int start, int end) {
     // Consider every time step with open connected components ...
     auto open_time_steps = connected_components | std::views::filter([&start, &end](const auto &kv_pair) {
                                return start <= kv_pair.first && kv_pair.first <= end && !kv_pair.second.empty();
@@ -137,9 +104,9 @@ BestFirstFrontier<T, MinViolation>::pop_next_nodes(int start, int end) {
     return result;
 }
 
-template <typename T, bool MinViolation> typename BestFirstFrontier<T, MinViolation>::UtilityValue
-BestFirstFrontier<T, MinViolation>::get_connected_component_utility(int time_step,
-                                                                    const std::vector<ReachNodeTracker<T>> &conn_comp) {
+template <typename T, std::totally_ordered U>
+U BestFirstFrontier<T, U>::get_connected_component_utility(int time_step,
+                                                           const std::vector<ReachNodeTracker<T>> &conn_comp) {
     auto reach_nodes = conn_comp | std::views::transform([](const auto &node) { return node.node; });
     return utility_heuristic->compute_utility({reach_nodes.begin(), reach_nodes.end()}, time_step);
 }

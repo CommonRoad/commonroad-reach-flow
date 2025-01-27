@@ -156,19 +156,18 @@ class Runner:
         drivability_heuristic = utility_factory.make_sum_utility(area_utility)
 
         # create executor
+        automaton = core.model_checking.FiniteAutomaton(self.specs, complete=min_violation)
         if min_violation:
-            automaton = core.model_checking.FiniteAutomaton(self.specs, complete=True)
-            rs = core.executors.DynamicMinViolationReachabilityAnalysis(
-                self.step_start,
-                self.step_end,
-                automaton,
-                *self._create_layers(min_violation, automaton),
-                pred_drivability_heuristic,
+            frontier = core.executors.frontiers.DynamicFrontierFactory.make_min_violation_speedy_search_frontier(
+                pred_drivability_heuristic, automaton, self.step_end
             )
         else:
-            rs = core.executors.DynamicReachabilityAnalysis(
-                self.step_start, self.step_end, *self._create_layers(min_violation), pred_drivability_heuristic
+            frontier = core.executors.frontiers.DynamicFrontierFactory.make_speedy_search_frontier(
+                pred_drivability_heuristic
             )
+        rs = core.executors.DynamicReachabilityAnalysis(
+            self.step_start, self.step_end, frontier, *self._create_layers(min_violation, automaton)
+        )
 
         # create driving corridor extractor
         dc_extractor = core.driving_corridor.DynamicFilteringDrivingCorridorExtractor(drivability_heuristic)
