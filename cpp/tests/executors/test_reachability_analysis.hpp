@@ -45,5 +45,5 @@ class ReachabilityAnalysisTest : public testing::Test {
         std::make_shared<MockPostProcessor<reach_flow::nodes::DynamicReachNode>>();
 
     reach_flow::executors::ReachabilityAnalysis<reach_flow::nodes::DynamicReachNode> extractor{
-        initial_time_step, final_time_step, frontier, initializer, processing_layer, post_processor};
+        initial_time_step, final_time_step, initializer, processing_layer, post_processor, frontier};
 };

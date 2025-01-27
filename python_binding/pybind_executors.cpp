@@ -77,12 +77,12 @@ void export_executors(py::module &module) {
              py::arg("processing_layer"), py::arg("post_processor") = std::nullopt);
 
     export_reachability_analysis<DynamicReachNode>(executors, "DynamicReachabilityAnalysis")
-        .def(py::init<int, int, std::shared_ptr<frontiers::Frontier<DynamicReachNode>>,
-                      std::shared_ptr<reach_flow::initializers::NodeInitializer<DynamicReachNode>>,
+        .def(py::init<int, int, std::shared_ptr<reach_flow::initializers::NodeInitializer<DynamicReachNode>>,
                       std::shared_ptr<reach_flow::layers::Layer<DynamicReachNode>>,
-                      std::optional<std::shared_ptr<reach_flow::post_processors::PostProcessor<DynamicReachNode>>>>(),
-             py::arg("initial_time_step"), py::arg("final_time_step"), py::arg("frontier"), py::arg("initializer"),
-             py::arg("processing_layer"), py::arg("post_processor") = std::nullopt);
+                      std::optional<std::shared_ptr<reach_flow::post_processors::PostProcessor<DynamicReachNode>>>,
+                      std::optional<std::shared_ptr<frontiers::Frontier<DynamicReachNode>>>>(),
+             py::arg("initial_time_step"), py::arg("final_time_step"), py::arg("initializer"),
+             py::arg("processing_layer"), py::arg("post_processor") = std::nullopt, py::arg("frontier") = std::nullopt);
 
     export_reach_executor<CollisionReachNode>(executors, "CollisionReachExecutor")
         .def(py::init([](int initial_time_step, int final_time_step, double dt,
@@ -106,28 +106,30 @@ void export_executors(py::module &module) {
              py::arg("collision_checker"), py::arg("initial_uncertainty"), py::arg("ccs"));
 
     export_reachability_analysis<CollisionReachNode>(executors, "CollisionReachabilityAnalysis")
-        .def(py::init([](int initial_time_step, int final_time_step,
-                         std::shared_ptr<frontiers::Frontier<CollisionReachNode>> frontier, double dt,
-                         const PointMassParameters &point_mass_params,
-                         const collision::CollisionCheckerPtr &collision_checker, double initial_uncertainty) {
-                 return ReachabilityAnalysis{initial_time_step, final_time_step, std::move(frontier),
-                                             ReachSuiteFactory::make_cartesian_collision_reach_suite(
-                                                 dt, point_mass_params, collision_checker, initial_uncertainty)};
-             }),
-             py::arg("initial_time_step"), py::arg("final_time_step"), py::arg("frontier"), py::arg("dt"),
-             py::arg("point_mass_parameters"), py::arg("collision_checker"), py::arg("initial_uncertainty"))
-        .def(py::init([](int initial_time_step, int final_time_step,
-                         std::shared_ptr<frontiers::Frontier<CollisionReachNode>> frontier, double dt,
+        .def(py::init([](int initial_time_step, int final_time_step, double dt,
                          const PointMassParameters &point_mass_params,
                          const collision::CollisionCheckerPtr &collision_checker, double initial_uncertainty,
-                         const geometry::CurvilinearCoordinateSystemPtr &ccs) {
-                 return ReachabilityAnalysis{initial_time_step, final_time_step, std::move(frontier),
-                                             ReachSuiteFactory::make_collision_reach_suite(
-                                                 dt, point_mass_params, collision_checker, initial_uncertainty, ccs)};
+                         std::optional<std::shared_ptr<frontiers::Frontier<CollisionReachNode>>> frontier) {
+                 return ReachabilityAnalysis{initial_time_step, final_time_step,
+                                             ReachSuiteFactory::make_cartesian_collision_reach_suite(
+                                                 dt, point_mass_params, collision_checker, initial_uncertainty),
+                                             std::move(frontier)};
              }),
-             py::arg("initial_time_step"), py::arg("final_time_step"), py::arg("frontier"), py::arg("dt"),
-             py::arg("point_mass_parameters"), py::arg("collision_checker"), py::arg("initial_uncertainty"),
-             py::arg("ccs"));
+             py::arg("initial_time_step"), py::arg("final_time_step"), py::arg("dt"), py::arg("point_mass_parameters"),
+             py::arg("collision_checker"), py::arg("initial_uncertainty"), py::arg("frontier") = std::nullopt)
+        .def(py::init([](int initial_time_step, int final_time_step, double dt,
+                         const PointMassParameters &point_mass_params,
+                         const collision::CollisionCheckerPtr &collision_checker, double initial_uncertainty,
+                         const geometry::CurvilinearCoordinateSystemPtr &ccs,
+                         std::optional<std::shared_ptr<frontiers::Frontier<CollisionReachNode>>> frontier) {
+                 return ReachabilityAnalysis{initial_time_step, final_time_step,
+                                             ReachSuiteFactory::make_collision_reach_suite(
+                                                 dt, point_mass_params, collision_checker, initial_uncertainty, ccs),
+                                             std::move(frontier)};
+             }),
+             py::arg("initial_time_step"), py::arg("final_time_step"), py::arg("dt"), py::arg("point_mass_parameters"),
+             py::arg("collision_checker"), py::arg("initial_uncertainty"), py::arg("ccs"),
+             py::arg("frontier") = std::nullopt);
 
     export_reach_executor<SemanticReachNode>(executors, "SemanticReachExecutor")
         .def(
@@ -148,21 +150,23 @@ void export_executors(py::module &module) {
 
     export_reachability_analysis<SemanticReachNode>(executors, "SemanticReachabilityAnalysis")
         .def(
-            py::init([](int initial_time_step, int final_time_step,
-                        std::shared_ptr<frontiers::Frontier<SemanticReachNode>> frontier, double dt,
+            py::init([](int initial_time_step, int final_time_step, double dt,
                         const PointMassParameters &point_mass_params, const SemanticSplitterParameters &splitter_params,
                         const collision::CollisionCheckerPtr &collision_checker, double initial_uncertainty,
                         const std::vector<std::string> &ltlf_specifications, const std::string &scenario_path,
-                        const geometry::CurvilinearCoordinateSystemPtr &ccs) {
+                        const geometry::CurvilinearCoordinateSystemPtr &ccs,
+                        std::optional<std::shared_ptr<frontiers::Frontier<SemanticReachNode>>> frontier) {
                 auto world = pybind_helper::open_world(scenario_path, dt);
-                return ReachabilityAnalysis{initial_time_step, final_time_step, std::move(frontier),
+                return ReachabilityAnalysis{initial_time_step, final_time_step,
                                             ReachSuiteFactory::make_semantic_reach_suite(
                                                 dt, point_mass_params, splitter_params, collision_checker,
-                                                initial_uncertainty, ltlf_specifications, world, ccs)};
+                                                initial_uncertainty, ltlf_specifications, world, ccs),
+                                            std::move(frontier)};
             }),
-            py::arg("initial_time_step"), py::arg("final_time_step"), py::arg("frontier"), py::arg("dt"),
-            py::arg("point_mass_parameters"), py::arg("splitter_parameters"), py::arg("collision_checker"),
-            py::arg("initial_uncertainty"), py::arg("ltlf_specifications"), py::arg("scenario_path"), py::arg("ccs"));
+            py::arg("initial_time_step"), py::arg("final_time_step"), py::arg("dt"), py::arg("point_mass_parameters"),
+            py::arg("splitter_parameters"), py::arg("collision_checker"), py::arg("initial_uncertainty"),
+            py::arg("ltlf_specifications"), py::arg("scenario_path"), py::arg("ccs"),
+            py::arg("frontier") = std::nullopt);
 }
 
 template <typename T> auto export_frontier(py::module &module, const char *name) {

@@ -94,10 +94,7 @@ class Runner:
         self,
     ) -> core.reach_graph.DynamicReachGraph:
         # create executor
-        frontier = core.executors.frontiers.DynamicFrontierFactory.make_breadth_first_search_frontier()
-        rs = core.executors.DynamicReachabilityAnalysis(
-            self.step_start, self.step_end, frontier, *self._create_layers()
-        )
+        rs = core.executors.DynamicReachabilityAnalysis(self.step_start, self.step_end, *self._create_layers())
         # rs = core.executors.DynamicReachExecutor(self.step_start, self.step_end, *self._create_layers())
 
         # initialize executor
@@ -171,7 +168,7 @@ class Runner:
                 pred_drivability_heuristic
             )
         rs = core.executors.DynamicReachabilityAnalysis(
-            self.step_start, self.step_end, frontier, *self._create_layers(min_violation, automaton)
+            self.step_start, self.step_end, *self._create_layers(min_violation, automaton), frontier
         )
 
         # create driving corridor extractor

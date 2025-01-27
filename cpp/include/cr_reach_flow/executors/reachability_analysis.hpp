@@ -4,6 +4,7 @@
 #include "cr_reach_flow/executors/frontiers/frontier.hpp"
 #include "cr_reach_flow/executors/reach_executor.hpp"
 #include "cr_reach_flow/executors/tracks_parents.hpp"
+#include "frontiers/frontier_factory.hpp"
 
 namespace reach_flow::executors {
 enum class StepResult : std::uint8_t {
@@ -35,31 +36,33 @@ template <TracksParents T> class ReachabilityAnalysis {
      *
      * @param initial_time_step The initial time step of the reachability analysis.
      * @param final_time_step The final time step of the reachability analysis.
-     * @param frontier The frontier to use for the reachability analysis.
      * @param initializer Initializer object to determine the initial reachable sets from the initial state.
      * @param processing_layer Processing layer indicating the actions for each time step.
      * @param post_processor Optional post-processor to apply to the reachability graph.
+     * @param frontier The frontier to use for the reachability analysis. If not provided, breadth-first search is used.
      */
     ReachabilityAnalysis(
-        int initial_time_step, int final_time_step, std::shared_ptr<frontiers::Frontier<T>> frontier,
-        std::shared_ptr<initializers::NodeInitializer<T>> initializer,
+        int initial_time_step, int final_time_step, std::shared_ptr<initializers::NodeInitializer<T>> initializer,
         std::shared_ptr<layers::Layer<T>> processing_layer,
-        std::optional<std::shared_ptr<post_processors::PostProcessor<T>>> post_processor = std::nullopt)
-        : executor(initial_time_step, final_time_step, initializer, processing_layer, post_processor),
-          frontier(std::move(frontier)) {}
+        std::optional<std::shared_ptr<post_processors::PostProcessor<T>>> post_processor = std::nullopt,
+        std::optional<std::shared_ptr<frontiers::Frontier<T>>> frontier = std::nullopt)
+        : executor(initial_time_step, final_time_step, std::move(initializer), std::move(processing_layer),
+                   std::move(post_processor)),
+          frontier(std::move(frontier.value_or(frontiers::FrontierFactory<T>::make_breadth_first_search_frontier()))) {}
 
     /**
      * Create a reachability analysis from a reachability suite.
      *
      * @param initial_time_step The initial time step of the reachability analysis.
      * @param final_time_step The final time step of the reachability analysis.
-     * @param frontier The frontier to use for the reachability analysis.
      * @param suite The reachability suite determining the initializer, processing layer, and post-processor.
+     * @param frontier The frontier to use for the reachability analysis. If not provided, breadth-first search is used.
      */
-    explicit ReachabilityAnalysis(int initial_time_step, int final_time_step,
-                                  std::shared_ptr<frontiers::Frontier<T>> frontier, suites::ReachSuite<T> suite)
-        : ReachabilityAnalysis(initial_time_step, final_time_step, std::move(frontier), std::move(suite.initializer),
-                               std::move(suite.processing_layer), std::move(suite.post_processor)) {}
+    explicit ReachabilityAnalysis(int initial_time_step, int final_time_step, suites::ReachSuite<T> suite,
+                                  std::optional<std::shared_ptr<frontiers::Frontier<T>>> frontier)
+        : ReachabilityAnalysis(initial_time_step, final_time_step, std::move(suite.initializer),
+                               std::move(suite.processing_layer), std::move(suite.post_processor),
+                               std::move(frontier)) {}
 
     /**
      * Initialize the reachability analysis with the given initial state.
