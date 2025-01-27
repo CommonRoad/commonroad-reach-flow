@@ -1,16 +1,13 @@
 #pragma once
 
-#include "cr_reach_flow/driving_corridor/driving_corridor.hpp"
-#include "cr_reach_flow/driving_corridor/driving_corridor_extractor.hpp"
 #include "cr_reach_flow/driving_corridor/utility_heuristic/connected_component/connected_component_utility.hpp"
-#include "cr_reach_flow/driving_corridor/utility_heuristic/utility_factory.hpp"
 #include "cr_reach_flow/executors/frontier.hpp"
 #include "cr_reach_flow/executors/reach_executor.hpp"
 #include "cr_reach_flow/executors/tracks_parents.hpp"
 #include "cr_reach_flow/model_checking/finite_automaton.hpp"
 
 namespace reach_flow::executors {
-enum class StepResult {
+enum class StepResult : std::uint8_t {
     GOAL_REACHED,
     FRONTIER_EMPTY,
     OK, // Success without reaching a goal
@@ -24,8 +21,6 @@ template <TracksParents T, bool MinViolation = false> class OtfCorridorExtractor
 
     ReachExecutor<T> executor;
     std::shared_ptr<Frontier<T, MinViolation>> frontier;
-
-    std::unordered_set<std::set<std::shared_ptr<T>>, boost::hash<std::set<std::shared_ptr<T>>>> returned_corridors;
 
     /**
      * Use the executor to compute the successors of a list of vertices at a given time step.
@@ -141,20 +136,6 @@ template <TracksParents T, bool MinViolation = false> class OtfCorridorExtractor
     bool run_to_next_goal();
 
     /**
-     * Extract driving corridors from the reachability graph computed so far.
-     *
-     * If available, the post-processor is applied before extracting the driving corridors.
-     *
-     * @param shape If non-null the driving corridors must overlap with this shape in the final time step.
-     *     It is expected that the shape is already in the same coordinate system as the reachability graph.
-     * @param max_corridors The maximum number of corridors to extract.
-     * @return The extracted driving corridors.
-     */
-    std::vector<driving_corridor::DrivingCorridor<T>>
-    extract_corridors(const std::shared_ptr<Shape> &shape = nullptr,
-                      int max_corridors = std::numeric_limits<int>::max());
-
-    /**
      * Get an immutable reference to the reachability graph.
      *
      * @return An immutable reference to the reachability graph.
@@ -212,39 +193,6 @@ void OtfCorridorExtractor<T, MinViolation>::expand_vertices(int time_step, const
 
     // Add the successors to the frontier
     frontier->add(next_step, std::move(new_nodes));
-}
-
-template <TracksParents T, bool MinViolation> std::vector<driving_corridor::DrivingCorridor<T>>
-OtfCorridorExtractor<T, MinViolation>::extract_corridors(const std::shared_ptr<Shape> &shape, int max_corridors) {
-    // TODO: Maybe we can reuse the connected components here
-    // TODO: Disable predictive components of the utility heuristic
-    auto driving_corridor_extractor = driving_corridor::DrivingCorridorExtractor<T, double>{};
-    auto reach_graph = this->get_post_processed_reach_graph();
-
-    auto driving_corridors = driving_corridor_extractor.extract(reach_graph, shape, max_corridors);
-
-    // Filter out driving corridors that we already returned previously
-    std::vector<driving_corridor::DrivingCorridor<T>> filtered_corridors;
-    filtered_corridors.reserve(driving_corridors.size());
-    for (auto &corridor : driving_corridors) {
-        auto step_start = corridor.get_reach_graph().get_initial_time_step();
-        auto step_end = corridor.get_reach_graph().get_final_time_step();
-
-        // Get pointers to nodes contained in the corridor
-        std::set<std::shared_ptr<T>> contained_nodes;
-        for (int step = step_start; step <= step_end; ++step) {
-            auto nodes_at_step = corridor.get_reach_graph().get_nodes_at_step(step);
-            std::ranges::move(nodes_at_step, std::inserter(contained_nodes, contained_nodes.end()));
-        }
-
-        // If we haven't returned this corridor before, add it to the list of filtered corridors
-        if (!returned_corridors.contains(contained_nodes)) {
-            filtered_corridors.emplace_back(std::move(corridor));
-            returned_corridors.emplace(std::move(contained_nodes));
-        }
-    }
-
-    return filtered_corridors;
 }
 
 } // namespace reach_flow::executors

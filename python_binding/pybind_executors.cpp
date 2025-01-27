@@ -54,13 +54,7 @@ template <typename T, bool MinViolation> auto export_otf_corridor_extractor(py::
         .def("compute_next_step", &OtfCorridorExtractor<T, MinViolation>::compute_next_step)
         .def("run_to_next_goal", &OtfCorridorExtractor<T, MinViolation>::run_to_next_goal)
         .def("get_post_processed_reach_graph", &OtfCorridorExtractor<T, MinViolation>::get_post_processed_reach_graph)
-        .def_property_readonly("reach_graph", &OtfCorridorExtractor<T, MinViolation>::get_reach_graph)
-        .def(
-            "extract_corridors",
-            [](OtfCorridorExtractor<T, MinViolation> &self, int max_corridors) {
-                return self.extract_corridors(nullptr, max_corridors);
-            },
-            py::arg("max_corridors") = std::numeric_limits<int>::max());
+        .def_property_readonly("reach_graph", &OtfCorridorExtractor<T, MinViolation>::get_reach_graph);
 }
 
 void export_executors(py::module &module) {

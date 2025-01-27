@@ -149,16 +149,11 @@ class Runner:
         utility_factory = core.driving_corridor.utility_heuristic.DynamicUtilityFactory(graph_prev_cycle, 0)
         # ignoring the future development of a reach node by setting the future weight to 0.0
         # will cause a different corridor to be selected first
-        drivability_heuristic = utility_factory.make_sum_utility(
-            utility_factory.make_cached_utility(
-                utility_factory.make_predictive_utility(utility_factory.make_area_utility(), 0.5)
-            )
+        area_utility = utility_factory.make_area_utility()
+        pred_drivability_heuristic = utility_factory.make_sum_utility(
+            utility_factory.make_cached_utility(utility_factory.make_predictive_utility(area_utility, 0.5))
         )
-        # drivability_heuristic = utility_factory.make_sum_utility(
-        #     utility_factory.make_cached_utility(
-        #         utility_factory.make_area_utility()
-        #     )
-        # )
+        drivability_heuristic = utility_factory.make_sum_utility(area_utility)
 
         # create executor
         if min_violation:
@@ -168,12 +163,15 @@ class Runner:
                 self.step_end,
                 automaton,
                 *self._create_layers(min_violation, automaton),
-                drivability_heuristic,
+                pred_drivability_heuristic,
             )
         else:
             rs = core.executors.DynamicOtfCorridorExtractor(
-                self.step_start, self.step_end, *self._create_layers(min_violation), drivability_heuristic
+                self.step_start, self.step_end, *self._create_layers(min_violation), pred_drivability_heuristic
             )
+
+        # create driving corridor extractor
+        dc_extractor = core.driving_corridor.DynamicFilteringDrivingCorridorExtractor(drivability_heuristic)
 
         # initialize executor
         tic = time.perf_counter()
@@ -190,7 +188,7 @@ class Runner:
 
             # create corridors
             tic = time.perf_counter()
-            driving_corridors = rs.extract_corridors()
+            driving_corridors = dc_extractor.extract(rs.get_post_processed_reach_graph())
             toc = time.perf_counter()
             print(f"Driving corridor extraction took {toc - tic:3f} seconds")
 

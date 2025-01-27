@@ -117,33 +117,3 @@ TEST_F(OtfCorridorExtractorTest, CreateReachGraph) {
     // Third connected component is processed
     EXPECT_EQ(reach_graph.num_nodes(), 8);
 }
-
-TEST_F(OtfCorridorExtractorTest, ExtractCorridors) {
-    initialize_extractor();
-    EXPECT_CALL(*processing_layer, process_all(testing::_, testing::_, false))
-        .WillOnce(Return(std::vector{DynamicReachNode{base_set11, std::unordered_set<size_t>{0}}}))
-        .WillOnce(Return(std::vector{DynamicReachNode{base_set2, std::unordered_set<size_t>{0}}}))
-        .WillOnce(Return(std::vector{DynamicReachNode{base_set3, std::unordered_set<size_t>{0}}}));
-
-    EXPECT_CALL(*post_processor, process(testing::_)).Times(5);
-    auto driving_corridors = extractor.extract_corridors();
-    EXPECT_EQ(driving_corridors.size(), 0);
-
-    // We can find three corridors by doing three iterations
-    extractor.run_to_next_goal();
-    driving_corridors = extractor.extract_corridors();
-    EXPECT_EQ(driving_corridors.size(), 1);
-
-    extractor.run_to_next_goal();
-    driving_corridors = extractor.extract_corridors();
-    EXPECT_EQ(driving_corridors.size(), 1);
-
-    extractor.run_to_next_goal();
-    driving_corridors = extractor.extract_corridors();
-    EXPECT_EQ(driving_corridors.size(), 1);
-
-    // No new corridors are found anymore
-    extractor.run_to_next_goal();
-    driving_corridors = extractor.extract_corridors();
-    EXPECT_TRUE(driving_corridors.empty());
-}
