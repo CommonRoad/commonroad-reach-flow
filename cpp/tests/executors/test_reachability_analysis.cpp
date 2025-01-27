@@ -1,4 +1,4 @@
-#include "test_otf_corridor_extractor.hpp"
+#include "test_reachability_analysis.hpp"
 
 #include <gmock/gmock.h>
 
@@ -8,7 +8,7 @@ using testing::InSequence;
 using testing::Return;
 using testing::UnorderedPointwise;
 
-void OtfCorridorExtractorTest::initialize_extractor() {
+void ReachabilityAnalysisTest::initialize_extractor() {
     ON_CALL(*processing_layer, process_all(testing::_, testing::_, true))
         .WillByDefault(Return(std::vector{DynamicReachNode{base_set11, std::unordered_set<size_t>{}},
                                           DynamicReachNode{base_set12, std::unordered_set<size_t>{}},
@@ -24,7 +24,7 @@ MATCHER(PositionRectangle, "") {
     return node.get_set().position_rectangle() == base_set.position_rectangle();
 }
 
-TEST_F(OtfCorridorExtractorTest, ComputeNextStep) {
+TEST_F(ReachabilityAnalysisTest, ComputeNextStep) {
     initialize_extractor();
 
     // First call to compute_next_step processes the largest connected component consisting of 3 base sets
@@ -57,7 +57,7 @@ TEST_F(OtfCorridorExtractorTest, ComputeNextStep) {
     EXPECT_EQ(extractor.get_reach_graph().get_nodes_at_step(initial_time_step + 1).size(), 2);
 }
 
-TEST_F(OtfCorridorExtractorTest, ComputeNextCorridorMulti) {
+TEST_F(ReachabilityAnalysisTest, ComputeNextCorridorMulti) {
     initialize_extractor();
 
     // First call to run_to_next_goal processes the largest connected component consisting of 3 base sets
@@ -91,7 +91,7 @@ TEST_F(OtfCorridorExtractorTest, ComputeNextCorridorMulti) {
     EXPECT_EQ(extractor.get_reach_graph().get_nodes_at_step(initial_time_step + 1).size(), 2);
 }
 
-TEST_F(OtfCorridorExtractorTest, CreateReachGraph) {
+TEST_F(ReachabilityAnalysisTest, CreateReachGraph) {
     initialize_extractor();
     ON_CALL(*processing_layer, process_all(testing::_, testing::_, false))
         .WillByDefault(Return(std::vector{DynamicReachNode{base_set11, std::unordered_set<size_t>{0}}}));

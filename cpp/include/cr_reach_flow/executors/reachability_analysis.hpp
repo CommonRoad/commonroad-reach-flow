@@ -13,7 +13,7 @@ enum class StepResult : std::uint8_t {
     OK, // Success without reaching a goal
 };
 
-template <TracksParents T, bool MinViolation = false> class OtfCorridorExtractor {
+template <TracksParents T, bool MinViolation = false> class ReachabilityAnalysis {
   private:
     using Vertex = typename reach_graph::ReachGraph<T>::Vertex;
     template <std::totally_ordered U> using UtilityPtr =
@@ -23,7 +23,7 @@ template <TracksParents T, bool MinViolation = false> class OtfCorridorExtractor
     std::shared_ptr<Frontier<T, MinViolation>> frontier;
 
     /**
-     * Use the executor to compute the successors of a list of vertices at a given time step.
+     * Compute the successors of a list of vertices at a given time step and add the results to the frontier.
      *
      * @param time_step The time step of the vertices.
      * @param vertices The vertices to process.
@@ -32,18 +32,17 @@ template <TracksParents T, bool MinViolation = false> class OtfCorridorExtractor
 
   public:
     /**
-     * Create an on-the-fly driving corridor extractor.
+     * Create a reachability analysis.
      *
      * @param initial_time_step The initial time step of the reachability analysis.
      * @param final_time_step The final time step of the reachability analysis.
      * @param initializer Initializer object to determine the initial reachable sets from the initial state.
      * @param processing_layer Processing layer indicating the actions for each time step.
-     * @param post_processor Optional post-processor to apply to the reachability graph before extracting driving
-     *     corridors.
+     * @param post_processor Optional post-processor to apply to the reachability graph.
      * @param drivability_heuristic Optional utility heuristic to determine the drivability of a connected component.
      *     If this is std::nullopt, we use the sum of the drivable area by default.
      */
-    OtfCorridorExtractor(
+    ReachabilityAnalysis(
         int initial_time_step, int final_time_step, std::shared_ptr<initializers::NodeInitializer<T>> initializer,
         std::shared_ptr<layers::Layer<T>> processing_layer,
         std::optional<std::shared_ptr<post_processors::PostProcessor<T>>> post_processor = std::nullopt,
@@ -53,7 +52,7 @@ template <TracksParents T, bool MinViolation = false> class OtfCorridorExtractor
           frontier(std::make_shared<Frontier<T, MinViolation>>(std::move(drivability_heuristic))) {}
 
     /**
-     * Create an on-the-fly driving corridor extractor from a reachability suite.
+     * Create a reachability analysis from a reachability suite.
      *
      * @param initial_time_step The initial time step of the reachability analysis.
      * @param final_time_step The final time step of the reachability analysis.
@@ -61,10 +60,10 @@ template <TracksParents T, bool MinViolation = false> class OtfCorridorExtractor
      * @param drivability_heuristic Optional utility heuristic to determine the drivability of a connected component.
      *     If this is std::nullopt, we use the sum of the drivable area by default.
      */
-    explicit OtfCorridorExtractor(int initial_time_step, int final_time_step, suites::ReachSuite<T> suite,
+    explicit ReachabilityAnalysis(int initial_time_step, int final_time_step, suites::ReachSuite<T> suite,
                                   std::optional<UtilityPtr<double>> drivability_heuristic = std::nullopt)
         requires(!MinViolation)
-        : OtfCorridorExtractor(initial_time_step, final_time_step, std::move(suite.initializer),
+        : ReachabilityAnalysis(initial_time_step, final_time_step, std::move(suite.initializer),
                                std::move(suite.processing_layer), std::move(suite.post_processor),
                                drivability_heuristic) {}
 
@@ -81,7 +80,7 @@ template <TracksParents T, bool MinViolation = false> class OtfCorridorExtractor
      * @param drivability_heuristic Optional utility heuristic to determine the drivability of a connected component.
      *     If this is std::nullopt, we use the sum of the drivable area by default.
      */
-    OtfCorridorExtractor(
+    ReachabilityAnalysis(
         int initial_time_step, int final_time_step, std::shared_ptr<model_checking::FiniteAutomaton> automaton,
         std::shared_ptr<initializers::NodeInitializer<T>> initializer,
         std::shared_ptr<layers::Layer<T>> processing_layer,
@@ -102,12 +101,12 @@ template <TracksParents T, bool MinViolation = false> class OtfCorridorExtractor
      * @param drivability_heuristic Optional utility heuristic to determine the drivability of a connected component.
      *     If this is std::nullopt, we use the sum of the drivable area by default.
      */
-    explicit OtfCorridorExtractor(int initial_time_step, int final_time_step,
+    explicit ReachabilityAnalysis(int initial_time_step, int final_time_step,
                                   std::shared_ptr<model_checking::FiniteAutomaton> automaton,
                                   suites::ReachSuite<T> suite,
                                   std::optional<UtilityPtr<double>> drivability_heuristic = std::nullopt)
         requires(MinViolation)
-        : OtfCorridorExtractor(initial_time_step, final_time_step, std::move(automaton), std::move(suite.initializer),
+        : ReachabilityAnalysis(initial_time_step, final_time_step, std::move(automaton), std::move(suite.initializer),
                                std::move(suite.processing_layer), std::move(suite.post_processor),
                                drivability_heuristic) {}
 
@@ -153,12 +152,12 @@ template <TracksParents T, bool MinViolation = false> class OtfCorridorExtractor
 };
 
 template <TracksParents T, bool MinViolation>
-void OtfCorridorExtractor<T, MinViolation>::initialize(const State &state) {
+void ReachabilityAnalysis<T, MinViolation>::initialize(const State &state) {
     auto time_step = static_cast<int>(state.getTimeStep());
     auto initial_nodes = executor.compute_initial_nodes(state);
     frontier->add(time_step, std::move(initial_nodes));
 }
-template <TracksParents T, bool MinViolation> StepResult OtfCorridorExtractor<T, MinViolation>::compute_next_step() {
+template <TracksParents T, bool MinViolation> StepResult ReachabilityAnalysis<T, MinViolation>::compute_next_step() {
     auto selected_opt = frontier->pop_best(executor.get_initial_time_step(), executor.get_final_time_step());
     if (!selected_opt.has_value()) {
         // No unprocessed nodes left
@@ -176,7 +175,7 @@ template <TracksParents T, bool MinViolation> StepResult OtfCorridorExtractor<T,
     return StepResult::OK;
 }
 
-template <TracksParents T, bool MinViolation> bool OtfCorridorExtractor<T, MinViolation>::run_to_next_goal() {
+template <TracksParents T, bool MinViolation> bool ReachabilityAnalysis<T, MinViolation>::run_to_next_goal() {
     auto last_result = StepResult::OK;
     while (last_result == StepResult::OK) {
         last_result = compute_next_step();
@@ -185,7 +184,7 @@ template <TracksParents T, bool MinViolation> bool OtfCorridorExtractor<T, MinVi
 }
 
 template <TracksParents T, bool MinViolation>
-void OtfCorridorExtractor<T, MinViolation>::expand_vertices(int time_step, const std::vector<Vertex> &vertices) {
+void ReachabilityAnalysis<T, MinViolation>::expand_vertices(int time_step, const std::vector<Vertex> &vertices) {
     int next_step = time_step + 1;
 
     // Compute the successors of the selected vertices for the next time step

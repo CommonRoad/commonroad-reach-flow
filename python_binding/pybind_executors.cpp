@@ -2,8 +2,8 @@
 
 #include "helper/world.hpp"
 
-#include "cr_reach_flow/executors/otf_corridor_extractor.hpp"
 #include "cr_reach_flow/executors/reach_executor.hpp"
+#include "cr_reach_flow/executors/reachability_analysis.hpp"
 #include "cr_reach_flow/nodes/collision_reach_node.hpp"
 #include "cr_reach_flow/nodes/dynamic_reach_node.hpp"
 #include "cr_reach_flow/nodes/semantic_reach_node.hpp"
@@ -40,21 +40,21 @@ template <typename T> auto export_reach_executor(py::module &module, const char 
         .def_property_readonly("reach_graph", &ReachExecutor<T>::get_reach_graph);
 }
 
-template <typename T, bool MinViolation> auto export_otf_corridor_extractor(py::module &module, const char *name) {
-    return py::class_<OtfCorridorExtractor<T, MinViolation>, std::shared_ptr<OtfCorridorExtractor<T, MinViolation>>>(
+template <typename T, bool MinViolation> auto export_reachability_analysis(py::module &module, const char *name) {
+    return py::class_<ReachabilityAnalysis<T, MinViolation>, std::shared_ptr<ReachabilityAnalysis<T, MinViolation>>>(
                module, name)
         .def(
             "initialize",
-            [](OtfCorridorExtractor<T, MinViolation> &self, size_t step, double x, double y, double v, double acc,
+            [](ReachabilityAnalysis<T, MinViolation> &self, size_t step, double x, double y, double v, double acc,
                double orientation) {
                 self.initialize(State{step, x, y, v, acc, orientation});
             },
             py::arg("time_step"), py::arg("x_pos"), py::arg("y_pos"), py::arg("velocity"), py::arg("acceleration"),
             py::arg("orientation"))
-        .def("compute_next_step", &OtfCorridorExtractor<T, MinViolation>::compute_next_step)
-        .def("run_to_next_goal", &OtfCorridorExtractor<T, MinViolation>::run_to_next_goal)
-        .def("get_post_processed_reach_graph", &OtfCorridorExtractor<T, MinViolation>::get_post_processed_reach_graph)
-        .def_property_readonly("reach_graph", &OtfCorridorExtractor<T, MinViolation>::get_reach_graph);
+        .def("compute_next_step", &ReachabilityAnalysis<T, MinViolation>::compute_next_step)
+        .def("run_to_next_goal", &ReachabilityAnalysis<T, MinViolation>::run_to_next_goal)
+        .def("get_post_processed_reach_graph", &ReachabilityAnalysis<T, MinViolation>::get_post_processed_reach_graph)
+        .def_property_readonly("reach_graph", &ReachabilityAnalysis<T, MinViolation>::get_reach_graph);
 }
 
 void export_executors(py::module &module) {
@@ -72,7 +72,7 @@ void export_executors(py::module &module) {
              py::arg("initial_time_step"), py::arg("final_time_step"), py::arg("initializer"),
              py::arg("processing_layer"), py::arg("post_processor") = std::nullopt);
 
-    export_otf_corridor_extractor<DynamicReachNode, false>(executors, "DynamicOtfCorridorExtractor")
+    export_reachability_analysis<DynamicReachNode, false>(executors, "DynamicReachabilityAnalysis")
         .def(py::init<int, int, std::shared_ptr<reach_flow::initializers::NodeInitializer<DynamicReachNode>>,
                       std::shared_ptr<reach_flow::layers::Layer<DynamicReachNode>>,
                       std::optional<std::shared_ptr<reach_flow::post_processors::PostProcessor<DynamicReachNode>>>,
@@ -81,7 +81,7 @@ void export_executors(py::module &module) {
              py::arg("processing_layer"), py::arg("post_processor") = std::nullopt,
              py::arg("drivability_heuristic") = std::nullopt);
 
-    export_otf_corridor_extractor<DynamicReachNode, true>(executors, "DynamicMinViolationCorridorExtractor")
+    export_reachability_analysis<DynamicReachNode, true>(executors, "DynamicMinViolationReachabilityAnalysis")
         .def(py::init<int, int, std::shared_ptr<reach_flow::model_checking::FiniteAutomaton>,
                       std::shared_ptr<reach_flow::initializers::NodeInitializer<DynamicReachNode>>,
                       std::shared_ptr<reach_flow::layers::Layer<DynamicReachNode>>,
@@ -114,12 +114,12 @@ void export_executors(py::module &module) {
              py::arg("initial_time_step"), py::arg("final_time_step"), py::arg("dt"), py::arg("point_mass_parameters"),
              py::arg("collision_checker"), py::arg("initial_uncertainty"), py::arg("ccs"));
 
-    export_otf_corridor_extractor<CollisionReachNode, false>(executors, "CollisionOtfCorridorExtractor")
+    export_reachability_analysis<CollisionReachNode, false>(executors, "CollisionReachabilityAnalysis")
         .def(py::init([](int initial_time_step, int final_time_step, double dt,
                          const PointMassParameters &point_mass_params,
                          const collision::CollisionCheckerPtr &collision_checker, double initial_uncertainty,
                          const DrivabilityHeuristic<CollisionReachNode> &drivability_heuristic) {
-                 return OtfCorridorExtractor<CollisionReachNode>{
+                 return ReachabilityAnalysis<CollisionReachNode>{
                      initial_time_step, final_time_step,
                      ReachSuiteFactory::make_cartesian_collision_reach_suite(dt, point_mass_params, collision_checker,
                                                                              initial_uncertainty),
@@ -133,7 +133,7 @@ void export_executors(py::module &module) {
                          const collision::CollisionCheckerPtr &collision_checker, double initial_uncertainty,
                          const geometry::CurvilinearCoordinateSystemPtr &ccs,
                          const DrivabilityHeuristic<CollisionReachNode> &drivability_heuristic) {
-                 return OtfCorridorExtractor<CollisionReachNode>{
+                 return ReachabilityAnalysis<CollisionReachNode>{
                      initial_time_step, final_time_step,
                      ReachSuiteFactory::make_collision_reach_suite(dt, point_mass_params, collision_checker,
                                                                    initial_uncertainty, ccs),
@@ -160,7 +160,7 @@ void export_executors(py::module &module) {
             py::arg("splitter_parameters"), py::arg("collision_checker"), py::arg("initial_uncertainty"),
             py::arg("ltlf_specifications"), py::arg("scenario_path"), py::arg("ccs"));
 
-    export_otf_corridor_extractor<SemanticReachNode, false>(executors, "SemanticOtfCorridorExtractor")
+    export_reachability_analysis<SemanticReachNode, false>(executors, "SemanticReachabilityAnalysis")
         .def(
             py::init([](int initial_time_step, int final_time_step, double dt,
                         const PointMassParameters &point_mass_params, const SemanticSplitterParameters &splitter_params,
@@ -169,7 +169,7 @@ void export_executors(py::module &module) {
                         const geometry::CurvilinearCoordinateSystemPtr &ccs,
                         const DrivabilityHeuristic<SemanticReachNode> &drivability_heuristic) {
                 auto world = pybind_helper::open_world(scenario_path, dt);
-                return OtfCorridorExtractor<SemanticReachNode>{
+                return ReachabilityAnalysis<SemanticReachNode>{
                     initial_time_step, final_time_step,
                     ReachSuiteFactory::make_semantic_reach_suite(dt, point_mass_params, splitter_params,
                                                                  collision_checker, initial_uncertainty,
@@ -181,7 +181,7 @@ void export_executors(py::module &module) {
             py::arg("ltlf_specifications"), py::arg("scenario_path"), py::arg("ccs"),
             py::arg("drivability_heuristic") = std::nullopt);
 
-    export_otf_corridor_extractor<SemanticReachNode, true>(executors, "SemanticMinViolationCorridorExtractor")
+    export_reachability_analysis<SemanticReachNode, true>(executors, "SemanticMinViolationReachabilityAnalysis")
         .def(
             py::init([](int initial_time_step, int final_time_step, double dt,
                         const PointMassParameters &point_mass_params, const SemanticSplitterParameters &splitter_params,
@@ -195,7 +195,7 @@ void export_executors(py::module &module) {
                 auto suite = ReachSuiteFactory::make_semantic_reach_suite(dt, point_mass_params, splitter_params,
                                                                           collision_checker, initial_uncertainty,
                                                                           automaton, world, ccs);
-                return OtfCorridorExtractor<SemanticReachNode, true>{
+                return ReachabilityAnalysis<SemanticReachNode, true>{
                     initial_time_step, final_time_step, std::move(automaton), std::move(suite), drivability_heuristic};
             }),
             py::arg("initial_time_step"), py::arg("final_time_step"), py::arg("dt"), py::arg("point_mass_parameters"),

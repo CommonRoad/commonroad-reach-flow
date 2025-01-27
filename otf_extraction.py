@@ -158,7 +158,7 @@ class Runner:
         # create executor
         if min_violation:
             automaton = core.model_checking.FiniteAutomaton(self.specs, complete=True)
-            rs = core.executors.DynamicMinViolationCorridorExtractor(
+            rs = core.executors.DynamicMinViolationReachabilityAnalysis(
                 self.step_start,
                 self.step_end,
                 automaton,
@@ -166,7 +166,7 @@ class Runner:
                 pred_drivability_heuristic,
             )
         else:
-            rs = core.executors.DynamicOtfCorridorExtractor(
+            rs = core.executors.DynamicReachabilityAnalysis(
                 self.step_start, self.step_end, *self._create_layers(min_violation), pred_drivability_heuristic
             )
 

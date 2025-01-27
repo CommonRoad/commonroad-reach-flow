@@ -4,12 +4,12 @@
 #include "layers/mock_layer.hpp"
 #include "post_processors/mock_post_processor.hpp"
 
-#include "cr_reach_flow/executors/otf_corridor_extractor.hpp"
+#include "cr_reach_flow/executors/reachability_analysis.hpp"
 #include "cr_reach_flow/nodes/dynamic_reach_node.hpp"
 
 #include <gtest/gtest.h>
 
-class OtfCorridorExtractorTest : public testing::Test {
+class ReachabilityAnalysisTest : public testing::Test {
   protected:
     static constexpr int initial_time_step{1};
     static constexpr int final_time_step{initial_time_step + 1};
@@ -34,6 +34,6 @@ class OtfCorridorExtractorTest : public testing::Test {
     std::shared_ptr<MockPostProcessor<reach_flow::nodes::DynamicReachNode>> post_processor =
         std::make_shared<MockPostProcessor<reach_flow::nodes::DynamicReachNode>>();
 
-    reach_flow::executors::OtfCorridorExtractor<reach_flow::nodes::DynamicReachNode> extractor{
+    reach_flow::executors::ReachabilityAnalysis<reach_flow::nodes::DynamicReachNode> extractor{
         initial_time_step, final_time_step, initializer, processing_layer, post_processor};
 };
