@@ -94,7 +94,11 @@ class Runner:
         self,
     ) -> core.reach_graph.DynamicReachGraph:
         # create executor
-        rs = core.executors.DynamicReachExecutor(self.step_start, self.step_end, *self._create_layers())
+        frontier = core.executors.frontiers.DynamicFrontierFactory.make_breadth_first_search_frontier()
+        rs = core.executors.DynamicReachabilityAnalysis(
+            self.step_start, self.step_end, frontier, *self._create_layers()
+        )
+        # rs = core.executors.DynamicReachExecutor(self.step_start, self.step_end, *self._create_layers())
 
         # initialize executor
         tic = time.perf_counter()
@@ -104,7 +108,8 @@ class Runner:
 
         # compute reachable sets
         tic = time.perf_counter()
-        rs.compute()
+        rs.run_to_next_goal()
+        # rs.compute()
         toc = time.perf_counter()
         print(f"Reachable set computation took {toc - tic:3f} seconds")
 
@@ -181,18 +186,19 @@ class Runner:
         while True:
             # compute reachable sets
             tic = time.perf_counter()
-            rs.run_to_next_goal()
+            goal_reached = rs.run_to_next_goal()
             toc = time.perf_counter()
             print(f"Reachable set computation took {toc - tic:3f} seconds")
+
+            # break if no more goals are reached
+            if not goal_reached:
+                break
 
             # create corridors
             tic = time.perf_counter()
             driving_corridors = dc_extractor.extract(rs.get_post_processed_reach_graph())
             toc = time.perf_counter()
             print(f"Driving corridor extraction took {toc - tic:3f} seconds")
-
-            if not driving_corridors:
-                break
 
             yield from driving_corridors
 

@@ -1,8 +1,9 @@
 #pragma once
 
-#include "best_first_frontier.hpp"
 #include "cr_reach_flow/driving_corridor/utility_heuristic/connected_component/connected_component_utility.hpp"
 #include "cr_reach_flow/driving_corridor/utility_heuristic/utility_factory.hpp"
+#include "cr_reach_flow/executors/frontiers/best_first_frontier.hpp"
+#include "cr_reach_flow/executors/frontiers/breadth_first_frontier.hpp"
 #include "cr_reach_flow/executors/frontiers/frontier.hpp"
 
 #include <concepts>
@@ -17,6 +18,15 @@ template <typename T> class FrontierFactory {
     static inline driving_corridor::utility_heuristic::UtilityFactory<T> utility_factory{};
 
   public:
+    /**
+     * Create a breadth-first search frontier.
+     *
+     * @return The breadth-first search frontier.
+     */
+    static std::shared_ptr<Frontier<T>> make_breadth_first_search_frontier() {
+        return std::make_shared<BreadthFirstFrontier<T>>();
+    }
+
     /**
      * Create a speedy search frontier, i.e., one that prefers time progress over the given utility.
      *

@@ -170,10 +170,13 @@ template <typename T> auto export_frontier(py::module &module, const char *name)
 }
 
 template <typename T> auto export_frontier_factory(py::module &module, const char *name) {
-    auto factory = py::class_<frontiers::FrontierFactory<T>>(module, name)
-                       .def_static("make_speedy_search_frontier",
-                                   &frontiers::FrontierFactory<T>::template make_speedy_search_frontier<double>,
-                                   py::arg("drivability_heuristic"));
+    auto factory = py::class_<frontiers::FrontierFactory<T>>(module, name);
+    factory
+        .def_static("make_breadth_first_search_frontier",
+                    &frontiers::FrontierFactory<T>::make_breadth_first_search_frontier)
+        .def_static("make_speedy_search_frontier",
+                    &frontiers::FrontierFactory<T>::template make_speedy_search_frontier<double>,
+                    py::arg("drivability_heuristic"));
     if constexpr (reach_flow::layers::semantic::SemanticSplittable<T>) {
         factory.def_static("make_min_violation_speedy_search_frontier",
                            &frontiers::FrontierFactory<T>::template make_min_violation_speedy_search_frontier<double>,
