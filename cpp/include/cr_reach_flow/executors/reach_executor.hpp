@@ -64,30 +64,38 @@ template <TracksParents T> class ReachExecutor {
     int get_final_time_step() const { return final_time_step; }
 
     /**
+     * Determine the initial reach nodes from the given state.
+     *
+     * @param state The initial state.
+     * @return The reach nodes representing the initial reachable sets.
+     */
+    std::vector<ReachNodeTracker<T>> compute_initial_nodes(const State &state);
+
+    /**
+     * Compute the successors of the given vertices.
+     *
+     * @param time_step The new time step.
+     * @param vertices The vertices.
+     *     Undefined behavior if not all vertices are from the time step preceding the given time step.
+     * @return The reach nodes representing the successors, each associated with its parent vertices.
+     */
+    std::vector<ReachNodeTracker<T>> compute_successors(int time_step, const std::vector<Vertex> &vertices);
+
+    /**
+     * Add the given reach nodes with parent information to the reachability graph.
+     *
+     * @param time_step The time step of the reach nodes.
+     * @param nodes_with_parents The reach nodes with their parent vertices to add.
+     * @return The new vertices added to the reach graph.
+     */
+    std::vector<Vertex> add_nodes_to_reach_graph(int time_step, std::vector<ReachNodeTracker<T>> nodes_with_parents);
+
+    /**
      * Initialize the reachability analysis with the given initial state.
      *
      * @param state The initial state.
      */
     void initialize(const State &state);
-
-    // TODO: Make next three methods private (and add OTF as friend)
-
-    // TODO: Docs
-    std::vector<ReachNodeTracker<T>> compute_initial_nodes(const State &state);
-
-    // TODO: Update docs
-    /**
-     * Compute the successors of the given vertices and add them to the reachability graph.
-     *
-     * @param time_step The new time step.
-     * @param vertices The vertices.
-     *     Undefined behavior if not all vertices are from the time step preceding the given time step.
-     * @return The new vertices added to the reachability graph.
-     */
-    std::vector<ReachNodeTracker<T>> compute_successors(int time_step, const std::vector<Vertex> &vertices);
-
-    // TODO: Docs
-    std::vector<Vertex> add_nodes(int time_step, std::vector<ReachNodeTracker<T>> nodes_with_parents);
 
     /**
      * Compute the reachable sets for the given time step.
@@ -160,7 +168,7 @@ template <TracksParents T> void ReachExecutor<T>::initialize(const State &state)
     int time_step = static_cast<int>(state.getTimeStep());
 
     auto with_parents = compute_initial_nodes(state);
-    add_nodes(time_step, std::move(with_parents));
+    add_nodes_to_reach_graph(time_step, std::move(with_parents));
 
     computed_time_steps.emplace(time_step);
 }
@@ -219,7 +227,7 @@ ReachExecutor<T>::compute_successors(int time_step, const std::vector<Vertex> &v
 }
 
 template <TracksParents T> std::vector<typename ReachExecutor<T>::Vertex>
-ReachExecutor<T>::add_nodes(int time_step, std::vector<ReachNodeTracker<T>> nodes_with_parents) {
+ReachExecutor<T>::add_nodes_to_reach_graph(int time_step, std::vector<ReachNodeTracker<T>> nodes_with_parents) {
     std::vector<std::shared_ptr<T>> nodes;
     nodes.reserve(nodes_with_parents.size());
     std::vector<std::unordered_set<Vertex>> parents;
@@ -252,7 +260,7 @@ template <TracksParents T> void ReachExecutor<T>::compute(int time_step) {
     }
 
     auto with_parents = compute_successors(time_step, reach_graph.get_vertices_at_step(time_step - 1));
-    add_nodes(time_step, std::move(with_parents));
+    add_nodes_to_reach_graph(time_step, std::move(with_parents));
 
     computed_time_steps.emplace(time_step);
 }

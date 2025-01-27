@@ -164,7 +164,7 @@ template <TracksParents T, bool MinViolation> StepResult ReachabilityAnalysis<T,
         return StepResult::FRONTIER_EMPTY;
     }
     const auto &[time_step, nodes] = selected_opt.value();
-    auto vertices = executor.add_nodes(time_step, std::move(nodes));
+    auto vertices = executor.add_nodes_to_reach_graph(time_step, std::move(nodes));
 
     if (time_step == executor.get_final_time_step()) {
         return StepResult::GOAL_REACHED;

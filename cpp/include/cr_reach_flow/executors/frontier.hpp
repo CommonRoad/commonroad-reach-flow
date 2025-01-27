@@ -49,10 +49,10 @@ template <typename T, bool MinViolation = false> class Frontier {
     }
 
     /**
-     * Create the utility heuristic to use for on-the-fly driving corridor extraction from a drivability heuristic.
+     * Create the utility heuristic from a drivability heuristic.
      *
      * @param drivability_heuristic The drivability heuristic.
-     * @return The utility heuristic for on-the-fly driving corridor extraction.
+     * @return The utility heuristic.
      */
     static UtilityPtr<UtilityValue> make_utility_heuristic(UtilityPtr<double> drivability_heuristic)
         requires(!MinViolation)
@@ -62,13 +62,12 @@ template <typename T, bool MinViolation = false> class Frontier {
     }
 
     /**
-     * Create the utility heuristic to use for on-the-fly driving corridor extraction from a drivability heuristic when
-     * minimum violation corridor extraction is enabled.
+     * Create the utility heuristic from a drivability heuristic when minimum violation corridor extraction is enabled.
      *
      * @param drivability_heuristic The drivability heuristic.
      * @param automaton The specification automaton for minimum violation analysis.
      * @param final_time_step The final time step of the reachability analysis.
-     * @return The utility heuristic for on-the-fly driving corridor extraction.
+     * @return The utility heuristic.
      */
     static UtilityPtr<UtilityValue> make_utility_heuristic(UtilityPtr<double> drivability_heuristic,
                                                            std::shared_ptr<model_checking::FiniteAutomaton> automaton,
@@ -81,12 +80,24 @@ template <typename T, bool MinViolation = false> class Frontier {
     }
 
   public:
+    /**
+     * Create a best-first frontier using the given drivability heuristic.
+     *
+     * @param drivability_heuristic The drivability heuristic.
+     */
     explicit Frontier(std::optional<UtilityPtr<double>> drivability_heuristic = std::nullopt)
         requires(!MinViolation)
         : utility_heuristic(
               make_utility_heuristic(std::move(drivability_heuristic.value_or(make_default_drivability_heuristic())))) {
     }
 
+    /**
+     * Create a best-first frontier using the given drivability heuristic for minimum violation reachability analysis.
+     *
+     * @param automaton The specification automaton of the traffic rules.
+     * @param final_time_step The final time step of the reachability analysis.
+     * @param drivability_heuristic The drivability heuristic.
+     */
     Frontier(std::shared_ptr<model_checking::FiniteAutomaton> automaton, int final_time_step,
              std::optional<UtilityPtr<double>> drivability_heuristic = std::nullopt)
         requires(MinViolation)
@@ -94,15 +105,20 @@ template <typename T, bool MinViolation = false> class Frontier {
               make_utility_heuristic(std::move(drivability_heuristic.value_or(make_default_drivability_heuristic())),
                                      automaton, final_time_step)) {}
 
+    /**
+     * Add reach nodes to the frontier.
+     *
+     * @param time_step The time step of the reach nodes.
+     * @param nodes The reach nodes to add.
+     */
     void add(int time_step, std::vector<ReachNodeTracker<T>> nodes);
 
-    // TODO: Update docs and rename to select_next() (?)
     /**
-     * Select the vertices in the specified time range to process next.
+     * Select the best reach nodes in the specified time range and remove them from the frontier.
      *
-     * @param start The smallest time step to look for unprocessed vertices.
-     * @param end The largest time step to look for unprocessed vertices.
-     * @return The selected time step and vertices or std::nullopt if no unprocessed vertices are available.
+     * @param start The smallest time step to look for reach nodes.
+     * @param end The largest time step to look for reach nodes.
+     * @return The selected time step and reach nodes or std::nullopt if no reach nodes are available.
      */
     std::optional<std::pair<int, std::vector<ReachNodeTracker<T>>>> pop_best(int start, int end);
 };
