@@ -54,11 +54,12 @@ set(CR_REACH_FLOW_HDR_FILES
         include/cr_reach_flow/driving_corridor/utility_heuristic/reach_node/predictive_utility.hpp
         include/cr_reach_flow/driving_corridor/utility_heuristic/reach_node/reach_node_utility.hpp
 
-        include/cr_reach_flow/executors/frontier.hpp
         include/cr_reach_flow/executors/reachability_analysis.hpp
         include/cr_reach_flow/executors/reach_executor.hpp
         include/cr_reach_flow/executors/reach_node_tracker.hpp
         include/cr_reach_flow/executors/tracks_parents.hpp
+        include/cr_reach_flow/executors/frontiers/best_first_frontier.hpp
+        include/cr_reach_flow/executors/frontiers/frontier.hpp
 
         include/cr_reach_flow/initializers/node_initializer.hpp
         include/cr_reach_flow/initializers/base_set/base_set_initializable.hpp

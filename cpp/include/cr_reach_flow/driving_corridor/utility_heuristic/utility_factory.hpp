@@ -146,5 +146,39 @@ template <typename T> class UtilityFactory {
         std::shared_ptr<connected_component::ConnectedComponentUtility<T, Us>>... utility_heuristics) const {
         return std::make_shared<connected_component::LexicographicUtility<T, Us...>>(std::move(utility_heuristics)...);
     }
+
+    /**
+     * Create a utility heuristic for speedy search, i.e., one that prefers time progress over the given utility.
+     *
+     * @tparam U Return type of the utility heuristic.
+     * @param utility_heuristic The utility heuristic to use for breaking ties in time progress.
+     * @return The speedy search utility heuristic.
+     */
+    template <std::totally_ordered U>
+    std::shared_ptr<connected_component::ConnectedComponentUtility<T, connected_component::LazyLexValue<T, int, U>>>
+    make_speedy_search_utility(
+        std::shared_ptr<connected_component::ConnectedComponentUtility<T, U>> utility_heuristic) const {
+        return make_lexicographic_utility(make_time_step_utility(), std::move(utility_heuristic));
+    }
+
+    /**
+     * Create a utility heuristic for speedy minimum violation reachability analysis.
+     *
+     * This heuristic prefers rule satisfaction over time progress over the given utility.
+     *
+     * @tparam U Return type of the utility heuristic.
+     * @param utility_heuristic The utility heuristic to use for breaking ties in time progress.
+     * @param automaton The specification automaton of the traffic rules.
+     * @param final_time_step The final time step of the reachability analysis.
+     * @return The speedy search utility heuristic for minimum violation analysis.
+     */
+    template <std::totally_ordered U> std::shared_ptr<
+        connected_component::ConnectedComponentUtility<T, connected_component::LazyLexValue<T, int, int, U>>>
+    make_speedy_search_min_violation_utility(
+        std::shared_ptr<connected_component::ConnectedComponentUtility<T, U>> utility_heuristic,
+        std::shared_ptr<model_checking::FiniteAutomaton> automaton, int final_time_step) const {
+        return make_lexicographic_utility(make_trap_state_utility(std::move(automaton), final_time_step),
+                                          make_time_step_utility(), std::move(utility_heuristic));
+    }
 };
 } // namespace reach_flow::driving_corridor::utility_heuristic

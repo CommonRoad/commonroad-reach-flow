@@ -1,7 +1,8 @@
 #pragma once
 
 #include "cr_reach_flow/driving_corridor/utility_heuristic/connected_component/connected_component_utility.hpp"
-#include "cr_reach_flow/executors/frontier.hpp"
+#include "cr_reach_flow/executors/frontiers/best_first_frontier.hpp"
+#include "cr_reach_flow/executors/frontiers/frontier.hpp"
 #include "cr_reach_flow/executors/reach_executor.hpp"
 #include "cr_reach_flow/executors/tracks_parents.hpp"
 #include "cr_reach_flow/model_checking/finite_automaton.hpp"
@@ -20,7 +21,7 @@ template <TracksParents T, bool MinViolation = false> class ReachabilityAnalysis
         std::shared_ptr<driving_corridor::utility_heuristic::connected_component::ConnectedComponentUtility<T, U>>;
 
     ReachExecutor<T> executor;
-    std::shared_ptr<Frontier<T, MinViolation>> frontier;
+    std::shared_ptr<frontiers::Frontier<T>> frontier;
 
     /**
      * Compute the successors of a list of vertices at a given time step and add the results to the frontier.
@@ -49,7 +50,7 @@ template <TracksParents T, bool MinViolation = false> class ReachabilityAnalysis
         std::optional<UtilityPtr<double>> drivability_heuristic = std::nullopt)
         requires(!MinViolation)
         : executor(initial_time_step, final_time_step, initializer, processing_layer, post_processor),
-          frontier(std::make_shared<Frontier<T, MinViolation>>(std::move(drivability_heuristic))) {}
+          frontier(std::make_shared<frontiers::BestFirstFrontier<T, MinViolation>>(std::move(drivability_heuristic))) {}
 
     /**
      * Create a reachability analysis from a reachability suite.
@@ -88,8 +89,8 @@ template <TracksParents T, bool MinViolation = false> class ReachabilityAnalysis
         std::optional<UtilityPtr<double>> drivability_heuristic = std::nullopt)
         requires(MinViolation)
         : executor(initial_time_step, final_time_step, initializer, processing_layer, post_processor),
-          frontier(std::make_shared<Frontier<T, MinViolation>>(std::move(automaton), final_time_step,
-                                                               std::move(drivability_heuristic))) {}
+          frontier(std::make_shared<frontiers::BestFirstFrontier<T, MinViolation>>(
+              std::move(automaton), final_time_step, std::move(drivability_heuristic))) {}
 
     /**
      * Create a minimum violation on-the-fly driving corridor extractor from a reachability suite.
@@ -158,7 +159,7 @@ void ReachabilityAnalysis<T, MinViolation>::initialize(const State &state) {
     frontier->add(time_step, std::move(initial_nodes));
 }
 template <TracksParents T, bool MinViolation> StepResult ReachabilityAnalysis<T, MinViolation>::compute_next_step() {
-    auto selected_opt = frontier->pop_best(executor.get_initial_time_step(), executor.get_final_time_step());
+    auto selected_opt = frontier->pop_next_nodes(executor.get_initial_time_step(), executor.get_final_time_step());
     if (!selected_opt.has_value()) {
         // No unprocessed nodes left
         return StepResult::FRONTIER_EMPTY;

@@ -4,6 +4,7 @@
 #include "cr_reach_flow/driving_corridor/utility_heuristic/connected_component/connected_component_utility.hpp"
 #include "cr_reach_flow/driving_corridor/utility_heuristic/connected_component/lexicographic_utility.hpp"
 #include "cr_reach_flow/driving_corridor/utility_heuristic/utility_factory.hpp"
+#include "cr_reach_flow/executors/frontiers/frontier.hpp"
 #include "cr_reach_flow/executors/reach_node_tracker.hpp"
 
 #include <memory>
@@ -11,9 +12,9 @@
 #include <utility>
 #include <vector>
 
-namespace reach_flow::executors {
+namespace reach_flow::executors::frontiers {
 
-template <typename T, bool MinViolation = false> class Frontier {
+template <typename T, bool MinViolation = false> class BestFirstFrontier : public Frontier<T> {
   private:
     using UtilityValue =
         std::conditional_t<MinViolation,
@@ -48,48 +49,16 @@ template <typename T, bool MinViolation = false> class Frontier {
         return utility_factory.make_sum_utility(utility_factory.make_area_utility());
     }
 
-    /**
-     * Create the utility heuristic from a drivability heuristic.
-     *
-     * @param drivability_heuristic The drivability heuristic.
-     * @return The utility heuristic.
-     */
-    static UtilityPtr<UtilityValue> make_utility_heuristic(UtilityPtr<double> drivability_heuristic)
-        requires(!MinViolation)
-    {
-        return utility_factory.make_lexicographic_utility(utility_factory.make_time_step_utility(),
-                                                          std::move(drivability_heuristic));
-    }
-
-    /**
-     * Create the utility heuristic from a drivability heuristic when minimum violation corridor extraction is enabled.
-     *
-     * @param drivability_heuristic The drivability heuristic.
-     * @param automaton The specification automaton for minimum violation analysis.
-     * @param final_time_step The final time step of the reachability analysis.
-     * @return The utility heuristic.
-     */
-    static UtilityPtr<UtilityValue> make_utility_heuristic(UtilityPtr<double> drivability_heuristic,
-                                                           std::shared_ptr<model_checking::FiniteAutomaton> automaton,
-                                                           int final_time_step)
-        requires(MinViolation)
-    {
-        return utility_factory.make_lexicographic_utility(
-            utility_factory.make_trap_state_utility(std::move(automaton), final_time_step),
-            utility_factory.make_time_step_utility(), std::move(drivability_heuristic));
-    }
-
   public:
     /**
      * Create a best-first frontier using the given drivability heuristic.
      *
      * @param drivability_heuristic The drivability heuristic.
      */
-    explicit Frontier(std::optional<UtilityPtr<double>> drivability_heuristic = std::nullopt)
+    explicit BestFirstFrontier(std::optional<UtilityPtr<double>> drivability_heuristic = std::nullopt)
         requires(!MinViolation)
-        : utility_heuristic(
-              make_utility_heuristic(std::move(drivability_heuristic.value_or(make_default_drivability_heuristic())))) {
-    }
+        : utility_heuristic(utility_factory.make_speedy_search_utility(
+              std::move(drivability_heuristic.value_or(make_default_drivability_heuristic())))) {}
 
     /**
      * Create a best-first frontier using the given drivability heuristic for minimum violation reachability analysis.
@@ -98,33 +67,29 @@ template <typename T, bool MinViolation = false> class Frontier {
      * @param final_time_step The final time step of the reachability analysis.
      * @param drivability_heuristic The drivability heuristic.
      */
-    Frontier(std::shared_ptr<model_checking::FiniteAutomaton> automaton, int final_time_step,
-             std::optional<UtilityPtr<double>> drivability_heuristic = std::nullopt)
+    BestFirstFrontier(std::shared_ptr<model_checking::FiniteAutomaton> automaton, int final_time_step,
+                      std::optional<UtilityPtr<double>> drivability_heuristic = std::nullopt)
         requires(MinViolation)
-        : utility_heuristic(
-              make_utility_heuristic(std::move(drivability_heuristic.value_or(make_default_drivability_heuristic())),
-                                     automaton, final_time_step)) {}
+        : utility_heuristic(utility_factory.make_speedy_search_min_violation_utility(
+              std::move(drivability_heuristic.value_or(make_default_drivability_heuristic())), automaton,
+              final_time_step)) {}
 
-    /**
-     * Add reach nodes to the frontier.
-     *
-     * @param time_step The time step of the reach nodes.
-     * @param nodes The reach nodes to add.
-     */
-    void add(int time_step, std::vector<ReachNodeTracker<T>> nodes);
+    void add(int time_step, std::vector<ReachNodeTracker<T>> nodes) override;
 
     /**
      * Select the best reach nodes in the specified time range and remove them from the frontier.
+     *
+     * "Best" is determined according to the utility heuristic.
      *
      * @param start The smallest time step to look for reach nodes.
      * @param end The largest time step to look for reach nodes.
      * @return The selected time step and reach nodes or std::nullopt if no reach nodes are available.
      */
-    std::optional<std::pair<int, std::vector<ReachNodeTracker<T>>>> pop_best(int start, int end);
+    std::optional<std::pair<int, std::vector<ReachNodeTracker<T>>>> pop_next_nodes(int start, int end) override;
 };
 
 template <typename T, bool MinViolation>
-void Frontier<T, MinViolation>::add(int time_step, std::vector<ReachNodeTracker<T>> nodes) {
+void BestFirstFrontier<T, MinViolation>::add(int time_step, std::vector<ReachNodeTracker<T>> nodes) {
     nodes.reserve(nodes.size() + std::transform_reduce(connected_components[time_step].begin(),
                                                        connected_components[time_step].end(), 0, std::plus(),
                                                        [](const auto &pair) { return pair.first.size(); }));
@@ -152,7 +117,7 @@ void Frontier<T, MinViolation>::add(int time_step, std::vector<ReachNodeTracker<
 }
 
 template <typename T, bool MinViolation> std::optional<std::pair<int, std::vector<ReachNodeTracker<T>>>>
-Frontier<T, MinViolation>::pop_best(int start, int end) {
+BestFirstFrontier<T, MinViolation>::pop_next_nodes(int start, int end) {
     // Consider every time step with open connected components ...
     auto open_time_steps = connected_components | std::views::filter([&start, &end](const auto &kv_pair) {
                                return start <= kv_pair.first && kv_pair.first <= end && !kv_pair.second.empty();
@@ -172,11 +137,11 @@ Frontier<T, MinViolation>::pop_best(int start, int end) {
     return result;
 }
 
-template <typename T, bool MinViolation> typename Frontier<T, MinViolation>::UtilityValue
-Frontier<T, MinViolation>::get_connected_component_utility(int time_step,
-                                                           const std::vector<ReachNodeTracker<T>> &conn_comp) {
+template <typename T, bool MinViolation> typename BestFirstFrontier<T, MinViolation>::UtilityValue
+BestFirstFrontier<T, MinViolation>::get_connected_component_utility(int time_step,
+                                                                    const std::vector<ReachNodeTracker<T>> &conn_comp) {
     auto reach_nodes = conn_comp | std::views::transform([](const auto &node) { return node.node; });
     return utility_heuristic->compute_utility({reach_nodes.begin(), reach_nodes.end()}, time_step);
 }
 
-} // namespace reach_flow::executors
+} // namespace reach_flow::executors::frontiers
