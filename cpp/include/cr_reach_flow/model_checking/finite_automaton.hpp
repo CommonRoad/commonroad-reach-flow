@@ -27,6 +27,7 @@ class FiniteAutomaton {
     std::vector<spot::twa_graph_ptr> spot_automata;
     const spot::bdd_dict_ptr bdict;
 
+    StateSetMap<std::vector<std::pair<Minterm, State>>> transitions_cache;
     StateSetMap<MintermMap<StateSet>> multi_transitions_cache;
 
     /**
@@ -52,16 +53,6 @@ class FiniteAutomaton {
     static void compute_edge_product(const std::vector<std::unordered_map<unsigned int, bdd>> &out_edges,
                                      State &partial_product_state, StateMap<bdd> &map_state_to_conditions,
                                      bdd cond = bdd_true());
-
-    /**
-     * Find all transitions outgoing from the given states.
-     *
-     * Tries to minimize the minterms by combining the conditions of outgoing edges leading to the same destination.
-     *
-     * @param states The source states.
-     * @returns A list of pairs of minterms and destination states.
-     */
-    std::vector<std::pair<Minterm, State>> transitions_from(const StateSet &states);
 
     /**
      * Create a configured translator for converting LTLf formulas to automata.
@@ -91,12 +82,22 @@ class FiniteAutomaton {
     State initial_state() const;
 
     /**
+     * Find all transitions outgoing from the given states.
+     *
+     * Tries to minimize the minterms by combining the conditions of outgoing edges leading to the same destination.
+     *
+     * @param states The source states.
+     * @returns A list of pairs of minterms and destination states.
+     */
+    const std::vector<std::pair<Minterm, State>> &transitions_from(const StateSet &states);
+
+    /**
      * Based on the transitions outgoing from the given states get a mapping from minterms to the states they reach.
      *
      * @param states The source states.
      * @returns A mapping from minterms to the states they reach.
      */
-    MintermMap<StateSet> multi_transitions_from(const StateSet &states);
+    const MintermMap<StateSet> &multi_transitions_from(const StateSet &states);
 
     /**
      * Check whether the given state is an accepting state.

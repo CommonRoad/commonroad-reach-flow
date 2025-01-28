@@ -94,47 +94,49 @@ void FiniteAutomaton::compute_edge_product(const std::vector<std::unordered_map<
     }
 }
 
-std::vector<std::pair<Minterm, State>> FiniteAutomaton::transitions_from(const StateSet &states) {
-    StateMap<bdd> map_state_to_conditions{};
-    for (const auto &state : states) {
-        std::vector<std::unordered_map<unsigned int, bdd>> out_edges;
-        out_edges.resize(spot_automata.size());
-        for (size_t i = 0; i < spot_automata.size(); ++i) {
-            for (auto &edge : spot_automata[i]->out(state[i])) {
-                auto &map = out_edges[i];
-                if (map.contains(edge.dst)) {
-                    map.at(edge.dst) = bdd_or(map.at(edge.dst), edge.cond);
-                } else {
-                    map.emplace(edge.dst, edge.cond);
+const std::vector<std::pair<Minterm, State>> &FiniteAutomaton::transitions_from(const StateSet &states) {
+    if (!transitions_cache.contains(states)) {
+        StateMap<bdd> map_state_to_conditions{};
+        for (const auto &state : states) {
+            std::vector<std::unordered_map<unsigned int, bdd>> out_edges;
+            out_edges.resize(spot_automata.size());
+            for (size_t i = 0; i < spot_automata.size(); ++i) {
+                for (auto &edge : spot_automata[i]->out(state[i])) {
+                    auto &map = out_edges[i];
+                    if (map.contains(edge.dst)) {
+                        map.at(edge.dst) = bdd_or(map.at(edge.dst), edge.cond);
+                    } else {
+                        map.emplace(edge.dst, edge.cond);
+                    }
                 }
+            }
+
+            State product_state{};
+            compute_edge_product(out_edges, product_state, map_state_to_conditions);
+        }
+
+        std::vector<std::pair<Minterm, State>> result{};
+        for (auto &[dst_state, condition] : map_state_to_conditions) {
+            auto minterms_to_dst = edge_condition_to_minterms(std::move(condition));
+            for (auto &minterm : minterms_to_dst) {
+                result.emplace_back(std::move(minterm), dst_state);
             }
         }
 
-        State product_state{};
-        compute_edge_product(out_edges, product_state, map_state_to_conditions);
+        transitions_cache.emplace(states, result);
     }
-
-    std::vector<std::pair<Minterm, State>> result{};
-    for (auto &[dst_state, condition] : map_state_to_conditions) {
-        auto minterms_to_dst = edge_condition_to_minterms(std::move(condition));
-        for (auto &minterm : minterms_to_dst) {
-            result.emplace_back(std::move(minterm), dst_state);
-        }
-    }
-    return result;
+    return transitions_cache.at(states);
 }
 
-MintermMap<StateSet> FiniteAutomaton::multi_transitions_from(const StateSet &states) {
-    if (multi_transitions_cache.contains(states)) {
-        return multi_transitions_cache.at(states);
+const MintermMap<StateSet> &FiniteAutomaton::multi_transitions_from(const StateSet &states) {
+    if (!multi_transitions_cache.contains(states)) {
+        MintermMap<StateSet> minterm_to_dst_states{};
+        for (const auto &[minterm, dst_state] : transitions_from(states)) {
+            minterm_to_dst_states[minterm].emplace(dst_state);
+        }
+        multi_transitions_cache.emplace(states, minterm_to_dst_states);
     }
-
-    MintermMap<StateSet> minterm_to_dst_states{};
-    for (const auto &[minterm, dst_state] : transitions_from(states)) {
-        minterm_to_dst_states[minterm].emplace(dst_state);
-    }
-    multi_transitions_cache.emplace(states, minterm_to_dst_states);
-    return minterm_to_dst_states;
+    return multi_transitions_cache.at(states);
 }
 
 bool FiniteAutomaton::is_accepting_state(State state) const {
