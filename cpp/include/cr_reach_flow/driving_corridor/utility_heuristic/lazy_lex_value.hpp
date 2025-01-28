@@ -7,8 +7,9 @@
 namespace reach_flow::driving_corridor::utility_heuristic {
 template <typename T, std::totally_ordered... Us> class LazyLexValue {
   private:
-    std::tuple<std::shared_ptr<connected_component::ConnectedComponentUtility<T, Us>>...> utility_heuristics;
-    std::unordered_set<std::shared_ptr<T>> conn_comp;
+    mutable std::tuple<std::shared_ptr<connected_component::ConnectedComponentUtility<T, Us>>...> utility_heuristics;
+    mutable std::optional<std::unordered_set<std::shared_ptr<T>>> conn_comp;
+    mutable size_t computed = 0;
     // This cannot be const if we want to use this with std::ranges::sort (and similar),
     // but I don't exactly understand why
     int time_step;
@@ -26,22 +27,16 @@ template <typename T, std::totally_ordered... Us> class LazyLexValue {
      */
     template <size_t I = 0> decltype(std::declval<std::tuple<Us...>>() <=> std::declval<std::tuple<Us...>>())
     compare(const LazyLexValue &other) const {
-        auto &lhs = std::get<I>(utility_values);
-        if (!lhs.has_value()) {
-            lhs = std::get<I>(utility_heuristics)->compute_utility(conn_comp, time_step);
-        }
-        auto &rhs = std::get<I>(other.utility_values);
-        if (!rhs.has_value()) {
-            rhs = std::get<I>(other.utility_heuristics)->compute_utility(other.conn_comp, other.time_step);
-        }
+        const auto &lhs = get<I>();
+        const auto &rhs = other.get<I>();
         if constexpr (I + 1 != sizeof...(Us)) {
-            if (auto cmp = lhs.value() <=> rhs.value(); cmp != 0) {
+            if (auto cmp = lhs <=> rhs; cmp != 0) {
                 return cmp;
             } else {
                 return compare<I + 1>(other);
             }
         } else {
-            return lhs.value() <=> rhs.value();
+            return lhs <=> rhs;
         }
     }
 
@@ -59,6 +54,28 @@ template <typename T, std::totally_ordered... Us> class LazyLexValue {
         std::tuple<std::shared_ptr<connected_component::ConnectedComponentUtility<T, Us>>...> utility_heuristics,
         std::unordered_set<std::shared_ptr<T>> conn_comp, int time_step)
         : utility_heuristics(std::move(utility_heuristics)), conn_comp(std::move(conn_comp)), time_step(time_step) {}
+
+    /**
+     * Get the value at the given index.
+     *
+     * @tparam I The index.
+     * @return The value.
+     */
+    template <size_t I> const decltype(std::get<I>(std::declval<std::tuple<Us...>>())) &get() const {
+        auto &opt = std::get<I>(utility_values);
+        if (!opt.has_value()) {
+            auto &heuristic = std::get<I>(utility_heuristics);
+            opt = heuristic->compute_utility(conn_comp.value(), time_step);
+            // Drop the utility heuristic after it has been computed
+            heuristic.reset();
+            // If we computed all values already, we can drop the connected component
+            ++computed;
+            if (computed == sizeof...(Us)) {
+                conn_comp.reset();
+            }
+        }
+        return opt.value();
+    }
 
     auto operator<=>(const LazyLexValue &other) const { return compare(other); }
 
