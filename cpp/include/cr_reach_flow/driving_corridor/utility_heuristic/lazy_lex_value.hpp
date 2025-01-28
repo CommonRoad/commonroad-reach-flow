@@ -1,24 +1,18 @@
 #pragma once
 
-#include "cr_reach_flow/driving_corridor/utility_heuristic/connected_component/connected_component_utility.hpp"
-
 #include <concepts>
+#include <functional>
 
 namespace reach_flow::driving_corridor::utility_heuristic {
-template <typename T, std::totally_ordered... Us> class LazyLexValue {
+template <std::totally_ordered... Us> class LazyLexValue {
   private:
-    mutable std::tuple<std::shared_ptr<connected_component::ConnectedComponentUtility<T, Us>>...> utility_heuristics;
-    mutable std::optional<std::unordered_set<std::shared_ptr<T>>> conn_comp;
-    mutable size_t computed = 0;
-    // This cannot be const if we want to use this with std::ranges::sort (and similar),
-    // but I don't exactly understand why
-    int time_step;
-    mutable std::tuple<std::optional<Us>...> utility_values;
+    mutable std::tuple<std::optional<std::function<Us()>>...> closures;
+    mutable std::tuple<std::optional<Us>...> values;
 
     /**
      * Compare this lazy lexicographic value with another one.
      *
-     * Heuristics are evaluated lazily and cached for future comparisons.
+     * Values are computed lazily and cached for future comparisons.
      * Internally, this function performs compile-time recursion on the tuples.
      *
      * @tparam I The index of the current heuristic.
@@ -42,18 +36,16 @@ template <typename T, std::totally_ordered... Us> class LazyLexValue {
 
   public:
     /**
-     * Create a value for lazily evaluating a lexicographic utility.
+     * Create a tuple for lazy lexicographic comparison.
      *
-     * This means, the sub-heuristics are evaluated only when needed in the lexicographic comparison.
+     * This means, tuple values are computed only when needed in the lexicographic comparison.
      *
-     * @param utility_heuristics The sub-heuristics.
-     * @param conn_comp The connected component to apply the heuristics to.
-     * @param time_step The time step for computing the heuristic.
+     * @param closures The closures to compute the tuple values.
      */
-    LazyLexValue(
-        std::tuple<std::shared_ptr<connected_component::ConnectedComponentUtility<T, Us>>...> utility_heuristics,
-        std::unordered_set<std::shared_ptr<T>> conn_comp, int time_step)
-        : utility_heuristics(std::move(utility_heuristics)), conn_comp(std::move(conn_comp)), time_step(time_step) {}
+    explicit LazyLexValue(std::tuple<std::function<Us()>...> closures)
+        : closures(
+              std::apply([](auto &&...funcs) { return std::make_tuple(std::optional<std::function<Us()>>(funcs)...); },
+                         closures)) {}
 
     /**
      * Get the value at the given index.
@@ -62,17 +54,12 @@ template <typename T, std::totally_ordered... Us> class LazyLexValue {
      * @return The value.
      */
     template <size_t I> const decltype(std::get<I>(std::declval<std::tuple<Us...>>())) &get() const {
-        auto &opt = std::get<I>(utility_values);
+        auto &opt = std::get<I>(values);
         if (!opt.has_value()) {
-            auto &heuristic = std::get<I>(utility_heuristics);
-            opt = heuristic->compute_utility(conn_comp.value(), time_step);
-            // Drop the utility heuristic after it has been computed
-            heuristic.reset();
-            // If we computed all values already, we can drop the connected component
-            ++computed;
-            if (computed == sizeof...(Us)) {
-                conn_comp.reset();
-            }
+            auto &closure = std::get<I>(closures);
+            opt = closure.value()();
+            // Drop the closure after evaluating it
+            closure.reset();
         }
         return opt.value();
     }
