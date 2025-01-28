@@ -15,8 +15,8 @@
 
 using namespace reach_flow::executors;
 
+using reach_flow::driving_corridor::utility_heuristic::LazyLexValue;
 using reach_flow::driving_corridor::utility_heuristic::connected_component::ConnectedComponentUtility;
-using reach_flow::driving_corridor::utility_heuristic::connected_component::LazyLexValue;
 using reach_flow::layers::propagation::PointMassParameters;
 using reach_flow::layers::semantic::splitters::SemanticSplitterParameters;
 using reach_flow::nodes::CollisionReachNode;

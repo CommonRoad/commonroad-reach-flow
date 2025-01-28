@@ -38,8 +38,7 @@ template <typename T> class FrontierFactory {
     static std::shared_ptr<Frontier<T>> make_speedy_search_frontier(UtilityPtr<U> inner_utility) {
         auto utility = utility_factory.make_lexicographic_utility(utility_factory.make_time_step_utility(),
                                                                   std::move(inner_utility));
-        return std::make_shared<
-            BestFirstFrontier<T, driving_corridor::utility_heuristic::connected_component::LazyLexValue<T, int, U>>>(
+        return std::make_shared<BestFirstFrontier<T, driving_corridor::utility_heuristic::LazyLexValue<T, int, U>>>(
             std::move(utility));
     }
 
@@ -59,8 +58,8 @@ template <typename T> class FrontierFactory {
         auto utility = utility_factory.make_lexicographic_utility(
             utility_factory.make_trap_state_utility(std::move(automaton), final_time_step),
             utility_factory.make_time_step_utility(), std::move(inner_utility));
-        return std::make_shared<BestFirstFrontier<
-            T, driving_corridor::utility_heuristic::connected_component::LazyLexValue<T, int, int, U>>>(
+        return std::make_shared<
+            BestFirstFrontier<T, driving_corridor::utility_heuristic::LazyLexValue<T, int, int, U>>>(
             std::move(utility));
     }
 };
