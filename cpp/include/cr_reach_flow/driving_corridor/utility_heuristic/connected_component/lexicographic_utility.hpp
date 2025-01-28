@@ -41,13 +41,13 @@ LexicographicUtility<T, Us...>::compute_utility(const std::unordered_set<std::sh
                                                 int time_step) {
     // Create a pointer to the connected component to avoid copying for each sub-heuristic
     auto conn_comp_ptr = std::make_shared<std::unordered_set<std::shared_ptr<T>>>(conn_comp);
-    return LazyLexValue{std::apply(
+    return std::apply(
         [&conn_comp_ptr, &time_step](const auto &...heuristics) {
-            return std::make_tuple(std::function([heuristics, conn_comp_ptr, time_step] {
+            return LazyLexValue{std::function([heuristics, conn_comp_ptr, time_step] {
                 return heuristics->compute_utility(*conn_comp_ptr, time_step);
-            })...);
+            })...};
         },
-        utility_heuristics)};
+        utility_heuristics);
 }
 
 } // namespace reach_flow::driving_corridor::utility_heuristic::connected_component

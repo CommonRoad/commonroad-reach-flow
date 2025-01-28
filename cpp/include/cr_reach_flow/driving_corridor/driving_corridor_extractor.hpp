@@ -199,7 +199,8 @@ DrivingCorridorExtractor<T, U>::extract_up_to_time(const reach_graph::ReachGraph
                        auto utility = get_connected_component_utility(reach_graph, conn_comp, time_step);
                        return std::make_pair(std::move(conn_comp), std::move(utility));
                    });
-    std::ranges::sort(conn_comps_utility, std::greater{}, [](const auto &pair) { return pair.second; });
+    // We need to return a reference from the lambda to avoid copying LazyLexValues when comparing
+    std::ranges::sort(conn_comps_utility, std::greater{}, [](auto &pair) -> U & { return pair.second; });
 
     VertexSetVector all_dc_vertices;
     for (const auto &conn_comp : conn_comps_utility | std::views::keys) {

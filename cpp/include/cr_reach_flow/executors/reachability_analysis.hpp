@@ -110,6 +110,7 @@ template <TracksParents T> void ReachabilityAnalysis<T>::initialize(const State 
     auto initial_nodes = executor.compute_initial_nodes(state);
     frontier->add(time_step, std::move(initial_nodes));
 }
+
 template <TracksParents T> StepResult ReachabilityAnalysis<T>::compute_next_step() {
     auto selected_opt = frontier->pop_next_nodes(executor.get_initial_time_step(), executor.get_final_time_step());
     if (!selected_opt.has_value()) {

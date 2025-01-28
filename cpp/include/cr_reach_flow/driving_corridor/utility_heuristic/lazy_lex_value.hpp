@@ -42,10 +42,8 @@ template <std::totally_ordered... Us> class LazyLexValue {
      *
      * @param closures The closures to compute the tuple values.
      */
-    explicit LazyLexValue(std::tuple<std::function<Us()>...> closures)
-        : closures(
-              std::apply([](auto &&...funcs) { return std::make_tuple(std::optional<std::function<Us()>>(funcs)...); },
-                         closures)) {}
+    explicit LazyLexValue(std::function<Us()>... closures)
+        : closures(std::make_tuple(std::optional<std::function<Us()>>(closures)...)) {}
 
     /**
      * Get the value at the given index.
