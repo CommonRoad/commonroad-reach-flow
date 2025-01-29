@@ -15,7 +15,7 @@ template <std::totally_ordered... Us>
     requires(sizeof...(Us) <= 1)
 class AccumulatingLazyLexValue {
   private:
-    std::shared_ptr<driving_corridor::utility_heuristic::LazyLexValue<Us..., double, double>> storage;
+    std::shared_ptr<driving_corridor::utility_heuristic::LazyLexValue<Us..., double, double, double>> storage;
     driving_corridor::utility_heuristic::LazyLexValue<Us..., double> comparison;
 
     static constexpr size_t start_doubles = sizeof...(Us);
@@ -30,15 +30,17 @@ class AccumulatingLazyLexValue {
      * @param closure A closure to compute the non-accumulating value.
      * @param compute_parent A closure to compute the parent value.
      * @param compute_current A closure to compute the current value.
+     * @param compute_future A closure to compute the future value.
      */
     AccumulatingLazyLexValue(std::function<Us()>... closure, std::function<double()> compute_parent,
-                             std::function<double()> compute_current)
+                             std::function<double()> compute_current, std::function<double()> compute_future)
         requires(sizeof...(Us) == 1)
         : storage(std::make_shared<driving_corridor::utility_heuristic::LazyLexValue<Us..., double, double>>(
-              std::move(closure)..., std::move(compute_parent), std::move(compute_current))),
+              std::move(closure)..., std::move(compute_parent), std::move(compute_current), std::move(compute_future))),
           comparison(std::function([store = this->storage] { return store->template get<0>(); }),
                      std::function([store = this->storage] {
-                         return store->template get<start_doubles>() + store->template get<start_doubles + 1>();
+                         return store->template get<start_doubles>() + store->template get<start_doubles + 1>() +
+                                store->template get<start_doubles + 2>();
                      })) {}
 
     /**
@@ -91,6 +93,18 @@ class AccumulatingLazyLexValue {
             return store->template get<start_doubles>() + store->template get<start_doubles + 1>();
         })};
     }
+
+    /**
+     * Lazily get the accumulated value with future.
+     *
+     * @return A lazy double.
+     */
+    driving_corridor::utility_heuristic::LazyLexValue<double> get_accumulated_with_future() const {
+        return driving_corridor::utility_heuristic::LazyLexValue{std::function([store = storage] {
+            return store->template get<start_doubles>() + store->template get<start_doubles + 1>() +
+                   store->template get<start_doubles + 2>();
+        })};
+    }
 };
 
 template <typename T, std::totally_ordered U = std::tuple<>> class AccumulatingBestFirstFrontier
@@ -108,6 +122,7 @@ template <typename T, std::totally_ordered U = std::tuple<>> class AccumulatingB
 
     const std::conditional_t<has_non_acc, UtilityPtr<U>, Empty> non_accumulating_utility_heuristic;
     const UtilityPtr<double> accumulating_utility_heuristic;
+    const std::optional<UtilityPtr<double>> predictive_utility_heuristic;
 
     std::optional<UtilityValue> utility_of_popped{std::nullopt};
 
@@ -148,12 +163,15 @@ template <typename T, std::totally_ordered U = std::tuple<>> class AccumulatingB
      *
      * @param non_accumulating_utility_heuristic The part of the utility that does not accumulate along paths.
      * @param accumulating_utility_heuristic The part of the utility that accumulates along paths.
+     * @param predictive_utility_heuristic Optional utility heuristic to predict the utility of a connected component.
      */
-    explicit AccumulatingBestFirstFrontier(UtilityPtr<U> non_accumulating_utility_heuristic,
-                                           UtilityPtr<double> accumulating_utility_heuristic)
+    explicit AccumulatingBestFirstFrontier(
+        UtilityPtr<U> non_accumulating_utility_heuristic, UtilityPtr<double> accumulating_utility_heuristic,
+        std::optional<UtilityPtr<double>> predictive_utility_heuristic = std::nullopt)
         requires(has_non_acc)
         : non_accumulating_utility_heuristic(std::move(non_accumulating_utility_heuristic)),
-          accumulating_utility_heuristic(std::move(accumulating_utility_heuristic)) {}
+          accumulating_utility_heuristic(std::move(accumulating_utility_heuristic)),
+          predictive_utility_heuristic(std::move(predictive_utility_heuristic)) {}
 
     /**
      * Create an accumulating best-first frontier using the given utility heuristic.
@@ -161,10 +179,14 @@ template <typename T, std::totally_ordered U = std::tuple<>> class AccumulatingB
      * Considers the non-accumulating heuristic first and uses the accumulating heuristic to break ties.
      *
      * @param accumulating_utility_heuristic The part of the utility that accumulates along paths.
+     * @param predictive_utility_heuristic Optional utility heuristic to predict the utility of a connected component.
      */
-    explicit AccumulatingBestFirstFrontier(UtilityPtr<double> accumulating_utility_heuristic)
+    explicit AccumulatingBestFirstFrontier(
+        UtilityPtr<double> accumulating_utility_heuristic,
+        std::optional<UtilityPtr<double>> predictive_utility_heuristic = std::nullopt)
         requires(!has_non_acc)
-        : accumulating_utility_heuristic(std::move(accumulating_utility_heuristic)) {}
+        : accumulating_utility_heuristic(std::move(accumulating_utility_heuristic)),
+          predictive_utility_heuristic(std::move(predictive_utility_heuristic)) {}
 };
 
 template <typename T, std::totally_ordered U>
@@ -228,13 +250,21 @@ AccumulatingBestFirstFrontier<T, U>::get_connected_component_utility(
     auto current = [heuristic = accumulating_utility_heuristic, reach_nodes, time_step] {
         return heuristic->compute_utility(*reach_nodes, time_step);
     };
+    auto future = [heuristic = predictive_utility_heuristic, reach_nodes, time_step] {
+        if (heuristic.has_value()) {
+            return heuristic.value()->compute_utility(*reach_nodes, time_step);
+        } else {
+            return 0.0;
+        }
+    };
     if constexpr (has_non_acc) {
         auto non_acc = [heuristic = non_accumulating_utility_heuristic, reach_nodes, time_step] {
             return heuristic->compute_utility(*reach_nodes, time_step);
         };
-        return UtilityValue{std::function(non_acc), std::function(parent), std::function(current)};
+        return UtilityValue{std::function(non_acc), std::function(parent), std::function(current),
+                            std::function(future)};
     } else {
-        return UtilityValue{std::function(parent), std::function(current)};
+        return UtilityValue{std::function(parent), std::function(current), std::function(future)};
     }
 }
 
