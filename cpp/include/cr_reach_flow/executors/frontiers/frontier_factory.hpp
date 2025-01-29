@@ -2,7 +2,7 @@
 
 #include "cr_reach_flow/driving_corridor/utility_heuristic/connected_component/connected_component_utility.hpp"
 #include "cr_reach_flow/driving_corridor/utility_heuristic/utility_factory.hpp"
-#include "cr_reach_flow/executors/frontiers/best_first_frontier.hpp"
+#include "cr_reach_flow/executors/frontiers/accumulating_best_first_frontier.hpp"
 #include "cr_reach_flow/executors/frontiers/breadth_first_frontier.hpp"
 #include "cr_reach_flow/executors/frontiers/frontier.hpp"
 #include "cr_reach_flow/executors/frontiers/non_accumulating_best_first_frontier.hpp"
@@ -15,29 +15,30 @@ template <typename T> class FrontierFactory {
   private:
     template <std::totally_ordered U> using UtilityPtr =
         std::shared_ptr<driving_corridor::utility_heuristic::connected_component::ConnectedComponentUtility<T, U>>;
-
-    static inline driving_corridor::utility_heuristic::UtilityFactory<T> utility_factory{};
+    using UtilityFactory = driving_corridor::utility_heuristic::UtilityFactory<T>;
 
   public:
     /**
-     * Create a breadth-first search frontier.
+     * Create frontier for breadth-first search.
      *
-     * @return The breadth-first search frontier.
+     * @return The frontier.
      */
     static std::shared_ptr<Frontier<T>> make_breadth_first_search_frontier() {
         return std::make_shared<BreadthFirstFrontier<T>>();
     }
 
     /**
-     * Create a speedy search frontier, i.e., one that prefers time progress over the given utility.
+     * Create a frontier for speedy search.
+     *
+     * This frontier prefers time progress over the given utility.
      *
      * @tparam U Return type of the utility heuristic.
      * @param inner_utility The utility heuristic to use for breaking ties in time progress.
-     * @return The speedy search frontier.
+     * @return The frontier.
      */
     template <std::totally_ordered U>
     static std::shared_ptr<Frontier<T>> make_speedy_search_frontier(UtilityPtr<U> inner_utility) {
-        auto utility = utility_factory.make_lexicographic_utility(utility_factory.make_time_step_utility(),
+        auto utility = UtilityFactory::make_lexicographic_utility(UtilityFactory::make_time_step_utility(),
                                                                   std::move(inner_utility));
         return std::make_shared<
             NonAccumulatingBestFirstFrontier<T, driving_corridor::utility_heuristic::LazyLexValue<int, U>>>(
@@ -45,21 +46,31 @@ template <typename T> class FrontierFactory {
     }
 
     /**
-     * Create a minimum violation speedy search frontier.
+     * Create a frontier for uniform-cost search.
      *
-     * This heuristic prefers rule satisfaction over time progress over the given utility.
+     * @param utility The utility heuristic.
+     * @return The frontier.
+     */
+    static std::shared_ptr<Frontier<T>> make_uniform_cost_search_frontier(UtilityPtr<double> utility) {
+        return std::make_shared<AccumulatingBestFirstFrontier<T>>(std::move(utility));
+    }
+
+    /**
+     * Create a frontier for minimum violation speedy search.
+     *
+     * This frontier prefers rule satisfaction over time progress over the given utility.
      *
      * @tparam U Return type of the utility heuristic.
      * @param inner_utility The utility heuristic to use for breaking ties in time progress.
      * @param automaton The specification automaton of the traffic rules.
      * @param final_time_step The final time step of the reachability analysis.
-     * @return The minimum violation speedy search frontier.
+     * @return The frontier.
      */
     template <std::totally_ordered U> static std::shared_ptr<Frontier<T>> make_min_violation_speedy_search_frontier(
         UtilityPtr<U> inner_utility, std::shared_ptr<model_checking::FiniteAutomaton> automaton, int final_time_step) {
-        auto utility = utility_factory.make_lexicographic_utility(
-            utility_factory.make_trap_state_utility(std::move(automaton), final_time_step),
-            utility_factory.make_time_step_utility(), std::move(inner_utility));
+        auto utility = UtilityFactory::make_lexicographic_utility(
+            UtilityFactory::make_trap_state_utility(std::move(automaton), final_time_step),
+            UtilityFactory::make_time_step_utility(), std::move(inner_utility));
         return std::make_shared<
             NonAccumulatingBestFirstFrontier<T, driving_corridor::utility_heuristic::LazyLexValue<int, int, U>>>(
             std::move(utility));
