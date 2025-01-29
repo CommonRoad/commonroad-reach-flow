@@ -4,15 +4,15 @@ ReachGraph = (
     core.reach_graph.DynamicReachGraph | core.reach_graph.SemanticReachGraph | core.reach_graph.CollisionReachGraph
 )
 ReachNode = core.nodes.DynamicReachNode | core.nodes.SemanticReachNode | core.nodes.CollisionReachNode
-ReachNodeUtility = (
-    core.driving_corridor.utility_heuristic.DynamicReachNodeUtility
-    | core.driving_corridor.utility_heuristic.SemanticReachNodeUtility
-    | core.driving_corridor.utility_heuristic.CollisionReachNodeUtility
+ReachNodeCost = (
+    core.driving_corridor.cost_functions.DynamicReachNodeCost
+    | core.driving_corridor.cost_functions.SemanticReachNodeCost
+    | core.driving_corridor.cost_functions.CollisionReachNodeCost
 )
-DrivabilityUtility = (
-    core.driving_corridor.utility_heuristic.DynamicDrivabilityUtility
-    | core.driving_corridor.utility_heuristic.SemanticDrivabilityUtility
-    | core.driving_corridor.utility_heuristic.CollisionDrivabilityUtility
+DrivabilityCost = (
+    core.driving_corridor.cost_functions.DynamicDrivabilityCost
+    | core.driving_corridor.cost_functions.SemanticDrivabilityCost
+    | core.driving_corridor.cost_functions.CollisionDrivabilityCost
 )
 DrivingCorridor = (
     core.driving_corridor.DynamicDrivingCorridor

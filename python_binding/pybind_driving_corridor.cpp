@@ -1,11 +1,11 @@
 #include "pybind_driving_corridor.hpp"
 
+#include "cr_reach_flow/driving_corridor/cost_functions/connected_component/connected_component_cost.hpp"
+#include "cr_reach_flow/driving_corridor/cost_functions/cost_factory.hpp"
+#include "cr_reach_flow/driving_corridor/cost_functions/reach_node/reach_node_cost.hpp"
 #include "cr_reach_flow/driving_corridor/driving_corridor.hpp"
 #include "cr_reach_flow/driving_corridor/driving_corridor_extractor.hpp"
 #include "cr_reach_flow/driving_corridor/filtering_driving_corridor_extractor.hpp"
-#include "cr_reach_flow/driving_corridor/utility_heuristic/connected_component/connected_component_utility.hpp"
-#include "cr_reach_flow/driving_corridor/utility_heuristic/reach_node/reach_node_utility.hpp"
-#include "cr_reach_flow/driving_corridor/utility_heuristic/utility_factory.hpp"
 #include "cr_reach_flow/nodes/collision_reach_node.hpp"
 #include "cr_reach_flow/nodes/dynamic_reach_node.hpp"
 #include "cr_reach_flow/nodes/semantic_reach_node.hpp"
@@ -31,8 +31,8 @@ template <typename T> void export_driving_corridor(py::module &module, const cha
 template <typename D, typename T> void export_driving_corridor_extractor(py::module &module, const char *name) {
     py::class_<D, std::shared_ptr<D>>(module, name)
         .def(py::init<std::optional<
-                 std::shared_ptr<utility_heuristic::connected_component::ConnectedComponentUtility<T, double>>>>(),
-             py::arg("utility_heuristic") = std::nullopt)
+                 std::shared_ptr<cost_functions::connected_component::ConnectedComponentCost<T, double>>>>(),
+             py::arg("cost_functions") = std::nullopt)
         .def(
             "extract",
             [](D &self, const ReachGraph<T> &reach_graph,
@@ -62,7 +62,7 @@ void export_driving_corridor(py::module &module) {
     auto driving_corridor =
         module.def_submodule("driving_corridor", "Classes related to driving corridors and their extraction.");
 
-    export_utility_heuristic(driving_corridor);
+    export_cost_functions(driving_corridor);
 
     export_driving_corridor<CollisionReachNode>(driving_corridor, "CollisionDrivingCorridor");
     export_driving_corridor<DynamicReachNode>(driving_corridor, "DynamicDrivingCorridor");
@@ -81,64 +81,60 @@ void export_driving_corridor(py::module &module) {
                                                                    "SemanticFilteringDrivingCorridorExtractor");
 }
 
-template <typename T> void export_reach_node_utility(py::module &module, const char *name) {
-    py::class_<utility_heuristic::reach_node::ReachNodeUtility<T>,
-               std::shared_ptr<utility_heuristic::reach_node::ReachNodeUtility<T>>>(module, name)
-        .def("compute_utility", &utility_heuristic::reach_node::ReachNodeUtility<T>::compute_utility,
-             py::arg("reach_node"), py::arg("time_step"));
+template <typename T> void export_reach_node_cost(py::module &module, const char *name) {
+    py::class_<cost_functions::reach_node::ReachNodeCost<T>,
+               std::shared_ptr<cost_functions::reach_node::ReachNodeCost<T>>>(module, name)
+        .def("compute_cost", &cost_functions::reach_node::ReachNodeCost<T>::compute_cost, py::arg("reach_node"),
+             py::arg("time_step"));
 }
 
 template <typename T, std::totally_ordered U>
-void export_connected_component_utility(py::module &module, const char *name) {
-    py::class_<utility_heuristic::connected_component::ConnectedComponentUtility<T, U>,
-               std::shared_ptr<utility_heuristic::connected_component::ConnectedComponentUtility<T, U>>>(module, name)
-        .def("compute_utility",
-             &utility_heuristic::connected_component::ConnectedComponentUtility<T, U>::compute_utility,
+void export_connected_component_cost(py::module &module, const char *name) {
+    py::class_<cost_functions::connected_component::ConnectedComponentCost<T, U>,
+               std::shared_ptr<cost_functions::connected_component::ConnectedComponentCost<T, U>>>(module, name)
+        .def("compute_cost", &cost_functions::connected_component::ConnectedComponentCost<T, U>::compute_cost,
              py::arg("conn_comp"), py::arg("time_step"));
 }
 
-template <typename T> void export_utility_factory(py::module &module, const char *name) {
-    py::class_<utility_heuristic::UtilityFactory<T>, std::shared_ptr<utility_heuristic::UtilityFactory<T>>>(module,
-                                                                                                            name)
+template <typename T> void export_cost_factory(py::module &module, const char *name) {
+    py::class_<cost_functions::CostFactory<T>, std::shared_ptr<cost_functions::CostFactory<T>>>(module, name)
         .def(py::init([](std::optional<ReachGraph<T>> reach_graph_prev_cycle, std::optional<int> time_step_offset) {
                  if (reach_graph_prev_cycle.has_value()) {
                      if (time_step_offset.has_value()) {
-                         return utility_heuristic::UtilityFactory<T>{
-                             std::make_shared<utility_heuristic::ReachSetPredictor<T>>(
-                                 std::move(reach_graph_prev_cycle.value()), time_step_offset.value())};
+                         return cost_functions::CostFactory<T>{std::make_shared<cost_functions::ReachSetPredictor<T>>(
+                             std::move(reach_graph_prev_cycle.value()), time_step_offset.value())};
                      }
-                     return utility_heuristic::UtilityFactory<T>{
-                         std::make_shared<utility_heuristic::ReachSetPredictor<T>>(reach_graph_prev_cycle.value())};
+                     return cost_functions::CostFactory<T>{
+                         std::make_shared<cost_functions::ReachSetPredictor<T>>(reach_graph_prev_cycle.value())};
                  }
-                 return utility_heuristic::UtilityFactory<T>{};
+                 return cost_functions::CostFactory<T>{};
              }),
              py::arg("reach_graph_prev_cycle") = std::nullopt, py::arg("time_step_offset") = std::nullopt)
-        .def_static("make_area_utility", &utility_heuristic::UtilityFactory<T>::make_area_utility)
-        .def_static("make_cached_utility", &utility_heuristic::UtilityFactory<T>::make_cached_utility, py::arg("inner"))
-        .def("make_predictive_utility",
-             py::overload_cast<std::shared_ptr<utility_heuristic::reach_node::ReachNodeUtility<T>>, double>(
-                 &utility_heuristic::UtilityFactory<T>::make_predictive_utility, py::const_),
+        .def_static("make_area_cost", &cost_functions::CostFactory<T>::make_area_cost)
+        .def_static("make_cached_cost", &cost_functions::CostFactory<T>::make_cached_cost, py::arg("inner"))
+        .def("make_predictive_cost",
+             py::overload_cast<std::shared_ptr<cost_functions::reach_node::ReachNodeCost<T>>, double>(
+                 &cost_functions::CostFactory<T>::make_predictive_cost, py::const_),
              py::arg("inner"), py::arg("future_weight") = 0.5)
-        .def_static("make_sum_utility", &utility_heuristic::UtilityFactory<T>::make_sum_utility,
-                    py::arg("reach_node_utility"))
-        .def_static("make_neg_exp_sum_utility", &utility_heuristic::UtilityFactory<T>::make_neg_exp_sum_utility,
-                    py::arg("reach_node_utility"))
-        .def_static("make_weighted_mean_utility", &utility_heuristic::UtilityFactory<T>::make_weighted_mean_utility,
-                    py::arg("reach_node_utility"));
+        .def_static("make_sum_cost", &cost_functions::CostFactory<T>::make_sum_cost, py::arg("reach_node_cost"))
+        .def_static("make_neg_exp_sum_cost", &cost_functions::CostFactory<T>::make_neg_exp_sum_cost,
+                    py::arg("reach_node_cost"))
+        .def_static("make_weighted_mean_cost", &cost_functions::CostFactory<T>::make_weighted_mean_cost,
+                    py::arg("reach_node_cost"));
 }
 
-void export_utility_heuristic(py::module &module) {
-    auto utility_heuristic = module.def_submodule("utility_heuristic", "Utility heuristics for driving corridors.");
+void export_cost_functions(py::module &module) {
+    auto cost_functions = module.def_submodule("cost_functions", "cost functions for driving corridors.");
 
-    export_reach_node_utility<CollisionReachNode>(utility_heuristic, "CollisionReachNodeUtility");
-    export_reach_node_utility<DynamicReachNode>(utility_heuristic, "DynamicReachNodeUtility");
-    export_reach_node_utility<SemanticReachNode>(utility_heuristic, "SemanticReachNodeUtility");
+    export_reach_node_cost<CollisionReachNode>(cost_functions, "CollisionReachNodeCost");
+    export_reach_node_cost<DynamicReachNode>(cost_functions, "DynamicReachNodeCost");
+    export_reach_node_cost<SemanticReachNode>(cost_functions, "SemanticReachNodeCost");
 
-    export_connected_component_utility<CollisionReachNode, double>(utility_heuristic, "CollisionDrivabilityUtility");
-    export_connected_component_utility<DynamicReachNode, double>(utility_heuristic, "DynamicDrivabilityUtility");
-    export_connected_component_utility<SemanticReachNode, double>(utility_heuristic, "SemanticDrivabilityUtility");
+    export_connected_component_cost<CollisionReachNode, double>(cost_functions, "CollisionDrivabilityCost");
+    export_connected_component_cost<DynamicReachNode, double>(cost_functions, "DynamicDrivabilityCost");
+    export_connected_component_cost<SemanticReachNode, double>(cost_functions, "SemanticDrivabilityCost");
 
-    export_utility_factory<CollisionReachNode>(utility_heuristic, "CollisionUtilityFactory");
-    export_utility_factory<DynamicReachNode>(utility_heuristic, "DynamicUtilityFactory");
-    export_utility_factory<SemanticReachNode>(utility_heuristic, "SemanticUtilityFactory");
+    export_cost_factory<CollisionReachNode>(cost_functions, "CollisionCostFactory");
+    export_cost_factory<DynamicReachNode>(cost_functions, "DynamicCostFactory");
+    export_cost_factory<SemanticReachNode>(cost_functions, "SemanticCostFactory");
 }

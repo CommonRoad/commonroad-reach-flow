@@ -5,7 +5,7 @@
 
 #include <boost/functional/hash.hpp>
 
-namespace reach_flow::driving_corridor::utility_heuristic {
+namespace reach_flow::driving_corridor::cost_functions {
 template <nodes::BaseSetRepresented T> class ReachSetPredictor {
   private:
     using Vertex = typename reach_graph::ReachGraph<T>::Vertex;
@@ -91,4 +91,4 @@ ReachSetPredictor<T>::get_reachable_successors(const Vertex &vertex) const {
     return successors;
 }
 
-} // namespace reach_flow::driving_corridor::utility_heuristic
+} // namespace reach_flow::driving_corridor::cost_functions

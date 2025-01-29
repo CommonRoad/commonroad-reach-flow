@@ -1,9 +1,9 @@
 #pragma once
 
 #include "cr_reach_flow/driving_corridor/connected_component_extractor.hpp"
+#include "cr_reach_flow/driving_corridor/cost_functions/connected_component/connected_component_cost.hpp"
+#include "cr_reach_flow/driving_corridor/cost_functions/cost_factory.hpp"
 #include "cr_reach_flow/driving_corridor/driving_corridor.hpp"
-#include "cr_reach_flow/driving_corridor/utility_heuristic/connected_component/connected_component_utility.hpp"
-#include "cr_reach_flow/driving_corridor/utility_heuristic/utility_factory.hpp"
 #include "cr_reach_flow/nodes/base_set_represented.hpp"
 #include "cr_reach_flow/reach_graph/reach_graph.hpp"
 
@@ -22,10 +22,10 @@ template <nodes::BaseSetRepresented T, std::totally_ordered U> class DrivingCorr
   private:
     using VertexSet = std::unordered_set<typename reach_graph::ReachGraph<T>::Vertex>;
     using VertexSetVector = std::vector<VertexSet>;
-    using UtilityPtr = std::shared_ptr<utility_heuristic::connected_component::ConnectedComponentUtility<T, U>>;
-    using UtilityFactory = utility_heuristic::UtilityFactory<T>;
+    using CostPtr = std::shared_ptr<cost_functions::connected_component::ConnectedComponentCost<T, U>>;
+    using CostFactory = cost_functions::CostFactory<T>;
 
-    const UtilityPtr utility_heuristic;
+    const CostPtr cost_functions;
 
     /**
      * Determine the vertices that overlap with the given shape.
@@ -62,47 +62,46 @@ template <nodes::BaseSetRepresented T, std::totally_ordered U> class DrivingCorr
                                          const VertexSet &vertices) const;
 
     /**
-     * Get the utility value of a set of vertices (connected component) at the current time step.
+     * Get the cost value of a set of vertices (connected component) at the current time step.
      *
      * @param reach_graph The reachability graph.
      * @param vertices A set of vertices representing a connected component.
      * @param time_step The current time step.
-     * @return The utility value of the connected component.
+     * @return The cost value of the connected component.
      */
-    U get_connected_component_utility(const reach_graph::ReachGraph<T> &reach_graph, const VertexSet &vertices,
-                                      int time_step) const;
+    U get_connected_component_cost(const reach_graph::ReachGraph<T> &reach_graph, const VertexSet &vertices,
+                                   int time_step) const;
 
     /**
-     * Create the default drivability heuristic (sum of drivable area).
+     * Create the default drivability cost (negative exponential sum of drivable area).
      *
-     * @return The default drivability heuristic.
+     * @return The default drivability cost.
      */
-    static UtilityPtr make_default_drivability_heuristic()
+    static CostPtr make_default_drivability_cost()
         requires(std::same_as<U, double>)
     {
-        return UtilityFactory::make_neg_exp_sum_utility(UtilityFactory::make_area_utility());
+        return CostFactory::make_neg_exp_sum_cost(CostFactory::make_area_cost());
     }
 
   public:
     /**
-     * Create a driving corridor extractor using the given utility heuristic.
+     * Create a driving corridor extractor using the given cost function.
      *
-     * @param utility_heuristic Optional utility heuristic to determine the suitability of a connected component for
-     *     motion planning. If this is std::nullopt, we use the sum of the drivable area by default.
+     * @param cost_functions Optional cost function to determine the suitability of a connected component for motion
+     *      planning. If this is std::nullopt, we use the negative exponential sum of the drivable area by default.
      */
-    explicit DrivingCorridorExtractor(std::optional<UtilityPtr> utility_heuristic = std::nullopt)
+    explicit DrivingCorridorExtractor(std::optional<CostPtr> cost_functions = std::nullopt)
         requires(std::same_as<U, double>)
-        : utility_heuristic(std::move(utility_heuristic.value_or(make_default_drivability_heuristic()))) {}
+        : cost_functions(std::move(cost_functions.value_or(make_default_drivability_cost()))) {}
 
     /**
-     * Create a driving corridor extractor using the given utility heuristic.
+     * Create a driving corridor extractor using the given cost function.
      *
-     * @param utility_heuristic Utility heuristic to determine the suitability of a connected component for motion
-     *     planning.
+     * @param cost_functions cost function to determine the suitability of a connected component for motion planning.
      */
-    explicit DrivingCorridorExtractor(UtilityPtr utility_heuristic)
+    explicit DrivingCorridorExtractor(CostPtr cost_functions)
         requires(!std::same_as<U, double>)
-        : utility_heuristic(std::move(utility_heuristic)) {}
+        : cost_functions(std::move(cost_functions)) {}
 
     /**
      * Extract driving corridors from the reachability graph.
@@ -190,19 +189,19 @@ DrivingCorridorExtractor<T, U>::extract_up_to_time(const reach_graph::ReachGraph
     // Compute the connected components of the current vertices
     auto conn_comps = connected_components(reach_graph, current_vertices);
 
-    // Compute the utility of each component and sort by utility ascending
-    std::vector<std::pair<VertexSet, U>> conn_comps_utility;
-    conn_comps_utility.reserve(conn_comps.size());
+    // Compute the cost of each component and sort by cost ascending
+    std::vector<std::pair<VertexSet, U>> conn_comps_cost;
+    conn_comps_cost.reserve(conn_comps.size());
     std::transform(std::make_move_iterator(conn_comps.begin()), std::make_move_iterator(conn_comps.end()),
-                   std::back_inserter(conn_comps_utility), [this, &reach_graph, &time_step](auto conn_comp) {
-                       auto utility = get_connected_component_utility(reach_graph, conn_comp, time_step);
-                       return std::make_pair(std::move(conn_comp), std::move(utility));
+                   std::back_inserter(conn_comps_cost), [this, &reach_graph, &time_step](auto conn_comp) {
+                       auto cost = get_connected_component_cost(reach_graph, conn_comp, time_step);
+                       return std::make_pair(std::move(conn_comp), std::move(cost));
                    });
     // We need to return a reference from the lambda to avoid copying LazyLexValues when comparing
-    std::ranges::sort(conn_comps_utility, std::less{}, [](auto &pair) -> U & { return pair.second; });
+    std::ranges::sort(conn_comps_cost, std::less{}, [](auto &pair) -> U & { return pair.second; });
 
     VertexSetVector all_dc_vertices;
-    for (const auto &conn_comp : conn_comps_utility | std::views::keys) {
+    for (const auto &conn_comp : conn_comps_cost | std::views::keys) {
         if (all_dc_vertices.size() >= max_corridors) {
             // Stop if we already have enough corridors
             break;
@@ -253,11 +252,11 @@ DrivingCorridorExtractor<T, U>::connected_components(const reach_graph::ReachGra
 }
 
 template <nodes::BaseSetRepresented T, std::totally_ordered U>
-U DrivingCorridorExtractor<T, U>::get_connected_component_utility(const reach_graph::ReachGraph<T> &reach_graph,
-                                                                  const VertexSet &vertices, int time_step) const {
+U DrivingCorridorExtractor<T, U>::get_connected_component_cost(const reach_graph::ReachGraph<T> &reach_graph,
+                                                               const VertexSet &vertices, int time_step) const {
     auto reach_nodes =
         vertices | std::views::transform([&reach_graph](const auto &vertex) { return reach_graph[vertex].second; });
-    return utility_heuristic->compute_utility({reach_nodes.begin(), reach_nodes.end()}, time_step);
+    return cost_functions->compute_cost({reach_nodes.begin(), reach_nodes.end()}, time_step);
 }
 
 } // namespace reach_flow::driving_corridor

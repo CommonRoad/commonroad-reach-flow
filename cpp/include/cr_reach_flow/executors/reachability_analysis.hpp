@@ -1,6 +1,6 @@
 #pragma once
 
-#include "cr_reach_flow/driving_corridor/utility_heuristic/connected_component/connected_component_utility.hpp"
+#include "cr_reach_flow/driving_corridor/cost_functions/connected_component/connected_component_cost.hpp"
 #include "cr_reach_flow/executors/frontiers/frontier.hpp"
 #include "cr_reach_flow/executors/reach_executor.hpp"
 #include "cr_reach_flow/executors/tracks_parents.hpp"
@@ -16,8 +16,8 @@ enum class StepResult : std::uint8_t {
 template <TracksParents T> class ReachabilityAnalysis {
   private:
     using Vertex = typename reach_graph::ReachGraph<T>::Vertex;
-    template <std::totally_ordered U> using UtilityPtr =
-        std::shared_ptr<driving_corridor::utility_heuristic::connected_component::ConnectedComponentUtility<T, U>>;
+    template <std::totally_ordered U> using CostPtr =
+        std::shared_ptr<driving_corridor::cost_functions::connected_component::ConnectedComponentCost<T, U>>;
 
     ReachExecutor<T> executor;
     std::shared_ptr<frontiers::Frontier<T>> frontier;

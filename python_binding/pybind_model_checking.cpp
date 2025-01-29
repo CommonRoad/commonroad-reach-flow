@@ -10,7 +10,7 @@ using namespace reach_flow::model_checking;
 using predicates::PredicateConfiguration;
 
 void export_model_checking(py::module &module) {
-    auto model_checking = module.def_submodule("model_checking", "Utility classes related to LTLf model checking.");
+    auto model_checking = module.def_submodule("model_checking", "Cost classes related to LTLf model checking.");
 
     py::class_<FiniteAutomaton, std::shared_ptr<FiniteAutomaton>>(model_checking, "FiniteAutomaton")
         .def(py::init<const std::vector<std::string> &, bool, int>(), py::arg("ltlf_formulas"),

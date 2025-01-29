@@ -146,33 +146,33 @@ class Runner:
         self._next_cycle()
 
         print("Running on-the-fly driving corridor extraction")
-        # create predictive utility heuristic
+        # create predictive cost function
         # time offset is always 0, because we do not reset the initial time step to 0 for the second cycle
-        utility_factory = core.driving_corridor.utility_heuristic.DynamicUtilityFactory(graph_prev_cycle, 0)
+        cost_factory = core.driving_corridor.cost_functions.DynamicCostFactory(graph_prev_cycle, 0)
         # ignoring the future development of a reach node by setting the future weight to 0.0
         # will cause a different corridor to be selected first
-        area_utility = utility_factory.make_area_utility()
-        pred_drivability_heuristic = utility_factory.make_neg_exp_sum_utility(
-            utility_factory.make_cached_utility(utility_factory.make_predictive_utility(area_utility, 0.5))
+        area_cost = cost_factory.make_area_cost()
+        pred_drivability_cost = cost_factory.make_neg_exp_sum_cost(
+            cost_factory.make_cached_cost(cost_factory.make_predictive_cost(area_cost, 0.5))
         )
-        drivability_heuristic = utility_factory.make_neg_exp_sum_utility(area_utility)
+        drivability_cost = cost_factory.make_neg_exp_sum_cost(area_cost)
 
         # create executor
         automaton = core.model_checking.FiniteAutomaton(self.specs, complete=min_violation)
         if min_violation:
             frontier = core.executors.frontiers.DynamicFrontierFactory.make_min_violation_speedy_search_frontier(
-                pred_drivability_heuristic, automaton, self.step_end
+                pred_drivability_cost, automaton, self.step_end
             )
         else:
             frontier = core.executors.frontiers.DynamicFrontierFactory.make_speedy_search_frontier(
-                pred_drivability_heuristic
+                pred_drivability_cost
             )
         rs = core.executors.DynamicReachabilityAnalysis(
             self.step_start, self.step_end, *self._create_layers(min_violation, automaton), frontier
         )
 
         # create driving corridor extractor
-        dc_extractor = core.driving_corridor.DynamicFilteringDrivingCorridorExtractor(drivability_heuristic)
+        dc_extractor = core.driving_corridor.DynamicFilteringDrivingCorridorExtractor(drivability_cost)
 
         # initialize executor
         tic = time.perf_counter()

@@ -15,8 +15,8 @@
 
 using namespace reach_flow::executors;
 
-using reach_flow::driving_corridor::utility_heuristic::LazyLexValue;
-using reach_flow::driving_corridor::utility_heuristic::connected_component::ConnectedComponentUtility;
+using reach_flow::driving_corridor::cost_functions::LazyLexValue;
+using reach_flow::driving_corridor::cost_functions::connected_component::ConnectedComponentCost;
 using reach_flow::layers::propagation::PointMassParameters;
 using reach_flow::layers::semantic::splitters::SemanticSplitterParameters;
 using reach_flow::nodes::CollisionReachNode;
@@ -24,7 +24,7 @@ using reach_flow::nodes::DynamicReachNode;
 using reach_flow::nodes::SemanticReachNode;
 using reach_flow::suites::ReachSuiteFactory;
 
-template <typename T> using DrivabilityHeuristic = std::shared_ptr<ConnectedComponentUtility<T, double>>;
+template <typename T> using Drivabilitycost = std::shared_ptr<ConnectedComponentCost<T, double>>;
 
 template <typename T> auto export_reach_executor(py::module &module, const char *name) {
     return py::class_<ReachExecutor<T>, std::shared_ptr<ReachExecutor<T>>>(module, name)
@@ -180,11 +180,11 @@ template <typename T> auto export_frontier_factory(py::module &module, const cha
                     &frontiers::FrontierFactory<T>::make_breadth_first_search_frontier)
         .def_static("make_speedy_search_frontier",
                     &frontiers::FrontierFactory<T>::template make_speedy_search_frontier<double>,
-                    py::arg("drivability_heuristic"));
+                    py::arg("drivability_cost"));
     if constexpr (reach_flow::layers::semantic::SemanticSplittable<T>) {
         factory.def_static("make_min_violation_speedy_search_frontier",
                            &frontiers::FrontierFactory<T>::template make_min_violation_speedy_search_frontier<double>,
-                           py::arg("drivability_heuristic"), py::arg("automaton"), py::arg("final_time_step"));
+                           py::arg("drivability_cost"), py::arg("automaton"), py::arg("final_time_step"));
     }
 
     return factory;

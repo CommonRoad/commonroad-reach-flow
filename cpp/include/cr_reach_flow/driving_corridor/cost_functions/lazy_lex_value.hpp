@@ -3,7 +3,7 @@
 #include <concepts>
 #include <functional>
 
-namespace reach_flow::driving_corridor::utility_heuristic {
+namespace reach_flow::driving_corridor::cost_functions {
 template <std::totally_ordered... Ts> class LazyLexValue {
   private:
     mutable std::tuple<std::optional<std::function<Ts()>>...> closures;
@@ -15,7 +15,7 @@ template <std::totally_ordered... Ts> class LazyLexValue {
      * Values are computed lazily and cached for future comparisons.
      * Internally, this function performs compile-time recursion on the tuples.
      *
-     * @tparam I The index of the current heuristic.
+     * @tparam I The index of the current value.
      * @param other The other lazy lexicographic value to compare with.
      * @return The comparison result.
      */
@@ -100,14 +100,14 @@ template <> class LazyLexValue<> {
 
     bool operator==(const LazyLexValue &) const = default;
 };
-} // namespace reach_flow::driving_corridor::utility_heuristic
+} // namespace reach_flow::driving_corridor::cost_functions
 
 namespace std {
-template <typename... Ts> struct tuple_size<reach_flow::driving_corridor::utility_heuristic::LazyLexValue<Ts...>>
+template <typename... Ts> struct tuple_size<reach_flow::driving_corridor::cost_functions::LazyLexValue<Ts...>>
     : std::integral_constant<size_t, sizeof...(Ts)> {};
 
 template <size_t I, typename... Ts>
-struct tuple_element<I, reach_flow::driving_corridor::utility_heuristic::LazyLexValue<Ts...>> {
+struct tuple_element<I, reach_flow::driving_corridor::cost_functions::LazyLexValue<Ts...>> {
     using type = std::tuple_element_t<I, std::tuple<Ts...>>;
 };
 } // namespace std

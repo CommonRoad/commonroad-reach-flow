@@ -1,36 +1,36 @@
 #pragma once
 
-#include "cr_reach_flow/driving_corridor/utility_heuristic/connected_component/connected_component_utility.hpp"
+#include "cr_reach_flow/driving_corridor/cost_functions/connected_component/connected_component_cost.hpp"
 #include "cr_reach_flow/layers/semantic/semantic_splittable.hpp"
 #include "cr_reach_flow/model_checking/finite_automaton.hpp"
 
-namespace reach_flow::driving_corridor::utility_heuristic::connected_component {
-template <layers::semantic::SemanticSplittable T> class TrapStateUtility : public ConnectedComponentUtility<T, int> {
+namespace reach_flow::driving_corridor::cost_functions::connected_component {
+template <layers::semantic::SemanticSplittable T> class TrapStateCost : public ConnectedComponentCost<T, int> {
   private:
     const std::shared_ptr<model_checking::FiniteAutomaton> automaton;
     const int final_time_step;
 
   public:
     /**
-     * Construct a utility heuristic based on the number of traffic rule violations in the connected component.
+     * Construct a cost function based on the number of traffic rule violations in the connected component.
      *
      * @param automaton The specification automaton.
      * @param final_time_step The final time step of the reachability analysis.
      */
-    explicit TrapStateUtility(std::shared_ptr<model_checking::FiniteAutomaton> automaton, int final_time_step)
+    explicit TrapStateCost(std::shared_ptr<model_checking::FiniteAutomaton> automaton, int final_time_step)
         : automaton(std::move(automaton)), final_time_step(final_time_step) {}
 
     /**
-     * Compute the utility of the given connected component at the current time step.
+     * Compute the cost of the given connected component at the current time step.
      *
      * Traffic rule violations are counted as the number of trapped states of the specification automaton.
      * For the final time step, we consider all non-accepting states to be trapped.
      *
      * @param conn_comp The connected component.
      * @param time_step The current time step.
-     * @return The utility of the connected component.
+     * @return The cost of the connected component.
      */
-    int compute_utility(const std::unordered_set<std::shared_ptr<T>> &conn_comp, int time_step) override {
+    int compute_cost(const std::unordered_set<std::shared_ptr<T>> &conn_comp, int time_step) override {
         if (conn_comp.empty()) {
             return 0;
         }
@@ -45,4 +45,4 @@ template <layers::semantic::SemanticSplittable T> class TrapStateUtility : publi
         return std::ranges::min(non_trap_counts);
     }
 };
-} // namespace reach_flow::driving_corridor::utility_heuristic::connected_component
+} // namespace reach_flow::driving_corridor::cost_functions::connected_component

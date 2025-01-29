@@ -2,7 +2,7 @@ set(CR_REACH_FLOW_SRC_FILES
         src/collision_checker/collision_checker_factory.cpp
         src/collision_checker/conversion.cpp
 
-        src/driving_corridor/utility_heuristic/area_utility.cpp
+        src/driving_corridor/cost_functions/area_cost.cpp
 
         src/initializers/base_set/cartesian_uncertainty_initializer.cpp
         src/initializers/base_set/curvilinear_uncertainty_initializer.cpp
@@ -42,20 +42,20 @@ set(CR_REACH_FLOW_HDR_FILES
         include/cr_reach_flow/driving_corridor/driving_corridor_extractor.hpp
         include/cr_reach_flow/driving_corridor/filtering_driving_corridor_extractor.hpp
         include/cr_reach_flow/driving_corridor/has_driving_corridor_group.hpp
-        include/cr_reach_flow/driving_corridor/utility_heuristic/lazy_lex_value.hpp
-        include/cr_reach_flow/driving_corridor/utility_heuristic/reach_set_predictor.hpp
-        include/cr_reach_flow/driving_corridor/utility_heuristic/utility_factory.hpp
-        include/cr_reach_flow/driving_corridor/utility_heuristic/connected_component/connected_component_utility.hpp
-        include/cr_reach_flow/driving_corridor/utility_heuristic/connected_component/lexicographic_utility.hpp
-        include/cr_reach_flow/driving_corridor/utility_heuristic/connected_component/time_step_utility.hpp
-        include/cr_reach_flow/driving_corridor/utility_heuristic/connected_component/neg_exp_sum_utility.hpp
-        include/cr_reach_flow/driving_corridor/utility_heuristic/connected_component/sum_utility.hpp
-        include/cr_reach_flow/driving_corridor/utility_heuristic/connected_component/trap_state_utility.hpp
-        include/cr_reach_flow/driving_corridor/utility_heuristic/connected_component/weighted_mean_utility.hpp
-        include/cr_reach_flow/driving_corridor/utility_heuristic/reach_node/area_utility.hpp
-        include/cr_reach_flow/driving_corridor/utility_heuristic/reach_node/cached_utility.hpp
-        include/cr_reach_flow/driving_corridor/utility_heuristic/reach_node/predictive_utility.hpp
-        include/cr_reach_flow/driving_corridor/utility_heuristic/reach_node/reach_node_utility.hpp
+        include/cr_reach_flow/driving_corridor/cost_functions/cost_factory.hpp
+        include/cr_reach_flow/driving_corridor/cost_functions/lazy_lex_value.hpp
+        include/cr_reach_flow/driving_corridor/cost_functions/reach_set_predictor.hpp
+        include/cr_reach_flow/driving_corridor/cost_functions/connected_component/connected_component_cost.hpp
+        include/cr_reach_flow/driving_corridor/cost_functions/connected_component/lexicographic_cost.hpp
+        include/cr_reach_flow/driving_corridor/cost_functions/connected_component/time_step_cost.hpp
+        include/cr_reach_flow/driving_corridor/cost_functions/connected_component/neg_exp_sum_cost.hpp
+        include/cr_reach_flow/driving_corridor/cost_functions/connected_component/sum_cost.hpp
+        include/cr_reach_flow/driving_corridor/cost_functions/connected_component/trap_state_cost.hpp
+        include/cr_reach_flow/driving_corridor/cost_functions/connected_component/weighted_mean_cost.hpp
+        include/cr_reach_flow/driving_corridor/cost_functions/reach_node/area_cost.hpp
+        include/cr_reach_flow/driving_corridor/cost_functions/reach_node/cached_cost.hpp
+        include/cr_reach_flow/driving_corridor/cost_functions/reach_node/predictive_cost.hpp
+        include/cr_reach_flow/driving_corridor/cost_functions/reach_node/reach_node_cost.hpp
 
         include/cr_reach_flow/executors/reachability_analysis.hpp
         include/cr_reach_flow/executors/reach_executor.hpp
