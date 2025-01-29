@@ -59,6 +59,7 @@ set(CR_REACH_FLOW_HDR_FILES
         include/cr_reach_flow/executors/reach_executor.hpp
         include/cr_reach_flow/executors/reach_node_tracker.hpp
         include/cr_reach_flow/executors/tracks_parents.hpp
+        include/cr_reach_flow/executors/frontiers/accumulating_best_first_frontier.hpp
         include/cr_reach_flow/executors/frontiers/best_first_frontier.hpp
         include/cr_reach_flow/executors/frontiers/breadth_first_frontier.hpp
         include/cr_reach_flow/executors/frontiers/frontier.hpp
