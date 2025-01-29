@@ -7,7 +7,7 @@ using reach_flow::nodes::DynamicReachNode;
 using reach_flow::reach_graph::ReachGraph;
 
 TEST_F(SemanticFinalStatePrunerTest, Process) {
-    auto reach_graph = ReachGraph<DynamicReachNode>{{
+    auto reach_graph = ReachGraph<DynamicReachNode>::from_reach_nodes({
         {0,
          {std::make_shared<DynamicReachNode>(std::nullopt, std::unordered_set<size_t>{}),
           std::make_shared<DynamicReachNode>(std::nullopt, std::unordered_set<size_t>{})}},
@@ -15,7 +15,7 @@ TEST_F(SemanticFinalStatePrunerTest, Process) {
          {std::make_shared<DynamicReachNode>(base_set, std::unordered_set<size_t>{0}, std::nullopt, StateSet{{1}, {2}}),
           std::make_shared<DynamicReachNode>(std::nullopt, std::unordered_set<size_t>{1}, std::nullopt,
                                              StateSet{automaton->initial_state()})}},
-    }};
+    });
     ASSERT_TRUE(automaton->is_accepting_state({1}));
 
     semantic_final_state_pruner.process(reach_graph);

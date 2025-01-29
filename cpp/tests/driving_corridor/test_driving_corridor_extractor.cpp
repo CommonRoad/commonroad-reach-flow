@@ -12,20 +12,21 @@ using reach_flow::reach_graph::ReachGraph;
 using testing::UnorderedPointwise;
 
 DrivingCorridorExtractorTest::DrivingCorridorExtractorTest()
-    : reach_graph({{0,
-                    {std::make_shared<DynamicReachNode>(base_sets.base_set11, std::unordered_set<size_t>{}),
-                     std::make_shared<DynamicReachNode>(base_sets.base_set12, std::unordered_set<size_t>{}),
-                     std::make_shared<DynamicReachNode>(base_sets.base_set13, std::unordered_set<size_t>{})}},
-                   {1,
-                    {std::make_shared<DynamicReachNode>(base_sets.base_set2, std::unordered_set<size_t>{0, 1, 2}),
-                     std::make_shared<DynamicReachNode>(base_sets.base_set3, std::unordered_set<size_t>{1, 2})}}}),
-      lon_corridor(ReachGraph<DynamicReachNode>{
+    : reach_graph(ReachGraph<DynamicReachNode>::from_reach_nodes(
           {{0,
             {std::make_shared<DynamicReachNode>(base_sets.base_set11, std::unordered_set<size_t>{}),
              std::make_shared<DynamicReachNode>(base_sets.base_set12, std::unordered_set<size_t>{}),
              std::make_shared<DynamicReachNode>(base_sets.base_set13, std::unordered_set<size_t>{})}},
-           {1, {std::make_shared<DynamicReachNode>(base_sets.base_set2, std::unordered_set<size_t>{0, 1, 2})}}}}),
-      lon_trajectory({{0, 1.5}, {1, 0}}), extractor() {}
+           {1,
+            {std::make_shared<DynamicReachNode>(base_sets.base_set2, std::unordered_set<size_t>{0, 1, 2}),
+             std::make_shared<DynamicReachNode>(base_sets.base_set3, std::unordered_set<size_t>{1, 2})}}})),
+      lon_corridor(ReachGraph<DynamicReachNode>::from_reach_nodes(
+          {{0,
+            {std::make_shared<DynamicReachNode>(base_sets.base_set11, std::unordered_set<size_t>{}),
+             std::make_shared<DynamicReachNode>(base_sets.base_set12, std::unordered_set<size_t>{}),
+             std::make_shared<DynamicReachNode>(base_sets.base_set13, std::unordered_set<size_t>{})}},
+           {1, {std::make_shared<DynamicReachNode>(base_sets.base_set2, std::unordered_set<size_t>{0, 1, 2})}}})),
+      lon_trajectory({{0, 1.5}, {1, 0}}) {}
 
 MATCHER(EqBoundingBox, "") {
     const auto &base_set1 = std::get<0>(arg)->get_set();

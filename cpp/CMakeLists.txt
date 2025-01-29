@@ -110,6 +110,7 @@ set(CR_REACH_FLOW_HDR_FILES
         include/cr_reach_flow/post_processors/pruning/semantic_final_state_pruner.hpp
 
         include/cr_reach_flow/reach_graph/reach_graph.hpp
+        include/cr_reach_flow/reach_graph/timed_graph.hpp
 
         include/cr_reach_flow/sets/base_set.hpp
         include/cr_reach_flow/sets/polygon.hpp

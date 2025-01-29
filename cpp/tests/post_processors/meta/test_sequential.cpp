@@ -25,7 +25,7 @@ SequentialPostProcessorTest::make_sequential() {
 }
 
 TEST_F(SequentialPostProcessorTest, Process) {
-    auto reach_graph = ReachGraph<SemanticReachNode>{{}};
+    auto reach_graph = ReachGraph<SemanticReachNode>::from_reach_nodes({});
 
     InSequence seq;
     EXPECT_CALL(*pp1, process(testing::_));

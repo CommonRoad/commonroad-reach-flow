@@ -8,10 +8,10 @@ using reach_flow::nodes::DynamicReachNode;
 using reach_flow::reach_graph::ReachGraph;
 
 TEST_F(CenterToRearShifterTest, Process) {
-    auto reach_graph = ReachGraph<DynamicReachNode>{{
+    auto reach_graph = ReachGraph<DynamicReachNode>::from_reach_nodes({
         {0, {std::make_shared<DynamicReachNode>(base_set_0, std::unordered_set<size_t>{})}},
         {1, {std::make_shared<DynamicReachNode>(base_set_1, std::unordered_set<size_t>{0})}},
-    }};
+    });
 
     center_to_rear_shifter.process(reach_graph);
 

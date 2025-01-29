@@ -7,33 +7,40 @@
 
 #include <pybind11/stl.h>
 
+#include <type_traits>
+
 using namespace reach_flow::reach_graph;
 
 using reach_flow::nodes::CollisionReachNode;
 using reach_flow::nodes::DynamicReachNode;
 using reach_flow::nodes::SemanticReachNode;
 
-template <typename T> void export_reach_graph(py::module &module, const char *name) {
-    py::class_<ReachGraph<T>, std::shared_ptr<ReachGraph<T>>>(module, name)
-        .def_property_readonly("num_nodes", &ReachGraph<T>::num_nodes)
-        .def_property_readonly("initial_step", &ReachGraph<T>::get_initial_time_step)
-        .def_property_readonly("final_step", &ReachGraph<T>::get_final_time_step)
-        .def("__getitem__", py::overload_cast<typename ReachGraph<T>::Vertex>(&ReachGraph<T>::operator[], py::const_),
-             py::arg("vertex"))
+template <template <typename> typename G, typename T> auto export_timed_graph(py::module &module, const char *name)
+    requires(std::is_base_of_v<TimedGraphCRTP<G<T>, std::shared_ptr<T>>, G<T>>)
+{
+    return py::class_<G<T>, std::shared_ptr<G<T>>>(module, name)
+        .def_property_readonly("num_nodes", &G<T>::num_nodes)
+        .def_property_readonly("initial_step", &G<T>::get_initial_time_step)
+        .def_property_readonly("final_step", &G<T>::get_final_time_step)
+        .def("__getitem__", py::overload_cast<typename G<T>::Vertex>(&G<T>::operator[], py::const_), py::arg("vertex"))
         .def(
             "__setitem__",
-            [](ReachGraph<T> &self, ReachGraph<T>::Vertex vertex, std::pair<int, std::shared_ptr<T>> value) {
+            [](G<T> &self, typename G<T>::Vertex vertex, std::pair<int, std::shared_ptr<T>> value) {
                 self[vertex] = value;
             },
             py::arg("vertex"), py::arg("value"))
-        .def("__delitem__", &ReachGraph<T>::remove_vertex, py::arg("vertex"))
-        .def("remove_vertex", &ReachGraph<T>::remove_vertex, py::arg("vertex"))
-        .def("get_nodes_at_step", &ReachGraph<T>::get_nodes_at_step, py::arg("time_step"))
-        .def("get_vertices_at_step", &ReachGraph<T>::get_vertices_at_step, py::arg("time_step"))
-        .def("get_predecessors", &ReachGraph<T>::get_predecessors, py::arg("vertex"))
-        .def("get_successors", &ReachGraph<T>::get_successors, py::arg("vertex"))
-        .def("num_predecessors", &ReachGraph<T>::num_predecessors, py::arg("vertex"))
-        .def("num_successors", &ReachGraph<T>::num_successors, py::arg("vertex"));
+        .def("__delitem__", &G<T>::remove_vertex, py::arg("vertex"))
+        .def("remove_vertex", &G<T>::remove_vertex, py::arg("vertex"))
+        .def("get_nodes_at_step", &G<T>::get_nodes_at_step, py::arg("time_step"))
+        .def("get_vertices_at_step", &G<T>::get_vertices_at_step, py::arg("time_step"))
+        .def("get_predecessors", &G<T>::get_predecessors, py::arg("vertex"))
+        .def("get_successors", &G<T>::get_successors, py::arg("vertex"))
+        .def("num_predecessors", &G<T>::num_predecessors, py::arg("vertex"))
+        .def("num_successors", &G<T>::num_successors, py::arg("vertex"));
+}
+
+template <typename T> void export_reach_graph(py::module &module, const char *name) {
+    export_timed_graph<ReachGraph, T>(module, name);
 }
 
 void export_reach_graph(py::module &module) {

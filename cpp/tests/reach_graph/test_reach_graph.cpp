@@ -8,19 +8,21 @@ using reach_flow::nodes::DynamicReachNode;
 using testing::UnorderedElementsAre;
 
 ReachGraphTest::ReachGraphTest()
-    : reach_graph({{0,
-                    {std::make_shared<DynamicReachNode>(base_set1, std::unordered_set<size_t>{}),
-                     std::make_shared<DynamicReachNode>(base_set2, std::unordered_set<size_t>{})}},
-                   {1,
-                    {std::make_shared<DynamicReachNode>(base_set1, std::unordered_set<size_t>{0}),
-                     std::make_shared<DynamicReachNode>(base_set3, std::unordered_set<size_t>{1})}},
-                   {2,
-                    {std::make_shared<DynamicReachNode>(base_set2, std::unordered_set<size_t>{0, 1}),
-                     std::make_shared<DynamicReachNode>(base_set3, std::unordered_set<size_t>{1})}}}) {}
+    : reach_graph(ReachGraph<DynamicReachNode>::from_reach_nodes(
+          {{0,
+            {std::make_shared<DynamicReachNode>(base_set1, std::unordered_set<size_t>{}),
+             std::make_shared<DynamicReachNode>(base_set2, std::unordered_set<size_t>{})}},
+           {1,
+            {std::make_shared<DynamicReachNode>(base_set1, std::unordered_set<size_t>{0}),
+             std::make_shared<DynamicReachNode>(base_set3, std::unordered_set<size_t>{1})}},
+           {2,
+            {std::make_shared<DynamicReachNode>(base_set2, std::unordered_set<size_t>{0, 1}),
+             std::make_shared<DynamicReachNode>(base_set3, std::unordered_set<size_t>{1})}}})) {}
 
 TEST_F(ReachGraphTest, ConstructorThrows) {
+    TimedGraph<DynamicReachNode>::Vertex v;
     // Parents at initial time step must be empty
-    EXPECT_THROW(ReachGraph<DynamicReachNode>(
+    EXPECT_THROW(ReachGraph<DynamicReachNode>::from_reach_nodes(
                      {{0, {std::make_shared<DynamicReachNode>(base_set1, std::unordered_set<size_t>{0})}}}),
                  std::invalid_argument);
 }
