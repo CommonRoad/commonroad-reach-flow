@@ -33,7 +33,7 @@ class ReachabilityAnalysisTest : public testing::Test {
 
     std::shared_ptr<reach_flow::executors::frontiers::Frontier<reach_flow::nodes::DynamicReachNode>> frontier =
         reach_flow::executors::frontiers::FrontierFactory<reach_flow::nodes::DynamicReachNode>::
-            make_speedy_search_frontier(UtilityFactory::make_sum_utility(UtilityFactory::make_area_utility()));
+            make_speedy_search_frontier(UtilityFactory::make_neg_exp_sum_utility(UtilityFactory::make_area_utility()));
 
     std::shared_ptr<testing::NiceMock<MockInitializer<reach_flow::nodes::DynamicReachNode>>> initializer =
         std::make_shared<testing::NiceMock<MockInitializer<reach_flow::nodes::DynamicReachNode>>>();

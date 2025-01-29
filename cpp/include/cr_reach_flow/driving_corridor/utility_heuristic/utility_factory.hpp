@@ -2,6 +2,7 @@
 
 #include "cr_reach_flow/driving_corridor/utility_heuristic/connected_component/connected_component_utility.hpp"
 #include "cr_reach_flow/driving_corridor/utility_heuristic/connected_component/lexicographic_utility.hpp"
+#include "cr_reach_flow/driving_corridor/utility_heuristic/connected_component/neg_exp_sum_utility.hpp"
 #include "cr_reach_flow/driving_corridor/utility_heuristic/connected_component/sum_utility.hpp"
 #include "cr_reach_flow/driving_corridor/utility_heuristic/connected_component/time_step_utility.hpp"
 #include "cr_reach_flow/driving_corridor/utility_heuristic/connected_component/trap_state_utility.hpp"
@@ -95,6 +96,18 @@ template <typename T> class UtilityFactory {
     static std::shared_ptr<connected_component::ConnectedComponentUtility<T, double>>
     make_sum_utility(std::shared_ptr<reach_node::ReachNodeUtility<T>> reach_node_utility) {
         return std::make_shared<connected_component::SumUtility<T>>(std::move(reach_node_utility));
+    }
+
+    /**
+     * Convert a reach node utility into a connected component utility that computes the negative exponential sum of the
+     * utilities of the reach nodes in the connected component.
+     *
+     * @param reach_node_utility The reach node utility heuristic.
+     * @return The connected component utility heuristic.
+     */
+    static std::shared_ptr<connected_component::ConnectedComponentUtility<T, double>>
+    make_neg_exp_sum_utility(std::shared_ptr<reach_node::ReachNodeUtility<T>> reach_node_utility) {
+        return std::make_shared<connected_component::NegExpSumUtility<T>>(std::move(reach_node_utility));
     }
 
     /**

@@ -121,6 +121,8 @@ template <typename T> void export_utility_factory(py::module &module, const char
              py::arg("inner"), py::arg("future_weight") = 0.5)
         .def_static("make_sum_utility", &utility_heuristic::UtilityFactory<T>::make_sum_utility,
                     py::arg("reach_node_utility"))
+        .def_static("make_neg_exp_sum_utility", &utility_heuristic::UtilityFactory<T>::make_neg_exp_sum_utility,
+                    py::arg("reach_node_utility"))
         .def_static("make_weighted_mean_utility", &utility_heuristic::UtilityFactory<T>::make_weighted_mean_utility,
                     py::arg("reach_node_utility"));
 }

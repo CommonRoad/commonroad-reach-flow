@@ -152,10 +152,10 @@ class Runner:
         # ignoring the future development of a reach node by setting the future weight to 0.0
         # will cause a different corridor to be selected first
         area_utility = utility_factory.make_area_utility()
-        pred_drivability_heuristic = utility_factory.make_sum_utility(
+        pred_drivability_heuristic = utility_factory.make_neg_exp_sum_utility(
             utility_factory.make_cached_utility(utility_factory.make_predictive_utility(area_utility, 0.5))
         )
-        drivability_heuristic = utility_factory.make_sum_utility(area_utility)
+        drivability_heuristic = utility_factory.make_neg_exp_sum_utility(area_utility)
 
         # create executor
         automaton = core.model_checking.FiniteAutomaton(self.specs, complete=min_violation)

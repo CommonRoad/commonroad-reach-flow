@@ -39,8 +39,8 @@ template <layers::semantic::SemanticSplittable T> class TrapStateUtility : publi
         const auto &states = node->get_current_automaton_states();
         auto non_trap_counts =
             states | std::views::transform([this, &time_step](const auto &state) {
-                return static_cast<int>(time_step == final_time_step ? automaton->num_accepting(state)
-                                                                     : state.size() - automaton->num_trapped(state));
+                return static_cast<int>(time_step == final_time_step ? state.size() - automaton->num_accepting(state)
+                                                                     : automaton->num_trapped(state));
             });
         return std::ranges::min(non_trap_counts);
     }

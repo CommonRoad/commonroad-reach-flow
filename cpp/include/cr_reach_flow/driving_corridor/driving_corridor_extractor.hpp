@@ -78,9 +78,9 @@ template <nodes::BaseSetRepresented T, std::totally_ordered U> class DrivingCorr
      * @return The default drivability heuristic.
      */
     static UtilityPtr make_default_drivability_heuristic()
-        requires std::same_as<U, double>
+        requires(std::same_as<U, double>)
     {
-        return UtilityFactory::make_sum_utility(UtilityFactory::make_area_utility());
+        return UtilityFactory::make_neg_exp_sum_utility(UtilityFactory::make_area_utility());
     }
 
   public:
@@ -190,7 +190,7 @@ DrivingCorridorExtractor<T, U>::extract_up_to_time(const reach_graph::ReachGraph
     // Compute the connected components of the current vertices
     auto conn_comps = connected_components(reach_graph, current_vertices);
 
-    // Compute the utility of each component and sort by utility descending
+    // Compute the utility of each component and sort by utility ascending
     std::vector<std::pair<VertexSet, U>> conn_comps_utility;
     conn_comps_utility.reserve(conn_comps.size());
     std::transform(std::make_move_iterator(conn_comps.begin()), std::make_move_iterator(conn_comps.end()),
@@ -199,7 +199,7 @@ DrivingCorridorExtractor<T, U>::extract_up_to_time(const reach_graph::ReachGraph
                        return std::make_pair(std::move(conn_comp), std::move(utility));
                    });
     // We need to return a reference from the lambda to avoid copying LazyLexValues when comparing
-    std::ranges::sort(conn_comps_utility, std::greater{}, [](auto &pair) -> U & { return pair.second; });
+    std::ranges::sort(conn_comps_utility, std::less{}, [](auto &pair) -> U & { return pair.second; });
 
     VertexSetVector all_dc_vertices;
     for (const auto &conn_comp : conn_comps_utility | std::views::keys) {

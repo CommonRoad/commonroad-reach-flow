@@ -69,9 +69,9 @@ template <typename Derived, typename T, std::totally_ordered U>
 void BestFirstFrontier<Derived, T, U>::add(int time_step, std::vector<ReachNodeTracker<T>> nodes) {
     connected_components[time_step] = conn_comps_with_utilities_crtp(time_step, std::move(nodes));
 
-    // Sort connected components by utility in ascending order
+    // Sort connected components by utility in descending order
     // We need to return a reference from the lambda to avoid copying LazyLexValues when comparing
-    std::ranges::sort(connected_components[time_step], {}, [](auto &pair) -> U & { return pair.second; });
+    std::ranges::sort(connected_components[time_step], std::greater{}, [](auto &pair) -> U & { return pair.second; });
 }
 
 template <typename Derived, typename T, std::totally_ordered U>
@@ -82,9 +82,9 @@ BestFirstFrontier<Derived, T, U>::pop_next_nodes(int start, int end) {
                                return start <= kv_pair.first && kv_pair.first <= end && !kv_pair.second.empty();
                            }) |
                            std::views::keys;
-    // ... and select the one where the best connected component has the largest utility
+    // ... and select the one where the best connected component has the smallest utility
     // We need to return a reference from the lambda to avoid copying LazyLexValues when comparing
-    const auto best_time_step = std::ranges::max_element(
+    const auto best_time_step = std::ranges::min_element(
         open_time_steps, {}, [this](const auto &step) -> U & { return connected_components.at(step).back().second; });
     if (best_time_step == open_time_steps.end()) {
         return std::nullopt;

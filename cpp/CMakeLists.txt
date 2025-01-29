@@ -48,6 +48,8 @@ set(CR_REACH_FLOW_HDR_FILES
         include/cr_reach_flow/driving_corridor/utility_heuristic/connected_component/connected_component_utility.hpp
         include/cr_reach_flow/driving_corridor/utility_heuristic/connected_component/lexicographic_utility.hpp
         include/cr_reach_flow/driving_corridor/utility_heuristic/connected_component/time_step_utility.hpp
+        include/cr_reach_flow/driving_corridor/utility_heuristic/connected_component/neg_exp_sum_utility.hpp
+        include/cr_reach_flow/driving_corridor/utility_heuristic/connected_component/sum_utility.hpp
         include/cr_reach_flow/driving_corridor/utility_heuristic/connected_component/trap_state_utility.hpp
         include/cr_reach_flow/driving_corridor/utility_heuristic/connected_component/weighted_mean_utility.hpp
         include/cr_reach_flow/driving_corridor/utility_heuristic/reach_node/area_utility.hpp
