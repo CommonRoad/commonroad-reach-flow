@@ -1,47 +1,57 @@
 #pragma once
 
 #include "cr_reach_flow/driving_corridor/connected_component_extractor.hpp"
-#include "cr_reach_flow/driving_corridor/utility_heuristic/connected_component/connected_component_utility.hpp"
-#include "cr_reach_flow/driving_corridor/utility_heuristic/connected_component/lexicographic_utility.hpp"
-#include "cr_reach_flow/driving_corridor/utility_heuristic/utility_factory.hpp"
 #include "cr_reach_flow/executors/frontiers/frontier.hpp"
 #include "cr_reach_flow/executors/reach_node_tracker.hpp"
 
-#include <memory>
+#include <numeric>
 #include <ranges>
 #include <utility>
 #include <vector>
 
 namespace reach_flow::executors::frontiers {
 
-template <typename T, std::totally_ordered U> class BestFirstFrontier : public Frontier<T> {
+template <typename T, typename U>
+concept HasPopUtilityHook = requires(T t, U &u) {
+    { t.pop_utility_hook(u) } -> std::same_as<void>;
+};
+
+template <typename Derived, typename T, std::totally_ordered U> class BestFirstFrontier : public Frontier<T> {
   private:
-    using UtilityPtr =
-        std::shared_ptr<driving_corridor::utility_heuristic::connected_component::ConnectedComponentUtility<T, U>>;
-
-    const UtilityPtr utility_heuristic;
-
-    // Vectors should be kept sorted by utility heuristic in ascending order
-    std::unordered_map<int, std::vector<std::pair<std::vector<ReachNodeTracker<T>>, U>>> connected_components;
+    using UtilityValue = U;
 
     /**
-     * Get the utility value of the given connected component at the current time step.
+     * Get the connected components with utilities for newly added nodes at the given time step.
+     *
+     * Uses the CRTP to call the derived class's implementation.
      *
      * @param time_step The current time step.
-     * @param conn_comp The connected component.
-     * @return The utility value.
+     * @param nodes The newly added nodes.
+     * @return The connected components with utilities.
      */
-    U get_connected_component_utility(int time_step, const std::vector<ReachNodeTracker<T>> &conn_comp);
+    std::vector<std::pair<std::vector<ReachNodeTracker<T>>, UtilityValue>>
+    conn_comps_with_utilities_crtp(int time_step, std::vector<ReachNodeTracker<T>> nodes) const {
+        return static_cast<const Derived *>(this)->conn_comps_with_utilities(time_step, std::move(nodes));
+    }
+
+    void pop_utility_hook_crtp(UtilityValue &utility_of_popped) {
+        if constexpr (HasPopUtilityHook<Derived, UtilityValue>) {
+            static_cast<Derived *>(this)->pop_utility_hook(utility_of_popped);
+        }
+    }
+
+  protected:
+    // Vectors should be kept sorted by utility heuristic in ascending order
+    std::unordered_map<int, std::vector<std::pair<std::vector<ReachNodeTracker<T>>, UtilityValue>>>
+        connected_components;
+
+    // This class cannot be instantiated directly due to CRTP usage
+    BestFirstFrontier() = default;
+    BestFirstFrontier(const BestFirstFrontier &) = default;
+    BestFirstFrontier(BestFirstFrontier &&) = default;
 
   public:
-    /**
-     * Create a best-first frontier using the given utility heuristic.
-     *
-     * @param utility_heuristic The utility heuristic.
-     */
-    explicit BestFirstFrontier(UtilityPtr utility_heuristic) : utility_heuristic(utility_heuristic) {}
-
-    void add(int time_step, std::vector<ReachNodeTracker<T>> nodes) override;
+    void add(int time_step, std::vector<ReachNodeTracker<T>> nodes) final;
 
     /**
      * Select the best reach nodes in the specified time range and remove them from the frontier.
@@ -52,40 +62,21 @@ template <typename T, std::totally_ordered U> class BestFirstFrontier : public F
      * @param end The largest time step to look for reach nodes.
      * @return The selected time step and reach nodes or std::nullopt if no reach nodes are available.
      */
-    std::optional<std::pair<int, std::vector<ReachNodeTracker<T>>>> pop_next_nodes(int start, int end) override;
+    std::optional<std::pair<int, std::vector<ReachNodeTracker<T>>>> pop_next_nodes(int start, int end) final;
 };
 
-template <typename T, std::totally_ordered U>
-void BestFirstFrontier<T, U>::add(int time_step, std::vector<ReachNodeTracker<T>> nodes) {
-    nodes.reserve(nodes.size() + std::transform_reduce(connected_components[time_step].begin(),
-                                                       connected_components[time_step].end(), 0, std::plus(),
-                                                       [](const auto &pair) { return pair.first.size(); }));
-    for (auto &pair : connected_components[time_step]) {
-        std::ranges::move(pair.first, std::back_inserter(nodes));
-    }
-
-    auto reach_nodes_ = nodes | std::views::transform([](const auto &node) { return node.node; });
-    std::vector<std::shared_ptr<T>> reach_nodes{reach_nodes_.begin(), reach_nodes_.end()};
-    auto conn_comps = driving_corridor::ConnectedComponentExtractor<T>::connected_components_by_annotation(reach_nodes);
-
-    auto conn_comps_utility =
-        // Map the connected components to the corresponding frontier nodes and compute the utility
-        conn_comps | std::views::transform([this, &nodes, &time_step](const auto &comp) {
-            auto comp_nodes_ = comp | std::views::transform([&nodes](const auto &idx) { return nodes.at(idx); });
-            std::vector<ReachNodeTracker<T>> comp_nodes{comp_nodes_.begin(), comp_nodes_.end()};
-            auto utility = get_connected_component_utility(time_step, comp_nodes);
-            return std::make_pair(std::move(comp_nodes), std::move(utility));
-        });
-    connected_components[time_step].clear();
-    std::ranges::move(conn_comps_utility, std::back_inserter(connected_components[time_step]));
+template <typename Derived, typename T, std::totally_ordered U>
+void BestFirstFrontier<Derived, T, U>::add(int time_step, std::vector<ReachNodeTracker<T>> nodes) {
+    connected_components[time_step] = conn_comps_with_utilities_crtp(time_step, std::move(nodes));
 
     // Sort connected components by utility in ascending order
     // We need to return a reference from the lambda to avoid copying LazyLexValues when comparing
     std::ranges::sort(connected_components[time_step], {}, [](auto &pair) -> U & { return pair.second; });
 }
 
-template <typename T, std::totally_ordered U> std::optional<std::pair<int, std::vector<ReachNodeTracker<T>>>>
-BestFirstFrontier<T, U>::pop_next_nodes(int start, int end) {
+template <typename Derived, typename T, std::totally_ordered U>
+std::optional<std::pair<int, std::vector<ReachNodeTracker<T>>>>
+BestFirstFrontier<Derived, T, U>::pop_next_nodes(int start, int end) {
     // Consider every time step with open connected components ...
     auto open_time_steps = connected_components | std::views::filter([&start, &end](const auto &kv_pair) {
                                return start <= kv_pair.first && kv_pair.first <= end && !kv_pair.second.empty();
@@ -98,19 +89,14 @@ BestFirstFrontier<T, U>::pop_next_nodes(int start, int end) {
     if (best_time_step == open_time_steps.end()) {
         return std::nullopt;
     }
-    auto result = std::make_pair(*best_time_step, std::move(connected_components[*best_time_step].back().first));
+    auto &best_conn_comp = connected_components[*best_time_step].back();
+    auto result = std::make_pair(*best_time_step, std::move(best_conn_comp.first));
+    pop_utility_hook_crtp(best_conn_comp.second);
 
     // Remove the selected connected component from the frontier
     connected_components[*best_time_step].pop_back();
 
     return result;
-}
-
-template <typename T, std::totally_ordered U>
-U BestFirstFrontier<T, U>::get_connected_component_utility(int time_step,
-                                                           const std::vector<ReachNodeTracker<T>> &conn_comp) {
-    auto reach_nodes = conn_comp | std::views::transform([](const auto &node) { return node.node; });
-    return utility_heuristic->compute_utility({reach_nodes.begin(), reach_nodes.end()}, time_step);
 }
 
 } // namespace reach_flow::executors::frontiers
