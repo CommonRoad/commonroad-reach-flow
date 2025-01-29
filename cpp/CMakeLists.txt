@@ -67,6 +67,7 @@ set(CR_REACH_FLOW_HDR_FILES
         include/cr_reach_flow/executors/frontiers/frontier.hpp
         include/cr_reach_flow/executors/frontiers/frontier_factory.hpp
         include/cr_reach_flow/executors/frontiers/non_accumulating_best_first_frontier.hpp
+        include/cr_reach_flow/executors/frontiers/helper/accumulating_lazy_lex_value.hpp
 
         include/cr_reach_flow/initializers/node_initializer.hpp
         include/cr_reach_flow/initializers/base_set/base_set_initializable.hpp
