@@ -113,15 +113,16 @@ template <typename T> void export_utility_factory(py::module &module, const char
                  return utility_heuristic::UtilityFactory<T>{};
              }),
              py::arg("reach_graph_prev_cycle") = std::nullopt, py::arg("time_step_offset") = std::nullopt)
-        .def("make_area_utility", &utility_heuristic::UtilityFactory<T>::make_area_utility)
-        .def("make_cached_utility", &utility_heuristic::UtilityFactory<T>::make_cached_utility, py::arg("inner"))
+        .def_static("make_area_utility", &utility_heuristic::UtilityFactory<T>::make_area_utility)
+        .def_static("make_cached_utility", &utility_heuristic::UtilityFactory<T>::make_cached_utility, py::arg("inner"))
         .def("make_predictive_utility",
              py::overload_cast<std::shared_ptr<utility_heuristic::reach_node::ReachNodeUtility<T>>, double>(
                  &utility_heuristic::UtilityFactory<T>::make_predictive_utility, py::const_),
              py::arg("inner"), py::arg("future_weight") = 0.5)
-        .def("make_sum_utility", &utility_heuristic::UtilityFactory<T>::make_sum_utility, py::arg("reach_node_utility"))
-        .def("make_weighted_mean_utility", &utility_heuristic::UtilityFactory<T>::make_weighted_mean_utility,
-             py::arg("reach_node_utility"));
+        .def_static("make_sum_utility", &utility_heuristic::UtilityFactory<T>::make_sum_utility,
+                    py::arg("reach_node_utility"))
+        .def_static("make_weighted_mean_utility", &utility_heuristic::UtilityFactory<T>::make_weighted_mean_utility,
+                    py::arg("reach_node_utility"));
 }
 
 void export_utility_heuristic(py::module &module) {

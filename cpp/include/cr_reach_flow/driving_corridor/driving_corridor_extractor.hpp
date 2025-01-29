@@ -23,6 +23,7 @@ template <nodes::BaseSetRepresented T, std::totally_ordered U> class DrivingCorr
     using VertexSet = std::unordered_set<typename reach_graph::ReachGraph<T>::Vertex>;
     using VertexSetVector = std::vector<VertexSet>;
     using UtilityPtr = std::shared_ptr<utility_heuristic::connected_component::ConnectedComponentUtility<T, U>>;
+    using UtilityFactory = utility_heuristic::UtilityFactory<T>;
 
     const UtilityPtr utility_heuristic;
 
@@ -71,8 +72,6 @@ template <nodes::BaseSetRepresented T, std::totally_ordered U> class DrivingCorr
     U get_connected_component_utility(const reach_graph::ReachGraph<T> &reach_graph, const VertexSet &vertices,
                                       int time_step) const;
 
-    const static inline utility_heuristic::UtilityFactory<T> utility_factory{};
-
     /**
      * Create the default drivability heuristic (sum of drivable area).
      *
@@ -81,7 +80,7 @@ template <nodes::BaseSetRepresented T, std::totally_ordered U> class DrivingCorr
     static UtilityPtr make_default_drivability_heuristic()
         requires std::same_as<U, double>
     {
-        return utility_factory.make_sum_utility(utility_factory.make_area_utility());
+        return UtilityFactory::make_sum_utility(UtilityFactory::make_area_utility());
     }
 
   public:

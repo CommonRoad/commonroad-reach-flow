@@ -28,12 +28,12 @@ class ReachabilityAnalysisTest : public testing::Test {
     const reach_flow::sets::BaseSet base_set2{{-3, 0, -1, 1}, {2, 2, 3, 3}};
     const reach_flow::sets::BaseSet base_set3{{3, 2, 4, 3}, {4, 4, 5, 5}};
 
-    static inline reach_flow::driving_corridor::utility_heuristic::UtilityFactory<reach_flow::nodes::DynamicReachNode>
-        utility_factory{};
+    using UtilityFactory =
+        reach_flow::driving_corridor::utility_heuristic::UtilityFactory<reach_flow::nodes::DynamicReachNode>;
 
     std::shared_ptr<reach_flow::executors::frontiers::Frontier<reach_flow::nodes::DynamicReachNode>> frontier =
         reach_flow::executors::frontiers::FrontierFactory<reach_flow::nodes::DynamicReachNode>::
-            make_speedy_search_frontier(utility_factory.make_sum_utility(utility_factory.make_area_utility()));
+            make_speedy_search_frontier(UtilityFactory::make_sum_utility(UtilityFactory::make_area_utility()));
 
     std::shared_ptr<testing::NiceMock<MockInitializer<reach_flow::nodes::DynamicReachNode>>> initializer =
         std::make_shared<testing::NiceMock<MockInitializer<reach_flow::nodes::DynamicReachNode>>>();

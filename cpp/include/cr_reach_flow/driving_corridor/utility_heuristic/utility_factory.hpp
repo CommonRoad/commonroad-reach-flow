@@ -37,7 +37,7 @@ template <typename T> class UtilityFactory {
      *
      * @return The area utility heuristic.
      */
-    std::shared_ptr<reach_node::ReachNodeUtility<T>> make_area_utility() const {
+    static std::shared_ptr<reach_node::ReachNodeUtility<T>> make_area_utility() {
         return std::make_shared<reach_node::AreaUtility<T>>();
     }
 
@@ -47,8 +47,8 @@ template <typename T> class UtilityFactory {
      * @param inner The inner utility heuristic to use.
      * @return The cached utility heuristic.
      */
-    std::shared_ptr<reach_node::ReachNodeUtility<T>>
-    make_cached_utility(std::shared_ptr<reach_node::ReachNodeUtility<T>> inner) const {
+    static std::shared_ptr<reach_node::ReachNodeUtility<T>>
+    make_cached_utility(std::shared_ptr<reach_node::ReachNodeUtility<T>> inner) {
         return std::make_shared<reach_node::CachedUtility<T>>(std::move(inner));
     }
 
@@ -60,10 +60,10 @@ template <typename T> class UtilityFactory {
      * @param future_weight The weight of the future utility in the overall utility.
      * @return The predictive utility heuristic.
      */
-    std::shared_ptr<reach_node::ReachNodeUtility<T>>
+    static std::shared_ptr<reach_node::ReachNodeUtility<T>>
     make_predictive_utility(std::shared_ptr<reach_node::ReachNodeUtility<T>> inner,
                             std::optional<std::shared_ptr<ReachSetPredictor<T>>> reach_set_predictor,
-                            double future_weight = 0.5) const {
+                            double future_weight = 0.5) {
         if (!reach_set_predictor.has_value()) {
             throw std::invalid_argument("No predictor provided for predictive utility.");
         }
@@ -92,8 +92,8 @@ template <typename T> class UtilityFactory {
      * @param reach_node_utility The reach node utility heuristic.
      * @return The connected component utility heuristic.
      */
-    std::shared_ptr<connected_component::ConnectedComponentUtility<T, double>>
-    make_sum_utility(std::shared_ptr<reach_node::ReachNodeUtility<T>> reach_node_utility) const {
+    static std::shared_ptr<connected_component::ConnectedComponentUtility<T, double>>
+    make_sum_utility(std::shared_ptr<reach_node::ReachNodeUtility<T>> reach_node_utility) {
         return std::make_shared<connected_component::SumUtility<T>>(std::move(reach_node_utility));
     }
 
@@ -106,8 +106,8 @@ template <typename T> class UtilityFactory {
      * @param reach_node_utility The reach node utility heuristic.
      * @return The connected component utility heuristic.
      */
-    std::shared_ptr<connected_component::ConnectedComponentUtility<T, double>>
-    make_weighted_mean_utility(std::shared_ptr<reach_node::ReachNodeUtility<T>> reach_node_utility) const {
+    static std::shared_ptr<connected_component::ConnectedComponentUtility<T, double>>
+    make_weighted_mean_utility(std::shared_ptr<reach_node::ReachNodeUtility<T>> reach_node_utility) {
         return std::make_shared<connected_component::WeightedMeanUtility<T>>(std::move(reach_node_utility));
     }
 
@@ -116,7 +116,7 @@ template <typename T> class UtilityFactory {
      *
      * @return The time step utility heuristic.
      */
-    std::shared_ptr<connected_component::ConnectedComponentUtility<T, int>> make_time_step_utility() const {
+    static std::shared_ptr<connected_component::ConnectedComponentUtility<T, int>> make_time_step_utility() {
         return std::make_shared<connected_component::TimeStepUtility<T>>();
     }
 
@@ -127,8 +127,8 @@ template <typename T> class UtilityFactory {
      * @param final_time_step The final time step of the reachability analysis.
      * @return The time step utility heuristic.
      */
-    std::shared_ptr<connected_component::ConnectedComponentUtility<T, int>>
-    make_trap_state_utility(std::shared_ptr<model_checking::FiniteAutomaton> automaton, int final_time_step) const {
+    static std::shared_ptr<connected_component::ConnectedComponentUtility<T, int>>
+    make_trap_state_utility(std::shared_ptr<model_checking::FiniteAutomaton> automaton, int final_time_step) {
         return std::make_shared<connected_component::TrapStateUtility<T>>(std::move(automaton), final_time_step);
     }
 
@@ -141,8 +141,9 @@ template <typename T> class UtilityFactory {
      * @return The lexicographic utility heuristic.
      */
     template <std::totally_ordered... Us>
-    std::shared_ptr<connected_component::ConnectedComponentUtility<T, LazyLexValue<Us...>>> make_lexicographic_utility(
-        std::shared_ptr<connected_component::ConnectedComponentUtility<T, Us>>... utility_heuristics) const {
+    static std::shared_ptr<connected_component::ConnectedComponentUtility<T, LazyLexValue<Us...>>>
+    make_lexicographic_utility(
+        std::shared_ptr<connected_component::ConnectedComponentUtility<T, Us>>... utility_heuristics) {
         return std::make_shared<connected_component::LexicographicUtility<T, Us...>>(std::move(utility_heuristics)...);
     }
 };
