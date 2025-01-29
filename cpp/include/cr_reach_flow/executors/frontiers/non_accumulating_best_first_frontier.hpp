@@ -63,9 +63,9 @@ NonAccumulatingBestFirstFrontier<T, U>::conn_comps_with_utilities(int time_step,
         }
     }
 
-    auto reach_nodes_ = nodes | std::views::transform([](const auto &node) { return node.node; });
-    std::vector<std::shared_ptr<T>> reach_nodes{reach_nodes_.begin(), reach_nodes_.end()};
-    auto conn_comps = driving_corridor::ConnectedComponentExtractor<T>::connected_components_by_annotation(reach_nodes);
+    auto reach_nodes = nodes | std::views::transform([](const auto &node) { return node.node; });
+    auto conn_comps = driving_corridor::ConnectedComponentExtractor<T>::connected_components_by_annotation(
+        {reach_nodes.begin(), reach_nodes.end()});
 
     auto conn_comps_utility =
         // Map the connected components to the corresponding frontier nodes and compute the utility

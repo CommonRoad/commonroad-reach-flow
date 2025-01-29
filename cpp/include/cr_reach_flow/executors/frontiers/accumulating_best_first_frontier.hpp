@@ -11,54 +11,116 @@
 
 namespace reach_flow::executors::frontiers {
 
-template <std::totally_ordered U> class AccumulatingLazyLexValue {
+template <std::totally_ordered... Us>
+    requires(sizeof...(Us) <= 1)
+class AccumulatingLazyLexValue {
   private:
-    std::shared_ptr<driving_corridor::utility_heuristic::LazyLexValue<U, double, double>> storage;
-    driving_corridor::utility_heuristic::LazyLexValue<U, double> comparison;
+    std::shared_ptr<driving_corridor::utility_heuristic::LazyLexValue<Us..., double, double>> storage;
+    driving_corridor::utility_heuristic::LazyLexValue<Us..., double> comparison;
+
+    static constexpr size_t start_doubles = sizeof...(Us);
 
   public:
-    AccumulatingLazyLexValue(std::function<U()> closure, std::function<double()> compute_parent,
+    /**
+     * Create a lazy lexicographic value that accumulates along paths.
+     *
+     * The accumulating part consists of two doubles: the parent and the current value.
+     * In addition, there is a non-accumulating part.
+     *
+     * @param closure A closure to compute the non-accumulating value.
+     * @param compute_parent A closure to compute the parent value.
+     * @param compute_current A closure to compute the current value.
+     */
+    AccumulatingLazyLexValue(std::function<Us()>... closure, std::function<double()> compute_parent,
                              std::function<double()> compute_current)
-        : storage(std::make_shared<driving_corridor::utility_heuristic::LazyLexValue<U, double, double>>(
-              std::move(closure), std::move(compute_parent), std::move(compute_current))),
-          comparison(
-              std::function([store = this->storage] { return store->template get<0>(); }),
-              std::function([store = this->storage] { return store->template get<1>() + store->template get<2>(); })) {}
+        requires(sizeof...(Us) == 1)
+        : storage(std::make_shared<driving_corridor::utility_heuristic::LazyLexValue<Us..., double, double>>(
+              std::move(closure)..., std::move(compute_parent), std::move(compute_current))),
+          comparison(std::function([store = this->storage] { return store->template get<0>(); }),
+                     std::function([store = this->storage] {
+                         return store->template get<start_doubles>() + store->template get<start_doubles + 1>();
+                     })) {}
+
+    /**
+     * Create a lazy lexicographic value that accumulates along paths.
+     *
+     * The accumulating part consists of two doubles: the parent and the current value.
+     *
+     * @param compute_parent A closure to compute the parent value.
+     * @param compute_current A closure to compute the current value.
+     */
+    AccumulatingLazyLexValue(std::function<double()> compute_parent, std::function<double()> compute_current)
+        requires(sizeof...(Us) == 0)
+        : storage(std::make_shared<driving_corridor::utility_heuristic::LazyLexValue<Us..., double, double>>(
+              std::move(compute_parent), std::move(compute_current))),
+          comparison(std::function([store = this->storage] {
+              return store->template get<start_doubles>() + store->template get<start_doubles + 1>();
+          })) {}
 
     auto operator<=>(const AccumulatingLazyLexValue &other) const { return comparison <=> other.comparison; }
 
     auto operator==(const AccumulatingLazyLexValue &other) const { return comparison == other.comparison; }
 
+    /**
+     * Lazily get the parent value.
+     *
+     * @return A lazy double.
+     */
     driving_corridor::utility_heuristic::LazyLexValue<double> get_parent() const {
         return driving_corridor::utility_heuristic::LazyLexValue{
-            std::function([store = storage] { return store->template get<1>(); })};
+            std::function([store = storage] { return store->template get<start_doubles>(); })};
     }
 
+    /**
+     * Lazily get the current value.
+     *
+     * @return A lazy double.
+     */
     driving_corridor::utility_heuristic::LazyLexValue<double> get_current() const {
         return driving_corridor::utility_heuristic::LazyLexValue{
-            std::function([store = storage] { return store->template get<2>(); })};
+            std::function([store = storage] { return store->template get<start_doubles + 1>(); })};
     }
 
-    driving_corridor::utility_heuristic::LazyLexValue<double> get_combined() const {
-        return driving_corridor::utility_heuristic::LazyLexValue{
-            std::function([store = storage] { return store->template get<1>() + store->template get<2>(); })};
+    /**
+     * Lazily get the accumulated value.
+     *
+     * @return A lazy double.
+     */
+    driving_corridor::utility_heuristic::LazyLexValue<double> get_accumulated() const {
+        return driving_corridor::utility_heuristic::LazyLexValue{std::function([store = storage] {
+            return store->template get<start_doubles>() + store->template get<start_doubles + 1>();
+        })};
     }
 };
 
-template <typename T, std::totally_ordered U> class AccumulatingBestFirstFrontier
-    : public BestFirstFrontier<AccumulatingBestFirstFrontier<T, U>, T, AccumulatingLazyLexValue<U>> {
+template <typename T, std::totally_ordered U = std::tuple<>> class AccumulatingBestFirstFrontier
+    : public BestFirstFrontier<
+          AccumulatingBestFirstFrontier<T, U>, T,
+          std::conditional_t<!std::same_as<U, std::tuple<>>, AccumulatingLazyLexValue<U>, AccumulatingLazyLexValue<>>> {
     template <typename Derived, typename P, std::totally_ordered Q> friend class BestFirstFrontier;
 
   private:
+    using Empty = std::tuple<>;
+    static constexpr bool has_non_acc = !std::same_as<U, Empty>;
     template <std::totally_ordered Q> using UtilityPtr =
         std::shared_ptr<driving_corridor::utility_heuristic::connected_component::ConnectedComponentUtility<T, Q>>;
-    using UtilityValue = AccumulatingLazyLexValue<U>;
+    using UtilityValue = std::conditional_t<has_non_acc, AccumulatingLazyLexValue<U>, AccumulatingLazyLexValue<>>;
 
-    const UtilityPtr<U> non_accumulating_utility_heuristic;
+    const std::conditional_t<has_non_acc, UtilityPtr<U>, Empty> non_accumulating_utility_heuristic;
     const UtilityPtr<double> accumulating_utility_heuristic;
 
-    std::shared_ptr<UtilityValue> utility_of_popped = nullptr;
+    std::optional<UtilityValue> utility_of_popped{std::nullopt};
 
+    /**
+     * Get the connected components with utilities for newly added nodes at the given time step.
+     *
+     * This method only works properly under the following assumption: Whenever a node is added to the frontier,
+     * it is a child of the most recently popped node.
+     *
+     * @param time_step The current time step.
+     * @param nodes The newly added nodes.
+     * @return The connected components with utilities.
+     */
     std::vector<std::pair<std::vector<ReachNodeTracker<T>>, UtilityValue>>
     conn_comps_with_utilities(int time_step, std::vector<ReachNodeTracker<T>> nodes) const;
 
@@ -67,6 +129,7 @@ template <typename T, std::totally_ordered U> class AccumulatingBestFirstFrontie
      *
      * @param time_step The current time step.
      * @param conn_comp The connected component.
+     * @param parent_utility The utility value of the best parent of the connected component.
      * @return The utility value.
      */
     UtilityValue get_connected_component_utility(
@@ -83,22 +146,38 @@ template <typename T, std::totally_ordered U> class AccumulatingBestFirstFrontie
      *
      * Considers the non-accumulating heuristic first and uses the accumulating heuristic to break ties.
      *
-     * @param accumulating_utility_heuristic The part of the utility that accumulates along paths.
      * @param non_accumulating_utility_heuristic The part of the utility that does not accumulate along paths.
+     * @param accumulating_utility_heuristic The part of the utility that accumulates along paths.
      */
-    explicit AccumulatingBestFirstFrontier(UtilityPtr<double> accumulating_utility_heuristic,
-                                           UtilityPtr<U> non_accumulating_utility_heuristic)
+    explicit AccumulatingBestFirstFrontier(UtilityPtr<U> non_accumulating_utility_heuristic,
+                                           UtilityPtr<double> accumulating_utility_heuristic)
+        requires(has_non_acc)
         : non_accumulating_utility_heuristic(std::move(non_accumulating_utility_heuristic)),
           accumulating_utility_heuristic(std::move(accumulating_utility_heuristic)) {}
+
+    /**
+     * Create an accumulating best-first frontier using the given utility heuristic.
+     *
+     * Considers the non-accumulating heuristic first and uses the accumulating heuristic to break ties.
+     *
+     * @param accumulating_utility_heuristic The part of the utility that accumulates along paths.
+     */
+    explicit AccumulatingBestFirstFrontier(UtilityPtr<double> accumulating_utility_heuristic)
+        requires(!has_non_acc)
+        : accumulating_utility_heuristic(std::move(accumulating_utility_heuristic)) {}
 };
 
 template <typename T, std::totally_ordered U>
 std::vector<std::pair<std::vector<ReachNodeTracker<T>>, typename AccumulatingBestFirstFrontier<T, U>::UtilityValue>>
 AccumulatingBestFirstFrontier<T, U>::conn_comps_with_utilities(int time_step,
                                                                std::vector<ReachNodeTracker<T>> nodes) const {
+    // Lowest index of each connected component into nodes
+    // Thus, if idx is an index into nodes, we find the corresponding parent utility at
+    // std::distance(conn_comp_indices.begin(), conn_comp_indices.upper_bound(idx)) (upper bound returns the first index
+    // that is greater than idx)
     std::set<size_t> conn_comp_indices{};
     std::vector<driving_corridor::utility_heuristic::LazyLexValue<double>> parent_utilities{
-        utility_of_popped ? utility_of_popped->get_combined()
+        utility_of_popped ? utility_of_popped->get_accumulated()
                           : driving_corridor::utility_heuristic::LazyLexValue{std::function([] { return 0.0; })}};
     if (this->connected_components.contains(time_step)) {
         const auto &conn_comps = this->connected_components.at(time_step);
@@ -112,24 +191,28 @@ AccumulatingBestFirstFrontier<T, U>::conn_comps_with_utilities(int time_step,
         }
     }
 
-    auto reach_nodes_ = nodes | std::views::transform([](const auto &node) { return node.node; });
-    std::vector<std::shared_ptr<T>> reach_nodes{reach_nodes_.begin(), reach_nodes_.end()};
-    auto conn_comps = driving_corridor::ConnectedComponentExtractor<T>::connected_components_by_annotation(reach_nodes);
+    // Compute the connected components including the new nodes
+    auto reach_nodes = nodes | std::views::transform([](const auto &node) { return node.node; });
+    auto conn_comps = driving_corridor::ConnectedComponentExtractor<T>::connected_components_by_annotation(
+        {reach_nodes.begin(), reach_nodes.end()});
 
-    std::vector<std::pair<std::vector<ReachNodeTracker<T>>, UtilityValue>> conn_comps_utility;
-    conn_comps_utility.reserve(conn_comps.size());
-    for (const auto &comp : conn_comps) {
-        auto comp_nodes_ = comp | std::views::transform([&nodes](const auto &idx) { return nodes.at(idx); });
-        std::vector<ReachNodeTracker<T>> comp_nodes{comp_nodes_.begin(), comp_nodes_.end()};
-        auto best_parent_utility = std::ranges::max(
-            comp | std::views::transform([&conn_comp_indices, &parent_utilities](const auto &idx) -> auto & {
-                return parent_utilities.at(
-                    std::distance(conn_comp_indices.begin(), conn_comp_indices.upper_bound(idx)));
-            }));
-        auto utility = get_connected_component_utility(time_step, comp_nodes, best_parent_utility);
-        conn_comps_utility.emplace_back(std::move(comp_nodes), std::move(utility));
-    }
-    return conn_comps_utility;
+    // Compute the utility of each connected component
+    auto conn_comps_utility =
+        conn_comps |
+        std::views::transform([this, &nodes, &time_step, &conn_comp_indices, &parent_utilities](const auto &comp) {
+            // Map the connected components to the corresponding nodes
+            auto comp_nodes_ = comp | std::views::transform([&nodes](const auto &idx) { return nodes.at(idx); });
+            std::vector<ReachNodeTracker<T>> comp_nodes{comp_nodes_.begin(), comp_nodes_.end()};
+            // Determine the utility of the best parent of the connected component
+            const auto &best_parent_utility = std::ranges::max(
+                comp | std::views::transform([&conn_comp_indices, &parent_utilities](const auto &idx) -> auto & {
+                    return parent_utilities.at(
+                        std::distance(conn_comp_indices.begin(), conn_comp_indices.upper_bound(idx)));
+                }));
+            auto utility = get_connected_component_utility(time_step, comp_nodes, best_parent_utility);
+            return std::make_pair(std::move(comp_nodes), std::move(utility));
+        });
+    return {conn_comps_utility.begin(), conn_comps_utility.end()};
 }
 
 template <typename T, std::totally_ordered U> typename AccumulatingBestFirstFrontier<T, U>::UtilityValue
@@ -141,19 +224,23 @@ AccumulatingBestFirstFrontier<T, U>::get_connected_component_utility(
     auto reach_nodes =
         std::make_shared<std::unordered_set<std::shared_ptr<T>>>(reach_nodes_.begin(), reach_nodes_.end());
 
-    auto non_acc = [heuristic = non_accumulating_utility_heuristic, reach_nodes, time_step] {
-        return heuristic->compute_utility(*reach_nodes, time_step);
-    };
     auto parent = [parent_utility] { return parent_utility.get<0>(); };
     auto current = [heuristic = accumulating_utility_heuristic, reach_nodes, time_step] {
         return heuristic->compute_utility(*reach_nodes, time_step);
     };
-    return UtilityValue{std::function(non_acc), std::function(parent), std::function(current)};
+    if constexpr (has_non_acc) {
+        auto non_acc = [heuristic = non_accumulating_utility_heuristic, reach_nodes, time_step] {
+            return heuristic->compute_utility(*reach_nodes, time_step);
+        };
+        return UtilityValue{std::function(non_acc), std::function(parent), std::function(current)};
+    } else {
+        return UtilityValue{std::function(parent), std::function(current)};
+    }
 }
 
 template <typename T, std::totally_ordered U>
 void AccumulatingBestFirstFrontier<T, U>::pop_utility_hook(UtilityValue &utility_of_popped) {
-    this->utility_of_popped = std::make_shared<UtilityValue>(std::move(utility_of_popped));
+    this->utility_of_popped = std::move(utility_of_popped);
 }
 
 } // namespace reach_flow::executors::frontiers
