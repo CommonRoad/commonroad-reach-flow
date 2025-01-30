@@ -15,7 +15,7 @@ template <nodes::BaseSetRepresented T, std::totally_ordered U> class FilteringDr
     std::unordered_set<std::set<std::shared_ptr<T>>, boost::hash<std::set<std::shared_ptr<T>>>> returned_corridors;
 
     /**
-     * Remove driving corridors that have already been returned by a previous call to extract or extract_lateral.
+     * Remove driving corridors that have already been returned by a previous call to extract.
      *
      * @param driving_corridors The driving corridors to filter.
      * @return The filtered driving corridors.
@@ -28,45 +28,19 @@ template <nodes::BaseSetRepresented T, std::totally_ordered U> class FilteringDr
     /**
      * Extract driving corridors from the reachability graph.
      *
-     * Corridors already returned by a previous call to this function or extract_lateral are filtered out.
+     * Corridors already returned by a previous call to this function are filtered out.
      *
-     * @param reach_graph The reachability graph.
-     * @param shape If non-null the driving corridors must overlap with this shape in the final time step.
-     *     It is expected that the shape is already in the same coordinate system as the reachability graph.
+     * @param comp_graph The reachability graph.
      * @param max_corridors The maximum number of corridors to extract.
      * @return The extracted driving corridors.
      */
-    std::vector<DrivingCorridor<T>> extract(const graphs::ReachGraph<T> &reach_graph,
-                                            const std::shared_ptr<Shape> &shape = nullptr,
+    std::vector<DrivingCorridor<T>> extract(const graphs::ComponentGraph<T> &comp_graph,
                                             int max_corridors = std::numeric_limits<int>::max());
-
-    /**
-     * Extract lateral driving corridors using a longitudinal driving corridor and a longitudinal trajectory.
-     *
-     * Corridors already returned by a previous call to this function or extract are filtered out.
-     *
-     * @param driving_corridor The longitudinal driving corridor.
-     * @param lon_trajectory The longitudinal trajectory. Only nodes that overlap with the trajectory are considered.
-     * @param max_corridors The maximum number of corridors to extract.
-     * @return The extracted driving corridors.
-     */
-    std::vector<DrivingCorridor<T>> extract_lateral(const DrivingCorridor<T> &driving_corridor,
-                                                    const std::unordered_map<int, double> &lon_trajectory,
-                                                    int max_corridors = std::numeric_limits<int>::max());
 };
 
 template <nodes::BaseSetRepresented T, std::totally_ordered U> std::vector<DrivingCorridor<T>>
-FilteringDrivingCorridorExtractor<T, U>::extract(const graphs::ReachGraph<T> &reach_graph,
-                                                 const std::shared_ptr<Shape> &shape, int max_corridors) {
-    auto corridors = DrivingCorridorExtractor<T, U>::extract(reach_graph, shape, max_corridors);
-    return filter_corridors(std::move(corridors));
-}
-
-template <nodes::BaseSetRepresented T, std::totally_ordered U> std::vector<DrivingCorridor<T>>
-FilteringDrivingCorridorExtractor<T, U>::extract_lateral(const DrivingCorridor<T> &driving_corridor,
-                                                         const std::unordered_map<int, double> &lon_trajectory,
-                                                         int max_corridors) {
-    auto corridors = DrivingCorridorExtractor<T, U>::extract_lateral(driving_corridor, lon_trajectory, max_corridors);
+FilteringDrivingCorridorExtractor<T, U>::extract(const graphs::ComponentGraph<T> &comp_graph, int max_corridors) {
+    auto corridors = DrivingCorridorExtractor<T, U>::extract(comp_graph, max_corridors);
     return filter_corridors(std::move(corridors));
 }
 

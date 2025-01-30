@@ -134,21 +134,20 @@ def main() -> None:
 
     # extract components
     tic = time.perf_counter()
-    comp_graph = core.graphs.DynamicComponentGraph(graph)
+    component_graph = core.graphs.DynamicComponentGraph(graph)
     toc = time.perf_counter()
     print(f"Component graph creation took {toc - tic:3f} seconds")
-    print(comp_graph.get_vertices_at_step(step_end))
 
-    # # extract driving corridors
-    # tic = time.perf_counter()
-    # dc_extractor = core.driving_corridor.DynamicDrivingCorridorExtractor()
-    # driving_corridors = dc_extractor.extract(graph)
-    # toc = time.perf_counter()
-    # print(f"Driving corridor extraction took {toc - tic:3f} seconds")
-    # print(f"Found {len(driving_corridors)} driving corridors")
-    #
-    # for corridor in driving_corridors:
-    #     draw_with_slider(step_start, step_end, scenario, planning_problem, corridor.reach_graph, clcs)
+    # extract driving corridors
+    tic = time.perf_counter()
+    dc_extractor = core.driving_corridor.DynamicDrivingCorridorExtractor()
+    driving_corridors = dc_extractor.extract(component_graph)
+    toc = time.perf_counter()
+    print(f"Driving corridor extraction took {toc - tic:3f} seconds")
+    print(f"Found {len(driving_corridors)} driving corridors")
+
+    for corridor in driving_corridors:
+        draw_with_slider(step_start, step_end, scenario, planning_problem, corridor.reach_graph, clcs)
 
 
 def initialize_from_planning_problem(

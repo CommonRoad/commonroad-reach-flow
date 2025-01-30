@@ -40,12 +40,14 @@ template <typename G, typename T> auto export_timed_graph(py::module &module, co
 }
 
 template <typename T> void export_reach_graph(py::module &module, const char *name) {
-    export_timed_graph<ReachGraph<T>, std::shared_ptr<T>>(module, name);
+    export_timed_graph<ReachGraph<T>, std::shared_ptr<T>>(module, name)
+        .def("filter_by_lon_trajectory", &ReachGraph<T>::filter_by_lon_trajectory, py::arg("lon_trajectory"));
 }
 
 template <typename T> void export_component_graph(py::module &module, const char *name) {
-    export_timed_graph<ComponentGraph<T>, typename ComponentGraph<T>::ReachGraphVertexSet>(module, name)
-        .def(py::init<ReachGraph<T>>(), py::arg("reach_graph"));
+    export_timed_graph<ComponentGraph<T>, typename ComponentGraph<T>::ConnectedComponent>(module, name)
+        .def(py::init<ReachGraph<T>>(), py::arg("reach_graph"))
+        .def_property_readonly("reach_graph", &ComponentGraph<T>::get_reach_graph);
 }
 
 void export_reach_graph(py::module &module) {

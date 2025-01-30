@@ -33,20 +33,7 @@ template <typename D, typename T> void export_driving_corridor_extractor(py::mod
         .def(py::init<std::optional<
                  std::shared_ptr<cost_functions::connected_component::ConnectedComponentCost<T, double>>>>(),
              py::arg("cost_functions") = std::nullopt)
-        .def(
-            "extract",
-            [](D &self, const ReachGraph<T> &reach_graph,
-               const std::optional<std::pair<std::pair<double, double>, double>> &goal_circle, int max_corridors) {
-                std::shared_ptr<Circle> circle = nullptr;
-                if (goal_circle.has_value()) {
-                    circle = std::make_shared<Circle>(goal_circle.value().second);
-                    circle->setCenter(goal_circle.value().first.first, goal_circle.value().first.second);
-                }
-                return self.extract(reach_graph, circle, max_corridors);
-            },
-            py::arg("reach_graph"), py::arg("goal_circle") = std::nullopt,
-            py::arg("max_corridors") = std::numeric_limits<int>::max())
-        .def("extract_lateral", &D::extract_lateral, py::arg("driving_corridor"), py::arg("lon_trajectory"),
+        .def("extract", &D::extract, py::arg("reach_graph"),
              py::arg("max_corridors") = std::numeric_limits<int>::max());
 }
 

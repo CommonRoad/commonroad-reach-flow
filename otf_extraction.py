@@ -128,8 +128,9 @@ class Runner:
 
         # extract driving corridors
         tic = time.perf_counter()
+        component_graph = core.graphs.DynamicComponentGraph(graph)
         dc_extractor = core.driving_corridor.DynamicDrivingCorridorExtractor()
-        driving_corridors = dc_extractor.extract(graph)
+        driving_corridors = dc_extractor.extract(component_graph)
         toc = time.perf_counter()
         print(f"Driving corridor extraction took {toc - tic:3f} seconds")
 
@@ -193,7 +194,9 @@ class Runner:
 
             # create corridors
             tic = time.perf_counter()
-            driving_corridors = dc_extractor.extract(rs.get_post_processed_reach_graph())
+            graph = rs.get_post_processed_reach_graph()
+            component_graph = core.graphs.DynamicComponentGraph(graph)
+            driving_corridors = dc_extractor.extract(component_graph)
             toc = time.perf_counter()
             print(f"Driving corridor extraction took {toc - tic:3f} seconds")
 

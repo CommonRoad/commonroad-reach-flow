@@ -13,8 +13,8 @@ template <typename T> class ComponentGraph final
     : public TimedGraphCRTP<ComponentGraph<T>, std::unordered_set<typename ReachGraph<T>::Vertex>> {
   public:
     using ReachGraphVertex = typename ReachGraph<T>::Vertex;
-    using ReachGraphVertexSet = std::unordered_set<ReachGraphVertex>;
-    using Vertex = typename TimedGraphCRTP<ComponentGraph, ReachGraphVertexSet>::Vertex;
+    using ConnectedComponent = std::unordered_set<ReachGraphVertex>;
+    using Vertex = typename TimedGraphCRTP<ComponentGraph, ConnectedComponent>::Vertex;
 
   private:
     const ReachGraph<T> reach_graph;
@@ -35,9 +35,9 @@ template <typename T> class ComponentGraph final
      * @param vertices The vertices to consider.
      * @return The connected components.
      */
-    std::vector<ReachGraphVertexSet> connected_components(const std::vector<ReachGraphVertex> &vertices) const;
+    std::vector<ConnectedComponent> connected_components(const std::vector<ReachGraphVertex> &vertices) const;
 
-    using TimedGraphCRTP<ComponentGraph, ReachGraphVertexSet>::TimedGraphCRTP;
+    using TimedGraphCRTP<ComponentGraph, ConnectedComponent>::TimedGraphCRTP;
 
   public:
     /**
@@ -48,6 +48,13 @@ template <typename T> class ComponentGraph final
      * @param reach_graph The reachability graph.
      */
     explicit ComponentGraph(ReachGraph<T> reach_graph);
+
+    /**
+     * Get the underlying reachability graph.
+     *
+     * @return An immutable reference to the reachability graph.
+     */
+    const ReachGraph<T> &get_reach_graph() const { return reach_graph; }
 };
 
 template <typename T> ComponentGraph<T>::ComponentGraph(ReachGraph<T> reach_graph)
@@ -93,7 +100,7 @@ template <typename T> void ComponentGraph<T>::find_paths(int time_step, Vertex p
     }
 }
 
-template <typename T> std::vector<typename ComponentGraph<T>::ReachGraphVertexSet>
+template <typename T> std::vector<typename ComponentGraph<T>::ConnectedComponent>
 ComponentGraph<T>::connected_components(const std::vector<ReachGraphVertex> &vertices) const {
     // Compute the connected components of the associated drivable area
     auto reach_nodes =
@@ -105,7 +112,7 @@ ComponentGraph<T>::connected_components(const std::vector<ReachGraphVertex> &ver
     auto vertex_conn_comps =
         conn_comps | std::views::transform([&vertices](const auto &conn_comp) {
             auto vertex_set = conn_comp | std::views::transform([&vertices](const auto &idx) { return vertices[idx]; });
-            return ReachGraphVertexSet{vertex_set.begin(), vertex_set.end()};
+            return ConnectedComponent{vertex_set.begin(), vertex_set.end()};
         });
 
     return {vertex_conn_comps.begin(), vertex_conn_comps.end()};
