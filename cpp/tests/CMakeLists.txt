@@ -43,6 +43,7 @@ set(CR_REACH_FLOW_TEST_SRC_FILES
         post_processors/pruning/test_semantic_final_state_pruner.cpp
 
         reach_graph/test_reach_graph.cpp
+        reach_graph/test_timed_graph.cpp
 
         sets/test_base_set.cpp
         sets/test_polygon.cpp
