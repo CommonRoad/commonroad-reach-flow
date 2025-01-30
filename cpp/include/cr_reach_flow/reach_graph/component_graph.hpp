@@ -80,14 +80,16 @@ template <typename T> void ComponentGraph<T>::find_paths(int time_step, Vertex p
         auto it = std::ranges::find_if(components_in_graph, [this, &conn_comp](const auto &vertex) {
             return this->get_timed_node(vertex).second == conn_comp;
         });
-        Vertex new_vertex;
         if (it != components_in_graph.end()) {
-            new_vertex = *it;
+            // The connected component is already in the graph, so we just need to add an edge
+            // Recursion is not necessary, since we already did that the first time we encountered this component
+            this->add_edge(*it, parent_vertex);
         } else {
-            new_vertex = this->add_node_unchecked(time_step, std::move(conn_comp));
+            // The connected component is not in the graph, so we need to add it and explore its predecessors
+            auto new_vertex = this->add_node_unchecked(time_step, std::move(conn_comp));
+            this->add_edge(new_vertex, parent_vertex);
+            find_paths(time_step - 1, new_vertex);
         }
-        this->add_edge(new_vertex, parent_vertex);
-        find_paths(time_step - 1, new_vertex);
     }
 }
 
