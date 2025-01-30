@@ -26,11 +26,11 @@ template <reach_flow::layers::semantic::SemanticSplittable T> class SemanticFina
      *
      * @param reach_graph The reachability graph to process.
      */
-    void process(reach_flow::reach_graph::ReachGraph<T> &reach_graph) const override;
+    void process(reach_flow::graphs::ReachGraph<T> &reach_graph) const override;
 };
 
 template <reach_flow::layers::semantic::SemanticSplittable T>
-void SemanticFinalStatePruner<T>::process(reach_flow::reach_graph::ReachGraph<T> &reach_graph) const {
+void SemanticFinalStatePruner<T>::process(reach_flow::graphs::ReachGraph<T> &reach_graph) const {
     auto vertices = reach_graph.get_vertices_at_step(reach_graph.get_final_time_step());
     std::ranges::for_each(vertices | std::views::filter([this, &reach_graph](const auto &vertex) {
                               return std::ranges::none_of(

@@ -13,7 +13,7 @@ class FilteringDrivingCorridorExtractorTest : public testing::Test {
 
     const ConnectedBaseSets base_sets;
 
-    const reach_flow::reach_graph::ReachGraph<reach_flow::nodes::DynamicReachNode> reach_graph;
+    const reach_flow::graphs::ReachGraph<reach_flow::nodes::DynamicReachNode> reach_graph;
     const reach_flow::driving_corridor::DrivingCorridor<reach_flow::nodes::DynamicReachNode> lon_corridor;
     const std::unordered_map<int, double> lon_trajectory;
     reach_flow::driving_corridor::FilteringDrivingCorridorExtractor<reach_flow::nodes::DynamicReachNode, double>

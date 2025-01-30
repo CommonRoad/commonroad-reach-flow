@@ -1,14 +1,14 @@
 #pragma once
 
 #include "cr_reach_flow/driving_corridor/connected_component_extractor.hpp"
+#include "cr_reach_flow/graphs/reach_graph.hpp"
+#include "cr_reach_flow/graphs/timed_graph.hpp"
 #include "cr_reach_flow/nodes/base_set_represented.hpp"
-#include "cr_reach_flow/reach_graph/reach_graph.hpp"
-#include "cr_reach_flow/reach_graph/timed_graph.hpp"
 
 #include <ranges>
 #include <unordered_set>
 
-namespace reach_flow::reach_graph {
+namespace reach_flow::graphs {
 template <typename T> class ComponentGraph final
     : public TimedGraphCRTP<ComponentGraph<T>, std::unordered_set<typename ReachGraph<T>::Vertex>> {
   public:
@@ -111,4 +111,4 @@ ComponentGraph<T>::connected_components(const std::vector<ReachGraphVertex> &ver
     return {vertex_conn_comps.begin(), vertex_conn_comps.end()};
 }
 
-} // namespace reach_flow::reach_graph
+} // namespace reach_flow::graphs

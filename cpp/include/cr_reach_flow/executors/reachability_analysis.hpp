@@ -15,7 +15,7 @@ enum class StepResult : std::uint8_t {
 
 template <TracksParents T> class ReachabilityAnalysis {
   private:
-    using Vertex = typename reach_graph::ReachGraph<T>::Vertex;
+    using Vertex = typename graphs::ReachGraph<T>::Vertex;
     template <std::totally_ordered U> using CostPtr =
         std::shared_ptr<driving_corridor::cost_functions::connected_component::ConnectedComponentCost<T, U>>;
 
@@ -93,16 +93,14 @@ template <TracksParents T> class ReachabilityAnalysis {
      *
      * @return An immutable reference to the reachability graph.
      */
-    const reach_graph::ReachGraph<T> &get_reach_graph() const { return executor.get_reach_graph(); }
+    const graphs::ReachGraph<T> &get_reach_graph() const { return executor.get_reach_graph(); }
 
     /**
      * Create a reachability graph from the computed reachable sets, applying the post-processor if available.
      *
      * @return The post-processed reachability graph.
      */
-    reach_graph::ReachGraph<T> get_post_processed_reach_graph() const {
-        return executor.get_post_processed_reach_graph();
-    }
+    graphs::ReachGraph<T> get_post_processed_reach_graph() const { return executor.get_post_processed_reach_graph(); }
 };
 
 template <TracksParents T> void ReachabilityAnalysis<T>::initialize(const State &state) {

@@ -1,13 +1,13 @@
 #pragma once
 
 #include "cr_reach_flow/executors/tracks_parents.hpp"
+#include "cr_reach_flow/graphs/timed_graph.hpp"
 #include "cr_reach_flow/nodes/base_set_represented.hpp"
-#include "cr_reach_flow/reach_graph/timed_graph.hpp"
 
 #include <ranges>
 #include <unordered_map>
 
-namespace reach_flow::reach_graph {
+namespace reach_flow::graphs {
 template <typename T> class ReachGraph final : public TimedGraphCRTP<ReachGraph<T>, std::shared_ptr<T>> {
   public:
     using Vertex = typename TimedGraphCRTP<ReachGraph, std::shared_ptr<T>>::Vertex;
@@ -82,4 +82,4 @@ ReachGraph<T> ReachGraph<T>::filter_by_lon_trajectory(const std::unordered_map<i
     }));
 }
 
-} // namespace reach_flow::reach_graph
+} // namespace reach_flow::graphs

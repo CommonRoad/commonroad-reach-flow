@@ -2,9 +2,9 @@
 
 using namespace reach_flow::post_processors;
 
+using reach_flow::graphs::ReachGraph;
 using reach_flow::model_checking::StateSet;
 using reach_flow::nodes::DynamicReachNode;
-using reach_flow::reach_graph::ReachGraph;
 
 TEST_F(SemanticFinalStatePrunerTest, Process) {
     auto reach_graph = ReachGraph<DynamicReachNode>::from_reach_nodes({

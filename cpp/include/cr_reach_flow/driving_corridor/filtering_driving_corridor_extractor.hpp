@@ -36,7 +36,7 @@ template <nodes::BaseSetRepresented T, std::totally_ordered U> class FilteringDr
      * @param max_corridors The maximum number of corridors to extract.
      * @return The extracted driving corridors.
      */
-    std::vector<DrivingCorridor<T>> extract(const reach_graph::ReachGraph<T> &reach_graph,
+    std::vector<DrivingCorridor<T>> extract(const graphs::ReachGraph<T> &reach_graph,
                                             const std::shared_ptr<Shape> &shape = nullptr,
                                             int max_corridors = std::numeric_limits<int>::max());
 
@@ -56,7 +56,7 @@ template <nodes::BaseSetRepresented T, std::totally_ordered U> class FilteringDr
 };
 
 template <nodes::BaseSetRepresented T, std::totally_ordered U> std::vector<DrivingCorridor<T>>
-FilteringDrivingCorridorExtractor<T, U>::extract(const reach_graph::ReachGraph<T> &reach_graph,
+FilteringDrivingCorridorExtractor<T, U>::extract(const graphs::ReachGraph<T> &reach_graph,
                                                  const std::shared_ptr<Shape> &shape, int max_corridors) {
     auto corridors = DrivingCorridorExtractor<T, U>::extract(reach_graph, shape, max_corridors);
     return filter_corridors(std::move(corridors));

@@ -1,16 +1,16 @@
-#include "pybind_reach_graph.hpp"
+#include "pybind_graphs.hpp"
 
+#include "cr_reach_flow/graphs/component_graph.hpp"
+#include "cr_reach_flow/graphs/reach_graph.hpp"
 #include "cr_reach_flow/nodes/collision_reach_node.hpp"
 #include "cr_reach_flow/nodes/dynamic_reach_node.hpp"
 #include "cr_reach_flow/nodes/semantic_reach_node.hpp"
-#include "cr_reach_flow/reach_graph/component_graph.hpp"
-#include "cr_reach_flow/reach_graph/reach_graph.hpp"
 
 #include <pybind11/stl.h>
 
 #include <type_traits>
 
-using namespace reach_flow::reach_graph;
+using namespace reach_flow::graphs;
 
 using reach_flow::nodes::CollisionReachNode;
 using reach_flow::nodes::DynamicReachNode;
@@ -49,7 +49,7 @@ template <typename T> void export_component_graph(py::module &module, const char
 }
 
 void export_reach_graph(py::module &module) {
-    auto reach_graph = module.def_submodule("reach_graph", "Classes representing reachability graphs.");
+    auto reach_graph = module.def_submodule("graphs", "Graphs related to reachability analysis.");
 
     export_reach_graph<CollisionReachNode>(reach_graph, "CollisionReachGraph");
     export_reach_graph<DynamicReachNode>(reach_graph, "DynamicReachGraph");

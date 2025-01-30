@@ -9,6 +9,10 @@ set(CR_REACH_FLOW_TEST_SRC_FILES
         executors/test_reachability_analysis.cpp
         executors/test_reach_executor.cpp
 
+        graphs/test_component_graph.cpp
+        graphs/test_reach_graph.cpp
+        graphs/test_timed_graph.cpp
+
         initializers/base_set/test_cartesian_uncertainty_initializer.cpp
         initializers/base_set/test_curvilinear_uncertainty_initializer.cpp
 
@@ -41,10 +45,6 @@ set(CR_REACH_FLOW_TEST_SRC_FILES
         post_processors/meta/test_sequential.cpp
         post_processors/pruning/test_dangling_node_pruner.cpp
         post_processors/pruning/test_semantic_final_state_pruner.cpp
-
-        reach_graph/test_component_graph.cpp
-        reach_graph/test_reach_graph.cpp
-        reach_graph/test_timed_graph.cpp
 
         sets/test_base_set.cpp
         sets/test_polygon.cpp

@@ -5,7 +5,7 @@
 #include <boost/graph/filtered_graph.hpp>
 #include <boost/graph/graph_traits.hpp>
 
-namespace reach_flow::reach_graph {
+namespace reach_flow::graphs {
 template <typename Derived, typename T> class TimedGraphCRTP {
     // Types
   private:
@@ -334,4 +334,4 @@ template <typename T> class TimedGraph final : public TimedGraphCRTP<TimedGraph<
     using TimedGraphCRTP<TimedGraph, T>::TimedGraphCRTP;
 };
 
-} // namespace reach_flow::reach_graph
+} // namespace reach_flow::graphs

@@ -69,6 +69,10 @@ set(CR_REACH_FLOW_HDR_FILES
         include/cr_reach_flow/executors/frontiers/non_accumulating_best_first_frontier.hpp
         include/cr_reach_flow/executors/frontiers/helper/accumulating_lazy_lex_value.hpp
 
+        include/cr_reach_flow/graphs/component_graph.hpp
+        include/cr_reach_flow/graphs/reach_graph.hpp
+        include/cr_reach_flow/graphs/timed_graph.hpp
+
         include/cr_reach_flow/initializers/node_initializer.hpp
         include/cr_reach_flow/initializers/base_set/base_set_initializable.hpp
         include/cr_reach_flow/initializers/base_set/cartesian_uncertainty_initializer.hpp
@@ -108,10 +112,6 @@ set(CR_REACH_FLOW_HDR_FILES
         include/cr_reach_flow/post_processors/meta/sequential.hpp
         include/cr_reach_flow/post_processors/pruning/dangling_node_pruner.hpp
         include/cr_reach_flow/post_processors/pruning/semantic_final_state_pruner.hpp
-
-        include/cr_reach_flow/reach_graph/component_graph.hpp
-        include/cr_reach_flow/reach_graph/reach_graph.hpp
-        include/cr_reach_flow/reach_graph/timed_graph.hpp
 
         include/cr_reach_flow/sets/base_set.hpp
         include/cr_reach_flow/sets/polygon.hpp

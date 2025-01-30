@@ -2,7 +2,7 @@
 
 #include <gmock/gmock.h>
 
-using namespace reach_flow::reach_graph;
+using namespace reach_flow::graphs;
 
 using reach_flow::nodes::DynamicReachNode;
 using testing::UnorderedElementsAre;

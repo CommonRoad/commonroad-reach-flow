@@ -2,10 +2,10 @@
 
 #include "cr_reach_flow/executors/reach_node_tracker.hpp"
 #include "cr_reach_flow/executors/tracks_parents.hpp"
+#include "cr_reach_flow/graphs/reach_graph.hpp"
 #include "cr_reach_flow/initializers/node_initializer.hpp"
 #include "cr_reach_flow/layers/layer.hpp"
 #include "cr_reach_flow/post_processors/post_processor.hpp"
-#include "cr_reach_flow/reach_graph/reach_graph.hpp"
 #include "cr_reach_flow/suites/reach_suite.hpp"
 
 #include <commonroad_cpp/obstacle/state.h>
@@ -20,7 +20,7 @@ namespace reach_flow::executors {
 
 template <TracksParents T> class ReachExecutor {
   private:
-    using Vertex = typename reach_graph::ReachGraph<T>::Vertex;
+    using Vertex = typename graphs::ReachGraph<T>::Vertex;
 
     const int initial_time_step;
     const int final_time_step;
@@ -33,7 +33,7 @@ template <TracksParents T> class ReachExecutor {
 
     std::unordered_set<int> computed_time_steps;
 
-    reach_graph::ReachGraph<T> reach_graph;
+    graphs::ReachGraph<T> reach_graph;
 
   public:
     /**
@@ -122,7 +122,7 @@ template <TracksParents T> class ReachExecutor {
      *
      * @param reach_graph The reachability graph to process.
      */
-    void post_process(reach_graph::ReachGraph<T> &reach_graph) const;
+    void post_process(graphs::ReachGraph<T> &reach_graph) const;
 
     /**
      * Get an immutable reference to the set of computed time steps.
@@ -136,14 +136,14 @@ template <TracksParents T> class ReachExecutor {
      *
      * @return An immutable reference to the reachability graph.
      */
-    const reach_graph::ReachGraph<T> &get_reach_graph() const { return reach_graph; }
+    const graphs::ReachGraph<T> &get_reach_graph() const { return reach_graph; }
 
     /**
      * Create a reachability graph from the computed reachable sets, applying the post-processor if available.
      *
      * @return The post-processed reachability graph.
      */
-    reach_graph::ReachGraph<T> get_post_processed_reach_graph() const;
+    graphs::ReachGraph<T> get_post_processed_reach_graph() const;
 };
 
 template <TracksParents T>
@@ -162,7 +162,7 @@ ReachExecutor<T>::ReachExecutor(int initial_time_step, int final_time_step, suit
 
 template <TracksParents T> void ReachExecutor<T>::initialize(const State &state) {
     // Clear the reachability graph and computed time steps
-    reach_graph = reach_graph::ReachGraph<T>{initial_time_step, final_time_step};
+    reach_graph = graphs::ReachGraph<T>{initial_time_step, final_time_step};
     computed_time_steps.clear();
 
     int time_step = static_cast<int>(state.getTimeStep());
@@ -273,13 +273,13 @@ template <TracksParents T> void ReachExecutor<T>::compute(int start, int end) {
 
 template <TracksParents T> void ReachExecutor<T>::compute() { compute(initial_time_step + 1, final_time_step); }
 
-template <TracksParents T> void ReachExecutor<T>::post_process(reach_graph::ReachGraph<T> &reach_graph) const {
+template <TracksParents T> void ReachExecutor<T>::post_process(graphs::ReachGraph<T> &reach_graph) const {
     if (post_processor.has_value()) {
         post_processor.value()->process(reach_graph);
     }
 }
 
-template <TracksParents T> reach_graph::ReachGraph<T> ReachExecutor<T>::get_post_processed_reach_graph() const {
+template <TracksParents T> graphs::ReachGraph<T> ReachExecutor<T>::get_post_processed_reach_graph() const {
     auto reach_graph_copy = reach_graph;
     post_process(reach_graph_copy);
     return reach_graph_copy;

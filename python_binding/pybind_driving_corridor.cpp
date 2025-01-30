@@ -16,10 +16,10 @@
 
 using namespace reach_flow::driving_corridor;
 
+using reach_flow::graphs::ReachGraph;
 using reach_flow::nodes::CollisionReachNode;
 using reach_flow::nodes::DynamicReachNode;
 using reach_flow::nodes::SemanticReachNode;
-using reach_flow::reach_graph::ReachGraph;
 
 template <typename T> void export_driving_corridor(py::module &module, const char *name) {
     py::class_<DrivingCorridor<T>, std::shared_ptr<DrivingCorridor<T>>>(module, name)

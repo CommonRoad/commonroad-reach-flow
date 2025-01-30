@@ -20,7 +20,7 @@ def draw_with_slider(
     step_end: int,
     scenario: Scenario,
     planning_problem: PlanningProblem,
-    graph: core.reach_graph.DynamicReachGraph,
+    graph: core.graphs.DynamicReachGraph,
     clcs: CurvilinearCoordinateSystem,
 ) -> None:
     fig, ax = plt.subplots()
@@ -47,7 +47,7 @@ def draw_with_reach_set(
     step: int,
     scenario: Scenario,
     planning_problem: PlanningProblem,
-    graph: core.reach_graph.DynamicReachGraph,
+    graph: core.graphs.DynamicReachGraph,
     clcs: CurvilinearCoordinateSystem,
     ax: Axes,
 ) -> None:

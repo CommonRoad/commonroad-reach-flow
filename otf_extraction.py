@@ -92,7 +92,7 @@ class Runner:
 
     def run_reach(
         self,
-    ) -> core.reach_graph.DynamicReachGraph:
+    ) -> core.graphs.DynamicReachGraph:
         # create executor
         rs = core.executors.DynamicReachabilityAnalysis(self.step_start, self.step_end, *self._create_layers())
         # rs = core.executors.DynamicReachExecutor(self.step_start, self.step_end, *self._create_layers())
@@ -201,7 +201,7 @@ class Runner:
 
     def draw_with_slider(
         self,
-        graph: core.reach_graph.DynamicReachGraph,
+        graph: core.graphs.DynamicReachGraph,
     ) -> None:
         draw_with_slider(self.step_start, self.step_end, self.scenario, self.planning_problem, graph, self.ccs)
 

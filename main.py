@@ -8,7 +8,6 @@ from commonroad.planning.planning_problem import PlanningProblem
 from commonroad_route_planner.route_planner import RoutePlanner
 from cr_reach_flow.collision_checker.collision_checker_factory import CollisionCheckerFactory
 from cr_reach_flow.scenario.resampling import resample_scenario
-from cr_reach_flow.visualization.interactive import InteractiveVisualization
 from cr_reach_flow.visualization.scenario import draw_with_regions, draw_with_slider
 from matplotlib import pyplot as plt
 
@@ -131,7 +130,14 @@ def main() -> None:
 
     draw_with_slider(step_start, step_end, scenario, planning_problem, graph, clcs)
 
-    InteractiveVisualization(scenario, planning_problem, clcs).draw_interactive_reach_graph(graph)
+    # InteractiveVisualization(scenario, planning_problem, clcs).draw_interactive_reach_graph(graph)
+
+    # extract components
+    tic = time.perf_counter()
+    comp_graph = core.graphs.DynamicComponentGraph(graph)
+    toc = time.perf_counter()
+    print(f"Component graph creation took {toc - tic:3f} seconds")
+    print(comp_graph.get_vertices_at_step(step_end))
 
     # # extract driving corridors
     # tic = time.perf_counter()

@@ -1,11 +1,11 @@
 #include "test_dangling_node_pruner.hpp"
 
-#include "cr_reach_flow/reach_graph/reach_graph.hpp"
+#include "cr_reach_flow/graphs/reach_graph.hpp"
 
 using namespace reach_flow::post_processors;
 
+using reach_flow::graphs::ReachGraph;
 using reach_flow::nodes::DynamicReachNode;
-using reach_flow::reach_graph::ReachGraph;
 
 TEST_F(DanglingNodePrunerTest, Process) {
     auto reach_graph = ReachGraph<DynamicReachNode>::from_reach_nodes({

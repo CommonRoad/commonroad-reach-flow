@@ -28,11 +28,10 @@ template <nodes::BaseSetRepresented T> class CenterToRearShifter : public PostPr
      *
      * @param reach_graph The reachability graph to process.
      */
-    void process(reach_graph::ReachGraph<T> &reach_graph) const override;
+    void process(graphs::ReachGraph<T> &reach_graph) const override;
 };
 
-template <nodes::BaseSetRepresented T>
-void CenterToRearShifter<T>::process(reach_graph::ReachGraph<T> &reach_graph) const {
+template <nodes::BaseSetRepresented T> void CenterToRearShifter<T>::process(graphs::ReachGraph<T> &reach_graph) const {
     for (auto step = reach_graph.get_initial_time_step(); step <= reach_graph.get_final_time_step(); ++step) {
         auto nodes = reach_graph.get_nodes_at_step(step);
         for (const auto &node : nodes) {

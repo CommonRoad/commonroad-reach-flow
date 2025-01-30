@@ -1,19 +1,19 @@
 #pragma once
 
+#include "cr_reach_flow/graphs/reach_graph.hpp"
 #include "cr_reach_flow/nodes/base_set_represented.hpp"
-#include "cr_reach_flow/reach_graph/reach_graph.hpp"
 
 #include <boost/functional/hash.hpp>
 
 namespace reach_flow::driving_corridor::cost_functions {
 template <nodes::BaseSetRepresented T> class ReachSetPredictor {
   private:
-    using Vertex = typename reach_graph::ReachGraph<T>::Vertex;
+    using Vertex = typename graphs::ReachGraph<T>::Vertex;
     using TimedNode = std::pair<int, std::shared_ptr<T>>;
     using TimedNodeSet = std::unordered_set<TimedNode, boost::hash<TimedNode>>;
 
     const int time_step_offset;
-    const reach_graph::ReachGraph<T> reach_graph_prev_cycle;
+    const graphs::ReachGraph<T> reach_graph_prev_cycle;
     mutable std::unordered_map<Vertex, std::set<Vertex>> reachable_successors;
     mutable std::unordered_map<TimedNode, TimedNodeSet, boost::hash<TimedNode>> cache;
 
@@ -34,7 +34,7 @@ template <nodes::BaseSetRepresented T> class ReachSetPredictor {
      * @param reach_graph_prev_cycle The reach graph of the previous cycle.
      * @param time_step_offset The time step offset.
      */
-    explicit ReachSetPredictor(const reach_graph::ReachGraph<T> &reach_graph_prev_cycle, const int time_step_offset = 1)
+    explicit ReachSetPredictor(const graphs::ReachGraph<T> &reach_graph_prev_cycle, const int time_step_offset = 1)
         : time_step_offset(time_step_offset), reach_graph_prev_cycle(reach_graph_prev_cycle) {}
 
     /**

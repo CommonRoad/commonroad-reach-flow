@@ -7,8 +7,8 @@
 using namespace reach_flow::driving_corridor;
 
 using reach_flow::driving_corridor::DrivingCorridor;
+using reach_flow::graphs::ReachGraph;
 using reach_flow::nodes::DynamicReachNode;
-using reach_flow::reach_graph::ReachGraph;
 using testing::UnorderedPointwise;
 
 DrivingCorridorExtractorTest::DrivingCorridorExtractorTest()
