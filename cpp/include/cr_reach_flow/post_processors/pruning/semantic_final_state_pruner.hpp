@@ -18,7 +18,7 @@ template <reach_flow::layers::semantic::SemanticSplittable T> class SemanticFina
      *
      * @param automaton The automaton used to determine whether a state is a final state.
      */
-    SemanticFinalStatePruner(std::shared_ptr<reach_flow::model_checking::FiniteAutomaton> automaton)
+    explicit SemanticFinalStatePruner(std::shared_ptr<reach_flow::model_checking::FiniteAutomaton> automaton)
         : automaton(std::move(automaton)) {}
 
     /**

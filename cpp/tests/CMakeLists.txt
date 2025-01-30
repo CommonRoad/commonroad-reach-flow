@@ -44,6 +44,7 @@ set(CR_REACH_FLOW_TEST_SRC_FILES
         post_processors/test_center_to_rear_shifter.cpp
         post_processors/meta/test_sequential.cpp
         post_processors/pruning/test_dangling_node_pruner.cpp
+        post_processors/pruning/test_goal_region_pruner.cpp
         post_processors/pruning/test_semantic_final_state_pruner.cpp
 
         sets/test_base_set.cpp
