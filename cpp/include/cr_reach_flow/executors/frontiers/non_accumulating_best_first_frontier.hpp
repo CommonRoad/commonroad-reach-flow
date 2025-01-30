@@ -19,7 +19,7 @@ template <typename T, std::totally_ordered U> class NonAccumulatingBestFirstFron
         std::shared_ptr<driving_corridor::cost_functions::connected_component::ConnectedComponentCost<T, U>>;
     using CostValue = U;
 
-    const CostPtr cost_functions;
+    const CostPtr cost_function;
 
     /**
      * Get the connected components with costs for newly added nodes at the given time step.
@@ -44,9 +44,9 @@ template <typename T, std::totally_ordered U> class NonAccumulatingBestFirstFron
     /**
      * Create a non-accumulating best-first frontier using the given cost function.
      *
-     * @param cost_functions The cost function.
+     * @param cost_function The cost function.
      */
-    explicit NonAccumulatingBestFirstFrontier(CostPtr cost_functions) : cost_functions(cost_functions) {}
+    explicit NonAccumulatingBestFirstFrontier(CostPtr cost_function) : cost_function(cost_function) {}
 };
 
 template <typename T, std::totally_ordered U> std::vector<std::pair<std::vector<ReachNodeTracker<T>>, U>>
@@ -81,7 +81,7 @@ template <typename T, std::totally_ordered U> typename NonAccumulatingBestFirstF
 NonAccumulatingBestFirstFrontier<T, U>::get_connected_component_cost(
     int time_step, const std::vector<ReachNodeTracker<T>> &conn_comp) const {
     auto reach_nodes = conn_comp | std::views::transform([](const auto &node) { return node.node; });
-    return cost_functions->compute_cost({reach_nodes.begin(), reach_nodes.end()}, time_step);
+    return cost_function->compute_cost({reach_nodes.begin(), reach_nodes.end()}, time_step);
 }
 
 } // namespace reach_flow::executors::frontiers

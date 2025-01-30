@@ -26,9 +26,9 @@ template <typename T, std::totally_ordered U = std::tuple<>> class AccumulatingB
     using CostValue =
         std::conditional_t<has_non_acc, helper::AccumulatingLazyLexValue<U>, helper::AccumulatingLazyLexValue<>>;
 
-    const std::conditional_t<has_non_acc, CostPtr<U>, Empty> non_accumulating_cost_functions;
-    const CostPtr<double> accumulating_cost_functions;
-    const std::optional<CostPtr<double>> predictive_cost_functions;
+    const std::conditional_t<has_non_acc, CostPtr<U>, Empty> non_accumulating_cost_function;
+    const CostPtr<double> accumulating_cost_function;
+    const std::optional<CostPtr<double>> predictive_cost_function;
 
     std::optional<CostValue> cost_of_popped{std::nullopt};
 
@@ -67,31 +67,31 @@ template <typename T, std::totally_ordered U = std::tuple<>> class AccumulatingB
      *
      * Considers the non-accumulating cost first and uses the accumulating cost to break ties.
      *
-     * @param non_accumulating_cost_functions The part of the cost that does not accumulate along paths.
-     * @param accumulating_cost_functions The part of the cost that accumulates along paths.
-     * @param predictive_cost_functions Optional cost function to predict the cost of a connected component.
+     * @param non_accumulating_cost_function The part of the cost that does not accumulate along paths.
+     * @param accumulating_cost_function The part of the cost that accumulates along paths.
+     * @param predictive_cost_function Optional cost function to predict the cost of a connected component.
      */
-    explicit AccumulatingBestFirstFrontier(CostPtr<U> non_accumulating_cost_functions,
-                                           CostPtr<double> accumulating_cost_functions,
-                                           std::optional<CostPtr<double>> predictive_cost_functions = std::nullopt)
+    explicit AccumulatingBestFirstFrontier(CostPtr<U> non_accumulating_cost_function,
+                                           CostPtr<double> accumulating_cost_function,
+                                           std::optional<CostPtr<double>> predictive_cost_function = std::nullopt)
         requires(has_non_acc)
-        : non_accumulating_cost_functions(std::move(non_accumulating_cost_functions)),
-          accumulating_cost_functions(std::move(accumulating_cost_functions)),
-          predictive_cost_functions(std::move(predictive_cost_functions)) {}
+        : non_accumulating_cost_function(std::move(non_accumulating_cost_function)),
+          accumulating_cost_function(std::move(accumulating_cost_function)),
+          predictive_cost_function(std::move(predictive_cost_function)) {}
 
     /**
      * Create an accumulating best-first frontier using the given cost function.
      *
      * Considers the non-accumulating cost first and uses the accumulating cost to break ties.
      *
-     * @param accumulating_cost_functions The part of the cost that accumulates along paths.
-     * @param predictive_cost_functions Optional cost function to predict the cost of a connected component.
+     * @param accumulating_cost_function The part of the cost that accumulates along paths.
+     * @param predictive_cost_function Optional cost function to predict the cost of a connected component.
      */
-    explicit AccumulatingBestFirstFrontier(CostPtr<double> accumulating_cost_functions,
-                                           std::optional<CostPtr<double>> predictive_cost_functions = std::nullopt)
+    explicit AccumulatingBestFirstFrontier(CostPtr<double> accumulating_cost_function,
+                                           std::optional<CostPtr<double>> predictive_cost_function = std::nullopt)
         requires(!has_non_acc)
-        : accumulating_cost_functions(std::move(accumulating_cost_functions)),
-          predictive_cost_functions(std::move(predictive_cost_functions)) {}
+        : accumulating_cost_function(std::move(accumulating_cost_function)),
+          predictive_cost_function(std::move(predictive_cost_function)) {}
 };
 
 template <typename T, std::totally_ordered U>
@@ -152,10 +152,10 @@ AccumulatingBestFirstFrontier<T, U>::get_connected_component_cost(
         std::make_shared<std::unordered_set<std::shared_ptr<T>>>(reach_nodes_.begin(), reach_nodes_.end());
 
     auto parent = [parent_cost] { return parent_cost.get<0>(); };
-    auto current = [cost = accumulating_cost_functions, reach_nodes, time_step] {
+    auto current = [cost = accumulating_cost_function, reach_nodes, time_step] {
         return cost->compute_cost(*reach_nodes, time_step);
     };
-    auto future = [cost = predictive_cost_functions, reach_nodes, time_step] {
+    auto future = [cost = predictive_cost_function, reach_nodes, time_step] {
         if (cost.has_value()) {
             return cost.value()->compute_cost(*reach_nodes, time_step);
         } else {
@@ -163,7 +163,7 @@ AccumulatingBestFirstFrontier<T, U>::get_connected_component_cost(
         }
     };
     if constexpr (has_non_acc) {
-        auto non_acc = [cost = non_accumulating_cost_functions, reach_nodes, time_step] {
+        auto non_acc = [cost = non_accumulating_cost_function, reach_nodes, time_step] {
             return cost->compute_cost(*reach_nodes, time_step);
         };
         return CostValue{std::function(non_acc), std::function(parent), std::function(current), std::function(future)};

@@ -25,7 +25,7 @@ template <nodes::BaseSetRepresented T, std::totally_ordered U> class DrivingCorr
     using CostPtr = std::shared_ptr<cost_functions::connected_component::ConnectedComponentCost<T, U>>;
     using CostFactory = cost_functions::CostFactory<T>;
 
-    const CostPtr cost_functions;
+    const CostPtr cost_function;
 
     /**
      * Determine the vertices that overlap with the given shape.
@@ -87,21 +87,21 @@ template <nodes::BaseSetRepresented T, std::totally_ordered U> class DrivingCorr
     /**
      * Create a driving corridor extractor using the given cost function.
      *
-     * @param cost_functions Optional cost function to determine the suitability of a connected component for motion
+     * @param cost_function Optional cost function to determine the suitability of a connected component for motion
      *      planning. If this is std::nullopt, we use the negative exponential sum of the drivable area by default.
      */
-    explicit DrivingCorridorExtractor(std::optional<CostPtr> cost_functions = std::nullopt)
+    explicit DrivingCorridorExtractor(std::optional<CostPtr> cost_function = std::nullopt)
         requires(std::same_as<U, double>)
-        : cost_functions(std::move(cost_functions.value_or(make_default_drivability_cost()))) {}
+        : cost_function(std::move(cost_function.value_or(make_default_drivability_cost()))) {}
 
     /**
      * Create a driving corridor extractor using the given cost function.
      *
-     * @param cost_functions cost function to determine the suitability of a connected component for motion planning.
+     * @param cost_function cost function to determine the suitability of a connected component for motion planning.
      */
-    explicit DrivingCorridorExtractor(CostPtr cost_functions)
+    explicit DrivingCorridorExtractor(CostPtr cost_function)
         requires(!std::same_as<U, double>)
-        : cost_functions(std::move(cost_functions)) {}
+        : cost_function(std::move(cost_function)) {}
 
     /**
      * Extract driving corridors from the reachability graph.
@@ -256,7 +256,7 @@ U DrivingCorridorExtractor<T, U>::get_connected_component_cost(const reach_graph
                                                                const VertexSet &vertices, int time_step) const {
     auto reach_nodes =
         vertices | std::views::transform([&reach_graph](const auto &vertex) { return reach_graph[vertex].second; });
-    return cost_functions->compute_cost({reach_nodes.begin(), reach_nodes.end()}, time_step);
+    return cost_function->compute_cost({reach_nodes.begin(), reach_nodes.end()}, time_step);
 }
 
 } // namespace reach_flow::driving_corridor
