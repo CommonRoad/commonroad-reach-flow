@@ -33,8 +33,11 @@ template <nodes::BaseSetRepresented T> class CenterToRearShifter : public PostPr
 
 template <nodes::BaseSetRepresented T> void CenterToRearShifter<T>::process(graphs::ReachGraph<T> &reach_graph) const {
     for (auto step = reach_graph.get_initial_time_step(); step <= reach_graph.get_final_time_step(); ++step) {
-        auto nodes = reach_graph.get_nodes_at_step(step);
-        for (const auto &node : nodes) {
+        const auto graph_vertices = reach_graph.get_vertices_at_step(step);
+        for (const auto &graph_vertex : graph_vertices) {
+            // Copy the reach node, since we want to modify it
+            auto &node = reach_graph[graph_vertex].second;
+            node = std::make_shared<T>(*node);
             auto &lon_polygon = node->get_set().lon_polygon();
             auto shifted_vertices = lon_polygon.vertices() | std::views::transform([this](const auto &vertex) {
                                         return sets::Vertex{vertex.x - shift_distance, vertex.y};
