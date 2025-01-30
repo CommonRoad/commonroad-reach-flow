@@ -68,7 +68,7 @@ class Runner:
         self.planning_problem = list(planning_problems.planning_problem_dict.values())[0]
 
         # plan route and create CCS
-        route = RoutePlanner(self.scenario, self.planning_problem).plan_routes().retrieve_first_route()
+        route = RoutePlanner(self.scenario.lanelet_network, self.planning_problem).plan_routes().retrieve_first_route()
         self.splitter_params.route_lanelet_ids = set(route.lanelet_ids)
         reference_path = pycrccosy.Util.resample_polyline(route.reference_path, 2.0)
         self.ccs = pycrccosy.CurvilinearCoordinateSystem(reference_path)
