@@ -22,7 +22,8 @@ template <template <typename> typename G, typename T> auto export_timed_graph(py
         .def_property_readonly("num_nodes", &G<T>::num_nodes)
         .def_property_readonly("initial_step", &G<T>::get_initial_time_step)
         .def_property_readonly("final_step", &G<T>::get_final_time_step)
-        .def("__getitem__", py::overload_cast<typename G<T>::Vertex>(&G<T>::operator[], py::const_), py::arg("vertex"))
+        .def("__getitem__", py::overload_cast<const typename G<T>::Vertex &>(&G<T>::operator[], py::const_),
+             py::arg("vertex"))
         .def(
             "__setitem__",
             [](G<T> &self, typename G<T>::Vertex vertex, std::pair<int, std::shared_ptr<T>> value) {
