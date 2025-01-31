@@ -5,6 +5,8 @@
 #include <boost/graph/filtered_graph.hpp>
 #include <boost/graph/graph_traits.hpp>
 
+#include <queue>
+
 namespace reach_flow::graphs {
 template <typename Derived, typename T> class TimedGraphCRTP {
     // Types
@@ -232,6 +234,61 @@ template <typename Derived, typename T> class TimedGraphCRTP {
      * @return A new graph with only the given vertices.
      */
     Derived filter_by_vertices(const std::unordered_set<Vertex> &vertices) const;
+
+    /**
+     * Compute the cost of the shortest path starting from the source to any goal.
+     *
+     * Note that costs are associated with vertices and not edges.
+     * Internally, this uses a Dijkstra-like algorithm, so that all costs have to be positive.
+     *
+     * @tparam GoalTest Function from Vertex to bool.
+     * @tparam VertexCost Function from Vertex to double.
+     * @param src The source vertex.
+     * @param goal_test Determine whether a vertex is a goal.
+     * @param vertex_cost Determine the cost of a vertex.
+     * @return The cost of the shortest path.
+     */
+    template <typename GoalTest, typename VertexCost>
+        requires(std::is_invocable_r_v<bool, GoalTest, const Vertex &> &&
+                 std::is_invocable_r_v<double, VertexCost, const Vertex &>)
+    double shortest_path_cost(Vertex src, GoalTest goal_test, VertexCost vertex_cost) const {
+        // TODO: Expand so that multiple sources can be used
+        // Why not just use boost::dijkstra_shortest_paths? Multiple reasons:
+        // 1. We need to associate costs with vertices, not edges
+        // 2. We want to terminate early when we find a goal
+        // 3. We want to provide a lambda for computing the cost
+        // 4. We want to exploit the special properties of our graph
+        // 5. The documentation of boost::dijkstra_shortest_paths is horrible
+
+        std::unordered_map<Vertex, double> distance;
+        // std::unordered_map<Vertex, Vertex> predecessor;
+        auto cmp = [&distance](Vertex a, Vertex b) { return distance.at(a) > distance.at(b); };
+        std::priority_queue<Vertex, std::vector<Vertex>, decltype(cmp)> queue(cmp);
+
+        distance[src] = vertex_cost(src);
+        // predecessor[src] = src;
+        queue.push(src);
+        while (!queue.empty()) {
+            auto best = queue.top();
+            queue.pop();
+            if (goal_test(best)) {
+                return distance[best];
+            }
+            for (auto succ : get_successors(best)) {
+                // Since we associate costs with vertices and not edges, we reach a vertex with the cheapest cost iff
+                // we see it for the first time (if we see it later again, the path to the parent has higher cost,
+                // but the cost of the vertex itself is unchanged)
+                // However, an early goal test is not possible, since we still might find another goal with lower cost
+                if (!distance.contains(succ)) {
+                    distance[succ] = vertex_cost(succ) + distance[best];
+                    // predecessor[succ] = best;
+                    queue.push(succ);
+                }
+            }
+        }
+
+        return std::numeric_limits<double>::infinity();
+    }
 };
 
 template <typename Derived, typename T> size_t TimedGraphCRTP<Derived, T>::num_nodes() const {

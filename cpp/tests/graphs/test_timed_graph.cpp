@@ -8,20 +8,46 @@ using reach_flow::nodes::DynamicReachNode;
 using testing::UnorderedElementsAre;
 
 TimedGraphTest::TimedGraphTest() {
-    // Nodes
-    const auto vertex_00 = timed_graph.add_node(0, DynamicReachNode{base_set1});
-    const auto vertex_01 = timed_graph.add_node(0, DynamicReachNode{base_set2});
-    const auto vertex_10 = timed_graph.add_node(1, DynamicReachNode{base_set1});
-    const auto vertex_11 = timed_graph.add_node(1, DynamicReachNode{base_set3});
-    const auto vertex_20 = timed_graph.add_node(2, DynamicReachNode{base_set2});
-    const auto vertex_21 = timed_graph.add_node(2, DynamicReachNode{base_set3});
+    {
+        auto &graph = timed_graph;
 
-    // Edges
-    timed_graph.add_edge(vertex_00, vertex_10);
-    timed_graph.add_edge(vertex_01, vertex_11);
-    timed_graph.add_edge(vertex_10, vertex_20);
-    timed_graph.add_edge(vertex_11, vertex_20);
-    timed_graph.add_edge(vertex_11, vertex_21);
+        // Nodes
+        const auto vertex_00 = graph.add_node(0, DynamicReachNode{base_set1});
+        const auto vertex_01 = graph.add_node(0, DynamicReachNode{base_set2});
+        const auto vertex_10 = graph.add_node(1, DynamicReachNode{base_set1});
+        const auto vertex_11 = graph.add_node(1, DynamicReachNode{base_set3});
+        const auto vertex_20 = graph.add_node(2, DynamicReachNode{base_set2});
+        const auto vertex_21 = graph.add_node(2, DynamicReachNode{base_set3});
+
+        // Edges
+        graph.add_edge(vertex_00, vertex_10);
+        graph.add_edge(vertex_01, vertex_11);
+        graph.add_edge(vertex_10, vertex_20);
+        graph.add_edge(vertex_11, vertex_20);
+        graph.add_edge(vertex_11, vertex_21);
+    }
+    {
+        auto &graph = timed_graph_paths;
+
+        // Nodes
+        src = graph.add_node(0, 0);
+        const auto vertex_10 = graph.add_node(1, 1);
+        const auto vertex_11 = graph.add_node(1, 2);
+        const auto vertex_20 = graph.add_node(2, 5);
+        const auto vertex_21 = graph.add_node(2, 3);
+        dst_0 = graph.add_node(3, 3);
+        dst_1 = graph.add_node(3, 7);
+
+        // Edges
+        graph.add_edge(src, vertex_10);
+        graph.add_edge(src, vertex_11);
+        graph.add_edge(vertex_10, vertex_20);
+        graph.add_edge(vertex_10, vertex_21);
+        graph.add_edge(vertex_11, vertex_20);
+        graph.add_edge(vertex_11, vertex_21);
+        graph.add_edge(vertex_20, dst_0);
+        graph.add_edge(vertex_21, dst_1);
+    }
 }
 
 TEST_F(TimedGraphTest, InitialTimeStep) { EXPECT_EQ(timed_graph.get_initial_time_step(), 0); }
@@ -192,4 +218,25 @@ TEST_F(TimedGraphTest, FilterByVertices) {
 
     EXPECT_EQ(filtered_graph.num_predecessors(filtered_vertices_1[0]), 1);
     EXPECT_THAT(filtered_graph.get_predecessors(filtered_vertices_1[0]), UnorderedElementsAre(filtered_vertices_0[0]));
+}
+
+TEST_F(TimedGraphTest, ShortestPathCost) {
+    constexpr double tolerance = 10e-6;
+
+    int cost_uses = 0;
+    auto vertex_cost = [this, &cost_uses](const auto &vertex) {
+        cost_uses += 1;
+        return static_cast<double>(timed_graph_paths[vertex].second);
+    };
+
+    const auto cost_to_dst_1 = timed_graph_paths.shortest_path_cost(
+        src, [this](const auto &vertex) { return vertex == dst_1; }, vertex_cost);
+    EXPECT_NEAR(cost_to_dst_1, 11, tolerance);
+    EXPECT_LE(cost_uses, timed_graph_paths.num_nodes());
+
+    cost_uses = 0;
+    const auto cost_to_dst = timed_graph_paths.shortest_path_cost(
+        src, [this](const auto &vertex) { return vertex == dst_1 || vertex == dst_0; }, vertex_cost);
+    EXPECT_NEAR(cost_to_dst, 9, tolerance);
+    EXPECT_LE(cost_uses, timed_graph_paths.num_nodes());
 }

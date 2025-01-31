@@ -15,4 +15,9 @@ class TimedGraphTest : public testing::Test {
     reach_flow::sets::BaseSet base_set3{{2, 2, 3, 3}, {4, 4, 5, 5}};
 
     reach_flow::graphs::TimedGraph<reach_flow::nodes::DynamicReachNode> timed_graph;
+
+    reach_flow::graphs::TimedGraph<int> timed_graph_paths;
+    reach_flow::graphs::TimedGraph<int>::Vertex src;
+    reach_flow::graphs::TimedGraph<int>::Vertex dst_0;
+    reach_flow::graphs::TimedGraph<int>::Vertex dst_1;
 };
