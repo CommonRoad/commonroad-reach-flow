@@ -236,14 +236,14 @@ template <typename Derived, typename T> class TimedGraphCRTP {
     Derived filter_by_vertices(const std::unordered_set<Vertex> &vertices) const;
 
     /**
-     * Compute the cost of the shortest path starting from the source to any goal.
+     * Compute the cost of the shortest path starting from any source to any goal.
      *
      * Note that costs are associated with vertices and not edges.
      * Internally, this uses a Dijkstra-like algorithm, so that all costs have to be positive.
      *
      * @tparam GoalTest Function from Vertex to bool.
      * @tparam VertexCost Function from Vertex to double.
-     * @param src The source vertex.
+     * @param sources The source vertices.
      * @param goal_test Determine whether a vertex is a goal.
      * @param vertex_cost Determine the cost of a vertex.
      * @return The cost of the shortest path.
@@ -251,23 +251,24 @@ template <typename Derived, typename T> class TimedGraphCRTP {
     template <typename GoalTest, typename VertexCost>
         requires(std::is_invocable_r_v<bool, GoalTest, const Vertex &> &&
                  std::is_invocable_r_v<double, VertexCost, const Vertex &>)
-    double shortest_path_cost(Vertex src, GoalTest goal_test, VertexCost vertex_cost) const {
-        // TODO: Expand so that multiple sources can be used
+    double shortest_path_cost(std::vector<Vertex> sources, GoalTest goal_test, VertexCost vertex_cost) const {
         // Why not just use boost::dijkstra_shortest_paths? Multiple reasons:
         // 1. We need to associate costs with vertices, not edges
         // 2. We want to terminate early when we find a goal
         // 3. We want to provide a lambda for computing the cost
         // 4. We want to exploit the special properties of our graph
-        // 5. The documentation of boost::dijkstra_shortest_paths is horrible
+        // 5. We need to support multiple sources
+        // 6. The documentation of boost::dijkstra_shortest_paths is horrible
 
         std::unordered_map<Vertex, double> distance;
         // std::unordered_map<Vertex, Vertex> predecessor;
-        auto cmp = [&distance](Vertex a, Vertex b) { return distance.at(a) > distance.at(b); };
-        std::priority_queue<Vertex, std::vector<Vertex>, decltype(cmp)> queue(cmp);
+        for (const auto &src : sources) {
+            distance[src] = vertex_cost(src);
+            // predecessor[src] = src;
+        }
 
-        distance[src] = vertex_cost(src);
-        // predecessor[src] = src;
-        queue.push(src);
+        auto cmp = [&distance](Vertex a, Vertex b) { return distance.at(a) > distance.at(b); };
+        std::priority_queue<Vertex, std::vector<Vertex>, decltype(cmp)> queue(cmp, std::move(sources));
         while (!queue.empty()) {
             auto best = queue.top();
             queue.pop();

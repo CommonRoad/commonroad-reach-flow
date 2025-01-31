@@ -30,7 +30,8 @@ TimedGraphTest::TimedGraphTest() {
         auto &graph = timed_graph_paths;
 
         // Nodes
-        src = graph.add_node(0, 0);
+        src_0 = graph.add_node(0, 0);
+        src_1 = graph.add_node(0, 1);
         const auto vertex_10 = graph.add_node(1, 1);
         const auto vertex_11 = graph.add_node(1, 2);
         const auto vertex_20 = graph.add_node(2, 5);
@@ -39,8 +40,10 @@ TimedGraphTest::TimedGraphTest() {
         dst_1 = graph.add_node(3, 7);
 
         // Edges
-        graph.add_edge(src, vertex_10);
-        graph.add_edge(src, vertex_11);
+        graph.add_edge(src_0, vertex_10);
+        graph.add_edge(src_0, vertex_11);
+        graph.add_edge(src_1, vertex_10);
+        graph.add_edge(src_1, vertex_11);
         graph.add_edge(vertex_10, vertex_20);
         graph.add_edge(vertex_10, vertex_21);
         graph.add_edge(vertex_11, vertex_20);
@@ -230,13 +233,25 @@ TEST_F(TimedGraphTest, ShortestPathCost) {
     };
 
     const auto cost_to_dst_1 = timed_graph_paths.shortest_path_cost(
-        src, [this](const auto &vertex) { return vertex == dst_1; }, vertex_cost);
-    EXPECT_NEAR(cost_to_dst_1, 11, tolerance);
+        {src_1}, [this](const auto &vertex) { return vertex == dst_1; }, vertex_cost);
+    EXPECT_NEAR(cost_to_dst_1, 12, tolerance);
     EXPECT_LE(cost_uses, timed_graph_paths.num_nodes());
 
     cost_uses = 0;
     const auto cost_to_dst = timed_graph_paths.shortest_path_cost(
-        src, [this](const auto &vertex) { return vertex == dst_1 || vertex == dst_0; }, vertex_cost);
-    EXPECT_NEAR(cost_to_dst, 9, tolerance);
+        {src_1}, [this](const auto &vertex) { return vertex == dst_1 || vertex == dst_0; }, vertex_cost);
+    EXPECT_NEAR(cost_to_dst, 10, tolerance);
+    EXPECT_LE(cost_uses, timed_graph_paths.num_nodes());
+
+    cost_uses = 0;
+    const auto cost_to_dst_1_all = timed_graph_paths.shortest_path_cost(
+        {src_0, src_1}, [this](const auto &vertex) { return vertex == dst_1; }, vertex_cost);
+    EXPECT_NEAR(cost_to_dst_1_all, 11, tolerance);
+    EXPECT_LE(cost_uses, timed_graph_paths.num_nodes());
+
+    cost_uses = 0;
+    const auto cost_to_dst_all = timed_graph_paths.shortest_path_cost(
+        {src_0, src_1}, [this](const auto &vertex) { return vertex == dst_1 || vertex == dst_0; }, vertex_cost);
+    EXPECT_NEAR(cost_to_dst_all, 9, tolerance);
     EXPECT_LE(cost_uses, timed_graph_paths.num_nodes());
 }
