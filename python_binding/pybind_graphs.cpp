@@ -6,9 +6,11 @@
 #include "cr_reach_flow/nodes/dynamic_reach_node.hpp"
 #include "cr_reach_flow/nodes/semantic_reach_node.hpp"
 
+#include <pybind11/functional.h>
 #include <pybind11/stl.h>
 
 #include <type_traits>
+#include <utility>
 
 using namespace reach_flow::graphs;
 
@@ -19,6 +21,7 @@ using reach_flow::nodes::SemanticReachNode;
 template <typename G, typename T> auto export_timed_graph(py::module &module, const char *name)
     requires(std::is_base_of_v<TimedGraphCRTP<G, T>, G>)
 {
+    using GVertex = typename G::Vertex;
     return py::class_<G, std::shared_ptr<G>>(module, name)
         .def_property_readonly("num_nodes", &G::num_nodes)
         .def_property_readonly("initial_step", &G::get_initial_time_step)
@@ -36,7 +39,14 @@ template <typename G, typename T> auto export_timed_graph(py::module &module, co
         .def("get_predecessors", &G::get_predecessors, py::arg("vertex"))
         .def("get_successors", &G::get_successors, py::arg("vertex"))
         .def("num_predecessors", &G::num_predecessors, py::arg("vertex"))
-        .def("num_successors", &G::num_successors, py::arg("vertex"));
+        .def("num_successors", &G::num_successors, py::arg("vertex"))
+        .def(
+            "shortest_path_cost",
+            [](const G &self, std::vector<GVertex> sources, std::function<bool(const GVertex &)> goal_test,
+               std::function<double(const GVertex &)> vertex_cost) {
+                return self.shortest_path_cost(std::move(sources), std::move(goal_test), std::move(vertex_cost));
+            },
+            py::arg("sources"), py::arg("goal_test"), py::arg("vertex_cost"));
 }
 
 template <typename T> void export_reach_graph(py::module &module, const char *name) {
