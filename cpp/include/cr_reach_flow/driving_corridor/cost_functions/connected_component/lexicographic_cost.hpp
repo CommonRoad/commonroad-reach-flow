@@ -9,7 +9,7 @@ namespace reach_flow::driving_corridor::cost_functions::connected_component {
 template <typename T, std::totally_ordered... Us> class LexicographicCost
     : public ConnectedComponentCost<T, LazyLexValue<Us...>> {
   private:
-    std::tuple<std::shared_ptr<ConnectedComponentCost<T, Us>>...> cost_functionss;
+    std::tuple<std::shared_ptr<ConnectedComponentCost<T, Us>>...> cost_functions;
 
   public:
     /**
@@ -20,10 +20,10 @@ template <typename T, std::totally_ordered... Us> class LexicographicCost
      * according to the order of the sub-costs given here.
      * Thus, we impose a lexicographic ordering of the sub-costs.
      *
-     * @param cost_functionss The sub-costs.
+     * @param cost_functions The sub-costs.
      */
-    explicit LexicographicCost(std::shared_ptr<ConnectedComponentCost<T, Us>>... cost_functionss)
-        : cost_functionss(std::make_tuple(std::move(cost_functionss)...)) {}
+    explicit LexicographicCost(std::shared_ptr<ConnectedComponentCost<T, Us>>... cost_functions)
+        : cost_functions(std::make_tuple(std::move(cost_functions)...)) {}
 
     /**
      * Compute the cost of the given connected component.
@@ -44,7 +44,7 @@ LexicographicCost<T, Us...>::compute_cost(const std::unordered_set<std::shared_p
             return LazyLexValue{std::function(
                 [costs, conn_comp_ptr, time_step] { return costs->compute_cost(*conn_comp_ptr, time_step); })...};
         },
-        cost_functionss);
+        cost_functions);
 }
 
 } // namespace reach_flow::driving_corridor::cost_functions::connected_component

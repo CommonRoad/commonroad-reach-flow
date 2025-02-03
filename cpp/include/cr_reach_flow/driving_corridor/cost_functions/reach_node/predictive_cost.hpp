@@ -8,7 +8,7 @@
 namespace reach_flow::driving_corridor::cost_functions::reach_node {
 template <typename T> class PredictiveCost : public ReachNodeCost<T> {
   private:
-    const std::shared_ptr<ReachNodeCost<T>> cost_functions;
+    const std::shared_ptr<ReachNodeCost<T>> cost_function;
     const std::shared_ptr<ReachSetPredictor<T>> reach_set_predictor;
     const double future_weight;
     const double now_weight;
@@ -23,7 +23,7 @@ template <typename T> class PredictiveCost : public ReachNodeCost<T> {
      */
     PredictiveCost(std::shared_ptr<ReachNodeCost<T>> cost_functions,
                    std::shared_ptr<ReachSetPredictor<T>> reach_set_predictor, double future_weight)
-        : cost_functions(std::move(cost_functions)), reach_set_predictor(std::move(reach_set_predictor)),
+        : cost_function(std::move(cost_functions)), reach_set_predictor(std::move(reach_set_predictor)),
           future_weight(future_weight), now_weight(1.0 - future_weight) {
         if (future_weight < 0.0 || future_weight > 1.0) {
             throw std::invalid_argument("Future weight must be in the range [0, 1].");
@@ -44,11 +44,11 @@ template <typename T> class PredictiveCost : public ReachNodeCost<T> {
 };
 
 template <typename T> double PredictiveCost<T>::compute_cost(const std::shared_ptr<T> &reach_node, int time_step) {
-    auto now = cost_functions->compute_cost(reach_node, time_step);
+    auto now = cost_function->compute_cost(reach_node, time_step);
     auto future_evolution = reach_set_predictor->predict_reach_node_evolution(time_step, reach_node);
     auto future_sum = std::transform_reduce(
         future_evolution.begin(), future_evolution.end(), 0.0, std::plus(),
-        [this](const auto &pair) { return cost_functions->compute_cost(pair.second, pair.first); });
+        [this](const auto &pair) { return cost_function->compute_cost(pair.second, pair.first); });
     auto future = future_sum / future_evolution.size();
     return now_weight * now + future_weight * future;
 }

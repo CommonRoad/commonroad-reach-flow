@@ -10,7 +10,7 @@
 namespace reach_flow::driving_corridor::cost_functions::reach_node {
 template <typename T> class CachedCost : public ReachNodeCost<T> {
   private:
-    const std::shared_ptr<ReachNodeCost<T>> cost_functions;
+    const std::shared_ptr<ReachNodeCost<T>> cost_function;
 
     using CacheKey = std::tuple<std::shared_ptr<T>, int>;
     std::unordered_map<CacheKey, double, boost::hash<CacheKey>> cache;
@@ -21,7 +21,7 @@ template <typename T> class CachedCost : public ReachNodeCost<T> {
      *
      * @param cost_functions The cost function to use.
      */
-    explicit CachedCost(std::shared_ptr<ReachNodeCost<T>> cost_functions) : cost_functions(std::move(cost_functions)) {}
+    explicit CachedCost(std::shared_ptr<ReachNodeCost<T>> cost_functions) : cost_function(std::move(cost_functions)) {}
 
     /**
      * Compute the cost of the given reach node at the current time step according to the lower-level cost.
@@ -38,7 +38,7 @@ template <typename T> class CachedCost : public ReachNodeCost<T> {
 template <typename T> double CachedCost<T>::compute_cost(const std::shared_ptr<T> &reach_node, int time_step) {
     CacheKey key{reach_node, time_step};
     if (!cache.contains(key)) {
-        cache.emplace(key, cost_functions->compute_cost(reach_node, time_step));
+        cache.emplace(key, cost_function->compute_cost(reach_node, time_step));
     }
     return cache.at(key);
 }
