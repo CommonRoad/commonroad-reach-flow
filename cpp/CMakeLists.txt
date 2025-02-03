@@ -52,6 +52,7 @@ set(CR_REACH_FLOW_HDR_FILES
         include/cr_reach_flow/driving_corridor/cost_functions/connected_component/sum_cost.hpp
         include/cr_reach_flow/driving_corridor/cost_functions/connected_component/trap_state_cost.hpp
         include/cr_reach_flow/driving_corridor/cost_functions/connected_component/weighted_mean_cost.hpp
+        include/cr_reach_flow/driving_corridor/cost_functions/connected_component/weighted_sum_cost.hpp
         include/cr_reach_flow/driving_corridor/cost_functions/reach_node/area_cost.hpp
         include/cr_reach_flow/driving_corridor/cost_functions/reach_node/cached_cost.hpp
         include/cr_reach_flow/driving_corridor/cost_functions/reach_node/predictive_cost.hpp

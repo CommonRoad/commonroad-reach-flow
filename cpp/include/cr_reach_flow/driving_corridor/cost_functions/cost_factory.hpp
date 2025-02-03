@@ -7,6 +7,7 @@
 #include "cr_reach_flow/driving_corridor/cost_functions/connected_component/time_step_cost.hpp"
 #include "cr_reach_flow/driving_corridor/cost_functions/connected_component/trap_state_cost.hpp"
 #include "cr_reach_flow/driving_corridor/cost_functions/connected_component/weighted_mean_cost.hpp"
+#include "cr_reach_flow/driving_corridor/cost_functions/connected_component/weighted_sum_cost.hpp"
 #include "cr_reach_flow/driving_corridor/cost_functions/reach_node/area_cost.hpp"
 #include "cr_reach_flow/driving_corridor/cost_functions/reach_node/cached_cost.hpp"
 #include "cr_reach_flow/driving_corridor/cost_functions/reach_node/predictive_cost.hpp"
@@ -143,6 +144,18 @@ template <typename T> class CostFactory {
     static std::shared_ptr<connected_component::ConnectedComponentCost<T, int>>
     make_trap_state_cost(std::shared_ptr<model_checking::FiniteAutomaton> automaton, int final_time_step) {
         return std::make_shared<connected_component::TrapStateCost<T>>(std::move(automaton), final_time_step);
+    }
+
+    /**
+     * Create a weighted sum cost function that accumulates several sub-costs with different weights.
+     *
+     * @param weighted_cost_functions The sub-costs with their corresponding weights.
+     * @return The weighted sum cost function.
+     */
+    static std::shared_ptr<connected_component::ConnectedComponentCost<T, double>> make_weighted_sum_cost(
+        std::vector<std::pair<double, std::shared_ptr<connected_component::ConnectedComponentCost<T, double>>>>
+            weighted_cost_functions) {
+        return std::make_shared<connected_component::WeightedSumCost<T>>(std::move(weighted_cost_functions));
     }
 
     /**

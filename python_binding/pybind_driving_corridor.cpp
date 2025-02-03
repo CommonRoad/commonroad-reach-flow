@@ -10,8 +10,6 @@
 #include "cr_reach_flow/nodes/dynamic_reach_node.hpp"
 #include "cr_reach_flow/nodes/semantic_reach_node.hpp"
 
-#include <commonroad_cpp/geometry/circle.h>
-
 #include <pybind11/stl.h>
 
 using namespace reach_flow::driving_corridor;
@@ -107,7 +105,9 @@ template <typename T> void export_cost_factory(py::module &module, const char *n
         .def_static("make_neg_exp_sum_cost", &cost_functions::CostFactory<T>::make_neg_exp_sum_cost,
                     py::arg("reach_node_cost"))
         .def_static("make_weighted_mean_cost", &cost_functions::CostFactory<T>::make_weighted_mean_cost,
-                    py::arg("reach_node_cost"));
+                    py::arg("reach_node_cost"))
+        .def_static("make_weighted_sum_cost", &cost_functions::CostFactory<T>::make_weighted_sum_cost,
+                    py::arg("weighted_cost_functions"));
 }
 
 void export_cost_functions(py::module &module) {
