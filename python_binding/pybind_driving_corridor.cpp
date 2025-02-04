@@ -103,9 +103,12 @@ template <typename T> void export_cost_factory(py::module &module, const char *n
              py::arg("inner"), py::arg("future_weight") = 0.5)
         .def_static("make_sum_cost", &cost_functions::CostFactory<T>::make_sum_cost, py::arg("reach_node_cost"))
         .def_static("make_neg_exp_sum_cost", &cost_functions::CostFactory<T>::make_neg_exp_sum_cost,
-                    py::arg("reach_node_cost"))
+                    py::arg("reach_node_cost"), py::arg("weight"))
         .def_static("make_weighted_mean_cost", &cost_functions::CostFactory<T>::make_weighted_mean_cost,
                     py::arg("reach_node_cost"))
+        .def_static("make_predictive_cost", &cost_functions::CostFactory<T>::make_predictive_cost, py::arg("inner"),
+                    py::arg("component_graph_prev_cycle"), py::arg("time_step_offset") = 1,
+                    py::arg("cost_clamp") = cost_functions::connected_component::PredictiveCost<T>::DEFAULT_CLAMP)
         .def_static("make_weighted_sum_cost", &cost_functions::CostFactory<T>::make_weighted_sum_cost,
                     py::arg("weighted_cost_functions"));
 }

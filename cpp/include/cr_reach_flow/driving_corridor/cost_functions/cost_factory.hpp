@@ -3,6 +3,7 @@
 #include "cr_reach_flow/driving_corridor/cost_functions/connected_component/connected_component_cost.hpp"
 #include "cr_reach_flow/driving_corridor/cost_functions/connected_component/lexicographic_cost.hpp"
 #include "cr_reach_flow/driving_corridor/cost_functions/connected_component/neg_exp_sum_cost.hpp"
+#include "cr_reach_flow/driving_corridor/cost_functions/connected_component/predictive_cost.hpp"
 #include "cr_reach_flow/driving_corridor/cost_functions/connected_component/sum_cost.hpp"
 #include "cr_reach_flow/driving_corridor/cost_functions/connected_component/time_step_cost.hpp"
 #include "cr_reach_flow/driving_corridor/cost_functions/connected_component/trap_state_cost.hpp"
@@ -104,11 +105,12 @@ template <typename T> class CostFactory {
      * costs of the reach nodes in the connected component.
      *
      * @param reach_node_cost The reach node cost function.
+     * @param weight The weight of the negative exponential sum.
      * @return The connected component cost function.
      */
     static std::shared_ptr<connected_component::ConnectedComponentCost<T, double>>
-    make_neg_exp_sum_cost(std::shared_ptr<reach_node::ReachNodeCost<T>> reach_node_cost) {
-        return std::make_shared<connected_component::NegExpSumCost<T>>(std::move(reach_node_cost));
+    make_neg_exp_sum_cost(std::shared_ptr<reach_node::ReachNodeCost<T>> reach_node_cost, double weight = 1.0) {
+        return std::make_shared<connected_component::NegExpSumCost<T>>(std::move(reach_node_cost), weight);
     }
 
     /**
@@ -144,6 +146,26 @@ template <typename T> class CostFactory {
     static std::shared_ptr<connected_component::ConnectedComponentCost<T, int>>
     make_trap_state_cost(std::shared_ptr<model_checking::FiniteAutomaton> automaton, int final_time_step) {
         return std::make_shared<connected_component::TrapStateCost<T>>(std::move(automaton), final_time_step);
+    }
+
+    /**
+     * Convert a given cost function into a predictive cost function that estimates future cost.
+     *
+     * We estimate future costs by considering the component graph of the previous planning cycle.
+     *
+     * @param inner The inner cost function to use.
+     * @param component_graph_prev_cycle The component graph of the previous planning cycle.
+     * @param time_step_offset The time step offset to the previous planning cycle.
+     * @param cost_clamp The maximum cost value to return.
+     * @return The predictive cost function.
+     */
+    static std::shared_ptr<connected_component::ConnectedComponentCost<T, double>>
+    make_predictive_cost(std::shared_ptr<connected_component::ConnectedComponentCost<T, double>> inner,
+                         std::shared_ptr<graphs::ComponentGraph<T>> component_graph_prev_cycle,
+                         int time_step_offset = 1,
+                         double cost_clamp = connected_component::PredictiveCost<T>::DEFAULT_CLAMP) {
+        return std::make_shared<connected_component::PredictiveCost<T>>(
+            std::move(inner), std::move(component_graph_prev_cycle), time_step_offset, cost_clamp);
     }
 
     /**
