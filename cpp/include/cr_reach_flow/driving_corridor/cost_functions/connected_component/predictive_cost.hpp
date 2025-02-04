@@ -17,7 +17,7 @@ template <nodes::BaseSetRepresented T> class PredictiveCost : public ConnectedCo
     const double minimal_intersection_area;
 
     using IntersectionCacheKey = std::pair<std::shared_ptr<T>, typename graphs::ComponentGraph<T>::ReachGraphVertex>;
-    std::unordered_map<IntersectionCacheKey, bool, boost::hash<IntersectionCacheKey>> intersection_cache;
+    std::unordered_map<IntersectionCacheKey, double, boost::hash<IntersectionCacheKey>> intersection_area_cache;
 
     std::unordered_map<typename graphs::ComponentGraph<T>::Vertex, double> cost_cache;
 
@@ -33,15 +33,18 @@ template <nodes::BaseSetRepresented T> class PredictiveCost : public ConnectedCo
                               const typename graphs::ComponentGraph<T>::ConnectedComponent &conn_comp_vertices);
 
     /**
-     * Check whether two reach nodes intersect.
+     * Compute the size of the drivable area intersection of two reach nodes.
      *
      * @param reach_node First reach node.
      * @param reach_node_vertex Second reach node as vertex in the reachability graph underlying the component graph of
      *      the previous cycle.
-     * @return True iff the reach nodes intersect.
+     * @return The size of the intersection of the drivable areas.
      */
-    bool reach_node_intersects(const std::shared_ptr<T> &reach_node,
-                               const typename graphs::ComponentGraph<T>::ReachGraphVertex &reach_node_vertex);
+    double intersection_area(const std::shared_ptr<T> &reach_node,
+                             const typename graphs::ComponentGraph<T>::ReachGraphVertex &reach_node_vertex);
+
+    double intersection_area_impl(const std::shared_ptr<T> &reach_node,
+                                  const typename graphs::ComponentGraph<T>::ReachGraphVertex &reach_node_vertex);
 
     /**
      * Determine the cost of a connected component represented by a vertex of the component graph of the previous cycle.
@@ -67,8 +70,9 @@ template <nodes::BaseSetRepresented T> class PredictiveCost : public ConnectedCo
      * @param cost_clamp The maximum cost value to return. Clamping can be useful to avoid invalidating all other costs,
      *      when the connected component cannot be matched to the previous planning cycle. Setting this to infinity
      *      will disable clamping.
-     * @param minimal_intersection_area Determines when two reach nodes are considered to be intersecting. In addition
-     *      to a regular intersection check, we require that the drivable area of the intersection is at least this.
+     * @param minimal_intersection_area Determines when a connected component matches another connected component in the
+     *      graph of the previous cycle. In addition to a regular intersection check, we require that the drivable area
+     *      of the intersection constitutes at least this fraction of the total area of the connected component.
      */
     PredictiveCost(std::shared_ptr<ConnectedComponentCost<T, double>> cost_function,
                    std::shared_ptr<graphs::ComponentGraph<T>> component_graph_prev_cycle,
@@ -80,8 +84,8 @@ template <nodes::BaseSetRepresented T> class PredictiveCost : public ConnectedCo
         if (cost_clamp < 0.0) {
             throw std::invalid_argument("Cost clamp must be non-negative.");
         }
-        if (minimal_intersection_area < 0.0) {
-            throw std::invalid_argument("Minimal intersection area must be non-negative.");
+        if (minimal_intersection_area < 0.0 || minimal_intersection_area > 1.0) {
+            throw std::invalid_argument("Minimal intersection area must be in [0, 1].");
         }
     }
 
@@ -102,9 +106,14 @@ template <nodes::BaseSetRepresented T> bool PredictiveCost<T>::conn_comp_interse
     const std::unordered_set<std::shared_ptr<T>> &conn_comp,
     const typename graphs::ComponentGraph<T>::ConnectedComponent &conn_comp_vertices) {
     const auto &reach_graph = component_graph_prev_cycle->get_reach_graph();
-    for (const auto &reach_node_vertex : conn_comp_vertices) {
-        for (const auto &reach_node : conn_comp) {
-            if (reach_node_intersects(reach_node, reach_node_vertex)) {
+    double conn_comp_area =
+        std::transform_reduce(conn_comp.begin(), conn_comp.end(), 0.0, std::plus{},
+                              [](const auto &reach_node) { return reach_node->get_set().position_rectangle().area(); });
+    double intersection = 0.0;
+    for (const auto &reach_node : conn_comp) {
+        for (const auto &reach_node_vertex : conn_comp_vertices) {
+            intersection += intersection_area(reach_node, reach_node_vertex);
+            if (intersection / conn_comp_area >= minimal_intersection_area) {
                 return true;
             }
         }
@@ -112,30 +121,41 @@ template <nodes::BaseSetRepresented T> bool PredictiveCost<T>::conn_comp_interse
     return false;
 }
 
-template <nodes::BaseSetRepresented T> bool PredictiveCost<T>::reach_node_intersects(
-    const std::shared_ptr<T> &reach_node,
-    const typename graphs::ComponentGraph<T>::ReachGraphVertex &reach_node_vertex) {
+template <nodes::BaseSetRepresented T> double
+PredictiveCost<T>::intersection_area(const std::shared_ptr<T> &reach_node,
+                                     const typename graphs::ComponentGraph<T>::ReachGraphVertex &reach_node_vertex) {
     auto key = std::make_pair(reach_node, reach_node_vertex);
-    if (intersection_cache.contains(key)) {
-        return intersection_cache.at(key);
+    if (intersection_area_cache.contains(key)) {
+        return intersection_area_cache.at(key);
     }
 
+    auto result = intersection_area_impl(reach_node, reach_node_vertex);
+
+    intersection_area_cache.emplace(std::move(key), result);
+    return result;
+}
+
+template <nodes::BaseSetRepresented T> double PredictiveCost<T>::intersection_area_impl(
+    const std::shared_ptr<T> &reach_node,
+    const typename graphs::ComponentGraph<T>::ReachGraphVertex &reach_node_vertex) {
     const auto &reach_graph = component_graph_prev_cycle->get_reach_graph();
     const auto &node_set = reach_node->get_set();
     const auto &vertex_set = reach_graph[reach_node_vertex].second->get_set();
 
-    // Check whether the intersection of the drivable area has the required minimal area
+    // If the nodes do not intersect, the intersection area is zero
+    if (!node_set.intersects(vertex_set)) {
+        return 0.0;
+    }
+
+    // Compute the intersection of the drivable areas ...
     sets::Rectangle drivable_area_intersection;
     boost::geometry::intersection(node_set.position_rectangle(), vertex_set.position_rectangle(),
                                   drivable_area_intersection);
     if (boost::geometry::is_empty(drivable_area_intersection)) {
-        return false;
+        return 0.0;
     }
-    // ... and, if so, require that the intersection of the nodes is not empty
-    auto result = drivable_area_intersection.area() >= minimal_intersection_area && node_set.intersects(vertex_set);
-
-    intersection_cache.emplace(std::move(key), result);
-    return result;
+    // ... and return its size
+    return drivable_area_intersection.area();
 }
 
 template <nodes::BaseSetRepresented T>

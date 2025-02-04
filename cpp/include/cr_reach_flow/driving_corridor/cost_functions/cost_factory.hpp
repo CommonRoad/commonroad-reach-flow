@@ -109,7 +109,8 @@ template <typename T> class CostFactory {
      * @param component_graph_prev_cycle The component graph of the previous planning cycle.
      * @param time_step_offset The time step offset to the previous planning cycle.
      * @param cost_clamp The maximum cost value to return.
-     * @param minimal_intersection_area Determines when two reach nodes are considered to be intersecting.
+     * @param minimal_intersection_area Determines when a connected component matches another connected component in the
+     *      graph of the previous cycle.
      * @return The predictive cost function.
      */
     static std::shared_ptr<connected_component::ConnectedComponentCost<T, double>>
