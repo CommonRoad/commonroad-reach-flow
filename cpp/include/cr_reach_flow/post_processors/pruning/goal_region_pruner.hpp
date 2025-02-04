@@ -29,11 +29,11 @@ template <nodes::BaseSetRepresented T> class GoalRegionPruner : public PostProce
 };
 
 template <nodes::BaseSetRepresented T> void GoalRegionPruner<T>::process(graphs::ReachGraph<T> &reach_graph) const {
-    auto vertices = reach_graph.get_vertices_at_step(reach_graph.get_final_time_step());
-    std::ranges::for_each(vertices | std::views::filter([this, &reach_graph](const auto &vertex) {
-                              return !reach_graph[vertex].second->get_set().position_rectangle().intersects(
-                                  goal_region);
-                          }),
-                          [&reach_graph](const auto &vertex) { reach_graph.remove_vertex(vertex); });
+    const auto &vertices = reach_graph.get_vertices_at_step(reach_graph.get_final_time_step());
+    for (const auto &vertex : vertices) {
+        if (!reach_graph[vertex].second->get_set().position_rectangle().intersects(goal_region)) {
+            reach_graph.remove_vertex(vertex);
+        }
+    }
 }
 } // namespace reach_flow::post_processors::pruning
