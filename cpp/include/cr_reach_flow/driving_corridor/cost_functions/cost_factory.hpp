@@ -109,15 +109,18 @@ template <typename T> class CostFactory {
      * @param component_graph_prev_cycle The component graph of the previous planning cycle.
      * @param time_step_offset The time step offset to the previous planning cycle.
      * @param cost_clamp The maximum cost value to return.
+     * @param minimal_intersection_area Determines when two reach nodes are considered to be intersecting.
      * @return The predictive cost function.
      */
     static std::shared_ptr<connected_component::ConnectedComponentCost<T, double>>
     make_predictive_cost(std::shared_ptr<connected_component::ConnectedComponentCost<T, double>> inner,
                          std::shared_ptr<graphs::ComponentGraph<T>> component_graph_prev_cycle,
                          int time_step_offset = 1,
-                         double cost_clamp = connected_component::PredictiveCost<T>::DEFAULT_CLAMP) {
+                         double cost_clamp = connected_component::PredictiveCost<T>::DEFAULT_CLAMP,
+                         double minimal_intersection_area = connected_component::PredictiveCost<T>::DEFAULT_AREA) {
         return std::make_shared<connected_component::PredictiveCost<T>>(
-            std::move(inner), std::move(component_graph_prev_cycle), time_step_offset, cost_clamp);
+            std::move(inner), std::move(component_graph_prev_cycle), time_step_offset, cost_clamp,
+            minimal_intersection_area);
     }
 
     /**

@@ -5,6 +5,7 @@
 #include "cr_reach_flow/nodes/base_set_represented.hpp"
 
 #include <boost/functional/hash.hpp>
+#include <boost/geometry.hpp>
 
 namespace reach_flow::driving_corridor::cost_functions::connected_component {
 template <nodes::BaseSetRepresented T> class PredictiveCost : public ConnectedComponentCost<T, double> {
@@ -13,6 +14,7 @@ template <nodes::BaseSetRepresented T> class PredictiveCost : public ConnectedCo
     const std::shared_ptr<graphs::ComponentGraph<T>> component_graph_prev_cycle;
     const std::shared_ptr<ConnectedComponentCost<T, double>> cost_function;
     const double cost_clamp;
+    const double minimal_intersection_area;
 
     using IntersectionCacheKey = std::pair<std::shared_ptr<T>, typename graphs::ComponentGraph<T>::ReachGraphVertex>;
     std::unordered_map<IntersectionCacheKey, bool, boost::hash<IntersectionCacheKey>> intersection_cache;
@@ -51,6 +53,7 @@ template <nodes::BaseSetRepresented T> class PredictiveCost : public ConnectedCo
 
   public:
     static constexpr double DEFAULT_CLAMP = 10e6;
+    static constexpr double DEFAULT_AREA = 0.01;
 
     /**
      * Construct a predictive cost using a given inner cost function.
@@ -64,14 +67,21 @@ template <nodes::BaseSetRepresented T> class PredictiveCost : public ConnectedCo
      * @param cost_clamp The maximum cost value to return. Clamping can be useful to avoid invalidating all other costs,
      *      when the connected component cannot be matched to the previous planning cycle. Setting this to infinity
      *      will disable clamping.
+     * @param minimal_intersection_area Determines when two reach nodes are considered to be intersecting. In addition
+     *      to a regular intersection check, we require that the drivable area of the intersection is at least this.
      */
     PredictiveCost(std::shared_ptr<ConnectedComponentCost<T, double>> cost_function,
                    std::shared_ptr<graphs::ComponentGraph<T>> component_graph_prev_cycle,
-                   const int time_step_offset = 1, const double cost_clamp = DEFAULT_CLAMP)
+                   const int time_step_offset = 1, const double cost_clamp = DEFAULT_CLAMP,
+                   const double minimal_intersection_area = DEFAULT_AREA)
         : time_step_offset(time_step_offset), component_graph_prev_cycle(component_graph_prev_cycle),
-          cost_function(std::move(cost_function)), cost_clamp(cost_clamp) {
+          cost_function(std::move(cost_function)), cost_clamp(cost_clamp),
+          minimal_intersection_area(minimal_intersection_area) {
         if (cost_clamp < 0.0) {
             throw std::invalid_argument("Cost clamp must be non-negative.");
+        }
+        if (minimal_intersection_area < 0.0) {
+            throw std::invalid_argument("Minimal intersection area must be non-negative.");
         }
     }
 
@@ -111,14 +121,18 @@ template <nodes::BaseSetRepresented T> bool PredictiveCost<T>::reach_node_inters
     }
 
     const auto &reach_graph = component_graph_prev_cycle->get_reach_graph();
-    // TODO: Require minimum intersection area?
-    // const auto &node_set = reach_node->get_set();
-    // const auto &vertex_set = reach_graph[reach_node_vertex].second->get_set();
-    // auto result = node_set.lon_polygon().bounding_box().interior_intersects(vertex_set.lon_polygon().bounding_box())
-    // &&
-    //               node_set.lat_polygon().bounding_box().interior_intersects(vertex_set.lat_polygon().bounding_box());
-    // We use the interior intersection here to avoid considering nodes that only touch on a boundary
-    auto result = reach_node->get_set().interior_intersects(reach_graph[reach_node_vertex].second->get_set());
+    const auto &node_set = reach_node->get_set();
+    const auto &vertex_set = reach_graph[reach_node_vertex].second->get_set();
+
+    // Check whether the intersection of the drivable area has the required minimal area
+    sets::Rectangle drivable_area_intersection;
+    boost::geometry::intersection(node_set.position_rectangle(), vertex_set.position_rectangle(),
+                                  drivable_area_intersection);
+    if (boost::geometry::is_empty(drivable_area_intersection)) {
+        return false;
+    }
+    // ... and, if so, require that the intersection of the nodes is not empty
+    auto result = drivable_area_intersection.area() >= minimal_intersection_area && node_set.intersects(vertex_set);
 
     intersection_cache.emplace(std::move(key), result);
     return result;
@@ -144,13 +158,13 @@ template <nodes::BaseSetRepresented T>
 double PredictiveCost<T>::compute_cost(const std::unordered_set<std::shared_ptr<T>> &conn_comp, int time_step) {
     // Get vertices with matching time step of the previous cycle
     auto candidates = component_graph_prev_cycle->get_vertices_at_step(time_step + time_step_offset);
-
     // Select all candidates that intersect with the connected component as source vertices
-    auto sources_ =
-        candidates | std::views::filter([this, &conn_comp](const auto &candidate) {
-            return conn_comp_intersects(conn_comp, component_graph_prev_cycle->get_timed_node(candidate).second);
-        });
-    std::unordered_set sources(sources_.begin(), sources_.end());
+    std::unordered_set<typename graphs::ComponentGraph<T>::Vertex> sources;
+    for (const auto &candidate : candidates) {
+        if (conn_comp_intersects(conn_comp, component_graph_prev_cycle->get_timed_node(candidate).second)) {
+            sources.emplace(candidate);
+        }
+    }
 
     // Compute the cost of the shortest path from any source to any goal and return it
     const auto final_step = component_graph_prev_cycle->get_final_time_step();
