@@ -129,7 +129,8 @@ class Runner:
         # extract driving corridors
         tic = time.perf_counter()
         component_graph = core.graphs.DynamicComponentGraph(graph)
-        dc_extractor = core.driving_corridor.DynamicDrivingCorridorExtractor()
+        drivability_cost = self._create_drivability_cost()
+        dc_extractor = core.driving_corridor.DynamicDrivingCorridorExtractor(drivability_cost)
         driving_corridors = dc_extractor.extract(component_graph)
         toc = time.perf_counter()
         print(f"Driving corridor extraction took {toc - tic:3f} seconds")
@@ -143,31 +144,28 @@ class Runner:
         print("Running regular reachability analysis for the previous planning cycle")
         graph_prev_cycle = self.run_reach()
         # self.draw_with_slider(graph_prev_cycle)
+        comp_graph_prev_cycle = core.graphs.DynamicComponentGraph(graph_prev_cycle)
 
         self._next_cycle()
 
         print("Running on-the-fly driving corridor extraction")
         # create predictive cost function
+        drivability_cost = self._create_drivability_cost()
+        cost_factory = core.driving_corridor.cost_functions.DynamicCostFactory
         # time offset is always 0, because we do not reset the initial time step to 0 for the second cycle
-        cost_factory = core.driving_corridor.cost_functions.DynamicCostFactory(graph_prev_cycle, 0)
-        # ignoring the future development of a reach node by setting the future weight to 0.0
+        heuristic = cost_factory.make_predictive_cost(drivability_cost, comp_graph_prev_cycle, 0)
+        # ignoring the future development of a reach node by setting the heuristic weight to 0
         # will cause a different corridor to be selected first
-        area_cost = cost_factory.make_area_cost()
-        pred_drivability_cost = cost_factory.make_neg_exp_sum_cost(
-            cost_factory.make_cached_cost(cost_factory.make_predictive_cost(area_cost, 0.5))
-        )
-        drivability_cost = cost_factory.make_neg_exp_sum_cost(area_cost)
+        sum_cost = cost_factory.make_weighted_sum_cost([(1, drivability_cost), (1, heuristic)])
 
         # create executor
         automaton = core.model_checking.FiniteAutomaton(self.specs, complete=min_violation)
         if min_violation:
             frontier = core.executors.frontiers.DynamicFrontierFactory.make_min_violation_speedy_search_frontier(
-                pred_drivability_cost, automaton, self.step_end
+                sum_cost, automaton, self.step_end
             )
         else:
-            frontier = core.executors.frontiers.DynamicFrontierFactory.make_speedy_search_frontier(
-                pred_drivability_cost
-            )
+            frontier = core.executors.frontiers.DynamicFrontierFactory.make_speedy_search_frontier(sum_cost)
         rs = core.executors.DynamicReachabilityAnalysis(
             self.step_start, self.step_end, *self._create_layers(min_violation, automaton), frontier
         )
@@ -247,6 +245,11 @@ class Runner:
         state = self.planning_problem.initial_state
         # the planning problem does not contain an acceleration, so we return 0
         return state.time_step, state.position[0], state.position[1], state.velocity, 0, state.orientation
+
+    @staticmethod
+    def _create_drivability_cost():
+        cost_factory = core.driving_corridor.cost_functions.DynamicCostFactory
+        return cost_factory.make_neg_exp_sum_cost(cost_factory.make_area_cost(), 0.001)
 
 
 def main() -> None:

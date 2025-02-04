@@ -83,24 +83,8 @@ void export_connected_component_cost(py::module &module, const char *name) {
 
 template <typename T> void export_cost_factory(py::module &module, const char *name) {
     py::class_<cost_functions::CostFactory<T>, std::shared_ptr<cost_functions::CostFactory<T>>>(module, name)
-        .def(py::init([](std::optional<ReachGraph<T>> reach_graph_prev_cycle, std::optional<int> time_step_offset) {
-                 if (reach_graph_prev_cycle.has_value()) {
-                     if (time_step_offset.has_value()) {
-                         return cost_functions::CostFactory<T>{std::make_shared<cost_functions::ReachSetPredictor<T>>(
-                             std::move(reach_graph_prev_cycle.value()), time_step_offset.value())};
-                     }
-                     return cost_functions::CostFactory<T>{
-                         std::make_shared<cost_functions::ReachSetPredictor<T>>(reach_graph_prev_cycle.value())};
-                 }
-                 return cost_functions::CostFactory<T>{};
-             }),
-             py::arg("reach_graph_prev_cycle") = std::nullopt, py::arg("time_step_offset") = std::nullopt)
         .def_static("make_area_cost", &cost_functions::CostFactory<T>::make_area_cost)
         .def_static("make_cached_cost", &cost_functions::CostFactory<T>::make_cached_cost, py::arg("inner"))
-        .def("make_predictive_cost",
-             py::overload_cast<std::shared_ptr<cost_functions::reach_node::ReachNodeCost<T>>, double>(
-                 &cost_functions::CostFactory<T>::make_predictive_cost, py::const_),
-             py::arg("inner"), py::arg("future_weight") = 0.5)
         .def_static("make_sum_cost", &cost_functions::CostFactory<T>::make_sum_cost, py::arg("reach_node_cost"))
         .def_static("make_neg_exp_sum_cost", &cost_functions::CostFactory<T>::make_neg_exp_sum_cost,
                     py::arg("reach_node_cost"), py::arg("weight"))

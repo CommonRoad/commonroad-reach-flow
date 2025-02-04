@@ -44,7 +44,6 @@ set(CR_REACH_FLOW_HDR_FILES
         include/cr_reach_flow/driving_corridor/has_driving_corridor_group.hpp
         include/cr_reach_flow/driving_corridor/cost_functions/cost_factory.hpp
         include/cr_reach_flow/driving_corridor/cost_functions/lazy_lex_value.hpp
-        include/cr_reach_flow/driving_corridor/cost_functions/reach_set_predictor.hpp
         include/cr_reach_flow/driving_corridor/cost_functions/connected_component/connected_component_cost.hpp
         include/cr_reach_flow/driving_corridor/cost_functions/connected_component/lexicographic_cost.hpp
         include/cr_reach_flow/driving_corridor/cost_functions/connected_component/time_step_cost.hpp
@@ -56,7 +55,6 @@ set(CR_REACH_FLOW_HDR_FILES
         include/cr_reach_flow/driving_corridor/cost_functions/connected_component/weighted_sum_cost.hpp
         include/cr_reach_flow/driving_corridor/cost_functions/reach_node/area_cost.hpp
         include/cr_reach_flow/driving_corridor/cost_functions/reach_node/cached_cost.hpp
-        include/cr_reach_flow/driving_corridor/cost_functions/reach_node/predictive_cost.hpp
         include/cr_reach_flow/driving_corridor/cost_functions/reach_node/reach_node_cost.hpp
 
         include/cr_reach_flow/executors/reachability_analysis.hpp

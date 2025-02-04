@@ -11,30 +11,15 @@
 #include "cr_reach_flow/driving_corridor/cost_functions/connected_component/weighted_sum_cost.hpp"
 #include "cr_reach_flow/driving_corridor/cost_functions/reach_node/area_cost.hpp"
 #include "cr_reach_flow/driving_corridor/cost_functions/reach_node/cached_cost.hpp"
-#include "cr_reach_flow/driving_corridor/cost_functions/reach_node/predictive_cost.hpp"
 #include "cr_reach_flow/driving_corridor/cost_functions/reach_node/reach_node_cost.hpp"
-#include "cr_reach_flow/driving_corridor/cost_functions/reach_set_predictor.hpp"
 #include "cr_reach_flow/model_checking/finite_automaton.hpp"
 
 #include <concepts>
 #include <memory>
-#include <optional>
 
 namespace reach_flow::driving_corridor::cost_functions {
 template <typename T> class CostFactory {
-  private:
-    std::optional<std::shared_ptr<ReachSetPredictor<T>>> reach_set_predictor;
-
   public:
-    /**
-     * Create a cost factory with the given default reach set predictor.
-     *
-     * @param reach_set_predictor The default reach set predictor to use for predictive cost. May be std::nullopt to
-     *     indicate that no default predictor is available.
-     */
-    explicit CostFactory(std::optional<std::shared_ptr<ReachSetPredictor<T>>> reach_set_predictor = std::nullopt)
-        : reach_set_predictor(std::move(reach_set_predictor)) {}
-
     /**
      * Create a cost function that is based on the drivable area of the reach node.
      *
@@ -53,39 +38,6 @@ template <typename T> class CostFactory {
     static std::shared_ptr<reach_node::ReachNodeCost<T>>
     make_cached_cost(std::shared_ptr<reach_node::ReachNodeCost<T>> inner) {
         return std::make_shared<reach_node::CachedCost<T>>(std::move(inner));
-    }
-
-    /**
-     * Convert a given cost function into a predictive cost function that estimates future cost.
-     *
-     * @param inner The inner cost function to use.
-     * @param reach_set_predictor The reach set predictor to use for future predictions.
-     * @param future_weight The weight of the future cost in the overall cost.
-     * @return The predictive cost function.
-     */
-    static std::shared_ptr<reach_node::ReachNodeCost<T>>
-    make_predictive_cost(std::shared_ptr<reach_node::ReachNodeCost<T>> inner,
-                         std::optional<std::shared_ptr<ReachSetPredictor<T>>> reach_set_predictor,
-                         double future_weight = 0.5) {
-        if (!reach_set_predictor.has_value()) {
-            throw std::invalid_argument("No predictor provided for predictive cost.");
-        }
-        return std::make_shared<reach_node::PredictiveCost<T>>(std::move(inner), std::move(reach_set_predictor.value()),
-                                                               future_weight);
-    }
-
-    /**
-     * Convert a given cost function into a predictive cost function that estimates future cost.
-     *
-     * Uses the default reach set predictor provided at construction time.
-     *
-     * @param inner The inner cost function to use.
-     * @param future_weight The weight of the future cost in the overall cost.
-     * @return The predictive cost function.
-     */
-    std::shared_ptr<reach_node::ReachNodeCost<T>>
-    make_predictive_cost(std::shared_ptr<reach_node::ReachNodeCost<T>> inner, double future_weight = 0.5) const {
-        return make_predictive_cost(inner, reach_set_predictor, future_weight);
     }
 
     /**
