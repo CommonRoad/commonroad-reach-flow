@@ -108,5 +108,10 @@ class AccumulatingLazyLexValue {
                    store->template get<start_doubles + 2>();
         })};
     }
+
+    friend std::ostream &operator<<(std::ostream &os, const AccumulatingLazyLexValue &accumulating_lazy_lex_value) {
+        os << accumulating_lazy_lex_value.comparison;
+        return os;
+    }
 };
 } // namespace reach_flow::executors::frontiers::helper

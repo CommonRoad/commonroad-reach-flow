@@ -100,6 +100,23 @@ template <> class LazyLexValue<> {
 
     bool operator==(const LazyLexValue &) const = default;
 };
+
+template <size_t I = 0, std::totally_ordered... Ts>
+std::ostream &operator<<(std::ostream &os, const LazyLexValue<Ts...> &lazy_lex_value) {
+    if constexpr (I == 0) {
+        os << "(";
+        if constexpr (sizeof...(Ts) > 0) {
+            os << lazy_lex_value.template get<I>();
+            operator<< <I + 1, Ts...>(os, lazy_lex_value);
+        }
+        os << ")";
+    } else if constexpr (I < sizeof...(Ts)) {
+        os << ", " << lazy_lex_value.template get<I>();
+        operator<< <I + 1, Ts...>(os, lazy_lex_value);
+    }
+    return os;
+}
+
 } // namespace reach_flow::driving_corridor::cost_functions
 
 namespace std {
