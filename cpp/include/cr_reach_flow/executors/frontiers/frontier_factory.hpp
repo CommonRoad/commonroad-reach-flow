@@ -45,16 +45,6 @@ template <typename T> class FrontierFactory {
     }
 
     /**
-     * Create a frontier for uniform-cost search.
-     *
-     * @param cost The cost function.
-     * @return The frontier.
-     */
-    static std::shared_ptr<Frontier<T>> make_uniform_cost_search_frontier(CostPtr<double> cost) {
-        return std::make_shared<AccumulatingBestFirstFrontier<T>>(std::move(cost));
-    }
-
-    /**
      * Create a frontier for minimum violation speedy search.
      *
      * This frontier prefers rule satisfaction over time progress over the given cost.
@@ -73,6 +63,27 @@ template <typename T> class FrontierFactory {
         return std::make_shared<
             NonAccumulatingBestFirstFrontier<T, driving_corridor::cost_functions::LazyLexValue<int, int, U>>>(
             std::move(cost));
+    }
+
+    /**
+     * Create a frontier for uniform-cost search.
+     *
+     * @param cost The cost function.
+     * @return The frontier.
+     */
+    static std::shared_ptr<Frontier<T>> make_uniform_cost_search_frontier(CostPtr<double> cost) {
+        return std::make_shared<AccumulatingBestFirstFrontier<T>>(std::move(cost));
+    }
+
+    /**
+     * Create a frontier for A* search.
+     *
+     * @param cost The cost function.
+     * @param heuristic The heuristic function.
+     * @return The frontier.
+     */
+    static std::shared_ptr<Frontier<T>> make_a_star_search_frontier(CostPtr<double> cost, CostPtr<double> heuristic) {
+        return std::make_shared<AccumulatingBestFirstFrontier<T>>(std::move(cost), std::move(heuristic));
     }
 };
 } // namespace reach_flow::executors::frontiers
