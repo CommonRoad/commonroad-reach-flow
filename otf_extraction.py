@@ -43,14 +43,15 @@ class Runner:
         self.dt = 0.2
         self.planning_cycle_steps = 2
         self.step_start = 0
-        self.step_end = 20 - self.planning_cycle_steps
+        self.step_end = 15 - self.planning_cycle_steps
         self.initial_uncertainty = 0.01
         self.point_mass_params = core.layers.propagation.PointMassParameters()
         self.point_mass_params.a_lon_min = -9.5
         self.point_mass_params.a_lon_max = 11.5
         self.point_mass_params.a_lat_min = -2.0
         self.point_mass_params.a_lat_max = 2.0
-        self.point_mass_params.v_lon_min = 10.0
+        self.point_mass_params.v_lon_min = 0.0
+        # self.point_mass_params.v_lon_min = 10.0
         self.point_mass_params.v_lon_max = 50.8
         self.point_mass_params.v_lat_min = -4.0
         self.point_mass_params.v_lat_max = 4.0
@@ -58,8 +59,8 @@ class Runner:
         self.splitter_params = core.layers.semantic.SemanticSplitterParameters()
         self.splitter_params.minimum_region_area = 0.01
         self.splitter_params.lanelet_inflation_radius = self.inflation_radius
-        # self.scenario_path = "scenarios/ZAM_Merge-1_1_T-1.xml"
-        self.scenario_path = "scenarios/DEU_Test-1_1_T-1.xml"
+        self.scenario_path = "scenarios/ZAM_Merge-1_1_T-1.xml"
+        # self.scenario_path = "scenarios/DEU_Test-1_1_T-1.xml"
         # self.scenario_path = "scenarios/ZAM_Yield-1_1_T-1.xml"
         # self.scenario_path = "scenarios/USA_US101-6_1_T-1.xml"
         # self.scenario_path = "scenarios/ZAM_Tutorial-1_2_T-1.xml"
@@ -86,8 +87,8 @@ class Runner:
         #         !(!OnRightLane & F OnRightLane))
         #     """
         # ]
-        # self.specs = ["F[9, 9] (!InLanelet_1 | G InLanelet_1)"]
-        self.specs = ["G (!InLanelet_2 & !InLanelet_4)"]
+        self.specs = ["F[9, 9] (!InLanelet_1 | G InLanelet_1)"]
+        # self.specs = ["G (!InLanelet_2 & !InLanelet_4)"]
         # self.specs = ["true"]
 
     def run_reach(
@@ -166,6 +167,8 @@ class Runner:
             )
         else:
             frontier = core.executors.frontiers.DynamicFrontierFactory.make_speedy_search_frontier(sum_cost)
+            # frontier = core.executors.frontiers.DynamicFrontierFactory.make_uniform_cost_search_frontier(drivability_cost)
+            # frontier = core.executors.frontiers.DynamicFrontierFactory.make_a_star_search_frontier(drivability_cost, heuristic)
         rs = core.executors.DynamicReachabilityAnalysis(
             self.step_start, self.step_end, *self._create_layers(min_violation, automaton), frontier
         )
@@ -267,12 +270,12 @@ def main() -> None:
     for corridor in driving_corridors:
         runner_otf.draw_with_slider(corridor.reach_graph)
 
-    print("\n=====On-the-Fly Driving Corridor Extraction with Minimum Violation=====\n")
-    runner_otf = Runner()
-    driving_corridors = list(runner_otf.run_otf_dc(min_violation=True))
-    print(f"Found {len(driving_corridors)} driving corridors")
-    for corridor in driving_corridors:
-        runner_otf.draw_with_slider(corridor.reach_graph)
+    # print("\n=====On-the-Fly Driving Corridor Extraction with Minimum Violation=====\n")
+    # runner_otf = Runner()
+    # driving_corridors = list(runner_otf.run_otf_dc(min_violation=True))
+    # print(f"Found {len(driving_corridors)} driving corridors")
+    # for corridor in driving_corridors:
+    #     runner_otf.draw_with_slider(corridor.reach_graph)
 
 
 if __name__ == "__main__":
