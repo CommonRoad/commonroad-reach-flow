@@ -17,8 +17,12 @@ class TimedGraphTest : public testing::Test {
     reach_flow::graphs::TimedGraph<reach_flow::nodes::DynamicReachNode> timed_graph;
 
     reach_flow::graphs::TimedGraph<int> timed_graph_paths;
-    reach_flow::graphs::TimedGraph<int>::Vertex src_0;
-    reach_flow::graphs::TimedGraph<int>::Vertex src_1;
-    reach_flow::graphs::TimedGraph<int>::Vertex dst_0;
-    reach_flow::graphs::TimedGraph<int>::Vertex dst_1;
+    reach_flow::graphs::TimedGraph<int>::Vertex src0;
+    reach_flow::graphs::TimedGraph<int>::Vertex src1;
+    reach_flow::graphs::TimedGraph<int>::Vertex v10;
+    reach_flow::graphs::TimedGraph<int>::Vertex v11;
+    reach_flow::graphs::TimedGraph<int>::Vertex v20;
+    reach_flow::graphs::TimedGraph<int>::Vertex v21;
+    reach_flow::graphs::TimedGraph<int>::Vertex dst0;
+    reach_flow::graphs::TimedGraph<int>::Vertex dst1;
 };

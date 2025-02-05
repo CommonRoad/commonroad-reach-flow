@@ -5,6 +5,7 @@
 #include <boost/graph/filtered_graph.hpp>
 #include <boost/graph/graph_traits.hpp>
 
+#include <numeric>
 #include <queue>
 
 namespace reach_flow::graphs {
@@ -235,6 +236,116 @@ template <typename Derived, typename T> class TimedGraphCRTP {
      */
     Derived filter_by_vertices(const std::unordered_set<Vertex> &vertices) const;
 
+    template <typename GoalTest, typename VertexCost>
+        requires(std::is_invocable_r_v<bool, GoalTest, const Vertex &> &&
+                 std::is_invocable_r_v<double, VertexCost, const Vertex &>)
+    double shortest_path_cost(std::vector<Vertex> sources, GoalTest goal_test, VertexCost vertex_cost) const {
+        std::unordered_map<Vertex, Vertex> predecessor;
+        std::unordered_map<Vertex, double> distance;
+        const auto goal = dijkstra_shortest_path(std::move(sources), goal_test, vertex_cost, predecessor, distance);
+        return goal.has_value() ? distance.at(goal.value()) : std::numeric_limits<double>::infinity();
+    }
+
+    template <typename GoalTest, typename VertexCost>
+        requires(std::is_invocable_r_v<bool, GoalTest, const Vertex &> &&
+                 std::is_invocable_r_v<double, VertexCost, const Vertex &>)
+    std::pair<std::vector<Vertex>, double>
+    shortest_path(std::vector<Vertex> sources, GoalTest goal_test, VertexCost vertex_cost,
+                  const std::unordered_map<Vertex, std::unordered_set<Vertex>> &ignored_edges = {}) const {
+        std::unordered_map<Vertex, Vertex> predecessor;
+        std::unordered_map<Vertex, double> distance;
+        const auto goal_opt =
+            dijkstra_shortest_path(std::move(sources), goal_test, vertex_cost, predecessor, distance, ignored_edges);
+        if (!goal_opt.has_value()) {
+            return {{}, std::numeric_limits<double>::infinity()};
+        }
+        const auto goal = goal_opt.value();
+        std::vector<Vertex> path;
+        path.emplace_back(goal);
+        for (auto current = goal; current != predecessor[current]; current = predecessor[current]) {
+            path.emplace_back(predecessor[current]);
+        }
+        std::ranges::reverse(path);
+        return {path, distance[goal]};
+    }
+
+    template <typename GoalTest, typename VertexCost>
+        requires(std::is_invocable_r_v<bool, GoalTest, const Vertex &> &&
+                 std::is_invocable_r_v<double, VertexCost, const Vertex &>)
+    std::vector<std::pair<std::vector<Vertex>, double>> k_shortest_paths(std::vector<Vertex> sources,
+                                                                         const size_t num_paths, GoalTest goal_test,
+                                                                         VertexCost vertex_cost) const {
+        // Implementation based on pseudocode from https://en.wikipedia.org/wiki/Yen%27s_algorithm
+        using Path = std::vector<Vertex>;
+        using PathWithCost = std::pair<Path, double>;
+        // Prepare spur nodes and root paths constructed from source nodes
+        std::vector<std::pair<Vertex, PathWithCost>> source_spurs;
+        for (const auto &src : sources) {
+            source_spurs.emplace_back(src, PathWithCost{{}, 0.0});
+        }
+
+        // Set A from the algorithm
+        std::vector<PathWithCost> shortest_paths;
+        auto best_path = shortest_path(std::move(sources), goal_test, vertex_cost);
+        if (best_path.first.empty()) {
+            return {};
+        }
+        shortest_paths.emplace_back(best_path);
+        // Set B from the algorithm
+        std::vector<PathWithCost> candidates;
+        // TODO: priority queue for candidates?
+
+        for (size_t k = 0; k < num_paths - 1; ++k) {
+            // Consider all source nodes as potential spurs
+            auto spur_root_paths = source_spurs;
+            // We can start with i = 1, since for i = 0, we choose a source node that we already added
+            for (size_t i = 1; i < shortest_paths[k].first.size() - 1; ++i) {
+                const auto spur_node = shortest_paths[k].first[i];
+                auto root_path = std::vector(shortest_paths[k].first.begin(), shortest_paths[k].first.begin() + i);
+                const auto root_cost =
+                    std::transform_reduce(root_path.begin(), root_path.end(), 0.0, std::plus{}, vertex_cost);
+                spur_root_paths.emplace_back(spur_node, PathWithCost{std::move(root_path), root_cost});
+            }
+
+            for (auto &[spur_node, root_path_with_cost] : spur_root_paths) {
+                auto &[root_path, root_cost] = root_path_with_cost;
+                const auto root_length = root_path.size();
+
+                std::unordered_map<Vertex, std::unordered_set<Vertex>> removed_edges;
+                for (const auto &path : shortest_paths) {
+                    // If the root path is a prefix of a shortest path, ...
+                    if (std::equal(root_path.begin(), root_path.end(), path.first.begin()) &&
+                        path.first[root_length] == spur_node) {
+                        // ... remove the edge on this path leaving the spur node
+                        removed_edges[path.first[root_length]].emplace(path.first[root_length + 1]);
+                    }
+                }
+
+                // We don't need to remove the nodes of the root path here, as we have a layered graph
+                // Thus, they cannot appear in any path from the spur node
+
+                auto [spur_path, spur_cost] = shortest_path({spur_node}, goal_test, vertex_cost, removed_edges);
+                if (spur_path.empty()) {
+                    continue;
+                }
+
+                // Add spur path to root path
+                std::ranges::move(spur_path, std::back_inserter(root_path));
+                auto total_path_with_cost = std::make_pair(std::move(root_path), root_cost + spur_cost);
+                if (std::ranges::find(candidates, total_path_with_cost) == candidates.end()) {
+                    candidates.emplace_back(std::move(total_path_with_cost));
+                }
+            }
+            if (candidates.empty()) {
+                break;
+            }
+            std::ranges::sort(candidates, std::greater{}, [](const auto &pair) { return pair.second; });
+            shortest_paths.emplace_back(candidates.back());
+            candidates.pop_back();
+        }
+        return shortest_paths;
+    }
+
     /**
      * Compute the cost of the shortest path starting from any source to any goal.
      *
@@ -251,7 +362,11 @@ template <typename Derived, typename T> class TimedGraphCRTP {
     template <typename GoalTest, typename VertexCost>
         requires(std::is_invocable_r_v<bool, GoalTest, const Vertex &> &&
                  std::is_invocable_r_v<double, VertexCost, const Vertex &>)
-    double shortest_path_cost(std::vector<Vertex> sources, GoalTest goal_test, VertexCost vertex_cost) const {
+    std::optional<Vertex>
+    dijkstra_shortest_path(std::vector<Vertex> sources, GoalTest goal_test, VertexCost vertex_cost,
+                           std::unordered_map<Vertex, Vertex> &predecessor,
+                           std::unordered_map<Vertex, double> &distance,
+                           const std::unordered_map<Vertex, std::unordered_set<Vertex>> &ignored_edges = {}) const {
         // Why not just use boost::dijkstra_shortest_paths? Multiple reasons:
         // 1. We need to associate costs with vertices, not edges
         // 2. We want to terminate early when we find a goal
@@ -260,11 +375,9 @@ template <typename Derived, typename T> class TimedGraphCRTP {
         // 5. We need to support multiple sources
         // 6. The documentation of boost::dijkstra_shortest_paths is horrible
 
-        std::unordered_map<Vertex, double> distance;
-        // std::unordered_map<Vertex, Vertex> predecessor;
         for (const auto &src : sources) {
             distance[src] = vertex_cost(src);
-            // predecessor[src] = src;
+            predecessor[src] = src;
         }
 
         auto cmp = [&distance](Vertex a, Vertex b) { return distance.at(a) > distance.at(b); };
@@ -273,22 +386,26 @@ template <typename Derived, typename T> class TimedGraphCRTP {
             auto best = queue.top();
             queue.pop();
             if (goal_test(best)) {
-                return distance[best];
+                return best;
             }
             for (auto succ : get_successors(best)) {
+                // Skip any ignored edges
+                if (ignored_edges.contains(best) && ignored_edges.at(best).contains(succ)) {
+                    continue;
+                }
                 // Since we associate costs with vertices and not edges, we reach a vertex with the cheapest cost iff
                 // we see it for the first time (if we see it later again, the path to the parent has higher cost,
                 // but the cost of the vertex itself is unchanged)
                 // However, an early goal test is not possible, since we still might find another goal with lower cost
                 if (!distance.contains(succ)) {
                     distance[succ] = vertex_cost(succ) + distance[best];
-                    // predecessor[succ] = best;
+                    predecessor[succ] = best;
                     queue.push(succ);
                 }
             }
         }
 
-        return std::numeric_limits<double>::infinity();
+        return std::nullopt;
     }
 };
 

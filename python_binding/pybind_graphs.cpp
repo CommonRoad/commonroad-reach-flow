@@ -46,7 +46,25 @@ template <typename G, typename T> auto export_timed_graph(py::module &module, co
                std::function<double(const GVertex &)> vertex_cost) {
                 return self.shortest_path_cost(std::move(sources), std::move(goal_test), std::move(vertex_cost));
             },
-            py::arg("sources"), py::arg("goal_test"), py::arg("vertex_cost"));
+            py::arg("sources"), py::arg("goal_test"), py::arg("vertex_cost"))
+        .def(
+            "shortest_path",
+            [](const G &self, std::vector<GVertex> sources, std::function<bool(const GVertex &)> goal_test,
+               std::function<double(const GVertex &)> vertex_cost,
+               const std::unordered_map<GVertex, std::unordered_set<GVertex>> &ignored_edges) {
+                return self.shortest_path(std::move(sources), std::move(goal_test), std::move(vertex_cost),
+                                          ignored_edges);
+            },
+            py::arg("sources"), py::arg("goal_test"), py::arg("vertex_cost"),
+            py::arg("ignored_edges") = std::unordered_map<GVertex, std::unordered_set<GVertex>>{})
+        .def(
+            "k_shortest_paths",
+            [](const G &self, std::vector<GVertex> sources, const size_t num_paths,
+               std::function<bool(const GVertex &)> goal_test, std::function<double(const GVertex &)> vertex_cost) {
+                return self.k_shortest_paths(std::move(sources), num_paths, std::move(goal_test),
+                                             std::move(vertex_cost));
+            },
+            py::arg("sources"), py::arg("num_paths"), py::arg("goal_test"), py::arg("vertex_cost"));
 }
 
 template <typename T> void export_reach_graph(py::module &module, const char *name) {
