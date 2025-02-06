@@ -39,6 +39,72 @@ template <typename Derived, typename T> class TimedGraphCRTP {
     explicit TimedGraphCRTP(Graph boost_graph, int initial_time_step, int final_time_step)
         : boost_graph(std::move(boost_graph)), initial_time_step(initial_time_step), final_time_step(final_time_step) {}
 
+    /**
+     * Compute the shortest path starting from any source to any goal.
+     *
+     * Note that costs are associated with vertices and not edges.
+     * Internally, this uses a Dijkstra-like algorithm, so that all costs have to be positive.
+     *
+     * @tparam GoalTest Function from Vertex to bool.
+     * @tparam VertexCost Function from Vertex to double.
+     * @param sources The source vertices.
+     * @param goal_test Determine whether a vertex is a goal.
+     * @param vertex_cost Determine the cost of a vertex.
+     * @param predecessor Map to store the best predecessors of vertices.
+     * @param distance Map to store the shortest distance to vertices.
+     * @param ignored_edges Edges in the graph that should be ignored.
+     *      For each vertex, this maps lists its successors that should be ignored.
+     * @return The reached goal vertex or std::nullopt if no path was found.
+     */
+    template <typename GoalTest, typename VertexCost>
+        requires(std::is_invocable_r_v<bool, GoalTest, const Vertex &> &&
+                 std::is_invocable_r_v<double, VertexCost, const Vertex &>)
+    std::optional<Vertex>
+    dijkstra_shortest_path(std::vector<Vertex> sources, GoalTest goal_test, VertexCost vertex_cost,
+                           std::unordered_map<Vertex, Vertex> &predecessor,
+                           std::unordered_map<Vertex, double> &distance,
+                           const std::unordered_map<Vertex, std::unordered_set<Vertex>> &ignored_edges = {}) const {
+        // Why not just use boost::dijkstra_shortest_paths? Multiple reasons:
+        // 1. We need to associate costs with vertices, not edges
+        // 2. We want to terminate early when we find a goal
+        // 3. We want to provide a lambda for computing the cost
+        // 4. We want to exploit the special properties of our graph
+        // 5. We need to support multiple sources
+        // 6. The documentation of boost::dijkstra_shortest_paths is horrible
+
+        for (const auto &src : sources) {
+            distance[src] = vertex_cost(src);
+            predecessor[src] = src;
+        }
+
+        auto cmp = [&distance](Vertex a, Vertex b) { return distance.at(a) > distance.at(b); };
+        std::priority_queue<Vertex, std::vector<Vertex>, decltype(cmp)> queue(cmp, std::move(sources));
+        while (!queue.empty()) {
+            auto best = queue.top();
+            queue.pop();
+            if (goal_test(best)) {
+                return best;
+            }
+            for (auto succ : get_successors(best)) {
+                // Skip any ignored edges
+                if (ignored_edges.contains(best) && ignored_edges.at(best).contains(succ)) {
+                    continue;
+                }
+                // Since we associate costs with vertices and not edges, we reach a vertex with the cheapest cost iff
+                // we see it for the first time (if we see it later again, the path to the parent has higher cost,
+                // but the cost of the vertex itself is unchanged)
+                // However, an early goal test is not possible, since we still might find another goal with lower cost
+                if (!distance.contains(succ)) {
+                    distance[succ] = vertex_cost(succ) + distance[best];
+                    predecessor[succ] = best;
+                    queue.push(succ);
+                }
+            }
+        }
+
+        return std::nullopt;
+    }
+
   protected:
     /**
      * Add a new node to the graph.
@@ -236,6 +302,19 @@ template <typename Derived, typename T> class TimedGraphCRTP {
      */
     Derived filter_by_vertices(const std::unordered_set<Vertex> &vertices) const;
 
+    /**
+     * Compute the cost of the shortest path starting from any source to any goal.
+     *
+     * Note that costs are associated with vertices and not edges.
+     * Internally, this uses a Dijkstra-like algorithm, so that all costs have to be positive.
+     *
+     * @tparam GoalTest Function from Vertex to bool.
+     * @tparam VertexCost Function from Vertex to double.
+     * @param sources The source vertices.
+     * @param goal_test Determine whether a vertex is a goal.
+     * @param vertex_cost Determine the cost of a vertex.
+     * @return The cost of the shortest path to a goal.
+     */
     template <typename GoalTest, typename VertexCost>
         requires(std::is_invocable_r_v<bool, GoalTest, const Vertex &> &&
                  std::is_invocable_r_v<double, VertexCost, const Vertex &>)
@@ -246,6 +325,21 @@ template <typename Derived, typename T> class TimedGraphCRTP {
         return goal.has_value() ? distance.at(goal.value()) : std::numeric_limits<double>::infinity();
     }
 
+    /**
+     * Compute the shortest path starting from any source to any goal.
+     *
+     * Note that costs are associated with vertices and not edges.
+     * Internally, this uses a Dijkstra-like algorithm, so that all costs have to be positive.
+     *
+     * @tparam GoalTest Function from Vertex to bool.
+     * @tparam VertexCost Function from Vertex to double.
+     * @param sources The source vertices.
+     * @param goal_test Determine whether a vertex is a goal.
+     * @param vertex_cost Determine the cost of a vertex.
+     * @param ignored_edges Edges in the graph that should be ignored.
+     *      For each vertex, this maps lists its successors that should be ignored.
+     * @return A pair of shortest path and its cost. If no path is found, the path will be empty with $\infty$ cost.
+     */
     template <typename GoalTest, typename VertexCost>
         requires(std::is_invocable_r_v<bool, GoalTest, const Vertex &> &&
                  std::is_invocable_r_v<double, VertexCost, const Vertex &>)
@@ -269,6 +363,22 @@ template <typename Derived, typename T> class TimedGraphCRTP {
         return {path, distance[goal]};
     }
 
+    /**
+     * Compute the K shortest paths starting from any source to any goal.
+     *
+     * Note that costs are associated with vertices and not edges.
+     * Internally, this uses a Dijkstra-like algorithm, so that all costs have to be positive.
+     * Since the vertex cost may be evaluated multiple times for each vertex, it is advisable to cache the cost if it is
+     * expensive to compute.
+     *
+     * @tparam GoalTest Function from Vertex to bool.
+     * @tparam VertexCost Function from Vertex to double.
+     * @param sources The source vertices.
+     * @param num_paths The number K of paths to extract.
+     * @param goal_test Determine whether a vertex is a goal.
+     * @param vertex_cost Determine the cost of a vertex.
+     * @return The K shortest paths. Note that there may be fewer than K paths in the graph.
+     */
     template <typename GoalTest, typename VertexCost>
         requires(std::is_invocable_r_v<bool, GoalTest, const Vertex &> &&
                  std::is_invocable_r_v<double, VertexCost, const Vertex &>)
@@ -293,7 +403,6 @@ template <typename Derived, typename T> class TimedGraphCRTP {
         shortest_paths.emplace_back(best_path);
         // Set B from the algorithm
         std::vector<PathWithCost> candidates;
-        // TODO: priority queue for candidates?
 
         for (size_t k = 0; k < num_paths - 1; ++k) {
             // Consider all source nodes as potential spurs
@@ -332,7 +441,10 @@ template <typename Derived, typename T> class TimedGraphCRTP {
                 // Add spur path to root path
                 std::ranges::move(spur_path, std::back_inserter(root_path));
                 auto total_path_with_cost = std::make_pair(std::move(root_path), root_cost + spur_cost);
-                if (std::ranges::find(candidates, total_path_with_cost) == candidates.end()) {
+                // Ignore the cost for the duplicate check, since floating point precision may cause issues otherwise
+                if (std::ranges::find_if(candidates, [&total_path_with_cost](const auto &path_with_cost) {
+                        return total_path_with_cost.first == path_with_cost.first;
+                    }) == candidates.end()) {
                     candidates.emplace_back(std::move(total_path_with_cost));
                 }
             }
@@ -344,68 +456,6 @@ template <typename Derived, typename T> class TimedGraphCRTP {
             candidates.pop_back();
         }
         return shortest_paths;
-    }
-
-    /**
-     * Compute the cost of the shortest path starting from any source to any goal.
-     *
-     * Note that costs are associated with vertices and not edges.
-     * Internally, this uses a Dijkstra-like algorithm, so that all costs have to be positive.
-     *
-     * @tparam GoalTest Function from Vertex to bool.
-     * @tparam VertexCost Function from Vertex to double.
-     * @param sources The source vertices.
-     * @param goal_test Determine whether a vertex is a goal.
-     * @param vertex_cost Determine the cost of a vertex.
-     * @return The cost of the shortest path.
-     */
-    template <typename GoalTest, typename VertexCost>
-        requires(std::is_invocable_r_v<bool, GoalTest, const Vertex &> &&
-                 std::is_invocable_r_v<double, VertexCost, const Vertex &>)
-    std::optional<Vertex>
-    dijkstra_shortest_path(std::vector<Vertex> sources, GoalTest goal_test, VertexCost vertex_cost,
-                           std::unordered_map<Vertex, Vertex> &predecessor,
-                           std::unordered_map<Vertex, double> &distance,
-                           const std::unordered_map<Vertex, std::unordered_set<Vertex>> &ignored_edges = {}) const {
-        // Why not just use boost::dijkstra_shortest_paths? Multiple reasons:
-        // 1. We need to associate costs with vertices, not edges
-        // 2. We want to terminate early when we find a goal
-        // 3. We want to provide a lambda for computing the cost
-        // 4. We want to exploit the special properties of our graph
-        // 5. We need to support multiple sources
-        // 6. The documentation of boost::dijkstra_shortest_paths is horrible
-
-        for (const auto &src : sources) {
-            distance[src] = vertex_cost(src);
-            predecessor[src] = src;
-        }
-
-        auto cmp = [&distance](Vertex a, Vertex b) { return distance.at(a) > distance.at(b); };
-        std::priority_queue<Vertex, std::vector<Vertex>, decltype(cmp)> queue(cmp, std::move(sources));
-        while (!queue.empty()) {
-            auto best = queue.top();
-            queue.pop();
-            if (goal_test(best)) {
-                return best;
-            }
-            for (auto succ : get_successors(best)) {
-                // Skip any ignored edges
-                if (ignored_edges.contains(best) && ignored_edges.at(best).contains(succ)) {
-                    continue;
-                }
-                // Since we associate costs with vertices and not edges, we reach a vertex with the cheapest cost iff
-                // we see it for the first time (if we see it later again, the path to the parent has higher cost,
-                // but the cost of the vertex itself is unchanged)
-                // However, an early goal test is not possible, since we still might find another goal with lower cost
-                if (!distance.contains(succ)) {
-                    distance[succ] = vertex_cost(succ) + distance[best];
-                    predecessor[succ] = best;
-                    queue.push(succ);
-                }
-            }
-        }
-
-        return std::nullopt;
     }
 };
 

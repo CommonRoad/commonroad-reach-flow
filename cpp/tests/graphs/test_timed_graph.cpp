@@ -288,7 +288,7 @@ TEST_F(TimedGraphTest, ShortestPath) {
     EXPECT_NEAR(cost_to_dst_all_ignore, 11, tolerance);
 
     const auto [path_impossible, cost_impossible] = timed_graph_paths.shortest_path(
-        {src0, src1}, [this](const auto &vertex) { return false; }, vertex_cost);
+        {src0, src1}, [this](const auto &_) { return false; }, vertex_cost);
     EXPECT_EQ(path_impossible, std::vector<TimedGraph<int>::Vertex>{});
     EXPECT_EQ(cost_impossible, std::numeric_limits<double>::infinity());
 }
@@ -305,8 +305,6 @@ TEST_F(TimedGraphTest, KShortestPaths) {
     EXPECT_EQ(shortest_paths[0].first, (std::vector{src0, v10, v20, dst0}));
     EXPECT_NEAR(shortest_paths[0].second, 9, tolerance);
 
-    // TODO: Require that all sources are at the same time step?
-    // Fix order of paths
     EXPECT_THAT((std::vector{shortest_paths[1].first, shortest_paths[2].first}),
                 UnorderedElementsAre((std::vector{src1, v10, v20, dst0}), (std::vector{src0, v11, v20, dst0})));
     EXPECT_NEAR(shortest_paths[1].second, 10, tolerance);
@@ -317,7 +315,7 @@ TEST_F(TimedGraphTest, KShortestPaths) {
     EXPECT_NEAR(shortest_paths[3].second, 11, tolerance);
     EXPECT_NEAR(shortest_paths[4].second, 11, tolerance);
 
-    // There are only 8 paths in the graph
+    // There are only 8 viable paths in the graph, so if we request 9 only 8 are found
     const auto more_shortest_paths = timed_graph_paths.k_shortest_paths(
         {src0, src1}, 9, [this](const auto &vertex) { return vertex == dst1 || vertex == dst0; }, vertex_cost);
     EXPECT_EQ(more_shortest_paths.size(), 8);
