@@ -14,6 +14,5 @@ class FilteringDrivingCorridorExtractorTest : public testing::Test {
     const ConnectedBaseSets base_sets;
 
     const reach_flow::graphs::ComponentGraph<reach_flow::nodes::DynamicReachNode> comp_graph;
-    reach_flow::driving_corridor::FilteringDrivingCorridorExtractor<reach_flow::nodes::DynamicReachNode, double>
-        extractor;
+    reach_flow::driving_corridor::FilteringDrivingCorridorExtractor<reach_flow::nodes::DynamicReachNode> extractor;
 };

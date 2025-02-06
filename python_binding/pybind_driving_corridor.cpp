@@ -36,11 +36,11 @@ template <typename D, typename T> void export_driving_corridor_extractor(py::mod
 }
 
 template <typename T> void export_regular_driving_corridor_extractor(py::module &module, const char *name) {
-    export_driving_corridor_extractor<DrivingCorridorExtractor<T, double>, T>(module, name);
+    export_driving_corridor_extractor<DrivingCorridorExtractor<T>, T>(module, name);
 }
 
 template <typename T> void export_filtering_driving_corridor_extractor(py::module &module, const char *name) {
-    export_driving_corridor_extractor<FilteringDrivingCorridorExtractor<T, double>, T>(module, name);
+    export_driving_corridor_extractor<FilteringDrivingCorridorExtractor<T>, T>(module, name);
 }
 
 void export_driving_corridor(py::module &module) {

@@ -9,8 +9,7 @@
 #include <unordered_set>
 
 namespace reach_flow::driving_corridor {
-template <nodes::BaseSetRepresented T, std::totally_ordered U> class FilteringDrivingCorridorExtractor
-    : public DrivingCorridorExtractor<T, U> {
+template <nodes::BaseSetRepresented T> class FilteringDrivingCorridorExtractor : public DrivingCorridorExtractor<T> {
   private:
     std::unordered_set<std::set<std::shared_ptr<T>>, boost::hash<std::set<std::shared_ptr<T>>>> returned_corridors;
 
@@ -23,7 +22,7 @@ template <nodes::BaseSetRepresented T, std::totally_ordered U> class FilteringDr
     std::vector<DrivingCorridor<T>> filter_corridors(std::vector<DrivingCorridor<T>> driving_corridors);
 
   public:
-    using DrivingCorridorExtractor<T, U>::DrivingCorridorExtractor;
+    using DrivingCorridorExtractor<T>::DrivingCorridorExtractor;
 
     /**
      * Extract driving corridors from the reachability graph.
@@ -38,14 +37,14 @@ template <nodes::BaseSetRepresented T, std::totally_ordered U> class FilteringDr
                                             int max_corridors = std::numeric_limits<int>::max());
 };
 
-template <nodes::BaseSetRepresented T, std::totally_ordered U> std::vector<DrivingCorridor<T>>
-FilteringDrivingCorridorExtractor<T, U>::extract(const graphs::ComponentGraph<T> &comp_graph, int max_corridors) {
-    auto corridors = DrivingCorridorExtractor<T, U>::extract(comp_graph, max_corridors);
+template <nodes::BaseSetRepresented T> std::vector<DrivingCorridor<T>>
+FilteringDrivingCorridorExtractor<T>::extract(const graphs::ComponentGraph<T> &comp_graph, int max_corridors) {
+    auto corridors = DrivingCorridorExtractor<T>::extract(comp_graph, max_corridors);
     return filter_corridors(std::move(corridors));
 }
 
-template <nodes::BaseSetRepresented T, std::totally_ordered U> std::vector<DrivingCorridor<T>>
-FilteringDrivingCorridorExtractor<T, U>::filter_corridors(std::vector<DrivingCorridor<T>> driving_corridors) {
+template <nodes::BaseSetRepresented T> std::vector<DrivingCorridor<T>>
+FilteringDrivingCorridorExtractor<T>::filter_corridors(std::vector<DrivingCorridor<T>> driving_corridors) {
     std::vector<DrivingCorridor<T>> filtered_corridors;
     filtered_corridors.reserve(driving_corridors.size());
     for (auto &corridor : driving_corridors) {
