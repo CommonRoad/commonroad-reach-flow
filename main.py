@@ -8,7 +8,7 @@ from commonroad.planning.planning_problem import PlanningProblem
 from commonroad_route_planner.route_planner import RoutePlanner
 from cr_reach_flow.collision_checker.collision_checker_factory import CollisionCheckerFactory
 from cr_reach_flow.scenario.resampling import resample_scenario
-from cr_reach_flow.visualization.interactive import InteractiveVisualization
+from cr_reach_flow.traffic_rules.simplified_traffic_rules import get_simplified_traffic_rules
 from cr_reach_flow.visualization.scenario import draw_with_regions, draw_with_slider
 from matplotlib import pyplot as plt
 
@@ -131,18 +131,21 @@ def main() -> None:
 
     draw_with_slider(step_start, step_end, scenario, planning_problem, graph, clcs)
 
-    InteractiveVisualization(scenario, planning_problem, clcs).draw_interactive_reach_graph(graph)
+    # InteractiveVisualization(scenario, planning_problem, clcs).draw_interactive_reach_graph(graph)
 
-    # # extract driving corridors
-    # tic = time.perf_counter()
-    # dc_extractor = core.driving_corridor.DynamicDrivingCorridorExtractor()
-    # driving_corridors = dc_extractor.extract(graph)
-    # toc = time.perf_counter()
-    # print(f"Driving corridor extraction took {toc - tic:3f} seconds")
-    # print(f"Found {len(driving_corridors)} driving corridors")
-    #
-    # for corridor in driving_corridors:
-    #     draw_with_slider(step_start, step_end, scenario, planning_problem, corridor.reach_graph, clcs)
+    # extract driving corridors
+    tic = time.perf_counter()
+    dc_extractor = core.driving_corridor.DynamicDrivingCorridorExtractor()
+    driving_corridors = dc_extractor.extract(graph)
+    toc = time.perf_counter()
+    print(f"Driving corridor extraction took {toc - tic:3f} seconds")
+    print(f"Found {len(driving_corridors)} driving corridors")
+
+    rules = get_simplified_traffic_rules(automaton, driving_corridors[0])
+    print(rules)
+
+    for corridor in driving_corridors:
+        draw_with_slider(step_start, step_end, scenario, planning_problem, corridor.reach_graph, clcs)
 
 
 def initialize_from_planning_problem(
