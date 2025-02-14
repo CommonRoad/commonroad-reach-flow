@@ -2,10 +2,10 @@ import time
 from typing import Tuple
 
 import commonroad_dc.pycrccosy as pycrccosy
+import commonroad_route_planner.fast_api.fast_api as route_planner
 import cr_reach_flow.cr_reach_flow_core as core
 from commonroad.common.file_reader import CommonRoadFileReader
 from commonroad.planning.planning_problem import PlanningProblem
-from commonroad_route_planner.route_planner import RoutePlanner
 from cr_reach_flow.collision_checker.collision_checker_factory import CollisionCheckerFactory
 from cr_reach_flow.scenario.resampling import resample_scenario
 from cr_reach_flow.visualization.scenario import draw_with_regions, draw_with_slider
@@ -46,7 +46,9 @@ def main() -> None:
     planning_problem = list(planning_problems.planning_problem_dict.values())[0]
 
     # plan route and create clcs
-    route = RoutePlanner(scenario.lanelet_network, planning_problem).plan_routes().retrieve_first_route()
+    route = route_planner.generate_reference_path_from_lanelet_network_and_planning_problem(
+        scenario.lanelet_network, planning_problem
+    )
     splitter_params.route_lanelet_ids = set(route.lanelet_ids)
     reference_path = pycrccosy.Util.resample_polyline(route.reference_path, 2.0)
     clcs = pycrccosy.CurvilinearCoordinateSystem(reference_path)
