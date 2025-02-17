@@ -31,7 +31,7 @@ template <typename D, typename T> void export_driving_corridor_extractor(py::mod
         .def(py::init<std::optional<
                  std::shared_ptr<cost_functions::connected_component::ConnectedComponentCost<T, double>>>>(),
              py::arg("cost_functions") = std::nullopt)
-        .def("extract", &D::extract, py::arg("reach_graph"),
+        .def("extract", &D::extract, py::arg("component_graph"),
              py::arg("max_corridors") = std::numeric_limits<int>::max());
 }
 
