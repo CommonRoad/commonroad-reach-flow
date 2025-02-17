@@ -5,8 +5,6 @@
 using namespace reach_flow::model_checking::predicates::general;
 
 using reach_flow::layers::semantic::regions::Region;
-using reach_flow::sets::BaseSet;
-using reach_flow::sets::Polygon;
 
 CutInPredicateTest::CutInPredicateTest()
     : positive_pred_cutting(std::make_unique<CutInPredicate>(false, TestEnvironments::cut_in_id_obs_cutting)),
@@ -22,12 +20,12 @@ CutInPredicateTest::CutInPredicateTest()
                  polygon_type{{{1, 2}, {3, 2}, {3, 4}, {1, 4}}}})) {}
 
 TEST_F(CutInPredicateTest, Positive) {
-    auto restricted = positive_pred_not_cutting->restrict_base_set(
+    const auto restricted = positive_pred_not_cutting->restrict_base_set(
         TestEnvironments::time_step, base_set, test_envs.world_cut_in, test_envs.ccs_cut_in, region);
     EXPECT_TRUE(restricted.empty());
 
-    auto restricted2 = positive_pred_cutting->restrict_base_set(TestEnvironments::time_step, base_set,
-                                                                test_envs.world_cut_in, test_envs.ccs_cut_in, region);
+    const auto restricted2 = positive_pred_cutting->restrict_base_set(
+        TestEnvironments::time_step, base_set, test_envs.world_cut_in, test_envs.ccs_cut_in, region);
     // Splitting is not necessary for this predicate
     ASSERT_EQ(restricted2.size(), 1);
     const auto &restricted_node = restricted2.at(0);
@@ -40,7 +38,7 @@ TEST_F(CutInPredicateTest, Positive) {
 }
 
 TEST_F(CutInPredicateTest, Negative) {
-    auto restricted = negative_pred_not_cutting->restrict_base_set(
+    const auto restricted = negative_pred_not_cutting->restrict_base_set(
         TestEnvironments::time_step, base_set, test_envs.world_cut_in, test_envs.ccs_cut_in, region);
     // Splitting is not necessary for this predicate
     ASSERT_EQ(restricted.size(), 1);
@@ -52,8 +50,8 @@ TEST_F(CutInPredicateTest, Negative) {
     EXPECT_EQ(restricted_node.v_lat_min(), base_set.v_lat_min());
     EXPECT_EQ(restricted_node.v_lat_max(), base_set.v_lat_max());
 
-    auto restricted2 = negative_pred_cutting->restrict_base_set(TestEnvironments::time_step, base_set,
-                                                                test_envs.world_cut_in, test_envs.ccs_cut_in, region);
+    const auto restricted2 = negative_pred_cutting->restrict_base_set(
+        TestEnvironments::time_step, base_set, test_envs.world_cut_in, test_envs.ccs_cut_in, region);
     // Splitting is not necessary for this predicate
     ASSERT_EQ(restricted2.size(), 1);
     const auto &restricted_node2 = restricted2.at(0);

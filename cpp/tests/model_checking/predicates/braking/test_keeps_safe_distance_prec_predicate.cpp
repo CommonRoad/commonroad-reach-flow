@@ -4,19 +4,16 @@
 
 using namespace reach_flow::model_checking::predicates::braking;
 
-using reach_flow::sets::BaseSet;
-using reach_flow::sets::Polygon;
-
 KeepsSafeDistancePrecPredicateTest::KeepsSafeDistancePrecPredicateTest()
     : positive_pred(std::make_unique<KeepsSafeDistancePrecPredicate>(false, TestEnvironments::id_obstacle_one,
                                                                      ego_length, ego_reaction_time, ego_deceleration)),
       negative_pred(std::make_unique<KeepsSafeDistancePrecPredicate>(true, TestEnvironments::id_obstacle_one,
                                                                      ego_length, ego_reaction_time, ego_deceleration)),
-      base_set_one{Polygon{0, 0, 50, 5}, Polygon{0, 0, 4, 1}} {}
+      base_set_one{{0, 0, 50, 5}, {0, 0, 4, 1}} {}
 
 TEST_F(KeepsSafeDistancePrecPredicateTest, Positive) {
-    auto restricted = positive_pred->restrict_base_set(TestEnvironments::time_step, base_set_one, test_envs.world_one,
-                                                       test_envs.ccs_one);
+    const auto restricted = positive_pred->restrict_base_set(TestEnvironments::time_step, base_set_one,
+                                                             test_envs.world_one, test_envs.ccs_one);
     // Splitting is not necessary for this predicate
     ASSERT_EQ(restricted.size(), 1);
     auto restricted_node = restricted.at(0);
@@ -33,20 +30,22 @@ TEST_F(KeepsSafeDistancePrecPredicateTest, Positive) {
 }
 
 TEST_F(KeepsSafeDistancePrecPredicateTest, Negative) {
-    auto restricted = negative_pred->restrict_base_set(TestEnvironments::time_step, base_set_one, test_envs.world_one,
-                                                       test_envs.ccs_one);
+    const auto restricted = negative_pred->restrict_base_set(TestEnvironments::time_step, base_set_one,
+                                                             test_envs.world_one, test_envs.ccs_one);
 
     // Sample velocities between 0 and 5
     for (int i = 0; i < 20; i++) {
-        auto velocity = i / 4.0;
-        auto safe_position = safe_position_world_one(velocity);
-        auto position_in = fmax(fmin(safe_position + tolerance, base_set_one.p_lon_max()), base_set_one.p_lon_min());
-        auto any_contains = std::ranges::any_of(restricted, [&](const auto &set) {
+        const auto velocity = i / 4.0;
+        const auto safe_position = safe_position_world_one(velocity);
+        const auto position_in =
+            fmax(fmin(safe_position + tolerance, base_set_one.p_lon_max()), base_set_one.p_lon_min());
+        const auto any_contains = std::ranges::any_of(restricted, [&](const auto &set) {
             return set.lon_polygon().contains({position_in, velocity});
         });
         EXPECT_TRUE(any_contains);
-        auto position_out = safe_position - overapprox_tolerance; // More tolerance here, because we overapproximate
-        auto none_contains = std::ranges::none_of(restricted, [&](const auto &set) {
+        const auto position_out =
+            safe_position - overapprox_tolerance; // More tolerance here, because we overapproximate
+        const auto none_contains = std::ranges::none_of(restricted, [&](const auto &set) {
             return set.lon_polygon().contains({position_out, velocity});
         });
         EXPECT_TRUE(none_contains);
@@ -55,8 +54,8 @@ TEST_F(KeepsSafeDistancePrecPredicateTest, Negative) {
 
 double KeepsSafeDistancePrecPredicateTest::safe_position_world_one(double ego_velocity) {
     // others velocity is 5 --> so its square is 25
-    auto safe_dist = 25.0 / (-2 * abs(-10.5)) - pow(ego_velocity, 2) / (-2 * abs(ego_deceleration)) +
-                     ego_reaction_time * ego_velocity;
+    const auto safe_dist = 25.0 / (-2 * abs(-10.5)) - pow(ego_velocity, 2) / (-2 * abs(ego_deceleration)) +
+                           ego_reaction_time * ego_velocity;
 
     // others lon position is 20 and its length is 5
     return 20.0 - 5.0 / 2.0 - safe_dist - ego_length / 2.0;

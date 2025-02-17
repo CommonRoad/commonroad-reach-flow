@@ -4,6 +4,8 @@
 #include "commonroad_cpp/roadNetwork/lanelet/lanelet.h"
 #include "commonroad_cpp/roadNetwork/road_network.h"
 
+#include <commonroad_cpp/geometry/rectangle.h>
+
 TestEnvironments::TestEnvironments() {
     auto [world1, ccs1] = setup_env_one();
     world_one = std::move(world1);
@@ -31,9 +33,9 @@ TestEnvironments::Environment TestEnvironments::setup_env_one() {
     obs1->setObstacleRole(ObstacleRole::DYNAMIC);
     obs1->setObstacleType(ObstacleType::car);
     obs1->setActuatorParameters(ActuatorParameters{50.8, 10.5});
-    obs1->setSensorParameters(SensorParameters{250.0, 250.0, 0.4});
+    obs1->setSensorParameters(SensorParameters{250.0, 250.0});
     obs1->setCurrentState(state_obs1);
-    obs1->setRectangleShape(5, 2);
+    obs1->setGeoShape(std::make_unique<Rectangle>(5, 2));
 
     auto world = std::make_shared<World>("testWorldOne", time_step, road_network,
                                          std::vector<std::shared_ptr<Obstacle>>{}, std::vector{obs1}, 0.1);
@@ -84,9 +86,9 @@ TestEnvironments::Environment TestEnvironments::setup_env_two() {
     obs1->setObstacleRole(ObstacleRole::DYNAMIC);
     obs1->setObstacleType(ObstacleType::car);
     obs1->setActuatorParameters(ActuatorParameters{50.8, 10.5});
-    obs1->setSensorParameters(SensorParameters{250.0, 250.0, 0.4});
+    obs1->setSensorParameters(SensorParameters{250.0, 250.0});
     obs1->setCurrentState(state_obs1);
-    obs1->setRectangleShape(3, 2);
+    obs1->setGeoShape(std::make_unique<Rectangle>(3, 2));
 
     auto world =
         std::make_shared<World>("testWorldTwo", time_step, road_network, std::vector<std::shared_ptr<Obstacle>>{},
@@ -118,22 +120,22 @@ TestEnvironments::Environment TestEnvironments::setup_env_cut_in() {
     obs_cutting->setId(cut_in_id_obs_cutting);
     obs_cutting->setObstacleRole(ObstacleRole::DYNAMIC);
     obs_cutting->setObstacleType(ObstacleType::car);
-    obs_cutting->setSensorParameters(SensorParameters{250.0, 250.0, 0.4});
+    obs_cutting->setSensorParameters(SensorParameters{250.0, 250.0});
     obs_cutting->setCurrentState(state_obs_cutting);
-    obs_cutting->setRectangleShape(3, 2);
+    obs_cutting->setGeoShape(std::make_unique<Rectangle>(3, 2));
 
     auto state_obs_not_cutting = std::make_shared<State>(time_step, 22, 0, 5, 0, 0.01);
     auto obs_not_cutting = std::make_shared<Obstacle>();
     obs_not_cutting->setId(cut_in_id_obs_not_cutting);
     obs_not_cutting->setObstacleRole(ObstacleRole::DYNAMIC);
     obs_not_cutting->setObstacleType(ObstacleType::car);
-    obs_not_cutting->setSensorParameters(SensorParameters{250.0, 250.0, 0.4});
+    obs_not_cutting->setSensorParameters(SensorParameters{250.0, 250.0});
     obs_not_cutting->setCurrentState(state_obs_not_cutting);
-    obs_not_cutting->setRectangleShape(3, 2);
+    obs_not_cutting->setGeoShape(std::make_unique<Rectangle>(3, 2));
 
     auto world =
         std::make_shared<World>("testWorldCutIn", time_step, road_network, std::vector<std::shared_ptr<Obstacle>>{},
-                                std::vector<std::shared_ptr<Obstacle>>{obs_cutting, obs_not_cutting}, 0.1);
+                                std::vector{obs_cutting, obs_not_cutting}, 0.1);
 
     // reference path aligned with cartesian axes so that CCS coordinates are equal to cartesian coordinates
     geometry::EigenPolyline ref_path_one{{0, 0}, {10, 0}, {20, 0}, {30, 0}, {40, 0}, {50, 0}};
