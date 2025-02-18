@@ -22,7 +22,6 @@ void export_model_checking(py::module &module) {
 
     py::class_<PredicateConfiguration>(model_checking, "PredicateConfiguration")
         .def(py::init<>())
-        .def_readwrite("traffic_rule_params", &PredicateConfiguration::traffic_rule_params)
         .def_readwrite("ego_length", &PredicateConfiguration::ego_length)
         .def_readwrite("ego_width", &PredicateConfiguration::ego_width)
         .def_readwrite("ego_reaction_time", &PredicateConfiguration::ego_reaction_time)
