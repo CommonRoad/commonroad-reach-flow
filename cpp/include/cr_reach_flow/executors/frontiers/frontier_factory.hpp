@@ -85,5 +85,17 @@ template <typename T> class FrontierFactory {
     static std::shared_ptr<Frontier<T>> make_a_star_search_frontier(CostPtr<double> cost, CostPtr<double> heuristic) {
         return std::make_shared<AccumulatingBestFirstFrontier<T>>(std::move(cost), std::move(heuristic));
     }
+
+    /**
+     * Create a frontier for greedy best-first search.
+     *
+     * @tparam U Return type of the heuristic.
+     * @param heuristic The heuristic function.
+     * @return The frontier.
+     */
+    template <std::totally_ordered U>
+    static std::shared_ptr<Frontier<T>> make_greedy_best_first_search_frontier(CostPtr<U> heuristic) {
+        return std::make_shared<NonAccumulatingBestFirstFrontier<T, U>>(std::move(heuristic));
+    }
 };
 } // namespace reach_flow::executors::frontiers

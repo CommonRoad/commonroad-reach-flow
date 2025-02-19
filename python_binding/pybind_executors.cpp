@@ -184,7 +184,10 @@ template <typename T> auto export_frontier_factory(py::module &module, const cha
         .def_static("make_uniform_cost_search_frontier",
                     &frontiers::FrontierFactory<T>::make_uniform_cost_search_frontier, py::arg("drivability_cost"))
         .def_static("make_a_star_search_frontier", &frontiers::FrontierFactory<T>::make_a_star_search_frontier,
-                    py::arg("drivability_cost"), py::arg("drivability_heuristic"));
+                    py::arg("drivability_cost"), py::arg("drivability_heuristic"))
+        .def_static("make_greedy_best_first_search_frontier",
+                    &frontiers::FrontierFactory<T>::template make_greedy_best_first_search_frontier<double>,
+                    py::arg("drivability_heuristic"));
     if constexpr (reach_flow::layers::semantic::SemanticSplittable<T>) {
         factory.def_static("make_min_violation_speedy_search_frontier",
                            &frontiers::FrontierFactory<T>::template make_min_violation_speedy_search_frontier<double>,
