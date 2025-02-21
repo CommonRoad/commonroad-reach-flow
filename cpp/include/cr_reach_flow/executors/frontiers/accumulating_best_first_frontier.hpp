@@ -131,7 +131,7 @@ AccumulatingBestFirstFrontier<T, U>::conn_comps_with_costs(int time_step,
             auto comp_nodes_ = comp | std::views::transform([&nodes](const auto &idx) { return nodes.at(idx); });
             std::vector<ReachNodeTracker<T>> comp_nodes{comp_nodes_.begin(), comp_nodes_.end()};
             // Determine the cost of the best parent of the connected component
-            const auto &best_parent_cost = std::ranges::max(
+            const auto &best_parent_cost = std::ranges::min(
                 comp | std::views::transform([&conn_comp_indices, &parent_costs](const auto &idx) -> auto & {
                     return parent_costs.at(
                         std::distance(conn_comp_indices.begin(), conn_comp_indices.upper_bound(idx)));
