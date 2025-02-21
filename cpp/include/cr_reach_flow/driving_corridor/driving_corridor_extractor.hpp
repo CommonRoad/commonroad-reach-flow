@@ -77,10 +77,35 @@ template <typename T> class DrivingCorridorExtractor {
      */
     std::vector<DrivingCorridor<T>> extract(const graphs::ComponentGraph<T> &component_graph,
                                             int max_corridors = std::numeric_limits<int>::max());
+
+    /**
+     * Extract driving corridors from the given component graph and determine their cost.
+     *
+     * @param component_graph The component graph.
+     * @param max_corridors The maximum number of corridors to extract.
+     * @return The extracted driving corridors with costs.
+     */
+    std::vector<std::pair<DrivingCorridor<T>, double>>
+    extract_with_costs(const graphs::ComponentGraph<T> &component_graph,
+                       int max_corridors = std::numeric_limits<int>::max());
 };
 
 template <typename T> std::vector<DrivingCorridor<T>>
-DrivingCorridorExtractor<T>::extract(const graphs::ComponentGraph<T> &component_graph, int max_corridors) {
+DrivingCorridorExtractor<T>::extract(const graphs::ComponentGraph<T> &component_graph, const int max_corridors) {
+    auto corridors_with_costs = extract_with_costs(component_graph, max_corridors);
+
+    // Remove cost values
+    std::vector<DrivingCorridor<T>> without_costs;
+    without_costs.reserve(corridors_with_costs.size());
+    for (auto &[corridor, _] : corridors_with_costs) {
+        without_costs.emplace_back(std::move(corridor));
+    }
+    return without_costs;
+}
+
+template <typename T> std::vector<std::pair<DrivingCorridor<T>, double>>
+DrivingCorridorExtractor<T>::extract_with_costs(const graphs::ComponentGraph<T> &component_graph,
+                                                const int max_corridors) {
     const auto final_step = component_graph.get_final_time_step();
     auto goal_test = [&component_graph, &final_step](const auto &vertex) {
         return component_graph[vertex].first == final_step;
@@ -101,10 +126,10 @@ DrivingCorridorExtractor<T>::extract(const graphs::ComponentGraph<T> &component_
     auto shortest_paths = component_graph.k_shortest_paths(std::move(sources), max_corridors, goal_test, vertex_cost);
 
     // Convert to actual driving corridors by extracting the corresponding subgraph from the reachability graph
-    std::vector<DrivingCorridor<T>> driving_corridors;
+    std::vector<std::pair<DrivingCorridor<T>, double>> driving_corridors;
     driving_corridors.reserve(shortest_paths.size());
-    for (const auto &[path, _] : shortest_paths) {
-        driving_corridors.emplace_back(reach_graph_from_comp_vertices(component_graph, path));
+    for (const auto &[path, cost] : shortest_paths) {
+        driving_corridors.emplace_back(reach_graph_from_comp_vertices(component_graph, path), cost);
     }
     return driving_corridors;
 }
