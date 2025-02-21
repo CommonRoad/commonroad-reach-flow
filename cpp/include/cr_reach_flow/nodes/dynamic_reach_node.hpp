@@ -105,8 +105,9 @@ class DynamicReachNode {
     [[nodiscard]] DynamicReachNode transition_to(reach_flow::sets::BaseSet new_set,
                                                  reach_flow::model_checking::StateSet new_states) const;
 
-    template <size_t annotation_idx> requires(annotation_idx == automaton_annotation) [[nodiscard]] size_t
-        get_annotation_hash() const {
+    template <size_t annotation_idx>
+        requires(annotation_idx == automaton_annotation)
+    [[nodiscard]] size_t get_annotation_hash() const {
         if (!source_states.has_value() || !target_states.has_value()) {
             throw std::logic_error("Source and target states are not present.");
         }

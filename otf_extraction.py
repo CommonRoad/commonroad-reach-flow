@@ -1,0 +1,284 @@
+import time
+from typing import Iterator, List, Tuple
+
+import commonroad_dc.pycrccosy as pycrccosy
+import commonroad_route_planner.fast_api.fast_api as route_planner
+import cr_reach_flow.cr_reach_flow_core as core
+import numpy as np
+from commonroad.common.file_reader import CommonRoadFileReader
+from commonroad.planning.planning_problem import PlanningProblem
+from commonroad.scenario.scenario import Scenario
+from commonroad_dc import pycrcc
+from cr_reach_flow.collision_checker.collision_checker_factory import CollisionCheckerFactory
+from cr_reach_flow.scenario.resampling import resample_scenario
+from cr_reach_flow.visualization.scenario import draw_with_slider
+
+
+class Runner:
+    dt: float
+    planning_cycle_steps: int  # planning happens every x-th step
+    step_start: int
+    step_end: int
+    initial_uncertainty: float
+    point_mass_params: core.layers.propagation.PointMassParameters
+    predicate_config: core.model_checking.PredicateConfiguration
+    splitter_params: core.layers.semantic.SemanticSplitterParameters
+    scenario_path: str
+    scenario: Scenario
+    planning_problem: PlanningProblem
+    ccs: pycrccosy.CurvilinearCoordinateSystem
+    collision_checker: pycrcc.CollisionChecker
+    specs: List[str]
+
+    @property
+    def inflation_radius(self) -> float:
+        return (
+            self.predicate_config.ego_width / 2
+            if self.predicate_config.ego_width < self.predicate_config.ego_length
+            else self.predicate_config.ego_length / 2
+        )
+
+    def __init__(self) -> None:
+        # config values
+        self.dt = 0.2
+        self.planning_cycle_steps = 2
+        self.step_start = 0
+        self.step_end = 15 - self.planning_cycle_steps
+        self.initial_uncertainty = 0.01
+        self.point_mass_params = core.layers.propagation.PointMassParameters()
+        self.point_mass_params.a_lon_min = -9.5
+        self.point_mass_params.a_lon_max = 11.5
+        self.point_mass_params.a_lat_min = -2.0
+        self.point_mass_params.a_lat_max = 2.0
+        self.point_mass_params.v_lon_min = 0.0
+        # self.point_mass_params.v_lon_min = 10.0
+        self.point_mass_params.v_lon_max = 50.8
+        self.point_mass_params.v_lat_min = -4.0
+        self.point_mass_params.v_lat_max = 4.0
+        self.predicate_config = core.model_checking.PredicateConfiguration()
+        self.splitter_params = core.layers.semantic.SemanticSplitterParameters()
+        self.splitter_params.minimum_region_area = 0.01
+        self.splitter_params.lanelet_inflation_radius = self.inflation_radius
+        self.scenario_path = "scenarios/ZAM_Merge-1_1_T-1.xml"
+        # self.scenario_path = "scenarios/DEU_Test-1_1_T-1.xml"
+        # self.scenario_path = "scenarios/ZAM_Yield-1_1_T-1.xml"
+        # self.scenario_path = "scenarios/USA_US101-6_1_T-1.xml"
+        # self.scenario_path = "scenarios/ZAM_Tutorial-1_2_T-1.xml"
+        self.scenario, planning_problems = CommonRoadFileReader(self.scenario_path).open()
+        self.scenario, planning_problems = resample_scenario(self.scenario, planning_problems, self.dt)
+        self.planning_problem = list(planning_problems.planning_problem_dict.values())[0]
+
+        # plan route and create CCS
+        route = route_planner.generate_reference_path_from_lanelet_network_and_planning_problem(
+            self.scenario.lanelet_network, self.planning_problem
+        )
+        self.splitter_params.route_lanelet_ids = set(route.lanelet_ids)
+        reference_path = pycrccosy.Util.resample_polyline(route.reference_path, 2.0)
+        self.ccs = pycrccosy.CurvilinearCoordinateSystem(reference_path)
+
+        # create collision checker
+        self.collision_checker = CollisionCheckerFactory(
+            self.step_start, self.step_end + self.planning_cycle_steps, self.inflation_radius
+        ).create_curvilinear_collision_checker(self.scenario, self.ccs)
+
+        # create specification automaton
+        # self.specs = ["F[10,10] G (LeftOf_V8 -> (Behind_V8 | InFrontOf_V8))"]
+        # self.specs = [
+        #     """
+        #     G (OnMainCarriageway & Behind_V8 & OnAccessRamp_V8 & F OnMainCarriageway_V8 ->
+        #         !(!OnRightLane & F OnRightLane))
+        #     """
+        # ]
+        self.specs = ["F[9, 9] (!InLanelet_1 | G InLanelet_1)"]
+        # self.specs = ["G (!InLanelet_2 & !InLanelet_4)"]
+        # self.specs = ["true"]
+
+    def run_reach(
+        self,
+    ) -> core.graphs.DynamicReachGraph:
+        # create executor
+        rs = core.executors.DynamicReachabilityAnalysis(self.step_start, self.step_end, *self._create_layers())
+        # rs = core.executors.DynamicReachExecutor(self.step_start, self.step_end, *self._create_layers())
+
+        # initialize executor
+        tic = time.perf_counter()
+        rs.initialize(*self._initialize())
+        toc = time.perf_counter()
+        print(f"Initialization took {toc - tic:3f} seconds")
+
+        # compute reachable sets
+        tic = time.perf_counter()
+        rs.run_to_next_goal()
+        # rs.compute()
+        toc = time.perf_counter()
+        print(f"Reachable set computation took {toc - tic:3f} seconds")
+
+        # create reachability graph
+        tic = time.perf_counter()
+        graph = rs.get_post_processed_reach_graph()
+        toc = time.perf_counter()
+        print(f"Graph creation took {toc - tic:3f} seconds")
+
+        return graph
+
+    def run_sequential_dc(
+        self,
+    ) -> Iterator[core.driving_corridor.DynamicDrivingCorridor]:
+        self._next_cycle()
+
+        print("Running sequential driving corridor extraction")
+        graph = self.run_reach()
+
+        # extract driving corridors
+        tic = time.perf_counter()
+        component_graph = core.graphs.DynamicComponentGraph(graph)
+        drivability_cost = self._create_drivability_cost()
+        dc_extractor = core.driving_corridor.DynamicDrivingCorridorExtractor(drivability_cost)
+        driving_corridors = dc_extractor.extract(component_graph)
+        toc = time.perf_counter()
+        print(f"Driving corridor extraction took {toc - tic:3f} seconds")
+
+        yield from driving_corridors
+
+    def run_otf_dc(
+        self,
+        min_violation: bool = False,
+    ) -> Iterator[core.driving_corridor.DynamicDrivingCorridor]:
+        print("Running regular reachability analysis for the previous planning cycle")
+        graph_prev_cycle = self.run_reach()
+        # self.draw_with_slider(graph_prev_cycle)
+        comp_graph_prev_cycle = core.graphs.DynamicComponentGraph(graph_prev_cycle)
+
+        self._next_cycle()
+
+        print("Running on-the-fly driving corridor extraction")
+        # create predictive cost function
+        drivability_cost = self._create_drivability_cost()
+        cost_factory = core.driving_corridor.cost_functions.DynamicCostFactory
+        # time offset is always 0, because we do not reset the initial time step to 0 for the second cycle
+        heuristic = cost_factory.make_predictive_cost(drivability_cost, comp_graph_prev_cycle, 0)
+        # ignoring the future development of a reach node by setting the heuristic weight to 0
+        # will cause a different corridor to be selected first
+        sum_cost = cost_factory.make_weighted_sum_cost([(1, drivability_cost), (1, heuristic)])
+
+        # create executor
+        automaton = core.model_checking.FiniteAutomaton(self.specs, complete=min_violation)
+        if min_violation:
+            frontier = core.executors.frontiers.DynamicFrontierFactory.make_min_violation_speedy_search_frontier(
+                sum_cost, automaton, self.step_end
+            )
+        else:
+            frontier = core.executors.frontiers.DynamicFrontierFactory.make_speedy_search_frontier(sum_cost)
+            # frontier = core.executors.frontiers.DynamicFrontierFactory.make_uniform_cost_search_frontier(drivability_cost)
+            # frontier = core.executors.frontiers.DynamicFrontierFactory.make_a_star_search_frontier(drivability_cost, heuristic)
+        rs = core.executors.DynamicReachabilityAnalysis(
+            self.step_start, self.step_end, *self._create_layers(min_violation, automaton), frontier
+        )
+
+        # create driving corridor extractor
+        dc_extractor = core.driving_corridor.DynamicFilteringDrivingCorridorExtractor(drivability_cost)
+
+        # initialize executor
+        tic = time.perf_counter()
+        rs.initialize(*self._initialize())
+        toc = time.perf_counter()
+        print(f"Initialization took {toc - tic:3f} seconds")
+
+        while True:
+            # compute reachable sets
+            tic = time.perf_counter()
+            goal_reached = rs.run_to_next_goal()
+            toc = time.perf_counter()
+            print(f"Reachable set computation took {toc - tic:3f} seconds")
+
+            # break if no more goals are reached
+            if not goal_reached:
+                break
+
+            # create corridors
+            tic = time.perf_counter()
+            graph = rs.get_post_processed_reach_graph()
+            component_graph = core.graphs.DynamicComponentGraph(graph)
+            driving_corridors = dc_extractor.extract(component_graph)
+            toc = time.perf_counter()
+            print(f"Driving corridor extraction took {toc - tic:3f} seconds")
+
+            yield from driving_corridors
+
+    def draw_with_slider(
+        self,
+        graph: core.graphs.DynamicReachGraph,
+    ) -> None:
+        draw_with_slider(self.step_start, self.step_end, self.scenario, self.planning_problem, graph, self.ccs)
+
+    def _next_cycle(self) -> None:
+        # update the planning problem to the next planning cycle
+        init_state = self.planning_problem.initial_state
+        init_state.time_step += self.planning_cycle_steps
+        dt = self.dt * self.planning_cycle_steps
+        init_state.position[0] += np.cos(init_state.orientation) * init_state.velocity * dt
+        init_state.position[1] += np.sin(init_state.orientation) * init_state.velocity * dt
+        self.step_start += self.planning_cycle_steps
+        self.step_end += self.planning_cycle_steps
+
+    def _create_layers(
+        self,
+        min_violation: bool = False,
+        automaton: core.model_checking.FiniteAutomaton = None,
+    ) -> Tuple[core.initializers.NodeInitializer, core.layers.Layer, core.post_processors.PostProcessor]:
+        if automaton is None:
+            automaton = core.model_checking.FiniteAutomaton(self.specs, complete=min_violation)
+
+        init = core.initializers.base_set.CurvilinearUncertaintyInitializer(self.ccs, *([self.initial_uncertainty] * 4))
+        layers = [
+            core.layers.propagation.PointMassPropagator(self.dt, self.point_mass_params),
+            core.layers.semantic.SemanticSplitter(
+                automaton, self.scenario_path, self.dt, self.ccs, self.splitter_params
+            ),
+            core.layers.meta.GroupedByAutomatonStates(core.layers.repartition.PositionRepartitioner()),
+            core.layers.collision.CollisionFilter(self.collision_checker),
+            core.layers.meta.GroupedByAutomatonStates(core.layers.repartition.PositionRepartitioner()),
+        ]
+        post = [core.post_processors.pruning.SemanticFinalStatePruner(automaton)] if not min_violation else []
+        post += [core.post_processors.pruning.DanglingNodePruner()]
+        return init, core.layers.meta.Sequential(layers), core.post_processors.meta.Sequential(post)
+
+    def _initialize(
+        self,
+    ) -> Tuple[int, float, float, float, float, float]:
+        """Create arguments to initialize an executor from a planning problem."""
+        state = self.planning_problem.initial_state
+        # the planning problem does not contain an acceleration, so we return 0
+        return state.time_step, state.position[0], state.position[1], state.velocity, 0, state.orientation
+
+    @staticmethod
+    def _create_drivability_cost():
+        cost_factory = core.driving_corridor.cost_functions.DynamicCostFactory
+        return cost_factory.make_neg_exp_sum_cost(cost_factory.make_area_cost(), 0.001)
+
+
+def main() -> None:
+    print("\n=====Sequential Driving Corridor Extraction=====\n")
+    runner_sequential = Runner()
+    driving_corridors = list(runner_sequential.run_sequential_dc())
+    print(f"Found {len(driving_corridors)} driving corridors")
+    for corridor in driving_corridors:
+        runner_sequential.draw_with_slider(corridor.reach_graph)
+
+    print("\n=====On-the-Fly Driving Corridor Extraction=====\n")
+    runner_otf = Runner()
+    driving_corridors = list(runner_otf.run_otf_dc(min_violation=False))
+    print(f"Found {len(driving_corridors)} driving corridors")
+    for corridor in driving_corridors:
+        runner_otf.draw_with_slider(corridor.reach_graph)
+
+    # print("\n=====On-the-Fly Driving Corridor Extraction with Minimum Violation=====\n")
+    # runner_otf = Runner()
+    # driving_corridors = list(runner_otf.run_otf_dc(min_violation=True))
+    # print(f"Found {len(driving_corridors)} driving corridors")
+    # for corridor in driving_corridors:
+    #     runner_otf.draw_with_slider(corridor.reach_graph)
+
+
+if __name__ == "__main__":
+    main()

@@ -6,7 +6,8 @@
 #include <unordered_set>
 
 namespace reach_flow::layers::repartition {
-template <typename T> concept Repartitionable = requires(T t) {
+template <typename T>
+concept Repartitionable = requires(T t) {
     reach_flow::executors::TracksParents<T>;
     { t.get_set() } -> std::convertible_to<reach_flow::sets::BaseSet &>;
     {

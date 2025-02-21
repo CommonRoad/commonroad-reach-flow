@@ -1,7 +1,5 @@
 #pragma once
 
-#include "commonroad_cpp/predicates/predicate_parameter_collection.h"
-
 namespace reach_flow::model_checking::predicates {
 /**
  * Configuration for the predicates.
@@ -9,11 +7,6 @@ namespace reach_flow::model_checking::predicates {
  * Includes parameters for traffic rules and information about the ego vehicle.
  */
 struct PredicateConfiguration {
-    /**
-     * Parameters for traffic rules.
-     */
-    PredicateParameters traffic_rule_params;
-
     /**
      * Length of the ego vehicle.
      */

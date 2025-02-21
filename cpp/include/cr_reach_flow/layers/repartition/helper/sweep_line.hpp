@@ -29,25 +29,16 @@ enum class EventType : uint8_t {
 /// It is assumed that the line is swept from left to right. The left edge of a rectangle is typed 'ENTER',
 /// and the right edge 'EXIT'.
 struct Event {
-    EventType type;
+    // Ordering is important for defaulted operator<=>
+    // We want the lexicographic order of (x_pos, type, y_low, y_high)
     double x_pos;
+    EventType type;
     double y_low;
     double y_high;
 
     Event(EventType event_type, double x_pos, double y_low, double y_high);
 
-    /**
-     * Compares two events according to the lexicographical order of (x_pos, type, y_low, y_high).
-     *
-     * @param other Other event
-     * @return Comparison result
-     */
-    // older clang-format versions do not support the <=> operator
-    // clang-format off
-    std::partial_ordering operator<=>(const Event &other) const;
-    // clang-format on
-
-    bool operator==(const Event &other) const = default;
+    auto operator<=>(const Event &other) const = default;
 };
 
 class SweepLine {

@@ -14,8 +14,8 @@ namespace pybind_helper {
  * @param step_width Only states at time steps that are multiples of this value are kept.
  * @return Filtered trajectory with adjusted time stamps.
  */
-template <typename T> Obstacle::time_step_map_t<T>
-resample_trajectory(const Obstacle::time_step_map_t<T> &current_trajectory, size_t step_width);
+template <typename T>
+time_step_map_t<T> resample_trajectory(const time_step_map_t<T> &current_trajectory, size_t step_width);
 
 /**
  * Resample the states of the obstacles with a given step width and adjusts their time stamps.
@@ -42,9 +42,9 @@ void resample_road_network(const std::shared_ptr<RoadNetwork> &road_network, siz
  */
 std::shared_ptr<World> open_world(const std::string &scenario_path, double new_dt);
 
-template <typename T> Obstacle::time_step_map_t<T>
-resample_trajectory(const Obstacle::time_step_map_t<T> &current_trajectory, size_t step_width) {
-    Obstacle::time_step_map_t<T> resampled_trajectory{};
+template <typename T>
+time_step_map_t<T> resample_trajectory(const time_step_map_t<T> &current_trajectory, size_t step_width) {
+    time_step_map_t<T> resampled_trajectory{};
     for (const auto &[time_step, state] : current_trajectory) {
         if (time_step % step_width == 0) {
             state->setTimeStep(time_step / step_width);

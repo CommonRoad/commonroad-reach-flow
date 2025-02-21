@@ -6,7 +6,10 @@
 #include "cr_reach_flow/post_processors/meta/sequential.hpp"
 #include "cr_reach_flow/post_processors/post_processor.hpp"
 #include "cr_reach_flow/post_processors/pruning/dangling_node_pruner.hpp"
+#include "cr_reach_flow/post_processors/pruning/goal_region_pruner.hpp"
 #include "cr_reach_flow/post_processors/pruning/semantic_final_state_pruner.hpp"
+
+#include <commonroad_cpp/geometry/circle.h>
 
 #include <pybind11/stl.h>
 
@@ -24,7 +27,7 @@ void export_post_processors(py::module &module) {
 
     py::class_<CenterToRearShifter<DynamicReachNode>, std::shared_ptr<CenterToRearShifter<DynamicReachNode>>,
                PostProcessor<DynamicReachNode>>(post_processors, "CenterToRearShifter")
-        .def(py::init<double>(), py::arg("wheelbase"));
+        .def(py::init<double>(), py::arg("rear_wheelbase"));
 
     export_meta_post_processors(post_processors);
     export_pruning(post_processors);
@@ -50,4 +53,14 @@ void export_pruning(py::module &module) {
                std::shared_ptr<pruning::SemanticFinalStatePruner<DynamicReachNode>>, PostProcessor<DynamicReachNode>>(
         pruning, "SemanticFinalStatePruner")
         .def(py::init<std::shared_ptr<FiniteAutomaton>>(), py::arg("automaton"));
+
+    py::class_<pruning::GoalRegionPruner<DynamicReachNode>,
+               std::shared_ptr<pruning::GoalRegionPruner<DynamicReachNode>>, PostProcessor<DynamicReachNode>>(
+        pruning, "GoalRegionPruner")
+        .def(py::init([](const std::pair<std::pair<double, double>, double> &goal_circle) {
+                 auto circle = std::make_shared<Circle>(goal_circle.second);
+                 circle->setCenter(goal_circle.first.first, goal_circle.first.second);
+                 return pruning::GoalRegionPruner<DynamicReachNode>{std::move(circle)};
+             }),
+             py::arg("goal_circle"));
 }

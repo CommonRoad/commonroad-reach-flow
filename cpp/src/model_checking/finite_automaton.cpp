@@ -2,8 +2,10 @@
 #include "cr_reach_flow/model_checking/spot_helper.hpp"
 
 #include <spot/misc/optionmap.hh>
+#include <spot/tl/ltlf.hh>
 #include <spot/twa/formula2bdd.hh>
 #include <spot/twaalgos/product.hh>
+#include <spot/twaalgos/remprop.hh>
 
 #include <ranges>
 #include <utility>
@@ -12,8 +14,8 @@ using namespace reach_flow::model_checking;
 
 using reach_flow::model_checking::State;
 
-FiniteAutomaton::FiniteAutomaton(const std::vector<std::string> &ltlf_formulas, int mode)
-    : bdict(spot::make_bdd_dict()) {
+FiniteAutomaton::FiniteAutomaton(const std::vector<std::string> &ltlf_formulas, bool complete, int mode)
+    : bdict(spot::make_bdd_dict()), complete(complete) {
     if (mode == 0) {
         // We always use the on-the-fly product automaton for now
         mode = 3;
@@ -58,6 +60,17 @@ FiniteAutomaton::FiniteAutomaton(const std::vector<std::string> &ltlf_formulas, 
     }
     default:
         throw std::runtime_error("Invalid mode for combining LTLf formulas.");
+    }
+
+    if (this->complete) {
+        trap_states.reserve(spot_automata.size());
+        for (const auto &automaton : spot_automata) {
+            trap_states.emplace_back(trapped_states(automaton));
+        }
+    } else {
+        // Fill with empty sets
+        // Since we do not use complete automata, all trap states are removed during post-processing
+        trap_states.resize(spot_automata.size());
     }
 }
 
@@ -139,13 +152,33 @@ const MintermMap<StateSet> &FiniteAutomaton::multi_transitions_from(const StateS
     return multi_transitions_cache.at(states);
 }
 
-bool FiniteAutomaton::is_accepting_state(State state) const {
+bool FiniteAutomaton::is_accepting_state(const State &state) const {
     for (size_t i = 0; i < spot_automata.size(); ++i) {
         if (!spot_automata[i]->state_is_accepting(state[i])) {
             return false;
         }
     }
     return true;
+}
+
+size_t FiniteAutomaton::num_accepting(const State &state) const {
+    size_t accepting = 0;
+    for (size_t i = 0; i < spot_automata.size(); ++i) {
+        if (spot_automata[i]->state_is_accepting(state[i])) {
+            ++accepting;
+        }
+    }
+    return accepting;
+}
+
+size_t FiniteAutomaton::num_trapped(const State &state) const {
+    size_t trapped = 0;
+    for (size_t i = 0; i < spot_automata.size(); ++i) {
+        if (trap_states[i].contains(state[i])) {
+            ++trapped;
+        }
+    }
+    return trapped;
 }
 
 std::vector<Minterm> FiniteAutomaton::edge_condition_to_minterms(bdd cond) const {
@@ -162,6 +195,46 @@ spot::translator FiniteAutomaton::get_translator() const {
     options.set("simul", 0);
     spot::translator trans{bdict, &options};
     trans.set_type(spot::postprocessor::Buchi);
-    trans.set_pref(spot::postprocessor::SBAcc | spot::postprocessor::Small);
+    auto pref = spot::postprocessor::SBAcc | spot::postprocessor::Small;
+    if (complete) {
+        pref |= spot::postprocessor::Complete;
+    }
+    trans.set_pref(pref);
     return trans;
+}
+
+std::unordered_set<unsigned int> FiniteAutomaton::trapped_states(const spot::twa_graph_ptr &automaton) {
+    std::unordered_set<unsigned int> trapped{};
+    trapped.reserve(automaton->num_states());
+
+    // Initialize with all states but the accepting states
+    for (unsigned int state = 0; state < automaton->num_states(); ++state) {
+        if (!automaton->state_is_accepting(state)) {
+            trapped.insert(state);
+        }
+    }
+
+    // Determine all states that can reach a non-trapped state
+    // automaton->num_states() - 1 iterations are sufficient,
+    // since this is the length of the longest simple path in the graph
+    for (size_t i = 0; i < automaton->num_states() - 1; ++i) {
+        auto new_non_trapped = false;
+        for (unsigned int state = 0; state < automaton->num_states(); ++state) {
+            if (!trapped.contains(state)) {
+                continue;
+            }
+            for (const auto &trans : automaton->out(state)) {
+                if (!trapped.contains(trans.dst)) {
+                    trapped.erase(state);
+                    new_non_trapped = true;
+                    break;
+                }
+            }
+        }
+        if (!new_non_trapped) {
+            break;
+        }
+    }
+
+    return trapped;
 }

@@ -7,7 +7,7 @@
 #include <ranges>
 
 namespace reach_flow::post_processors {
-template <reach_flow::nodes::BaseSetRepresented T> class CenterToRearShifter : public PostProcessor<T> {
+template <nodes::BaseSetRepresented T> class CenterToRearShifter : public PostProcessor<T> {
   private:
     const double shift_distance;
 
@@ -15,29 +15,34 @@ template <reach_flow::nodes::BaseSetRepresented T> class CenterToRearShifter : p
     /**
      * Construct a new center-to-rear shifter.
      *
-     * @param wheelbase The vehicle wheelbase.
+     * This only makes sense when the reachable sets are computed in the curvilinear coordinate system.
+     * Moreover, we assume that the curvature of the reference path is negligible on segments of length of
+     * the rear wheelbase.
+     *
+     * @param rear_wheelbase The vehicle wheelbase.
      */
-    CenterToRearShifter(double wheelbase) : shift_distance(wheelbase / 2) {}
+    explicit CenterToRearShifter(double rear_wheelbase) : shift_distance(rear_wheelbase) {}
 
     /**
      * Shift the reach graph nodes so that they use the vehicle rear instead of the center as reference point.
      *
      * @param reach_graph The reachability graph to process.
      */
-    void process(reach_flow::reach_graph::ReachGraph<T> &reach_graph) const override;
+    void process(graphs::ReachGraph<T> &reach_graph) const override;
 };
 
-template <reach_flow::nodes::BaseSetRepresented T>
-void CenterToRearShifter<T>::process(reach_flow::reach_graph::ReachGraph<T> &reach_graph) const {
+template <nodes::BaseSetRepresented T> void CenterToRearShifter<T>::process(graphs::ReachGraph<T> &reach_graph) const {
     for (auto step = reach_graph.get_initial_time_step(); step <= reach_graph.get_final_time_step(); ++step) {
-        auto nodes = reach_graph.get_nodes_at_step(step);
-        for (const auto &node : nodes) {
+        const auto graph_vertices = reach_graph.get_vertices_at_step(step);
+        for (const auto &graph_vertex : graph_vertices) {
+            // Copy the reach node, since we want to modify it
+            auto &node = reach_graph[graph_vertex].second;
+            node = std::make_shared<T>(*node);
             auto &lon_polygon = node->get_set().lon_polygon();
             auto shifted_vertices = lon_polygon.vertices() | std::views::transform([this](const auto &vertex) {
-                                        return reach_flow::sets::Vertex{vertex.x - shift_distance, vertex.y};
+                                        return sets::Vertex{vertex.x - shift_distance, vertex.y};
                                     });
-            lon_polygon = reach_flow::sets::Polygon{
-                std::vector<reach_flow::sets::Vertex>{shifted_vertices.begin(), shifted_vertices.end()}};
+            lon_polygon = sets::Polygon{std::vector<sets::Vertex>{shifted_vertices.begin(), shifted_vertices.end()}};
         }
     }
 }

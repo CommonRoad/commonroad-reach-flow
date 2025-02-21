@@ -1,14 +1,17 @@
 set(CR_REACH_FLOW_TEST_SRC_FILES
-        test_hello.cpp
-
         collision_checker/test_collision_checker_factory.cpp
         collision_checker/test_conversion.cpp
 
         driving_corridor/test_connected_component_extractor.cpp
         driving_corridor/test_driving_corridor_extractor.cpp
+        driving_corridor/test_filtering_driving_corridor_extractor.cpp
 
-        executors/test_otf_corridor_extractor.cpp
+        executors/test_reachability_analysis.cpp
         executors/test_reach_executor.cpp
+
+        graphs/test_component_graph.cpp
+        graphs/test_reach_graph.cpp
+        graphs/test_timed_graph.cpp
 
         initializers/base_set/test_cartesian_uncertainty_initializer.cpp
         initializers/base_set/test_curvilinear_uncertainty_initializer.cpp
@@ -41,9 +44,8 @@ set(CR_REACH_FLOW_TEST_SRC_FILES
         post_processors/test_center_to_rear_shifter.cpp
         post_processors/meta/test_sequential.cpp
         post_processors/pruning/test_dangling_node_pruner.cpp
+        post_processors/pruning/test_goal_region_pruner.cpp
         post_processors/pruning/test_semantic_final_state_pruner.cpp
-
-        reach_graph/test_reach_graph.cpp
 
         sets/test_base_set.cpp
         sets/test_polygon.cpp

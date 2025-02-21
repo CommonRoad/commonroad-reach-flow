@@ -33,8 +33,8 @@ add_library(cr_reach_flow_python OBJECT
         pybind_driving_corridor.hpp
         pybind_driving_corridor.cpp
 
-        pybind_reach_graph.hpp
-        pybind_reach_graph.cpp
+        pybind_graphs.hpp
+        pybind_graphs.cpp
 
         pybind_regions.hpp
         pybind_regions.cpp

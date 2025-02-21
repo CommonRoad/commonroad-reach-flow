@@ -82,9 +82,9 @@ class InteractiveVisualization:
         # for positioning of nodes: https://stackoverflow.com/a/74113567
         node_ids = dict()
         for i, (time_step, node) in enumerate(g.nodes.keys()):
-            try:
+            if hasattr(node, "current_automaton_states"):
                 group = frozenset(node.current_automaton_states).__hash__()
-            except AttributeError:
+            else:
                 group = None
             title = (
                 f"Lon: [{node.set.p_lon_min:.4f}; {node.set.p_lon_max:.4f}] "
@@ -143,7 +143,7 @@ class InteractiveVisualization:
         self.planning_problem.draw(rnd)
 
         reach_set_params = ShapeParams(facecolor="deepskyblue", edgecolor="black")
-        drivable_area = reach_node.set.position_rectangle
+        drivable_area = reach_node.set.position_rectangle.bounds
         cart_polygons = convert_to_cartesian_polygons(drivable_area, self.ccs, split_wrt_angle=True)
         for polygon in cart_polygons:
             polygon.draw(rnd, reach_set_params)
@@ -155,6 +155,7 @@ class InteractiveVisualization:
 
         filename = f"reach_node_{node_id:010d}.svg"
         plt.savefig(absolute_figure_path / filename, format="svg", bbox_inches="tight", transparent=True)
+        plt.close()
         return relative_figure_path / filename
 
     @staticmethod

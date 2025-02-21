@@ -1,6 +1,6 @@
 #pragma once
 
-#include "cr_reach_flow/reach_graph/reach_graph.hpp"
+#include "cr_reach_flow/graphs/reach_graph.hpp"
 namespace reach_flow::post_processors {
 template <typename T> class PostProcessor {
   public:
@@ -12,6 +12,6 @@ template <typename T> class PostProcessor {
      *
      * @param reach_graph The reachability graph to process.
      */
-    virtual void process(reach_flow::reach_graph::ReachGraph<T> &reach_graph) const = 0;
+    virtual void process(reach_flow::graphs::ReachGraph<T> &reach_graph) const = 0;
 };
 } // namespace reach_flow::post_processors

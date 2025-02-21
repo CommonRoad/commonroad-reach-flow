@@ -5,3 +5,5 @@
 namespace py = pybind11;
 
 void export_driving_corridor(py::module &module);
+
+void export_cost_functions(py::module &module);

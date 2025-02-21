@@ -62,7 +62,9 @@ class SemanticReachNode {
     [[nodiscard]] SemanticReachNode transition_to(reach_flow::sets::BaseSet new_set,
                                                   reach_flow::model_checking::StateSet new_states) const;
 
-    template <size_t annotation_idx> requires(annotation_idx == 0) [[nodiscard]] size_t get_annotation_hash() const {
+    template <size_t annotation_idx>
+        requires(annotation_idx == 0)
+    [[nodiscard]] size_t get_annotation_hash() const {
         return boost::hash_value(std::tuple{source_states, target_states});
     }
 

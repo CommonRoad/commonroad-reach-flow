@@ -2,16 +2,14 @@
 #include "pybind_collision_checker.hpp"
 #include "pybind_driving_corridor.hpp"
 #include "pybind_executors.hpp"
+#include "pybind_graphs.hpp"
 #include "pybind_initializers.hpp"
 #include "pybind_layers.hpp"
 #include "pybind_model_checking.hpp"
 #include "pybind_nodes.hpp"
 #include "pybind_post_processors.hpp"
-#include "pybind_reach_graph.hpp"
 #include "pybind_regions.hpp"
 #include "pybind_sets.hpp"
-
-#include "cr_reach_flow/hello.hpp"
 
 PYBIND11_MODULE(cr_reach_flow_core, module) {
     // Import the Python bindings of the collision checker to ensure that the necessary types are bound
@@ -19,8 +17,6 @@ PYBIND11_MODULE(cr_reach_flow_core, module) {
     py::module_::import("commonroad_dc.pycrccosy");
 
     module.doc() = "C++ extension for commonroad-reach-flow.";
-
-    module.def("hello", &reach_flow::hello);
 
     export_sets(module);
     export_regions(module);

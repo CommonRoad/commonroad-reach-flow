@@ -18,7 +18,7 @@ template <reach_flow::layers::semantic::SemanticSplittable T> class SemanticFina
      *
      * @param automaton The automaton used to determine whether a state is a final state.
      */
-    SemanticFinalStatePruner(std::shared_ptr<reach_flow::model_checking::FiniteAutomaton> automaton)
+    explicit SemanticFinalStatePruner(std::shared_ptr<reach_flow::model_checking::FiniteAutomaton> automaton)
         : automaton(std::move(automaton)) {}
 
     /**
@@ -26,17 +26,17 @@ template <reach_flow::layers::semantic::SemanticSplittable T> class SemanticFina
      *
      * @param reach_graph The reachability graph to process.
      */
-    void process(reach_flow::reach_graph::ReachGraph<T> &reach_graph) const override;
+    void process(reach_flow::graphs::ReachGraph<T> &reach_graph) const override;
 };
 
 template <reach_flow::layers::semantic::SemanticSplittable T>
-void SemanticFinalStatePruner<T>::process(reach_flow::reach_graph::ReachGraph<T> &reach_graph) const {
-    auto vertices = reach_graph.get_vertices_at_step(reach_graph.get_final_time_step());
-    std::ranges::for_each(vertices | std::views::filter([this, &reach_graph](const auto &vertex) {
-                              return std::ranges::none_of(
-                                  reach_graph[vertex].second->get_current_automaton_states(),
-                                  [this](const auto &state) { return automaton->is_accepting_state(state); });
-                          }),
-                          [&reach_graph](const auto &vertex) { reach_graph.remove_vertex(vertex); });
+void SemanticFinalStatePruner<T>::process(reach_flow::graphs::ReachGraph<T> &reach_graph) const {
+    const auto &vertices = reach_graph.get_vertices_at_step(reach_graph.get_final_time_step());
+    for (const auto &vertex : vertices) {
+        if (std::ranges::none_of(reach_graph[vertex].second->get_current_automaton_states(),
+                                 [this](const auto &state) { return automaton->is_accepting_state(state); })) {
+            reach_graph.remove_vertex(vertex);
+        }
+    }
 }
 } // namespace reach_flow::post_processors::pruning

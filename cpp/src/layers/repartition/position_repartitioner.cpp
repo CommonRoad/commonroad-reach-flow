@@ -68,10 +68,10 @@ PositionRepartitionerBase::undiscretize_rectangles(const std::vector<reach_flow:
     vec_rectangles_undiscretized.reserve(vec_rectangles.size());
 
     for (auto const &rectangle : vec_rectangles) {
-        auto x_min = rectangle.x_min * grid_size + global_x_min;
-        auto y_min = rectangle.y_min * grid_size + global_y_min;
-        auto x_max = rectangle.x_max * grid_size + global_x_min;
-        auto y_max = rectangle.y_max * grid_size + global_y_min;
+        auto x_min = (rectangle.x_min * grid_size) + global_x_min;
+        auto y_min = (rectangle.y_min * grid_size) + global_y_min;
+        auto x_max = (rectangle.x_max * grid_size) + global_x_min;
+        auto y_max = (rectangle.y_max * grid_size) + global_y_min;
 
         vec_rectangles_undiscretized.emplace_back(x_min, y_min, x_max, y_max);
     }

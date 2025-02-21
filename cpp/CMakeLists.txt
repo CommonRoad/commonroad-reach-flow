@@ -1,8 +1,8 @@
 set(CR_REACH_FLOW_SRC_FILES
-        src/hello.cpp
-
         src/collision_checker/collision_checker_factory.cpp
         src/collision_checker/conversion.cpp
+
+        src/driving_corridor/cost_functions/area_cost.cpp
 
         src/initializers/base_set/cartesian_uncertainty_initializer.cpp
         src/initializers/base_set/curvilinear_uncertainty_initializer.cpp
@@ -34,19 +34,44 @@ set(CR_REACH_FLOW_SRC_FILES
 )
 
 set(CR_REACH_FLOW_HDR_FILES
-        include/cr_reach_flow/hello.hpp
-
         include/cr_reach_flow/collision_checker/collision_checker_factory.hpp
         include/cr_reach_flow/collision_checker/conversion.hpp
 
         include/cr_reach_flow/driving_corridor/connected_component_extractor.hpp
         include/cr_reach_flow/driving_corridor/driving_corridor.hpp
         include/cr_reach_flow/driving_corridor/driving_corridor_extractor.hpp
+        include/cr_reach_flow/driving_corridor/filtering_driving_corridor_extractor.hpp
         include/cr_reach_flow/driving_corridor/has_driving_corridor_group.hpp
+        include/cr_reach_flow/driving_corridor/cost_functions/cost_factory.hpp
+        include/cr_reach_flow/driving_corridor/cost_functions/lazy_lex_value.hpp
+        include/cr_reach_flow/driving_corridor/cost_functions/connected_component/connected_component_cost.hpp
+        include/cr_reach_flow/driving_corridor/cost_functions/connected_component/lexicographic_cost.hpp
+        include/cr_reach_flow/driving_corridor/cost_functions/connected_component/time_step_cost.hpp
+        include/cr_reach_flow/driving_corridor/cost_functions/connected_component/neg_exp_sum_cost.hpp
+        include/cr_reach_flow/driving_corridor/cost_functions/connected_component/predictive_cost.hpp
+        include/cr_reach_flow/driving_corridor/cost_functions/connected_component/sum_cost.hpp
+        include/cr_reach_flow/driving_corridor/cost_functions/connected_component/trap_state_cost.hpp
+        include/cr_reach_flow/driving_corridor/cost_functions/connected_component/weighted_mean_cost.hpp
+        include/cr_reach_flow/driving_corridor/cost_functions/connected_component/weighted_sum_cost.hpp
+        include/cr_reach_flow/driving_corridor/cost_functions/reach_node/area_cost.hpp
+        include/cr_reach_flow/driving_corridor/cost_functions/reach_node/cached_cost.hpp
+        include/cr_reach_flow/driving_corridor/cost_functions/reach_node/reach_node_cost.hpp
 
-        include/cr_reach_flow/executors/otf_corridor_extractor.hpp
+        include/cr_reach_flow/executors/reachability_analysis.hpp
         include/cr_reach_flow/executors/reach_executor.hpp
+        include/cr_reach_flow/executors/reach_node_tracker.hpp
         include/cr_reach_flow/executors/tracks_parents.hpp
+        include/cr_reach_flow/executors/frontiers/accumulating_best_first_frontier.hpp
+        include/cr_reach_flow/executors/frontiers/best_first_frontier.hpp
+        include/cr_reach_flow/executors/frontiers/breadth_first_frontier.hpp
+        include/cr_reach_flow/executors/frontiers/frontier.hpp
+        include/cr_reach_flow/executors/frontiers/frontier_factory.hpp
+        include/cr_reach_flow/executors/frontiers/non_accumulating_best_first_frontier.hpp
+        include/cr_reach_flow/executors/frontiers/helper/accumulating_lazy_lex_value.hpp
+
+        include/cr_reach_flow/graphs/component_graph.hpp
+        include/cr_reach_flow/graphs/reach_graph.hpp
+        include/cr_reach_flow/graphs/timed_graph.hpp
 
         include/cr_reach_flow/initializers/node_initializer.hpp
         include/cr_reach_flow/initializers/base_set/base_set_initializable.hpp
@@ -86,9 +111,8 @@ set(CR_REACH_FLOW_HDR_FILES
         include/cr_reach_flow/post_processors/post_processor.hpp
         include/cr_reach_flow/post_processors/meta/sequential.hpp
         include/cr_reach_flow/post_processors/pruning/dangling_node_pruner.hpp
+        include/cr_reach_flow/post_processors/pruning/goal_region_pruner.hpp
         include/cr_reach_flow/post_processors/pruning/semantic_final_state_pruner.hpp
-
-        include/cr_reach_flow/reach_graph/reach_graph.hpp
 
         include/cr_reach_flow/sets/base_set.hpp
         include/cr_reach_flow/sets/polygon.hpp

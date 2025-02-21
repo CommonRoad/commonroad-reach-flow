@@ -40,7 +40,7 @@ std::vector<reach_flow::sets::BaseSet> EgoIndependentPredicate::restrict_base_se
 std::optional<bool> EgoIndependentPredicate::evaluate_inner(int step, const std::shared_ptr<World> &world) const {
     auto obstacle = world->findObstacle(obstacle_id);
     try {
-        return inner_predicate->booleanEvaluation(step, world, obstacle, nullptr, additional_params);
+        return inner_predicate->booleanEvaluation(step, world, obstacle, nullptr, additional_params, false);
     } catch (std::exception &e) {
         spdlog::warn("Evaluation of CommonRoad predicate failed: {}", e.what());
         return std::nullopt;

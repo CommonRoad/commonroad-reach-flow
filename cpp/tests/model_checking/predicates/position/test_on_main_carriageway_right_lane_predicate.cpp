@@ -6,7 +6,6 @@ using namespace reach_flow::model_checking::predicates::position;
 
 using reach_flow::layers::semantic::regions::Region;
 using reach_flow::sets::BaseSet;
-using reach_flow::sets::Polygon;
 
 OnMainCarriagewayRightLanePredicateTest::OnMainCarriagewayRightLanePredicateTest()
     : positive_pred(std::make_unique<OnMainCarriagewayRightLanePredicate>(false)),
@@ -16,11 +15,11 @@ OnMainCarriagewayRightLanePredicateTest::OnMainCarriagewayRightLanePredicateTest
                    test_envs.world_two->getRoadNetwork()->findLaneletById(TestEnvironments::two_id_lb)},
                   {TestEnvironments::two_id_rb,
                    test_envs.world_two->getRoadNetwork()->findLaneletById(TestEnvironments::two_id_rb)}},
-                 Polygon{1, 2, 3, 4}})),
+                 polygon_type{{{1, 2}, {3, 2}, {3, 4}, {1, 4}}}})),
       region_no_mcw_rl(std::make_shared<Region>(
           Region{{{TestEnvironments::two_id_lt,
                    test_envs.world_two->getRoadNetwork()->findLaneletById(TestEnvironments::two_id_lt)}},
-                 Polygon{1, 2, 3, 4}})) {}
+                 polygon_type{{{1, 2}, {3, 2}, {3, 4}, {1, 4}}}})) {}
 
 TEST_F(OnMainCarriagewayRightLanePredicateTest, Positive) {
     auto restricted = positive_pred->restrict_base_set(TestEnvironments::time_step, base_set, test_envs.world_two,

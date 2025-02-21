@@ -2,6 +2,8 @@
 
 #include "cr_reach_flow/sets/vertex.hpp"
 
+#include <boost/geometry.hpp>
+#include <boost/geometry/geometries/register/box.hpp>
 #include <commonroad_cpp/geometry/shape.h>
 
 #include <memory>
@@ -68,6 +70,16 @@ struct Rectangle {
     }
 
     /**
+     * Check whether the interior of the rectangle intersects with another rectangle.
+     *
+     * @param other The other rectangle.
+     * @return True iff the interiors intersect.
+     */
+    [[nodiscard]] bool interior_intersects(const Rectangle &other) const {
+        return x_max > other.x_min && x_min < other.x_max && y_max > other.y_min && y_min < other.y_max;
+    }
+
+    /**
      * Check whether the rectangle intersects with a shape from the environment model.
      *
      * @param shape A shape from the environment model.
@@ -94,3 +106,6 @@ inline std::ostream &operator<<(std::ostream &os, const Rectangle &rectangle) {
     return os;
 }
 } // namespace reach_flow::sets
+
+BOOST_GEOMETRY_REGISTER_BOX_2D_4VALUES(reach_flow::sets::Rectangle, reach_flow::sets::Vertex, x_min, y_min, x_max,
+                                       y_max)
