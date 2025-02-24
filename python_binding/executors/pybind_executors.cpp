@@ -1,6 +1,6 @@
 #include "pybind_executors.hpp"
 
-#include "helper/world.hpp"
+#include "../helper/world.hpp"
 
 #include "cr_reach_flow/executors/frontiers/best_first_frontier.hpp"
 #include "cr_reach_flow/executors/frontiers/frontier_factory.hpp"

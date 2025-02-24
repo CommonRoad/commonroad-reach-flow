@@ -27,38 +27,38 @@ add_library(cr_reach_flow_python OBJECT
         pybind.hpp
         pybind.cpp
 
-        pybind_collision_checker.hpp
-        pybind_collision_checker.cpp
+        collision_checker/pybind_collision_checker.hpp
+        collision_checker/pybind_collision_checker.cpp
 
-        pybind_driving_corridor.hpp
-        pybind_driving_corridor.cpp
+        driving_corridor/pybind_driving_corridor.hpp
+        driving_corridor/pybind_driving_corridor.cpp
 
-        pybind_graphs.hpp
-        pybind_graphs.cpp
+        graphs/pybind_graphs.hpp
+        graphs/pybind_graphs.cpp
 
-        pybind_regions.hpp
-        pybind_regions.cpp
+        regions/pybind_regions.hpp
+        regions/pybind_regions.cpp
 
-        pybind_executors.hpp
-        pybind_executors.cpp
+        executors/pybind_executors.hpp
+        executors/pybind_executors.cpp
 
-        pybind_initializers.hpp
-        pybind_initializers.cpp
+        initializers/pybind_initializers.hpp
+        initializers/pybind_initializers.cpp
 
-        pybind_layers.hpp
-        pybind_layers.cpp
+        layers/pybind_layers.hpp
+        layers/pybind_layers.cpp
 
-        pybind_model_checking.hpp
-        pybind_model_checking.cpp
+        model_checking/pybind_model_checking.hpp
+        model_checking/pybind_model_checking.cpp
 
-        pybind_nodes.hpp
-        pybind_nodes.cpp
+        nodes/pybind_nodes.hpp
+        nodes/pybind_nodes.cpp
 
-        pybind_post_processors.hpp
-        pybind_post_processors.cpp
+        post_processors/pybind_post_processors.hpp
+        post_processors/pybind_post_processors.cpp
 
-        pybind_sets.hpp
-        pybind_sets.cpp
+        sets/pybind_sets.hpp
+        sets/pybind_sets.cpp
 
         helper/world.hpp
         helper/world.cpp
