@@ -41,6 +41,8 @@ add_library(cr_reach_flow_python OBJECT
 
         executors/pybind_executors.hpp
         executors/pybind_executors.cpp
+        executors/pybind_frontiers.hpp
+        executors/pybind_frontiers.cpp
 
         initializers/pybind_initializers.hpp
         initializers/pybind_initializers.cpp
