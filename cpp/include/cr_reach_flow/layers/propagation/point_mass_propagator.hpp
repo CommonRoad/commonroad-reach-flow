@@ -81,19 +81,21 @@ template <Propagatable T> class PointMassPropagator : public Layer<T>, private P
     /**
      * Propagate the given node using the point mass model.
      *
-     * @param time_step The current time step (irrelevant for this layer).
      * @param node The node to propagate.
      * @param initialize If true, propagation is skipped and the node is returned unchanged.
      * @return Vector containing the propagated node (size will always be 1).
      */
-    std::vector<T> process([[maybe_unused]] int time_step, T &node, bool initialize = false) override;
+    std::vector<T> process(T &node, bool initialize = false);
+    // Conform to layer interface
+    std::vector<T> process([[maybe_unused]] int time_step, T &node, bool initialize = false) override {
+        return process(node, initialize);
+    }
 };
 
 template <Propagatable T> PointMassPropagator<T>::PointMassPropagator(double dt, PointMassParameters const &params)
     : PointMassPropagatorBase(dt, params) {}
 
-template <Propagatable T>
-std::vector<T> PointMassPropagator<T>::process([[maybe_unused]] int time_step, T &node, bool initialize) {
+template <Propagatable T> std::vector<T> PointMassPropagator<T>::process(T &node, bool initialize) {
     if (initialize) {
         // The reach nodes of the initial time step should not be propagated
         return {node};

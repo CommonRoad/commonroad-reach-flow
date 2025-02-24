@@ -133,46 +133,45 @@ template <Repartitionable T> class PositionRepartitioner : public Layer<T>, priv
     /**
      * Repartition the input node in the position domain. As this method takes only one node, it has no effect.
      *
-     * @param time_step The current time step (irrelevant for this layer).
      * @param node The node to repartition.
-     * @param initialize Irrelevant for this layer.
      * @return Vector with the repartitioned nodes.
      */
-    std::vector<T> process([[maybe_unused]] int time_step, T &node, [[maybe_unused]] bool initialize = false) override;
+    static std::vector<T> process(T &node);
+    // Conform to layer interface
+    std::vector<T> process([[maybe_unused]] int time_step, T &node, [[maybe_unused]] bool initialize = false) override {
+        return process(node);
+    }
 
     /**
      * Repartition the input nodes in the position domain to reduce the number of nodes needed.
      *
-     * @param time_step The current time step (irrelevant for this layer).
      * @param nodes The nodes to repartition.
-     * @param initialize Irrelevant for this layer.
      * @return Vector with the repartitioned nodes.
      */
+    std::vector<T> process_all(std::vector<T> &nodes);
+    // Conform to layer interface
     std::vector<T> process_all([[maybe_unused]] int time_step, std::vector<T> &nodes,
-                               [[maybe_unused]] bool initialize = false) override;
+                               [[maybe_unused]] bool initialize = false) override {
+        return process_all(nodes);
+    }
 };
 
 template <Repartitionable T> PositionRepartitioner<T>::PositionRepartitioner(double grid_size, int num_threads)
     : PositionRepartitionerBase(grid_size, num_threads) {}
 
-template <Repartitionable T> std::vector<T> PositionRepartitioner<T>::process([[maybe_unused]] int time_step, T &node,
-                                                                              [[maybe_unused]] bool initialize) {
+template <Repartitionable T> std::vector<T> PositionRepartitioner<T>::process(T &node) {
     warn_single_node();
     return {node};
 }
 
-template <Repartitionable T> std::vector<T> PositionRepartitioner<T>::process_all([[maybe_unused]] int time_step,
-                                                                                  std::vector<T> &nodes,
-                                                                                  [[maybe_unused]] bool initialize) {
+template <Repartitionable T> std::vector<T> PositionRepartitioner<T>::process_all(std::vector<T> &nodes) {
     using namespace std::views;
     auto _sets = nodes | transform([](auto &node) { return node.get_set(); });
-    std::vector<reach_flow::sets::BaseSet> sets{_sets.begin(), _sets.end()};
-    auto _position_rectangles =
-        sets | transform([](const reach_flow::sets::BaseSet &set) { return set.position_rectangle(); });
-    std::vector<reach_flow::sets::Rectangle> position_rectangles{_position_rectangles.begin(),
-                                                                 _position_rectangles.end()};
+    std::vector<sets::BaseSet> sets{_sets.begin(), _sets.end()};
+    auto _position_rectangles = sets | transform([](const sets::BaseSet &set) { return set.position_rectangle(); });
+    const std::vector<sets::Rectangle> position_rectangles{_position_rectangles.begin(), _position_rectangles.end()};
 
-    auto repartitioned_rectangles = create_repartitioned_rectangles(position_rectangles);
+    const auto repartitioned_rectangles = create_repartitioned_rectangles(position_rectangles);
     auto base_sets_with_parents = create_base_sets_with_parents(repartitioned_rectangles, sets);
     std::vector<T> new_nodes;
     new_nodes.reserve(base_sets_with_parents.size());

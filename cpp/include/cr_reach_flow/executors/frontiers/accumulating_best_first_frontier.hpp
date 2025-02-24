@@ -33,17 +33,19 @@ template <typename T, std::totally_ordered U = std::tuple<>> class AccumulatingB
     std::optional<CostValue> cost_of_popped{std::nullopt};
 
     /**
-     * Get the connected components with costs for newly added nodes at the given time step.
+     * Get the connected components with costs for the given nodes at the given time step.
      *
      * This method only works properly under the following assumption: Whenever a node is added to the frontier,
      * it is a child of the most recently popped node.
      *
      * @param time_step The current time step.
-     * @param nodes The newly added nodes.
+     * @param nodes_with_parents The nodes associated with the indices of the connected components they previously
+     *      belonged to. All indices are shifted by 1 and index 0 indicates that a noe was newly added.
      * @return The connected components with costs.
      */
-    std::vector<std::pair<std::vector<ReachNodeTracker<T>>, CostValue>>
-    conn_comps_with_costs(int time_step, std::vector<ReachNodeTracker<T>> nodes) const;
+    std::vector<std::pair<std::vector<ReachNodeTracker<T>>, CostValue>> conn_comps_with_costs(
+        int time_step,
+        std::vector<std::pair<ReachNodeTracker<T>, std::unordered_set<size_t>>> nodes_with_parents) const;
 
     /**
      * Get the cost value of the given connected component at the current time step.
@@ -96,46 +98,40 @@ template <typename T, std::totally_ordered U = std::tuple<>> class AccumulatingB
 
 template <typename T, std::totally_ordered U>
 std::vector<std::pair<std::vector<ReachNodeTracker<T>>, typename AccumulatingBestFirstFrontier<T, U>::CostValue>>
-AccumulatingBestFirstFrontier<T, U>::conn_comps_with_costs(int time_step,
-                                                           std::vector<ReachNodeTracker<T>> nodes) const {
-    // Lowest index of each connected component into nodes
-    // Thus, if idx is an index into nodes, we find the corresponding parent cost at
-    // std::distance(conn_comp_indices.begin(), conn_comp_indices.upper_bound(idx)) (upper bound returns the first index
-    // that is greater than idx)
-    std::set<size_t> conn_comp_indices{};
+AccumulatingBestFirstFrontier<T, U>::conn_comps_with_costs(
+    int time_step, std::vector<std::pair<ReachNodeTracker<T>, std::unordered_set<size_t>>> nodes_with_parents) const {
     std::vector<driving_corridor::cost_functions::LazyLexValue<double>> parent_costs{
         cost_of_popped ? cost_of_popped->get_accumulated_cost()
                        : driving_corridor::cost_functions::LazyLexValue{std::function([] { return 0.0; })}};
     if (this->connected_components.contains(time_step)) {
         const auto &conn_comps = this->connected_components.at(time_step);
-        parent_costs.reserve(conn_comps.size());
-        nodes.reserve(nodes.size() + std::transform_reduce(conn_comps.begin(), conn_comps.end(), 0, std::plus{},
-                                                           [](const auto &pair) { return pair.first.size(); }));
-        for (auto &pair : conn_comps) {
-            conn_comp_indices.emplace(nodes.size());
-            std::ranges::move(pair.first, std::back_inserter(nodes));
-            parent_costs.emplace_back(pair.second.get_path_cost());
+        parent_costs.reserve(conn_comps.size() + 1);
+        for (const auto &[_, cost] : conn_comps) {
+            parent_costs.emplace_back(cost.get_path_cost());
         }
     }
 
     // Compute the connected components including the new nodes
-    auto reach_nodes = nodes | std::views::transform([](const auto &node) { return node.node; });
+    auto reach_nodes =
+        nodes_with_parents | std::views::keys | std::views::transform([](const auto &node) { return node.node; });
     auto conn_comps = driving_corridor::ConnectedComponentExtractor<T>::connected_components_by_annotation(
         {reach_nodes.begin(), reach_nodes.end()});
 
     // Compute the cost of each connected component
     auto conn_comps_cost =
-        conn_comps |
-        std::views::transform([this, &nodes, &time_step, &conn_comp_indices, &parent_costs](const auto &comp) {
+        conn_comps | std::views::transform([this, &nodes_with_parents, &time_step, &parent_costs](const auto &comp) {
             // Map the connected components to the corresponding nodes
-            auto comp_nodes_ = comp | std::views::transform([&nodes](const auto &idx) { return nodes.at(idx); });
+            auto comp_nodes_ = comp | std::views::transform([&nodes_with_parents](const auto &idx) {
+                                   return std::move(nodes_with_parents.at(idx).first);
+                               });
             std::vector<ReachNodeTracker<T>> comp_nodes{comp_nodes_.begin(), comp_nodes_.end()};
             // Determine the cost of the best parent of the connected component
             const auto &best_parent_cost = std::ranges::min(
-                comp | std::views::transform([&conn_comp_indices, &parent_costs](const auto &idx) -> auto & {
-                    return parent_costs.at(
-                        std::distance(conn_comp_indices.begin(), conn_comp_indices.upper_bound(idx)));
-                }));
+                comp | std::views::transform([&nodes_with_parents](const auto &idx) {
+                    return std::views::common(nodes_with_parents.at(idx).second);
+                }) |
+                std::views::join |
+                std::views::transform([&parent_costs](const auto &idx) -> auto & { return parent_costs.at(idx); }));
             auto cost = get_connected_component_cost(time_step, comp_nodes, best_parent_cost);
             return std::make_pair(std::move(comp_nodes), std::move(cost));
         });

@@ -206,9 +206,9 @@ ReachExecutor<T>::compute_successors(int time_step, const std::vector<Vertex> &v
     for (size_t i = 0; i < vertices.size(); ++i) {
         // Copy node
         auto new_node = *reach_graph[vertices[i]].second;
-        auto &parents = new_node.get_parent_ids();
-        parents.clear();
-        parents.emplace(i);
+        auto &parent_ids = new_node.get_parent_ids();
+        parent_ids.clear();
+        parent_ids.emplace(i);
         new_nodes.emplace_back(std::move(new_node));
     }
 
@@ -217,10 +217,12 @@ ReachExecutor<T>::compute_successors(int time_step, const std::vector<Vertex> &v
     std::vector<ReachNodeTracker<T>> with_parents;
     with_parents.reserve(processed.size());
     for (size_t i = 0; i < processed.size(); ++i) {
-        auto parents_ =
-            processed[i].get_parent_ids() | std::views::transform([&vertices](size_t idx) { return vertices[idx]; });
-        std::unordered_set<Vertex> parents{parents_.begin(), parents_.end()};
-        with_parents.emplace_back(std::make_shared<T>(std::move(processed[i])), std::move(parents));
+        auto &parent_ids = processed[i].get_parent_ids();
+        auto parents = parent_ids | std::views::transform([&vertices](size_t idx) { return vertices[idx]; });
+        with_parents.emplace_back(std::make_shared<T>(std::move(processed[i])),
+                                  std::unordered_set(parents.begin(), parents.end()));
+        // Clear parent IDs of nodes
+        parent_ids.clear();
     }
 
     return with_parents;

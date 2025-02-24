@@ -22,14 +22,16 @@ template <typename T, std::totally_ordered U> class NonAccumulatingBestFirstFron
     const CostPtr cost_function;
 
     /**
-     * Get the connected components with costs for newly added nodes at the given time step.
+     * Get the connected components with costs for the given nodes at the given time step.
      *
      * @param time_step The current time step.
-     * @param nodes The newly added nodes.
+     * @param nodes_with_parents The nodes associated with the indices of the connected components they previously
+     *      belonged to. All indices are shifted by 1 and index 0 indicates that a noe was newly added.
      * @return The connected components with costs.
      */
-    std::vector<std::pair<std::vector<ReachNodeTracker<T>>, U>>
-    conn_comps_with_costs(int time_step, std::vector<ReachNodeTracker<T>> nodes) const;
+    std::vector<std::pair<std::vector<ReachNodeTracker<T>>, U>> conn_comps_with_costs(
+        int time_step,
+        std::vector<std::pair<ReachNodeTracker<T>, std::unordered_set<size_t>>> nodes_with_parents) const;
 
     /**
      * Get the cost value of the given connected component at the current time step.
@@ -50,26 +52,19 @@ template <typename T, std::totally_ordered U> class NonAccumulatingBestFirstFron
 };
 
 template <typename T, std::totally_ordered U> std::vector<std::pair<std::vector<ReachNodeTracker<T>>, U>>
-NonAccumulatingBestFirstFrontier<T, U>::conn_comps_with_costs(int time_step,
-                                                              std::vector<ReachNodeTracker<T>> nodes) const {
-    if (this->connected_components.contains(time_step)) {
-        nodes.reserve(nodes.size() + std::transform_reduce(this->connected_components.at(time_step).begin(),
-                                                           this->connected_components.at(time_step).end(), 0,
-                                                           std::plus{},
-                                                           [](const auto &pair) { return pair.first.size(); }));
-        for (auto &pair : this->connected_components.at(time_step)) {
-            std::ranges::move(pair.first, std::back_inserter(nodes));
-        }
-    }
-
-    auto reach_nodes = nodes | std::views::transform([](const auto &node) { return node.node; });
+NonAccumulatingBestFirstFrontier<T, U>::conn_comps_with_costs(
+    int time_step, std::vector<std::pair<ReachNodeTracker<T>, std::unordered_set<size_t>>> nodes_with_parents) const {
+    auto reach_nodes =
+        nodes_with_parents | std::views::keys | std::views::transform([](const auto &node) { return node.node; });
     auto conn_comps = driving_corridor::ConnectedComponentExtractor<T>::connected_components_by_annotation(
         {reach_nodes.begin(), reach_nodes.end()});
 
     auto conn_comps_cost =
         // Map the connected components to the corresponding frontier nodes and compute the cost
-        conn_comps | std::views::transform([this, &nodes, &time_step](const auto &comp) {
-            auto comp_nodes_ = comp | std::views::transform([&nodes](const auto &idx) { return nodes.at(idx); });
+        conn_comps | std::views::transform([this, &nodes_with_parents, &time_step](const auto &comp) {
+            auto comp_nodes_ = comp | std::views::transform([&nodes_with_parents](const auto &idx) {
+                                   return nodes_with_parents.at(idx).first;
+                               });
             std::vector<ReachNodeTracker<T>> comp_nodes{comp_nodes_.begin(), comp_nodes_.end()};
             auto cost = get_connected_component_cost(time_step, comp_nodes);
             return std::make_pair(std::move(comp_nodes), std::move(cost));
