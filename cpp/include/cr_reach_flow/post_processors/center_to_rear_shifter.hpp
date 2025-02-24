@@ -1,13 +1,13 @@
 #pragma once
 
-#include "cr_reach_flow/nodes/base_set_represented.hpp"
+#include "cr_reach_flow/nodes/concepts/base_set_represented.hpp"
 #include "cr_reach_flow/post_processors/post_processor.hpp"
 #include "cr_reach_flow/sets/vertex.hpp"
 
 #include <ranges>
 
 namespace reach_flow::post_processors {
-template <nodes::BaseSetRepresented T> class CenterToRearShifter : public PostProcessor<T> {
+template <nodes::concepts::BaseSetRepresented T> class CenterToRearShifter : public PostProcessor<T> {
   private:
     const double shift_distance;
 
@@ -31,7 +31,8 @@ template <nodes::BaseSetRepresented T> class CenterToRearShifter : public PostPr
     void process(graphs::ReachGraph<T> &reach_graph) const override;
 };
 
-template <nodes::BaseSetRepresented T> void CenterToRearShifter<T>::process(graphs::ReachGraph<T> &reach_graph) const {
+template <nodes::concepts::BaseSetRepresented T>
+void CenterToRearShifter<T>::process(graphs::ReachGraph<T> &reach_graph) const {
     for (auto step = reach_graph.get_initial_time_step(); step <= reach_graph.get_final_time_step(); ++step) {
         const auto graph_vertices = reach_graph.get_vertices_at_step(step);
         for (const auto &graph_vertex : graph_vertices) {

@@ -1,11 +1,11 @@
 #pragma once
 
 #include "cr_reach_flow/driving_corridor/cost_functions/connected_component/connected_component_cost.hpp"
-#include "cr_reach_flow/layers/semantic/semantic_splittable.hpp"
 #include "cr_reach_flow/model_checking/finite_automaton.hpp"
+#include "cr_reach_flow/nodes/concepts/semantic_splittable.hpp"
 
 namespace reach_flow::driving_corridor::cost_functions::connected_component {
-template <layers::semantic::SemanticSplittable T> class TrapStateCost : public ConnectedComponentCost<T, int> {
+template <nodes::concepts::SemanticSplittable T> class TrapStateCost : public ConnectedComponentCost<T, int> {
   private:
     const std::shared_ptr<model_checking::FiniteAutomaton> automaton;
     const int final_time_step;

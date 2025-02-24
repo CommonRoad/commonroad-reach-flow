@@ -3,7 +3,7 @@
 #include "cr_reach_flow/driving_corridor/connected_component_extractor.hpp"
 #include "cr_reach_flow/graphs/reach_graph.hpp"
 #include "cr_reach_flow/graphs/timed_graph.hpp"
-#include "cr_reach_flow/nodes/base_set_represented.hpp"
+#include "cr_reach_flow/nodes/concepts/base_set_represented.hpp"
 
 #include <ranges>
 #include <unordered_set>

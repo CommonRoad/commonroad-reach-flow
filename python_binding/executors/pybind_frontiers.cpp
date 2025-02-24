@@ -1,8 +1,8 @@
 #include "pybind_frontiers.hpp"
 
-#include "cr_reach_flow/executors/frontiers/best_first_frontier.hpp"
 #include "cr_reach_flow/executors/frontiers/frontier_factory.hpp"
 #include "cr_reach_flow/nodes/collision_reach_node.hpp"
+#include "cr_reach_flow/nodes/concepts/semantic_splittable.hpp"
 #include "cr_reach_flow/nodes/dynamic_reach_node.hpp"
 #include "cr_reach_flow/nodes/semantic_reach_node.hpp"
 
@@ -28,7 +28,7 @@ template <typename T> auto export_frontier_factory(py::module &module, const cha
         .def_static("make_greedy_best_first_search_frontier",
                     &FrontierFactory<T>::template make_greedy_best_first_search_frontier<double>,
                     py::arg("drivability_heuristic"));
-    if constexpr (reach_flow::layers::semantic::SemanticSplittable<T>) {
+    if constexpr (reach_flow::nodes::concepts::SemanticSplittable<T>) {
         factory.def_static("make_min_violation_speedy_search_frontier",
                            &FrontierFactory<T>::template make_min_violation_speedy_search_frontier<double>,
                            py::arg("drivability_cost"), py::arg("automaton"), py::arg("final_time_step"));

@@ -3,7 +3,7 @@
 #include "cr_reach_flow/driving_corridor/cost_functions/connected_component/connected_component_cost.hpp"
 #include "cr_reach_flow/executors/frontiers/frontier.hpp"
 #include "cr_reach_flow/executors/reach_executor.hpp"
-#include "cr_reach_flow/executors/tracks_parents.hpp"
+#include "cr_reach_flow/nodes/concepts/tracks_parents.hpp"
 #include "frontiers/frontier_factory.hpp"
 
 namespace reach_flow::executors {
@@ -13,7 +13,7 @@ enum class StepResult : std::uint8_t {
     OK, // Success without reaching a goal
 };
 
-template <TracksParents T> class ReachabilityAnalysis {
+template <nodes::concepts::TracksParents T> class ReachabilityAnalysis {
   private:
     using Vertex = typename graphs::ReachGraph<T>::Vertex;
     template <std::totally_ordered U> using CostPtr =
@@ -103,13 +103,13 @@ template <TracksParents T> class ReachabilityAnalysis {
     graphs::ReachGraph<T> get_post_processed_reach_graph() const { return executor.get_post_processed_reach_graph(); }
 };
 
-template <TracksParents T> void ReachabilityAnalysis<T>::initialize(const State &state) {
+template <nodes::concepts::TracksParents T> void ReachabilityAnalysis<T>::initialize(const State &state) {
     auto time_step = static_cast<int>(state.getTimeStep());
     auto initial_nodes = executor.compute_initial_nodes(state);
     frontier->add(time_step, std::move(initial_nodes));
 }
 
-template <TracksParents T> StepResult ReachabilityAnalysis<T>::compute_next_step() {
+template <nodes::concepts::TracksParents T> StepResult ReachabilityAnalysis<T>::compute_next_step() {
     auto selected_opt = frontier->pop_next_nodes(executor.get_initial_time_step(), executor.get_final_time_step());
     if (!selected_opt.has_value()) {
         // No unprocessed nodes left
@@ -127,7 +127,7 @@ template <TracksParents T> StepResult ReachabilityAnalysis<T>::compute_next_step
     return StepResult::OK;
 }
 
-template <TracksParents T> bool ReachabilityAnalysis<T>::run_to_next_goal() {
+template <nodes::concepts::TracksParents T> bool ReachabilityAnalysis<T>::run_to_next_goal() {
     auto last_result = StepResult::OK;
     while (last_result == StepResult::OK) {
         last_result = compute_next_step();
@@ -135,7 +135,7 @@ template <TracksParents T> bool ReachabilityAnalysis<T>::run_to_next_goal() {
     return last_result == StepResult::GOAL_REACHED;
 }
 
-template <TracksParents T>
+template <nodes::concepts::TracksParents T>
 void ReachabilityAnalysis<T>::expand_vertices(int time_step, const std::vector<Vertex> &vertices) {
     int next_step = time_step + 1;
 

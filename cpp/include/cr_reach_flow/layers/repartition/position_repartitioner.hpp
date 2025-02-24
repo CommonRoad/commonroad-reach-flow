@@ -1,7 +1,7 @@
 #pragma once
 
 #include "cr_reach_flow/layers/layer.hpp"
-#include "cr_reach_flow/layers/repartition/repartitionable.hpp"
+#include "cr_reach_flow/nodes/concepts/repartitionable.hpp"
 #include "cr_reach_flow/sets/rectangle.hpp"
 
 #include <optional>
@@ -26,9 +26,8 @@ class PositionRepartitionerBase {
      * @param global_y_min The minimum y coordinate of all rectangles.
      * @return The discretized rectangles.
      */
-    std::vector<reach_flow::sets::Rectangle>
-    discretize_rectangles(const std::vector<reach_flow::sets::Rectangle> &vec_rectangles, double global_x_min,
-                          double global_y_min) const;
+    std::vector<sets::Rectangle> discretize_rectangles(const std::vector<sets::Rectangle> &vec_rectangles,
+                                                       double global_x_min, double global_y_min) const;
 
     /**
      * Merge and repartition the given rectangles using a sweep line algorithm.
@@ -36,8 +35,7 @@ class PositionRepartitionerBase {
      * @param vec_rectangles The rectangles to repartition.
      * @return The repartitioned rectangles.
      */
-    static std::vector<reach_flow::sets::Rectangle>
-    repartition_rectangle(const std::vector<reach_flow::sets::Rectangle> &vec_rectangles);
+    static std::vector<sets::Rectangle> repartition_rectangle(const std::vector<sets::Rectangle> &vec_rectangles);
 
     /**
      * Restores the original rectangle bounds from the discretized grid.
@@ -47,9 +45,8 @@ class PositionRepartitionerBase {
      * @param global_y_min The minimum y coordinate of all rectangles (before discretization).
      * @return The rectangles transformed to the original coordinate system.
      */
-    std::vector<reach_flow::sets::Rectangle>
-    undiscretize_rectangles(const std::vector<reach_flow::sets::Rectangle> &vec_rectangles, double global_x_min,
-                            double global_y_min) const;
+    std::vector<sets::Rectangle> undiscretize_rectangles(const std::vector<sets::Rectangle> &vec_rectangles,
+                                                         double global_x_min, double global_y_min) const;
 
     /**
      * Determine the adjacency of the rectangles and the base sets.
@@ -62,8 +59,7 @@ class PositionRepartitionerBase {
      *        The indices are indices in the input vectors.
      */
     static std::unordered_map<size_t, std::vector<size_t>>
-    create_adjacency_map(const std::vector<reach_flow::sets::Rectangle> &rectangles,
-                         const std::vector<reach_flow::sets::BaseSet> &base_sets);
+    create_adjacency_map(const std::vector<sets::Rectangle> &rectangles, const std::vector<sets::BaseSet> &base_sets);
 
     /**
      * Create a base set from a rectangle and its adjacent base sets.
@@ -74,10 +70,9 @@ class PositionRepartitionerBase {
      * @return The new base set and the indices of the original base sets that are combined in the new base set.
      *        If the new base set is empty, std::nullopt is returned.
      */
-    static std::optional<std::tuple<reach_flow::sets::BaseSet, std::vector<size_t>>>
-    create_base_set_from_adjacencies(const reach_flow::sets::Rectangle &rectangle,
-                                     const std::vector<size_t> &idxs_adjacent,
-                                     const std::vector<reach_flow::sets::BaseSet> &original_base_sets);
+    static std::optional<std::tuple<sets::BaseSet, std::vector<size_t>>>
+    create_base_set_from_adjacencies(const sets::Rectangle &rectangle, const std::vector<size_t> &idxs_adjacent,
+                                     const std::vector<sets::BaseSet> &original_base_sets);
 
   protected:
     /**
@@ -103,8 +98,8 @@ class PositionRepartitionerBase {
      * @param vec_rectangles The rectangles to repartition.
      * @return The repartitioned rectangles.
      */
-    std::vector<reach_flow::sets::Rectangle>
-    create_repartitioned_rectangles(const std::vector<reach_flow::sets::Rectangle> &vec_rectangles) const;
+    std::vector<sets::Rectangle>
+    create_repartitioned_rectangles(const std::vector<sets::Rectangle> &vec_rectangles) const;
 
     /**
      * Create base sets from the repartitioned rectangles by restoring the velocity information.
@@ -115,12 +110,13 @@ class PositionRepartitionerBase {
      * @param original_base_sets The original base sets used to restore the velocity information.
      * @return New base sets with the indices of the original base sets that are combined in the new base set.
      */
-    std::vector<std::tuple<reach_flow::sets::BaseSet, std::vector<size_t>>>
-    create_base_sets_with_parents(const std::vector<reach_flow::sets::Rectangle> &repartitioned_rectangles,
-                                  const std::vector<reach_flow::sets::BaseSet> &original_base_sets) const;
+    std::vector<std::tuple<sets::BaseSet, std::vector<size_t>>>
+    create_base_sets_with_parents(const std::vector<sets::Rectangle> &repartitioned_rectangles,
+                                  const std::vector<sets::BaseSet> &original_base_sets) const;
 };
 
-template <Repartitionable T> class PositionRepartitioner : public Layer<T>, private PositionRepartitionerBase {
+template <nodes::concepts::Repartitionable T> class PositionRepartitioner : public Layer<T>,
+                                                                            private PositionRepartitionerBase {
   public:
     /**
      * Create a position repartitioner layer with the given grid size and number of threads.
@@ -156,15 +152,17 @@ template <Repartitionable T> class PositionRepartitioner : public Layer<T>, priv
     }
 };
 
-template <Repartitionable T> PositionRepartitioner<T>::PositionRepartitioner(double grid_size, int num_threads)
+template <nodes::concepts::Repartitionable T>
+PositionRepartitioner<T>::PositionRepartitioner(double grid_size, int num_threads)
     : PositionRepartitionerBase(grid_size, num_threads) {}
 
-template <Repartitionable T> std::vector<T> PositionRepartitioner<T>::process(T &node) {
+template <nodes::concepts::Repartitionable T> std::vector<T> PositionRepartitioner<T>::process(T &node) {
     warn_single_node();
     return {node};
 }
 
-template <Repartitionable T> std::vector<T> PositionRepartitioner<T>::process_all(std::vector<T> &nodes) {
+template <nodes::concepts::Repartitionable T>
+std::vector<T> PositionRepartitioner<T>::process_all(std::vector<T> &nodes) {
     using namespace std::views;
     auto _sets = nodes | transform([](auto &node) { return node.get_set(); });
     std::vector<sets::BaseSet> sets{_sets.begin(), _sets.end()};

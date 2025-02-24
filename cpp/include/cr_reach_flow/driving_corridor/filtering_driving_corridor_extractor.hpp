@@ -9,7 +9,7 @@
 #include <unordered_set>
 
 namespace reach_flow::driving_corridor {
-template <nodes::BaseSetRepresented T> class FilteringDrivingCorridorExtractor {
+template <nodes::concepts::BaseSetRepresented T> class FilteringDrivingCorridorExtractor {
   private:
     using CostPtr = std::shared_ptr<cost_functions::connected_component::ConnectedComponentCost<T, double>>;
 
@@ -64,7 +64,7 @@ template <nodes::BaseSetRepresented T> class FilteringDrivingCorridorExtractor {
                        int max_corridors = std::numeric_limits<int>::max());
 };
 
-template <nodes::BaseSetRepresented T> std::vector<DrivingCorridor<T>>
+template <nodes::concepts::BaseSetRepresented T> std::vector<DrivingCorridor<T>>
 FilteringDrivingCorridorExtractor<T>::extract(const graphs::ComponentGraph<T> &component_graph, int max_corridors) {
     auto corridors_with_costs = extract_with_costs(component_graph, max_corridors);
 
@@ -77,14 +77,14 @@ FilteringDrivingCorridorExtractor<T>::extract(const graphs::ComponentGraph<T> &c
     return without_costs;
 }
 
-template <nodes::BaseSetRepresented T> std::vector<std::pair<DrivingCorridor<T>, double>>
+template <nodes::concepts::BaseSetRepresented T> std::vector<std::pair<DrivingCorridor<T>, double>>
 FilteringDrivingCorridorExtractor<T>::extract_with_costs(const graphs::ComponentGraph<T> &component_graph,
                                                          int max_corridors) {
     auto corridors = extractor.extract_with_costs(component_graph, max_corridors);
     return filter_corridors(std::move(corridors));
 }
 
-template <nodes::BaseSetRepresented T>
+template <nodes::concepts::BaseSetRepresented T>
 std::vector<std::pair<DrivingCorridor<T>, double>> FilteringDrivingCorridorExtractor<T>::filter_corridors(
     std::vector<std::pair<DrivingCorridor<T>, double>> driving_corridors) {
     std::vector<std::pair<DrivingCorridor<T>, double>> filtered_corridors;

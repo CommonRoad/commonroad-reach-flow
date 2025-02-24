@@ -1,10 +1,9 @@
 #pragma once
 
-#include "cr_reach_flow/executors/tracks_parents.hpp"
 #include "cr_reach_flow/graphs/timed_graph.hpp"
-#include "cr_reach_flow/nodes/base_set_represented.hpp"
+#include "cr_reach_flow/nodes/concepts/base_set_represented.hpp"
+#include "cr_reach_flow/nodes/concepts/tracks_parents.hpp"
 
-#include <ranges>
 #include <unordered_map>
 
 namespace reach_flow::graphs {
@@ -21,7 +20,7 @@ template <typename T> class ReachGraph final : public TimedGraphCRTP<ReachGraph<
      * @return The reachability graph.
      */
     static ReachGraph from_reach_nodes(std::unordered_map<int, std::vector<std::shared_ptr<T>>> nodes_over_time)
-        requires(executors::TracksParents<T>);
+        requires(nodes::concepts::TracksParents<T>);
 
     /**
      * Return a copy of the graph that only contains nodes that overlap a longitudinal trajectory.
@@ -30,12 +29,12 @@ template <typename T> class ReachGraph final : public TimedGraphCRTP<ReachGraph<
      * @return A new graph containing only nodes overlapping with the longitudinal trajectory.
      */
     ReachGraph filter_by_lon_trajectory(const std::unordered_map<int, double> &lon_trajectory) const
-        requires(nodes::BaseSetRepresented<T>);
+        requires(nodes::concepts::BaseSetRepresented<T>);
 };
 
 template <typename T>
 ReachGraph<T> ReachGraph<T>::from_reach_nodes(std::unordered_map<int, std::vector<std::shared_ptr<T>>> nodes_over_time)
-    requires(executors::TracksParents<T>)
+    requires(nodes::concepts::TracksParents<T>)
 {
     ReachGraph reach_graph{};
 
@@ -64,7 +63,7 @@ ReachGraph<T> ReachGraph<T>::from_reach_nodes(std::unordered_map<int, std::vecto
 
 template <typename T>
 ReachGraph<T> ReachGraph<T>::filter_by_lon_trajectory(const std::unordered_map<int, double> &lon_trajectory) const
-    requires(nodes::BaseSetRepresented<T>)
+    requires(nodes::concepts::BaseSetRepresented<T>)
 {
     for (auto i = this->get_initial_time_step(); i <= this->get_final_time_step(); ++i) {
         if (!lon_trajectory.contains(i)) {

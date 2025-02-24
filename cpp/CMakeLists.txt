@@ -41,7 +41,6 @@ set(CR_REACH_FLOW_HDR_FILES
         include/cr_reach_flow/driving_corridor/driving_corridor.hpp
         include/cr_reach_flow/driving_corridor/driving_corridor_extractor.hpp
         include/cr_reach_flow/driving_corridor/filtering_driving_corridor_extractor.hpp
-        include/cr_reach_flow/driving_corridor/has_driving_corridor_group.hpp
         include/cr_reach_flow/driving_corridor/cost_functions/cost_factory.hpp
         include/cr_reach_flow/driving_corridor/cost_functions/lazy_lex_value.hpp
         include/cr_reach_flow/driving_corridor/cost_functions/connected_component/connected_component_cost.hpp
@@ -60,7 +59,6 @@ set(CR_REACH_FLOW_HDR_FILES
         include/cr_reach_flow/executors/reachability_analysis.hpp
         include/cr_reach_flow/executors/reach_executor.hpp
         include/cr_reach_flow/executors/reach_node_tracker.hpp
-        include/cr_reach_flow/executors/tracks_parents.hpp
         include/cr_reach_flow/executors/frontiers/accumulating_best_first_frontier.hpp
         include/cr_reach_flow/executors/frontiers/best_first_frontier.hpp
         include/cr_reach_flow/executors/frontiers/breadth_first_frontier.hpp
@@ -74,26 +72,20 @@ set(CR_REACH_FLOW_HDR_FILES
         include/cr_reach_flow/graphs/timed_graph.hpp
 
         include/cr_reach_flow/initializers/node_initializer.hpp
-        include/cr_reach_flow/initializers/base_set/base_set_initializable.hpp
         include/cr_reach_flow/initializers/base_set/cartesian_uncertainty_initializer.hpp
         include/cr_reach_flow/initializers/base_set/curvilinear_uncertainty_initializer.hpp
         include/cr_reach_flow/initializers/base_set/uncertainty_initializer.hpp
 
         include/cr_reach_flow/layers/layer.hpp
-        include/cr_reach_flow/layers/collision/collision_checkable.hpp
         include/cr_reach_flow/layers/collision/collision_filter.hpp
-        include/cr_reach_flow/layers/meta/annotated.hpp
         include/cr_reach_flow/layers/meta/grouped.hpp
         include/cr_reach_flow/layers/meta/sequential.hpp
         include/cr_reach_flow/layers/propagation/point_mass_propagator.hpp
-        include/cr_reach_flow/layers/propagation/propagatable.hpp
-        include/cr_reach_flow/layers/repartition/repartitionable.hpp
         include/cr_reach_flow/layers/repartition/position_repartitioner.hpp
         include/cr_reach_flow/layers/repartition/helper/segment_tree.hpp
         include/cr_reach_flow/layers/repartition/helper/sweep_line.hpp
         include/cr_reach_flow/layers/semantic/regions/region.hpp
         include/cr_reach_flow/layers/semantic/regions/regionizer.hpp
-        include/cr_reach_flow/layers/semantic/semantic_splittable.hpp
         include/cr_reach_flow/layers/semantic/semantic_splitter.hpp
         include/cr_reach_flow/layers/semantic/splitters/minterm_base_set_splitter.hpp
         include/cr_reach_flow/layers/semantic/splitters/semantic_splitter_parameters.hpp
@@ -102,10 +94,18 @@ set(CR_REACH_FLOW_HDR_FILES
         include/cr_reach_flow/model_checking/minterm.hpp
         include/cr_reach_flow/model_checking/spot_helper.hpp
 
-        include/cr_reach_flow/nodes/base_set_represented.hpp
         include/cr_reach_flow/nodes/collision_reach_node.hpp
         include/cr_reach_flow/nodes/semantic_reach_node.hpp
         include/cr_reach_flow/nodes/dynamic_reach_node.hpp
+        include/cr_reach_flow/nodes/concepts/annotated.hpp
+        include/cr_reach_flow/nodes/concepts/base_set_initializable.hpp
+        include/cr_reach_flow/nodes/concepts/base_set_represented.hpp
+        include/cr_reach_flow/nodes/concepts/collision_checkable.hpp
+        include/cr_reach_flow/nodes/concepts/has_driving_corridor_group.hpp
+        include/cr_reach_flow/nodes/concepts/propagatable.hpp
+        include/cr_reach_flow/nodes/concepts/repartitionable.hpp
+        include/cr_reach_flow/nodes/concepts/semantic_splittable.hpp
+        include/cr_reach_flow/nodes/concepts/tracks_parents.hpp
 
         include/cr_reach_flow/post_processors/center_to_rear_shifter.hpp
         include/cr_reach_flow/post_processors/post_processor.hpp

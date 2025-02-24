@@ -1,10 +1,10 @@
 #pragma once
 
 #include "cr_reach_flow/executors/reach_node_tracker.hpp"
-#include "cr_reach_flow/executors/tracks_parents.hpp"
 #include "cr_reach_flow/graphs/reach_graph.hpp"
 #include "cr_reach_flow/initializers/node_initializer.hpp"
 #include "cr_reach_flow/layers/layer.hpp"
+#include "cr_reach_flow/nodes/concepts/tracks_parents.hpp"
 #include "cr_reach_flow/post_processors/post_processor.hpp"
 #include "cr_reach_flow/suites/reach_suite.hpp"
 
@@ -18,7 +18,7 @@
 
 namespace reach_flow::executors {
 
-template <TracksParents T> class ReachExecutor {
+template <nodes::concepts::TracksParents T> class ReachExecutor {
   private:
     using Vertex = typename graphs::ReachGraph<T>::Vertex;
 
@@ -146,7 +146,7 @@ template <TracksParents T> class ReachExecutor {
     graphs::ReachGraph<T> get_post_processed_reach_graph() const;
 };
 
-template <TracksParents T>
+template <nodes::concepts::TracksParents T>
 ReachExecutor<T>::ReachExecutor(int initial_time_step, int final_time_step,
                                 std::shared_ptr<initializers::NodeInitializer<T>> initializer,
                                 std::shared_ptr<layers::Layer<T>> processing_layer,
@@ -155,12 +155,12 @@ ReachExecutor<T>::ReachExecutor(int initial_time_step, int final_time_step,
       layer(std::move(processing_layer)), post_processor(std::move(post_processor)),
       reach_graph(initial_time_step, final_time_step) {}
 
-template <TracksParents T>
+template <nodes::concepts::TracksParents T>
 ReachExecutor<T>::ReachExecutor(int initial_time_step, int final_time_step, suites::ReachSuite<T> suite)
     : ReachExecutor(initial_time_step, final_time_step, std::move(suite.initializer), std::move(suite.processing_layer),
                     std::move(suite.post_processor)) {}
 
-template <TracksParents T> void ReachExecutor<T>::initialize(const State &state) {
+template <nodes::concepts::TracksParents T> void ReachExecutor<T>::initialize(const State &state) {
     // Clear the reachability graph and computed time steps
     reach_graph = graphs::ReachGraph<T>{initial_time_step, final_time_step};
     computed_time_steps.clear();
@@ -173,7 +173,7 @@ template <TracksParents T> void ReachExecutor<T>::initialize(const State &state)
     computed_time_steps.emplace(time_step);
 }
 
-template <TracksParents T>
+template <nodes::concepts::TracksParents T>
 std::vector<ReachNodeTracker<T>> ReachExecutor<T>::compute_initial_nodes(const State &state) {
     auto time_step = static_cast<int>(state.getTimeStep());
     if (time_step != initial_time_step) {
@@ -198,7 +198,7 @@ std::vector<ReachNodeTracker<T>> ReachExecutor<T>::compute_initial_nodes(const S
     return with_parents;
 }
 
-template <TracksParents T> std::vector<ReachNodeTracker<T>>
+template <nodes::concepts::TracksParents T> std::vector<ReachNodeTracker<T>>
 ReachExecutor<T>::compute_successors(int time_step, const std::vector<Vertex> &vertices) {
     // Deep copy of the previous sets
     std::vector<T> new_nodes;
@@ -228,7 +228,7 @@ ReachExecutor<T>::compute_successors(int time_step, const std::vector<Vertex> &v
     return with_parents;
 }
 
-template <TracksParents T> std::vector<typename ReachExecutor<T>::Vertex>
+template <nodes::concepts::TracksParents T> std::vector<typename ReachExecutor<T>::Vertex>
 ReachExecutor<T>::add_nodes_to_reach_graph(int time_step, std::vector<ReachNodeTracker<T>> nodes_with_parents) {
     std::vector<std::shared_ptr<T>> nodes;
     nodes.reserve(nodes_with_parents.size());
@@ -250,7 +250,7 @@ ReachExecutor<T>::add_nodes_to_reach_graph(int time_step, std::vector<ReachNodeT
     return new_vertices;
 }
 
-template <TracksParents T> void ReachExecutor<T>::compute(int time_step) {
+template <nodes::concepts::TracksParents T> void ReachExecutor<T>::compute(int time_step) {
     if (time_step <= initial_time_step || time_step > final_time_step) {
         throw std::invalid_argument("The time step must be in the range (" + std::to_string(initial_time_step) + ", " +
                                     std::to_string(final_time_step) + "].");
@@ -267,21 +267,25 @@ template <TracksParents T> void ReachExecutor<T>::compute(int time_step) {
     computed_time_steps.emplace(time_step);
 }
 
-template <TracksParents T> void ReachExecutor<T>::compute(int start, int end) {
+template <nodes::concepts::TracksParents T> void ReachExecutor<T>::compute(int start, int end) {
     for (auto step = start; step <= end; ++step) {
         compute(step);
     }
 }
 
-template <TracksParents T> void ReachExecutor<T>::compute() { compute(initial_time_step + 1, final_time_step); }
+template <nodes::concepts::TracksParents T> void ReachExecutor<T>::compute() {
+    compute(initial_time_step + 1, final_time_step);
+}
 
-template <TracksParents T> void ReachExecutor<T>::post_process(graphs::ReachGraph<T> &reach_graph) const {
+template <nodes::concepts::TracksParents T>
+void ReachExecutor<T>::post_process(graphs::ReachGraph<T> &reach_graph) const {
     if (post_processor.has_value()) {
         post_processor.value()->process(reach_graph);
     }
 }
 
-template <TracksParents T> graphs::ReachGraph<T> ReachExecutor<T>::get_post_processed_reach_graph() const {
+template <nodes::concepts::TracksParents T>
+graphs::ReachGraph<T> ReachExecutor<T>::get_post_processed_reach_graph() const {
     auto reach_graph_copy = reach_graph;
     post_process(reach_graph_copy);
     return reach_graph_copy;

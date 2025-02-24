@@ -1,16 +1,16 @@
 #pragma once
 
-#include "cr_reach_flow/layers/semantic/semantic_splittable.hpp"
 #include "cr_reach_flow/model_checking/finite_automaton.hpp"
+#include "cr_reach_flow/nodes/concepts/semantic_splittable.hpp"
 #include "cr_reach_flow/post_processors/post_processor.hpp"
 
-#include <ranges>
+#include <algorithm>
 #include <utility>
 
 namespace reach_flow::post_processors::pruning {
-template <reach_flow::layers::semantic::SemanticSplittable T> class SemanticFinalStatePruner : public PostProcessor<T> {
+template <nodes::concepts::SemanticSplittable T> class SemanticFinalStatePruner : public PostProcessor<T> {
   private:
-    std::shared_ptr<reach_flow::model_checking::FiniteAutomaton> automaton;
+    std::shared_ptr<model_checking::FiniteAutomaton> automaton;
 
   public:
     /**
@@ -18,7 +18,7 @@ template <reach_flow::layers::semantic::SemanticSplittable T> class SemanticFina
      *
      * @param automaton The automaton used to determine whether a state is a final state.
      */
-    explicit SemanticFinalStatePruner(std::shared_ptr<reach_flow::model_checking::FiniteAutomaton> automaton)
+    explicit SemanticFinalStatePruner(std::shared_ptr<model_checking::FiniteAutomaton> automaton)
         : automaton(std::move(automaton)) {}
 
     /**
@@ -26,11 +26,11 @@ template <reach_flow::layers::semantic::SemanticSplittable T> class SemanticFina
      *
      * @param reach_graph The reachability graph to process.
      */
-    void process(reach_flow::graphs::ReachGraph<T> &reach_graph) const override;
+    void process(graphs::ReachGraph<T> &reach_graph) const override;
 };
 
-template <reach_flow::layers::semantic::SemanticSplittable T>
-void SemanticFinalStatePruner<T>::process(reach_flow::graphs::ReachGraph<T> &reach_graph) const {
+template <nodes::concepts::SemanticSplittable T>
+void SemanticFinalStatePruner<T>::process(graphs::ReachGraph<T> &reach_graph) const {
     const auto &vertices = reach_graph.get_vertices_at_step(reach_graph.get_final_time_step());
     for (const auto &vertex : vertices) {
         if (std::ranges::none_of(reach_graph[vertex].second->get_current_automaton_states(),

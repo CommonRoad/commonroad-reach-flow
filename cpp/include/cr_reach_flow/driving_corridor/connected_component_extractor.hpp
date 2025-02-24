@@ -1,12 +1,12 @@
 #pragma once
 
-#include "cr_reach_flow/driving_corridor/has_driving_corridor_group.hpp"
-#include "cr_reach_flow/nodes/base_set_represented.hpp"
+#include "cr_reach_flow/nodes/concepts/base_set_represented.hpp"
+#include "cr_reach_flow/nodes/concepts/has_driving_corridor_group.hpp"
 
 #include <ranges>
 
 namespace reach_flow::driving_corridor {
-template <nodes::BaseSetRepresented T> class ConnectedComponentExtractor {
+template <nodes::concepts::BaseSetRepresented T> class ConnectedComponentExtractor {
   public:
     /**
      * Compute the connected components of the given reach nodes according to their drivable area.
@@ -18,7 +18,7 @@ template <nodes::BaseSetRepresented T> class ConnectedComponentExtractor {
      */
     static std::vector<std::unordered_set<size_t>>
     connected_components_by_annotation(const std::vector<std::shared_ptr<T>> &reach_nodes)
-        requires(HasDrivingCorridorGroup<T>);
+        requires(nodes::concepts::HasDrivingCorridorGroup<T>);
 
     /**
      * Compute the connected components of the given reach nodes according to their drivable area.
@@ -30,7 +30,7 @@ template <nodes::BaseSetRepresented T> class ConnectedComponentExtractor {
      */
     static std::vector<std::unordered_set<size_t>>
     connected_components_by_annotation(const std::vector<std::shared_ptr<T>> &reach_nodes)
-        requires(!HasDrivingCorridorGroup<T>);
+        requires(!nodes::concepts::HasDrivingCorridorGroup<T>);
 
   private:
     /**
@@ -43,9 +43,9 @@ template <nodes::BaseSetRepresented T> class ConnectedComponentExtractor {
     connected_components(const std::vector<std::shared_ptr<T>> &reach_nodes);
 };
 
-template <nodes::BaseSetRepresented T> std::vector<std::unordered_set<size_t>>
+template <nodes::concepts::BaseSetRepresented T> std::vector<std::unordered_set<size_t>>
 ConnectedComponentExtractor<T>::connected_components_by_annotation(const std::vector<std::shared_ptr<T>> &reach_nodes)
-    requires(HasDrivingCorridorGroup<T>)
+    requires(nodes::concepts::HasDrivingCorridorGroup<T>)
 {
     // Group reach nodes by their driving corridor group
     std::unordered_map<size_t, std::pair<std::vector<std::shared_ptr<T>>, std::vector<size_t>>> reach_nodes_by_group;
@@ -73,14 +73,14 @@ ConnectedComponentExtractor<T>::connected_components_by_annotation(const std::ve
     return connected_components;
 }
 
-template <nodes::BaseSetRepresented T> std::vector<std::unordered_set<size_t>>
+template <nodes::concepts::BaseSetRepresented T> std::vector<std::unordered_set<size_t>>
 ConnectedComponentExtractor<T>::connected_components_by_annotation(const std::vector<std::shared_ptr<T>> &reach_nodes)
-    requires(!HasDrivingCorridorGroup<T>)
+    requires(!nodes::concepts::HasDrivingCorridorGroup<T>)
 {
     return ConnectedComponentExtractor<T>::connected_components(reach_nodes);
 }
 
-template <nodes::BaseSetRepresented T> std::vector<std::unordered_set<size_t>>
+template <nodes::concepts::BaseSetRepresented T> std::vector<std::unordered_set<size_t>>
 ConnectedComponentExtractor<T>::connected_components(const std::vector<std::shared_ptr<T>> &reach_nodes) {
     auto rectangles =
         reach_nodes | std::views::transform([](const auto &node) { return node->get_set().position_rectangle(); });

@@ -2,13 +2,13 @@
 
 #include "cr_reach_flow/driving_corridor/cost_functions/connected_component/connected_component_cost.hpp"
 #include "cr_reach_flow/graphs/component_graph.hpp"
-#include "cr_reach_flow/nodes/base_set_represented.hpp"
+#include "cr_reach_flow/nodes/concepts/base_set_represented.hpp"
 
 #include <boost/functional/hash.hpp>
 #include <boost/geometry.hpp>
 
 namespace reach_flow::driving_corridor::cost_functions::connected_component {
-template <nodes::BaseSetRepresented T> class PredictiveCost : public ConnectedComponentCost<T, double> {
+template <nodes::concepts::BaseSetRepresented T> class PredictiveCost : public ConnectedComponentCost<T, double> {
   private:
     const int time_step_offset;
     const std::shared_ptr<graphs::ComponentGraph<T>> component_graph_prev_cycle;
@@ -102,7 +102,7 @@ template <nodes::BaseSetRepresented T> class PredictiveCost : public ConnectedCo
     double compute_cost(const std::unordered_set<std::shared_ptr<T>> &conn_comp, int time_step) override;
 };
 
-template <nodes::BaseSetRepresented T> bool PredictiveCost<T>::conn_comp_intersects(
+template <nodes::concepts::BaseSetRepresented T> bool PredictiveCost<T>::conn_comp_intersects(
     const std::unordered_set<std::shared_ptr<T>> &conn_comp,
     const typename graphs::ComponentGraph<T>::ConnectedComponent &conn_comp_vertices) {
     const auto &reach_graph = component_graph_prev_cycle->get_reach_graph();
@@ -121,7 +121,7 @@ template <nodes::BaseSetRepresented T> bool PredictiveCost<T>::conn_comp_interse
     return false;
 }
 
-template <nodes::BaseSetRepresented T> double
+template <nodes::concepts::BaseSetRepresented T> double
 PredictiveCost<T>::intersection_area(const std::shared_ptr<T> &reach_node,
                                      const typename graphs::ComponentGraph<T>::ReachGraphVertex &reach_node_vertex) {
     auto key = std::make_pair(reach_node, reach_node_vertex);
@@ -135,7 +135,7 @@ PredictiveCost<T>::intersection_area(const std::shared_ptr<T> &reach_node,
     return result;
 }
 
-template <nodes::BaseSetRepresented T> double PredictiveCost<T>::intersection_area_impl(
+template <nodes::concepts::BaseSetRepresented T> double PredictiveCost<T>::intersection_area_impl(
     const std::shared_ptr<T> &reach_node,
     const typename graphs::ComponentGraph<T>::ReachGraphVertex &reach_node_vertex) {
     const auto &reach_graph = component_graph_prev_cycle->get_reach_graph();
@@ -158,7 +158,7 @@ template <nodes::BaseSetRepresented T> double PredictiveCost<T>::intersection_ar
     return drivable_area_intersection.area();
 }
 
-template <nodes::BaseSetRepresented T>
+template <nodes::concepts::BaseSetRepresented T>
 double PredictiveCost<T>::vertex_cost(const typename graphs::ComponentGraph<T>::Vertex &vertex) {
     if (cost_cache.contains(vertex)) {
         return cost_cache.at(vertex);
@@ -174,7 +174,7 @@ double PredictiveCost<T>::vertex_cost(const typename graphs::ComponentGraph<T>::
     return cost;
 }
 
-template <nodes::BaseSetRepresented T>
+template <nodes::concepts::BaseSetRepresented T>
 double PredictiveCost<T>::compute_cost(const std::unordered_set<std::shared_ptr<T>> &conn_comp, int time_step) {
     // Get vertices with matching time step of the previous cycle
     auto candidates = component_graph_prev_cycle->get_vertices_at_step(time_step + time_step_offset);

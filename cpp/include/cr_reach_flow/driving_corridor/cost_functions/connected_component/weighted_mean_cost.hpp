@@ -2,14 +2,14 @@
 
 #include "cr_reach_flow/driving_corridor/cost_functions/connected_component/connected_component_cost.hpp"
 #include "cr_reach_flow/driving_corridor/cost_functions/reach_node/reach_node_cost.hpp"
-#include "cr_reach_flow/nodes/base_set_represented.hpp"
+#include "cr_reach_flow/nodes/concepts/base_set_represented.hpp"
 
 #include <Eigen/Dense>
 
 #include <numeric>
 
 namespace reach_flow::driving_corridor::cost_functions::connected_component {
-template <nodes::BaseSetRepresented T> class WeightedMeanCost : public ConnectedComponentCost<T, double> {
+template <nodes::concepts::BaseSetRepresented T> class WeightedMeanCost : public ConnectedComponentCost<T, double> {
   private:
     std::shared_ptr<reach_node::ReachNodeCost<T>> reach_node_cost;
 
@@ -35,7 +35,7 @@ template <nodes::BaseSetRepresented T> class WeightedMeanCost : public Connected
     double compute_cost(const std::unordered_set<std::shared_ptr<T>> &conn_comp, int time_step) override;
 };
 
-template <nodes::BaseSetRepresented T>
+template <nodes::concepts::BaseSetRepresented T>
 double WeightedMeanCost<T>::compute_cost(const std::unordered_set<std::shared_ptr<T>> &conn_comp, int time_step) {
     const auto sums = std::transform_reduce(
         conn_comp.begin(), conn_comp.end(), Eigen::Vector2d{0, 0}, std::plus(),

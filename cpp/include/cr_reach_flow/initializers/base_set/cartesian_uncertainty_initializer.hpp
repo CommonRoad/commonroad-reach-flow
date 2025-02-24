@@ -1,8 +1,8 @@
 #pragma once
 
-#include "cr_reach_flow/initializers/base_set/base_set_initializable.hpp"
 #include "cr_reach_flow/initializers/base_set/uncertainty_initializer.hpp"
 #include "cr_reach_flow/initializers/node_initializer.hpp"
+#include "cr_reach_flow/nodes/concepts/base_set_initializable.hpp"
 #include "cr_reach_flow/sets/base_set.hpp"
 
 namespace reach_flow::initializers::base_set {
@@ -17,11 +17,11 @@ class CartesianUncertaintyInitializerBase : private UncertaintyInitializer {
      * @param initial_state The initial state of the ego vehicle.
      * @return A base set representing the initial state with added uncertainty.
      */
-    reach_flow::sets::BaseSet create_initial_base_set(const State &initial_state) const;
+    sets::BaseSet create_initial_base_set(const State &initial_state) const;
 };
 
-template <BaseSetInitializable T> class CartesianUncertaintyInitializer : public NodeInitializer<T>,
-                                                                          private CartesianUncertaintyInitializerBase {
+template <nodes::concepts::BaseSetInitializable T>
+class CartesianUncertaintyInitializer : public NodeInitializer<T>, private CartesianUncertaintyInitializerBase {
   public:
     // Inherit constructors
     using CartesianUncertaintyInitializerBase::CartesianUncertaintyInitializerBase;
@@ -35,7 +35,7 @@ template <BaseSetInitializable T> class CartesianUncertaintyInitializer : public
     std::vector<T> initialize(const State &initial_state) override;
 };
 
-template <BaseSetInitializable T>
+template <nodes::concepts::BaseSetInitializable T>
 std::vector<T> CartesianUncertaintyInitializer<T>::initialize(const State &initial_state) {
     return {T{create_initial_base_set(initial_state)}};
 }
