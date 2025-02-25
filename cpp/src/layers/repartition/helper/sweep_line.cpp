@@ -8,6 +8,17 @@ using namespace reach_flow::layers::repartition::helper;
 Event::Event(EventType event_type, double x_pos, double y_low, double y_high)
     : x_pos(x_pos), type(event_type), y_low(y_low), y_high(y_high) {}
 
+std::vector<reach_flow::sets::Rectangle>
+SweepLine::repartition_rectangles(const std::vector<sets::Rectangle> &vec_rectangles) {
+    SweepLine sweep_line{};
+
+    // Obtain a list of vertical segments representing the contour of the union of the rectangles.
+    const auto segments = sweep_line.obtain_vertical_segments_from_rectangles(vec_rectangles);
+
+    // Create repartitioned rectangles from the list of vertical segments using sweep line algorithm.
+    return sweep_line.create_rectangles_from_vertical_segments(segments);
+}
+
 std::vector<Line>
 SweepLine::obtain_vertical_segments_from_rectangles(std::vector<reach_flow::sets::Rectangle> const &vec_rectangles) {
     if (vec_rectangles.empty()) {

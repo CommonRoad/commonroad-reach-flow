@@ -52,13 +52,7 @@ PositionRepartitionerBase::discretize_rectangles(const std::vector<reach_flow::s
 
 std::vector<reach_flow::sets::Rectangle>
 PositionRepartitionerBase::repartition_rectangle(const std::vector<reach_flow::sets::Rectangle> &vec_rectangles) {
-    helper::SweepLine sweep_line{};
-
-    // Obtain a list of vertical segments representing the contour of the union of the rectangles.
-    auto segments = sweep_line.obtain_vertical_segments_from_rectangles(vec_rectangles);
-
-    // Create repartitioned rectangles from the list of vertical segments using sweep line algorithm.
-    return sweep_line.create_rectangles_from_vertical_segments(segments);
+    return helper::SweepLine::repartition_rectangles(vec_rectangles);
 }
 
 std::vector<reach_flow::sets::Rectangle>

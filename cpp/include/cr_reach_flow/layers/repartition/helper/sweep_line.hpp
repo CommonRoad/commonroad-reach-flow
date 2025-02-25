@@ -72,5 +72,16 @@ class SweepLine {
     /// Returns a vector of rectangles from the given vertical segments.
     std::vector<reach_flow::sets::Rectangle>
     create_rectangles_from_vertical_segments(std::vector<Line> const &vec_segments);
+
+    /**
+     * Repartition the given rectangles.
+     *
+     * This operation removes overlap between the rectangles.
+     * Moreover, it merges rectangles if possible to minimize their number.
+     *
+     * @param vec_rectangles The rectangles to repartition.
+     * @return The repartitioned rectangles.
+     */
+    static std::vector<sets::Rectangle> repartition_rectangles(const std::vector<sets::Rectangle> &vec_rectangles);
 };
 } // namespace reach_flow::layers::repartition::helper
