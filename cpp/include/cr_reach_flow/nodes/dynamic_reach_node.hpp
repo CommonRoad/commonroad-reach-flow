@@ -5,6 +5,7 @@
 #include "cr_reach_flow/nodes/concepts/base_set_initializable.hpp"
 #include "cr_reach_flow/nodes/concepts/base_set_represented.hpp"
 #include "cr_reach_flow/nodes/concepts/collision_checkable.hpp"
+#include "cr_reach_flow/nodes/concepts/has_default_repartitioner.hpp"
 #include "cr_reach_flow/nodes/concepts/has_driving_corridor_group.hpp"
 #include "cr_reach_flow/nodes/concepts/propagatable.hpp"
 #include "cr_reach_flow/nodes/concepts/repartitionable.hpp"
@@ -25,6 +26,8 @@ class DynamicReachNode {
     std::optional<std::unordered_set<size_t>> parent_ids;
     std::optional<model_checking::StateSet> source_states;
     std::optional<model_checking::StateSet> target_states;
+
+    static std::shared_ptr<layers::Layer<DynamicReachNode>> default_repartitioner;
 
   public:
     static constexpr size_t automaton_annotation = 0;
@@ -98,12 +101,37 @@ class DynamicReachNode {
      */
     void set_parent_ids(std::unordered_set<size_t> new_parent_ids);
 
+    /**
+     * Get the current specification automaton states of this node.
+     *
+     * @return The current specification automaton states of this node.
+     */
     [[nodiscard]] const model_checking::StateSet &get_current_automaton_states() const;
 
+    /**
+     * Set the current specification automaton states of this node.
+     *
+     * @param new_states The new specification automaton states.
+     */
     void set_current_automaton_states(model_checking::StateSet new_states);
 
+    /**
+     * Create a copy of this node with the given set and automaton states.
+     *
+     * Will be called when the node takes a discrete transition.
+     *
+     * @param new_set The new set to use.
+     * @param new_states The new automaton states to use.
+     * @return The copied node with the new set and automaton states.
+     */
     [[nodiscard]] DynamicReachNode transition_to(sets::BaseSet new_set, model_checking::StateSet new_states) const;
 
+    /**
+     * Get the hash code for the annotation with the given index.
+     *
+     * @tparam annotation_idx The annotation index to use.
+     * @return The hash code for the annotation with the given index.
+     */
     template <size_t annotation_idx>
         requires(annotation_idx == automaton_annotation)
     [[nodiscard]] size_t get_annotation_hash() const {
@@ -113,6 +141,13 @@ class DynamicReachNode {
         return boost::hash_value(std::tuple{source_states, target_states});
     }
 
+    /**
+     * Get the driving corridor group of this node.
+     *
+     * Only nodes with the same group can be considered part of the same connected component.
+     *
+     * @return The driving corridor group of this node.
+     */
     [[nodiscard]] size_t get_driving_corridor_group() const {
         if (!source_states.has_value() || !target_states.has_value()) {
             // If no annotation is present, all nodes belong to the same group
@@ -121,6 +156,13 @@ class DynamicReachNode {
             return boost::hash_value(std::tuple{source_states, target_states});
         }
     }
+
+    /**
+     * Get the default repartitioning layer for this type of node.
+     *
+     * @return The default repartitioning layer for this type of node.
+     */
+    static std::shared_ptr<layers::Layer<DynamicReachNode>> get_default_repartitioner();
 };
 
 static_assert(concepts::BaseSetRepresented<DynamicReachNode>, "DynamicReachNode must be BaseSetRepresented");
@@ -134,5 +176,7 @@ static_assert(concepts::Annotated<DynamicReachNode, DynamicReachNode::automaton_
               "DynamicReachNode must be Annotated with automaton states");
 static_assert(concepts::HasDrivingCorridorGroup<DynamicReachNode>,
               "DynamicReachNode must have a driving corridor group");
+static_assert(concepts::HasDefaultRepartitioner<DynamicReachNode>,
+              "DynamicReachNode must have a default repartitioner");
 
 } // namespace reach_flow::nodes
