@@ -38,9 +38,7 @@ template <typename T> class DrivingCorridorExtractor {
      *
      * @return The default drivability cost.
      */
-    static CostPtr make_default_drivability_cost() {
-        return CostFactory::make_neg_exp_sum_cost(CostFactory::make_area_cost());
-    }
+    static CostPtr make_default_drivability_cost() { return CostFactory::make_area_cost(); }
 
     /**
      * Filter the component graph to only contain the given vertices and return the underlying reachability graph.

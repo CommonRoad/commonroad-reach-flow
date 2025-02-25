@@ -31,8 +31,8 @@ class ReachabilityAnalysisTest : public testing::Test {
     using CostFactory = reach_flow::driving_corridor::cost_functions::CostFactory<reach_flow::nodes::DynamicReachNode>;
 
     std::shared_ptr<reach_flow::executors::frontiers::Frontier<reach_flow::nodes::DynamicReachNode>> frontier =
-        reach_flow::executors::frontiers::FrontierFactory<reach_flow::nodes::DynamicReachNode>::
-            make_speedy_search_frontier(CostFactory::make_neg_exp_sum_cost(CostFactory::make_area_cost()));
+        reach_flow::executors::frontiers::FrontierFactory<
+            reach_flow::nodes::DynamicReachNode>::make_speedy_search_frontier(CostFactory::make_area_cost(1.0, true));
 
     std::shared_ptr<testing::NiceMock<MockInitializer<reach_flow::nodes::DynamicReachNode>>> initializer =
         std::make_shared<testing::NiceMock<MockInitializer<reach_flow::nodes::DynamicReachNode>>>();

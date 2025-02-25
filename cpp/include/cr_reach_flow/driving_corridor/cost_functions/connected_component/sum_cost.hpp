@@ -35,7 +35,7 @@ template <typename T> class SumCost : public ConnectedComponentCost<T, double> {
 template <typename T>
 double SumCost<T>::compute_cost(const std::unordered_set<std::shared_ptr<T>> &conn_comp, int time_step) {
     return std::transform_reduce(
-        conn_comp.begin(), conn_comp.end(), 0.0, std::plus(),
+        conn_comp.begin(), conn_comp.end(), 0.0, std::plus{},
         [this, &time_step](const auto &reach_node) { return reach_node_cost->compute_cost(reach_node, time_step); });
 }
 

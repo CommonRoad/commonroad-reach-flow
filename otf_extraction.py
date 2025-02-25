@@ -132,7 +132,7 @@ class Runner:
         # extract driving corridors
         tic = time.perf_counter()
         component_graph = core.graphs.DynamicComponentGraph(graph)
-        drivability_cost = self._create_drivability_cost()
+        drivability_cost = self._create_drivability_cost(overlap_free=True)
         dc_extractor = core.driving_corridor.DynamicDrivingCorridorExtractor(drivability_cost)
         driving_corridors = dc_extractor.extract(component_graph)
         toc = time.perf_counter()
@@ -153,7 +153,7 @@ class Runner:
 
         print("Running on-the-fly driving corridor extraction")
         # create predictive cost function
-        drivability_cost = self._create_drivability_cost()
+        drivability_cost = self._create_drivability_cost(overlap_free=True)
         cost_factory = core.driving_corridor.cost_functions.DynamicCostFactory
         # time offset is always 0, because we do not reset the initial time step to 0 for the second cycle
         heuristic = cost_factory.make_predictive_cost(drivability_cost, comp_graph_prev_cycle, 0)
@@ -176,7 +176,9 @@ class Runner:
         )
 
         # create driving corridor extractor
-        dc_extractor = core.driving_corridor.DynamicFilteringDrivingCorridorExtractor(drivability_cost)
+        dc_extractor = core.driving_corridor.DynamicFilteringDrivingCorridorExtractor(
+            self._create_drivability_cost(overlap_free=False)
+        )
 
         # initialize executor
         tic = time.perf_counter()
@@ -252,9 +254,11 @@ class Runner:
         return state.time_step, state.position[0], state.position[1], state.velocity, 0, state.orientation
 
     @staticmethod
-    def _create_drivability_cost():
+    def _create_drivability_cost(
+        overlap_free: bool = True,
+    ) -> core.driving_corridor.cost_functions.DynamicDrivabilityCost:
         cost_factory = core.driving_corridor.cost_functions.DynamicCostFactory
-        return cost_factory.make_neg_exp_sum_cost(cost_factory.make_area_cost(), 0.001)
+        return cost_factory.make_area_cost(0.001, overlap_free)
 
 
 def main() -> None:

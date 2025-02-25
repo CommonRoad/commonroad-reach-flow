@@ -1,5 +1,6 @@
 #pragma once
 
+#include "cr_reach_flow/driving_corridor/cost_functions/connected_component/area_cost.hpp"
 #include "cr_reach_flow/driving_corridor/cost_functions/connected_component/connected_component_cost.hpp"
 #include "cr_reach_flow/driving_corridor/cost_functions/connected_component/lexicographic_cost.hpp"
 #include "cr_reach_flow/driving_corridor/cost_functions/connected_component/neg_exp_sum_cost.hpp"
@@ -25,7 +26,7 @@ template <typename T> class CostFactory {
      *
      * @return The area cost function.
      */
-    static std::shared_ptr<reach_node::ReachNodeCost<T>> make_area_cost() {
+    static std::shared_ptr<reach_node::ReachNodeCost<T>> make_node_area_cost() {
         return std::make_shared<reach_node::AreaCost<T>>();
     }
 
@@ -77,6 +78,20 @@ template <typename T> class CostFactory {
     static std::shared_ptr<connected_component::ConnectedComponentCost<T, double>>
     make_weighted_mean_cost(std::shared_ptr<reach_node::ReachNodeCost<T>> reach_node_cost) {
         return std::make_shared<connected_component::WeightedMeanCost<T>>(std::move(reach_node_cost));
+    }
+
+    /**
+     * Create a cost function that is based on the drivable area of the connected component.
+     *
+     * Uses a negative exponential function to return higher costs for smaller areas.
+     *
+     * @param weight The weight of the negative exponential.
+     * @param overlap_free If true, the cost function assumes that the connected component is always overlap-free.
+     * @return The area cost function.
+     */
+    static std::shared_ptr<connected_component::ConnectedComponentCost<T, double>>
+    make_area_cost(double weight = 1.0, bool overlap_free = false) {
+        return std::make_shared<connected_component::AreaCost<T>>(weight, overlap_free);
     }
 
     /**

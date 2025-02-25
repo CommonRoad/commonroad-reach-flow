@@ -38,7 +38,7 @@ template <nodes::concepts::BaseSetRepresented T> class WeightedMeanCost : public
 template <nodes::concepts::BaseSetRepresented T>
 double WeightedMeanCost<T>::compute_cost(const std::unordered_set<std::shared_ptr<T>> &conn_comp, int time_step) {
     const auto sums = std::transform_reduce(
-        conn_comp.begin(), conn_comp.end(), Eigen::Vector2d{0, 0}, std::plus(),
+        conn_comp.begin(), conn_comp.end(), Eigen::Vector2d{0, 0}, std::plus{},
         [this, &time_step](const auto &reach_node) {
             const auto area = reach_node->get_set().position_rectangle().area();
             return Eigen::Vector2d{reach_node_cost->compute_cost(reach_node, time_step) * area, area};

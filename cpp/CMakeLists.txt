@@ -2,7 +2,8 @@ set(CR_REACH_FLOW_SRC_FILES
         src/collision_checker/collision_checker_factory.cpp
         src/collision_checker/conversion.cpp
 
-        src/driving_corridor/cost_functions/area_cost.cpp
+        src/driving_corridor/cost_functions/connected_component/area_cost.cpp
+        src/driving_corridor/cost_functions/reach_node/area_cost.cpp
 
         src/initializers/base_set/cartesian_uncertainty_initializer.cpp
         src/initializers/base_set/curvilinear_uncertainty_initializer.cpp
@@ -43,6 +44,7 @@ set(CR_REACH_FLOW_HDR_FILES
         include/cr_reach_flow/driving_corridor/filtering_driving_corridor_extractor.hpp
         include/cr_reach_flow/driving_corridor/cost_functions/cost_factory.hpp
         include/cr_reach_flow/driving_corridor/cost_functions/lazy_lex_value.hpp
+        include/cr_reach_flow/driving_corridor/cost_functions/connected_component/area_cost.hpp
         include/cr_reach_flow/driving_corridor/cost_functions/connected_component/connected_component_cost.hpp
         include/cr_reach_flow/driving_corridor/cost_functions/connected_component/lexicographic_cost.hpp
         include/cr_reach_flow/driving_corridor/cost_functions/connected_component/time_step_cost.hpp

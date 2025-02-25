@@ -85,13 +85,15 @@ void export_connected_component_cost(py::module &module, const char *name) {
 
 template <typename T> void export_cost_factory(py::module &module, const char *name) {
     py::class_<cost_functions::CostFactory<T>, std::shared_ptr<cost_functions::CostFactory<T>>>(module, name)
-        .def_static("make_area_cost", &cost_functions::CostFactory<T>::make_area_cost)
+        .def_static("make_node_area_cost", &cost_functions::CostFactory<T>::make_node_area_cost)
         .def_static("make_cached_cost", &cost_functions::CostFactory<T>::make_cached_cost, py::arg("inner"))
         .def_static("make_sum_cost", &cost_functions::CostFactory<T>::make_sum_cost, py::arg("reach_node_cost"))
         .def_static("make_neg_exp_sum_cost", &cost_functions::CostFactory<T>::make_neg_exp_sum_cost,
                     py::arg("reach_node_cost"), py::arg("weight") = 1.0)
         .def_static("make_weighted_mean_cost", &cost_functions::CostFactory<T>::make_weighted_mean_cost,
                     py::arg("reach_node_cost"))
+        .def_static("make_area_cost", &cost_functions::CostFactory<T>::make_area_cost, py::arg("weight") = 1.0,
+                    py::arg("overlap_free") = false)
         .def_static("make_predictive_cost", &cost_functions::CostFactory<T>::make_predictive_cost, py::arg("inner"),
                     py::arg("component_graph_prev_cycle"), py::arg("time_step_offset") = 1,
                     py::arg("cost_clamp") = cost_functions::connected_component::PredictiveCost<T>::DEFAULT_CLAMP,
