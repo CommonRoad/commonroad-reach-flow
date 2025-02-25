@@ -100,7 +100,7 @@ SemanticSplitter<T>::SemanticSplitter(std::shared_ptr<model_checking::FiniteAuto
                                       std::shared_ptr<World> world,
                                       std::shared_ptr<geometry::CurvilinearCoordinateSystem> ego_ccs,
                                       const splitters::SemanticSplitterParameters &params)
-    : SemanticSplitterBase(automaton, world, ego_ccs, params) {}
+    : SemanticSplitterBase(std::move(automaton), std::move(world), std::move(ego_ccs), params) {}
 
 template <nodes::concepts::SemanticSplittable T>
 std::vector<T> SemanticSplitter<T>::process(int time_step, T &node, bool initialize) {

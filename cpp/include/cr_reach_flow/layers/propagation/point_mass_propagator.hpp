@@ -98,13 +98,13 @@ PointMassPropagator<T>::PointMassPropagator(double dt, PointMassParameters const
 template <nodes::concepts::Propagatable T> std::vector<T> PointMassPropagator<T>::process(T &node, bool initialize) {
     if (initialize) {
         // The reach nodes of the initial time step should not be propagated
-        return {node};
+        return {std::move(node)};
     }
 
     auto &set = node.get_set();
     propagate_polygon(set.lon_polygon(), false);
     propagate_polygon(set.lat_polygon(), true);
-    return {node};
+    return {std::move(node)};
 }
 
 } // namespace reach_flow::layers::propagation

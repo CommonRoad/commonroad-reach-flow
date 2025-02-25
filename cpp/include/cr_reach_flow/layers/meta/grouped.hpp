@@ -58,8 +58,7 @@ template <typename T, size_t annotation_idx>
 std::vector<T> Grouped<T, annotation_idx>::process_all(int time_step, std::vector<T> &nodes, bool initialize) {
     // Group all nodes by their annotations
     std::unordered_map<size_t, std::vector<T>> groups{};
-    groups.reserve(nodes.size());
-    for (const auto &node : nodes) {
+    for (auto &node : nodes) {
         auto hash = node.template get_annotation_hash<annotation_idx>();
         groups[hash].emplace_back(std::move(node));
     }

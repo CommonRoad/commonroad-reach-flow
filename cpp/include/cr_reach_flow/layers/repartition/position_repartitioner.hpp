@@ -158,19 +158,25 @@ PositionRepartitioner<T>::PositionRepartitioner(double grid_size, int num_thread
 
 template <nodes::concepts::Repartitionable T> std::vector<T> PositionRepartitioner<T>::process(T &node) {
     warn_single_node();
-    return {node};
+    return {std::move(node)};
 }
 
 template <nodes::concepts::Repartitionable T>
 std::vector<T> PositionRepartitioner<T>::process_all(std::vector<T> &nodes) {
-    using namespace std::views;
-    auto _sets = nodes | transform([](auto &node) { return node.get_set(); });
-    std::vector<sets::BaseSet> sets{_sets.begin(), _sets.end()};
-    auto _position_rectangles = sets | transform([](const sets::BaseSet &set) { return set.position_rectangle(); });
-    const std::vector<sets::Rectangle> position_rectangles{_position_rectangles.begin(), _position_rectangles.end()};
+    std::vector<sets::BaseSet> sets;
+    sets.reserve(nodes.size());
+    for (auto &node : nodes) {
+        sets.emplace_back(std::move(node.get_set()));
+    }
+    std::vector<sets::Rectangle> position_rectangles;
+    position_rectangles.reserve(sets.size());
+    for (const auto &set : sets) {
+        position_rectangles.emplace_back(set.position_rectangle());
+    }
 
     const auto repartitioned_rectangles = create_repartitioned_rectangles(position_rectangles);
     auto base_sets_with_parents = create_base_sets_with_parents(repartitioned_rectangles, sets);
+
     std::vector<T> new_nodes;
     new_nodes.reserve(base_sets_with_parents.size());
     for (auto &[base_set, parent_ids] : base_sets_with_parents) {
