@@ -12,7 +12,8 @@ namespace reach_flow::executors::frontiers {
 
 template <typename T, std::totally_ordered U> class NonAccumulatingBestFirstFrontier
     : public BestFirstFrontier<NonAccumulatingBestFirstFrontier<T, U>, T, U> {
-    template <typename Derived, typename P, std::totally_ordered Q> friend class BestFirstFrontier;
+    template <typename Derived, nodes::concepts::HasDefaultRepartitioner P, std::totally_ordered Q>
+    friend class BestFirstFrontier;
 
   private:
     using CostPtr =

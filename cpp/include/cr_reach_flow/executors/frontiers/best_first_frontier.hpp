@@ -3,7 +3,8 @@
 #include "cr_reach_flow/driving_corridor/connected_component_extractor.hpp"
 #include "cr_reach_flow/executors/frontiers/frontier.hpp"
 #include "cr_reach_flow/executors/reach_node_tracker.hpp"
-#include "cr_reach_flow/layers/repartition/position_repartitioner.hpp"
+#include "cr_reach_flow/layers/layer.hpp"
+#include "cr_reach_flow/nodes/concepts/has_default_repartitioner.hpp"
 
 #include <ranges>
 #include <utility>
@@ -16,14 +17,15 @@ concept HasPopCostHook = requires(T t, U &u) {
     { t.pop_cost_hook(u) } -> std::same_as<void>;
 };
 
-template <typename Derived, typename T, std::totally_ordered U> class BestFirstFrontier : public Frontier<T> {
+template <typename Derived, nodes::concepts::HasDefaultRepartitioner T, std::totally_ordered U> class BestFirstFrontier
+    : public Frontier<T> {
   private:
     using CostValue = U;
 
     // Vectors should be kept sorted by cost function in ascending order
     std::unordered_map<int, std::vector<std::pair<std::vector<ReachNodeTracker<T>>, CostValue>>> connected_components;
 
-    layers::repartition::PositionRepartitioner<T> repartitioner{};
+    std::shared_ptr<layers::Layer<T>> repartitioner{T::get_default_repartitioner()};
 
     // We want the compiler to emit an error if the derived class is not passed as template argument
     // So, all constructors are private ...
@@ -93,7 +95,7 @@ template <typename Derived, typename T, std::totally_ordered U> class BestFirstF
     std::optional<std::pair<int, std::vector<ReachNodeTracker<T>>>> pop_next_nodes(int start, int end) final;
 };
 
-template <typename Derived, typename T, std::totally_ordered U>
+template <typename Derived, nodes::concepts::HasDefaultRepartitioner T, std::totally_ordered U>
 void BestFirstFrontier<Derived, T, U>::add(int time_step, std::vector<ReachNodeTracker<T>> nodes) {
     // If there are no new nodes, we don't have to do any work
     if (nodes.empty()) {
@@ -109,7 +111,7 @@ void BestFirstFrontier<Derived, T, U>::add(int time_step, std::vector<ReachNodeT
     std::ranges::sort(connected_components[time_step], std::greater{}, [](auto &pair) -> U & { return pair.second; });
 }
 
-template <typename Derived, typename T, std::totally_ordered U>
+template <typename Derived, nodes::concepts::HasDefaultRepartitioner T, std::totally_ordered U>
 std::optional<std::pair<int, std::vector<ReachNodeTracker<T>>>>
 BestFirstFrontier<Derived, T, U>::pop_next_nodes(int start, int end) {
     // Consider every time step with open connected components ...
@@ -134,7 +136,7 @@ BestFirstFrontier<Derived, T, U>::pop_next_nodes(int start, int end) {
     return result;
 }
 
-template <typename Derived, typename T, std::totally_ordered U>
+template <typename Derived, nodes::concepts::HasDefaultRepartitioner T, std::totally_ordered U>
 std::vector<std::pair<ReachNodeTracker<T>, std::unordered_set<size_t>>>
 BestFirstFrontier<Derived, T, U>::take_repartitioned_nodes(int time_step, std::vector<ReachNodeTracker<T>> nodes) {
     // We assume that the added nodes are already repartitioned
@@ -171,7 +173,7 @@ BestFirstFrontier<Derived, T, U>::take_repartitioned_nodes(int time_step, std::v
     }
 
     // Repartition nodes
-    auto repartitioned = repartitioner.process_all(reach_nodes);
+    auto repartitioned = repartitioner->process_all(time_step, reach_nodes);
 
     // Assign the parent connected components to the repartitioned nodes
     std::vector<std::pair<ReachNodeTracker<T>, std::unordered_set<size_t>>> results;

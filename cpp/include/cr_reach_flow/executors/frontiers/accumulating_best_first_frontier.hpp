@@ -16,7 +16,8 @@ template <typename T, std::totally_ordered U = std::tuple<>> class AccumulatingB
     : public BestFirstFrontier<AccumulatingBestFirstFrontier<T, U>, T,
                                std::conditional_t<!std::same_as<U, std::tuple<>>, helper::AccumulatingLazyLexValue<U>,
                                                   helper::AccumulatingLazyLexValue<>>> {
-    template <typename Derived, typename P, std::totally_ordered Q> friend class BestFirstFrontier;
+    template <typename Derived, nodes::concepts::HasDefaultRepartitioner P, std::totally_ordered Q>
+    friend class BestFirstFrontier;
 
   private:
     using Empty = std::tuple<>;
