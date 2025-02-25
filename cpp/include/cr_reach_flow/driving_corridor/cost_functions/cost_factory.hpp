@@ -10,8 +10,8 @@
 #include "cr_reach_flow/driving_corridor/cost_functions/connected_component/trap_state_cost.hpp"
 #include "cr_reach_flow/driving_corridor/cost_functions/connected_component/weighted_mean_cost.hpp"
 #include "cr_reach_flow/driving_corridor/cost_functions/connected_component/weighted_sum_cost.hpp"
-#include "cr_reach_flow/driving_corridor/cost_functions/reach_node/area_cost.hpp"
 #include "cr_reach_flow/driving_corridor/cost_functions/reach_node/cached_cost.hpp"
+#include "cr_reach_flow/driving_corridor/cost_functions/reach_node/mean_v_lon_cost.hpp"
 #include "cr_reach_flow/driving_corridor/cost_functions/reach_node/reach_node_cost.hpp"
 #include "cr_reach_flow/model_checking/finite_automaton.hpp"
 
@@ -22,12 +22,12 @@ namespace reach_flow::driving_corridor::cost_functions {
 template <typename T> class CostFactory {
   public:
     /**
-     * Create a cost function that is based on the drivable area of the reach node.
+     * Create a cost function that is based on the average longitudinal velocity of the reach node.
      *
      * @return The area cost function.
      */
-    static std::shared_ptr<reach_node::ReachNodeCost<T>> make_node_area_cost() {
-        return std::make_shared<reach_node::AreaCost<T>>();
+    static std::shared_ptr<reach_node::ReachNodeCost<T>> make_mean_v_lon_cost() {
+        return std::make_shared<reach_node::MeanVLonCost<T>>();
     }
 
     /**

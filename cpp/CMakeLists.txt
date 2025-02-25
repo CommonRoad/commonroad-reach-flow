@@ -3,7 +3,7 @@ set(CR_REACH_FLOW_SRC_FILES
         src/collision_checker/conversion.cpp
 
         src/driving_corridor/cost_functions/connected_component/area_cost.cpp
-        src/driving_corridor/cost_functions/reach_node/area_cost.cpp
+        src/driving_corridor/cost_functions/reach_node/mean_v_lon_cost.cpp
 
         src/initializers/base_set/cartesian_uncertainty_initializer.cpp
         src/initializers/base_set/curvilinear_uncertainty_initializer.cpp
@@ -54,8 +54,8 @@ set(CR_REACH_FLOW_HDR_FILES
         include/cr_reach_flow/driving_corridor/cost_functions/connected_component/trap_state_cost.hpp
         include/cr_reach_flow/driving_corridor/cost_functions/connected_component/weighted_mean_cost.hpp
         include/cr_reach_flow/driving_corridor/cost_functions/connected_component/weighted_sum_cost.hpp
-        include/cr_reach_flow/driving_corridor/cost_functions/reach_node/area_cost.hpp
         include/cr_reach_flow/driving_corridor/cost_functions/reach_node/cached_cost.hpp
+        include/cr_reach_flow/driving_corridor/cost_functions/reach_node/mean_v_lon_cost.hpp
         include/cr_reach_flow/driving_corridor/cost_functions/reach_node/reach_node_cost.hpp
 
         include/cr_reach_flow/executors/reachability_analysis.hpp
