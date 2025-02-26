@@ -14,10 +14,10 @@ template <nodes::concepts::BaseSetRepresented T> class FilteringDrivingCorridorE
     using CostPtr = std::shared_ptr<cost_functions::connected_component::ConnectedComponentCost<T, double>>;
 
     DrivingCorridorExtractor<T> extractor;
-    std::unordered_set<std::set<std::shared_ptr<T>>, boost::hash<std::set<std::shared_ptr<T>>>> returned_corridors;
+    std::unordered_set<std::set<unsigned long>, boost::hash<std::set<unsigned long>>> returned_corridors;
 
     /**
-     * Remove driving corridors that have already been returned by a previous call to extract.
+     * Remove driving corridors that have already been returned by a previous call to extract/extract_with_costs.
      *
      * @param driving_corridors The driving corridors to filter.
      * @return The filtered driving corridors.
@@ -31,6 +31,12 @@ template <nodes::concepts::BaseSetRepresented T> class FilteringDrivingCorridorE
      *
      * Compared to the regular driving corridor extractor, this extractor filters out corridors that have already been
      * returned by a previous call to extract/extract_with_costs
+     *
+     * CAVEAT: The filtering will only work properly if you always pass component graphs derived from the same
+     * reachability graph to the extract/extract_with_costs functions. The reach graph may be modified by adding nodes
+     * inbetween calls. If you compute a new reach graph from scratch, you should also reset the filtering extractor.
+     * (Reason: Filtering is based on the IDs assigned to the nodes in the reach graph. These IDs are not unique across
+     * multiple reach graph instances.)
      *
      * @param cost_function Optional cost function to determine the suitability of a connected component for motion
      *      planning. If this is std::nullopt, we use the negative exponential sum of the drivable area by default.
@@ -94,16 +100,18 @@ std::vector<std::pair<DrivingCorridor<T>, double>> FilteringDrivingCorridorExtra
         auto step_end = corridor.get_reach_graph().get_final_time_step();
 
         // Get pointers to nodes contained in the corridor
-        std::set<std::shared_ptr<T>> contained_nodes;
+        std::set<unsigned long> contained_node_ids;
+        const auto &reach_graph = corridor.get_reach_graph();
         for (int step = step_start; step <= step_end; ++step) {
-            auto nodes_at_step = corridor.get_reach_graph().get_nodes_at_step(step);
-            std::ranges::move(nodes_at_step, std::inserter(contained_nodes, contained_nodes.end()));
+            for (const auto &vertex : reach_graph.get_vertices_at_step(step)) {
+                contained_node_ids.emplace(reach_graph[vertex].id);
+            }
         }
 
         // If we haven't returned this corridor before, add it to the list of filtered corridors
-        if (!returned_corridors.contains(contained_nodes)) {
+        if (!returned_corridors.contains(contained_node_ids)) {
             filtered_corridors.emplace_back(std::move(corridor), cost);
-            returned_corridors.emplace(std::move(contained_nodes));
+            returned_corridors.emplace(std::move(contained_node_ids));
         }
     }
 
