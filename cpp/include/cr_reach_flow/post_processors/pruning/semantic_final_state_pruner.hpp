@@ -33,7 +33,7 @@ template <nodes::concepts::SemanticSplittable T>
 void SemanticFinalStatePruner<T>::process(graphs::ReachGraph<T> &reach_graph) const {
     const auto &vertices = reach_graph.get_vertices_at_step(reach_graph.get_final_time_step());
     for (const auto &vertex : vertices) {
-        if (std::ranges::none_of(reach_graph[vertex].second->get_current_automaton_states(),
+        if (std::ranges::none_of(reach_graph[vertex].data->get_current_automaton_states(),
                                  [this](const auto &state) { return automaton->is_accepting_state(state); })) {
             reach_graph.remove_vertex(vertex);
         }

@@ -51,7 +51,7 @@ template <typename T> class DrivingCorridorExtractor {
                                                                 const std::vector<CompVertex> &vertices) {
         std::unordered_set<typename graphs::ReachGraph<T>::Vertex> reach_vertices;
         for (const auto &vertex : vertices) {
-            reach_vertices.insert(comp_graph[vertex].second.begin(), comp_graph[vertex].second.end());
+            reach_vertices.insert(comp_graph[vertex].data.begin(), comp_graph[vertex].data.end());
         }
         return comp_graph.get_reach_graph().filter_by_vertices(reach_vertices);
     }
@@ -106,15 +106,15 @@ DrivingCorridorExtractor<T>::extract_with_costs(const graphs::ComponentGraph<T> 
                                                 const int max_corridors) {
     const auto final_step = component_graph.get_final_time_step();
     auto goal_test = [&component_graph, &final_step](const auto &vertex) {
-        return component_graph[vertex].first == final_step;
+        return component_graph[vertex].time_step == final_step;
     };
 
     std::unordered_map<CompVertex, double> vertex_cost_cache;
     auto vertex_cost = [this, &component_graph, &vertex_cost_cache](const auto &vertex) {
         if (!vertex_cost_cache.contains(vertex)) {
-            const auto &[time_step, conn_comp] = component_graph[vertex];
+            const auto &timed_node = component_graph[vertex];
             vertex_cost_cache[vertex] =
-                get_connected_component_cost(component_graph.get_reach_graph(), conn_comp, time_step);
+                get_connected_component_cost(component_graph.get_reach_graph(), timed_node.data, timed_node.time_step);
         }
         return vertex_cost_cache[vertex];
     };
@@ -137,7 +137,7 @@ double DrivingCorridorExtractor<T>::get_connected_component_cost(const graphs::R
                                                                  const ConnectedComponent &conn_comp,
                                                                  int time_step) const {
     auto reach_nodes =
-        conn_comp | std::views::transform([&reach_graph](const auto &vertex) { return reach_graph[vertex].second; });
+        conn_comp | std::views::transform([&reach_graph](const auto &vertex) { return reach_graph[vertex].data; });
     return cost_function->compute_cost({reach_nodes.begin(), reach_nodes.end()}, time_step);
 }
 

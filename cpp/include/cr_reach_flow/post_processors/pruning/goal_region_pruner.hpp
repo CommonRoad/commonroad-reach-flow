@@ -32,7 +32,7 @@ template <nodes::concepts::BaseSetRepresented T>
 void GoalRegionPruner<T>::process(graphs::ReachGraph<T> &reach_graph) const {
     const auto &vertices = reach_graph.get_vertices_at_step(reach_graph.get_final_time_step());
     for (const auto &vertex : vertices) {
-        if (!reach_graph[vertex].second->get_set().position_rectangle().intersects(goal_region)) {
+        if (!reach_graph[vertex].data->get_set().position_rectangle().intersects(goal_region)) {
             reach_graph.remove_vertex(vertex);
         }
     }

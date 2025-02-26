@@ -26,11 +26,19 @@ template <typename G, typename T> auto export_timed_graph(py::module &module, co
         .def_property_readonly("num_nodes", &G::num_nodes)
         .def_property_readonly("initial_step", &G::get_initial_time_step)
         .def_property_readonly("final_step", &G::get_final_time_step)
-        .def("__getitem__", py::overload_cast<const typename G::Vertex &>(&G::operator[], py::const_),
-             py::arg("vertex"))
+        .def(
+            "__getitem__",
+            [](const G &self, typename G::Vertex vertex) {
+                const auto &timed_node = self[vertex];
+                return std::make_tuple(timed_node.id, timed_node.time_step, timed_node.data);
+            },
+            py::arg("vertex"))
         .def(
             "__setitem__",
-            [](G &self, typename G::Vertex vertex, std::pair<int, T> value) { self[vertex] = std::move(value); },
+            [](G &self, typename G::Vertex vertex, std::tuple<unsigned long, int, T> value) {
+                auto &[id, time_step, node] = value;
+                self[vertex] = {.id = id, .time_step = time_step, .data = std::move(node)};
+            },
             py::arg("vertex"), py::arg("value"))
         .def("__delitem__", &G::remove_vertex, py::arg("vertex"))
         .def("remove_vertex", &G::remove_vertex, py::arg("vertex"))

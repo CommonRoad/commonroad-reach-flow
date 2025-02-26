@@ -205,7 +205,7 @@ ReachExecutor<T>::compute_successors(int time_step, const std::vector<Vertex> &v
     new_nodes.reserve(vertices.size());
     for (size_t i = 0; i < vertices.size(); ++i) {
         // Copy node
-        auto new_node = *reach_graph[vertices[i]].second;
+        auto new_node = *reach_graph[vertices[i]].data;
         auto &parent_ids = new_node.get_parent_ids();
         parent_ids.clear();
         parent_ids.emplace(i);

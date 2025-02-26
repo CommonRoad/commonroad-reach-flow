@@ -21,7 +21,7 @@ TEST_F(DanglingNodePrunerTest, Process) {
 
     auto vertices_0 = reach_graph.get_vertices_at_step(0);
     ASSERT_EQ(vertices_0.size(), 1);
-    EXPECT_EQ(reach_graph[vertices_0[0]].second->get_set().position_rectangle(), base_set.position_rectangle());
+    EXPECT_EQ(reach_graph[vertices_0[0]].data->get_set().position_rectangle(), base_set.position_rectangle());
 
     EXPECT_EQ(reach_graph.get_vertices_at_step(1).size(), 2);
 }

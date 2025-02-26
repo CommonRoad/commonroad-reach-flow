@@ -37,7 +37,7 @@ void CenterToRearShifter<T>::process(graphs::ReachGraph<T> &reach_graph) const {
         const auto graph_vertices = reach_graph.get_vertices_at_step(step);
         for (const auto &graph_vertex : graph_vertices) {
             // Copy the reach node, since we want to modify it
-            auto &node = reach_graph[graph_vertex].second;
+            auto &node = reach_graph[graph_vertex].data;
             node = std::make_shared<T>(*node);
             auto &lon_polygon = node->get_set().lon_polygon();
             auto shifted_vertices = lon_polygon.vertices() | std::views::transform([this](const auto &vertex) {

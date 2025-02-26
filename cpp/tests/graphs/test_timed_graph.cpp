@@ -63,20 +63,20 @@ TEST_F(TimedGraphTest, VertexAccess) {
     const auto vertex = vertices_0[0];
 
     {
-        const auto &[time_step, node] = timed_graph[vertex];
-        EXPECT_EQ(time_step, 0);
-        EXPECT_EQ(node.get_set().position_rectangle(), base_set1.position_rectangle());
+        const auto &timed_node = timed_graph[vertex];
+        EXPECT_EQ(timed_node.time_step, 0);
+        EXPECT_EQ(timed_node.data.get_set().position_rectangle(), base_set1.position_rectangle());
     }
 
     {
-        const auto &[time_step, node] = timed_graph.get_timed_node(vertex);
-        EXPECT_EQ(time_step, 0);
-        EXPECT_EQ(node.get_set().position_rectangle(), base_set1.position_rectangle());
+        const auto &timed_node = timed_graph.get_timed_node(vertex);
+        EXPECT_EQ(timed_node.time_step, 0);
+        EXPECT_EQ(timed_node.data.get_set().position_rectangle(), base_set1.position_rectangle());
     }
 
-    timed_graph[vertex].first = 1;
-    EXPECT_EQ(timed_graph[vertex].first, 1);
-    EXPECT_EQ(timed_graph[vertex].second.get_set().position_rectangle(), base_set1.position_rectangle());
+    timed_graph[vertex].time_step = 1;
+    EXPECT_EQ(timed_graph[vertex].time_step, 1);
+    EXPECT_EQ(timed_graph[vertex].data.get_set().position_rectangle(), base_set1.position_rectangle());
 }
 
 TEST_F(TimedGraphTest, Vertices) {
@@ -92,10 +92,10 @@ TEST_F(TimedGraphTest, Vertices) {
 TEST_F(TimedGraphTest, VerticesAtStep) {
     const auto vertices_0 = timed_graph.get_vertices_at_step(0);
     ASSERT_EQ(vertices_0.size(), 2);
-    EXPECT_EQ(timed_graph[vertices_0[0]].first, 0);
-    EXPECT_EQ(timed_graph[vertices_0[1]].first, 0);
-    EXPECT_EQ(timed_graph[vertices_0[0]].second.get_set().position_rectangle(), base_set1.position_rectangle());
-    EXPECT_EQ(timed_graph[vertices_0[1]].second.get_set().position_rectangle(), base_set2.position_rectangle());
+    EXPECT_EQ(timed_graph[vertices_0[0]].time_step, 0);
+    EXPECT_EQ(timed_graph[vertices_0[1]].time_step, 0);
+    EXPECT_EQ(timed_graph[vertices_0[0]].data.get_set().position_rectangle(), base_set1.position_rectangle());
+    EXPECT_EQ(timed_graph[vertices_0[1]].data.get_set().position_rectangle(), base_set2.position_rectangle());
 }
 
 TEST_F(TimedGraphTest, NodesAtStep) {
@@ -156,9 +156,10 @@ TEST_F(TimedGraphTest, Predecessors) {
 TEST_F(TimedGraphTest, AddNodes) {
     const auto vertices = timed_graph.add_nodes(3, {DynamicReachNode{base_set1}});
     ASSERT_EQ(vertices.size(), 1);
-    const auto &[time_step, node] = timed_graph[vertices[0]];
-    EXPECT_EQ(time_step, 3);
-    EXPECT_EQ(node.get_set().position_rectangle(), base_set1.position_rectangle());
+    const auto &timed_node = timed_graph[vertices[0]];
+    EXPECT_EQ(timed_node.time_step, 3);
+    EXPECT_EQ(timed_node.data.get_set().position_rectangle(), base_set1.position_rectangle());
+    EXPECT_EQ(timed_node.id, 6); // Graph had 6 nodes before adding the new one, and we start the IDs at 0
     EXPECT_EQ(timed_graph.get_initial_time_step(), 0);
     EXPECT_EQ(timed_graph.get_final_time_step(), 3);
 }
@@ -184,7 +185,7 @@ TEST_F(TimedGraphTest, RemoveVertex) {
     timed_graph.remove_vertex(vertex);
     const auto vertices_0_after = timed_graph.get_vertices_at_step(0);
     ASSERT_EQ(vertices_0_after.size(), 1);
-    EXPECT_EQ(timed_graph[vertices_0_after[0]].second.get_set().position_rectangle(), base_set2.position_rectangle());
+    EXPECT_EQ(timed_graph[vertices_0_after[0]].data.get_set().position_rectangle(), base_set2.position_rectangle());
     EXPECT_EQ(timed_graph.num_predecessors(timed_graph.get_vertices_at_step(1)[0]), 0);
 }
 
@@ -205,16 +206,19 @@ TEST_F(TimedGraphTest, FilterByVertices) {
     const auto filtered_vertices_2 = filtered_graph.get_vertices_at_step(2);
 
     ASSERT_EQ(filtered_vertices_0.size(), 1);
-    EXPECT_EQ(filtered_graph[filtered_vertices_0[0]].second.get_set().position_rectangle(),
+    EXPECT_EQ(filtered_graph[filtered_vertices_0[0]].data.get_set().position_rectangle(),
               base_set2.position_rectangle());
+    EXPECT_EQ(filtered_graph[filtered_vertices_0[0]].id, 1);
 
     ASSERT_EQ(filtered_vertices_1.size(), 1);
-    EXPECT_EQ(filtered_graph[filtered_vertices_1[0]].second.get_set().position_rectangle(),
+    EXPECT_EQ(filtered_graph[filtered_vertices_1[0]].data.get_set().position_rectangle(),
               base_set3.position_rectangle());
+    EXPECT_EQ(filtered_graph[filtered_vertices_1[0]].id, 3);
 
     ASSERT_EQ(filtered_vertices_2.size(), 1);
-    EXPECT_EQ(filtered_graph[filtered_vertices_2[0]].second.get_set().position_rectangle(),
+    EXPECT_EQ(filtered_graph[filtered_vertices_2[0]].data.get_set().position_rectangle(),
               base_set2.position_rectangle());
+    EXPECT_EQ(filtered_graph[filtered_vertices_2[0]].id, 4);
 
     EXPECT_EQ(filtered_graph.num_predecessors(filtered_vertices_2[0]), 1);
     EXPECT_THAT(filtered_graph.get_predecessors(filtered_vertices_2[0]), UnorderedElementsAre(filtered_vertices_1[0]));
@@ -229,7 +233,7 @@ TEST_F(TimedGraphTest, ShortestPathCost) {
     int cost_uses = 0;
     auto vertex_cost = [this, &cost_uses](const auto &vertex) {
         cost_uses += 1;
-        return static_cast<double>(timed_graph_paths[vertex].second);
+        return static_cast<double>(timed_graph_paths[vertex].data);
     };
 
     const auto cost_to_dst1 = timed_graph_paths.shortest_path_cost(
@@ -259,7 +263,7 @@ TEST_F(TimedGraphTest, ShortestPathCost) {
 TEST_F(TimedGraphTest, ShortestPath) {
     constexpr double tolerance = 10e-6;
 
-    auto vertex_cost = [this](const auto &vertex) { return static_cast<double>(timed_graph_paths[vertex].second); };
+    auto vertex_cost = [this](const auto &vertex) { return static_cast<double>(timed_graph_paths[vertex].data); };
 
     const auto [path_to_dst1, cost_to_dst1] = timed_graph_paths.shortest_path(
         {src1}, [this](const auto &vertex) { return vertex == dst1; }, vertex_cost);
@@ -296,7 +300,7 @@ TEST_F(TimedGraphTest, ShortestPath) {
 TEST_F(TimedGraphTest, KShortestPaths) {
     constexpr double tolerance = 10e-6;
 
-    auto vertex_cost = [this](const auto &vertex) { return static_cast<double>(timed_graph_paths[vertex].second); };
+    auto vertex_cost = [this](const auto &vertex) { return static_cast<double>(timed_graph_paths[vertex].data); };
 
     const auto shortest_paths = timed_graph_paths.k_shortest_paths(
         {src0, src1}, 5, [this](const auto &vertex) { return vertex == dst1 || vertex == dst0; }, vertex_cost);

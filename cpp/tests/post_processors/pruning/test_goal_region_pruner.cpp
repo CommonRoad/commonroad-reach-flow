@@ -23,5 +23,5 @@ TEST_F(GoalRegionPrunerTest, Process) {
 
     const auto vertices_1 = reach_graph.get_vertices_at_step(1);
     ASSERT_EQ(vertices_1.size(), 1);
-    EXPECT_EQ(reach_graph[vertices_1[0]].second->get_set().position_rectangle(), base_set_goal.position_rectangle());
+    EXPECT_EQ(reach_graph[vertices_1[0]].data->get_set().position_rectangle(), base_set_goal.position_rectangle());
 }

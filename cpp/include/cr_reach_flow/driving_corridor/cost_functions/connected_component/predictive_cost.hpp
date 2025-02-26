@@ -140,7 +140,7 @@ template <nodes::concepts::BaseSetRepresented T> double PredictiveCost<T>::inter
     const typename graphs::ComponentGraph<T>::ReachGraphVertex &reach_node_vertex) {
     const auto &reach_graph = component_graph_prev_cycle->get_reach_graph();
     const auto &node_set = reach_node->get_set();
-    const auto &vertex_set = reach_graph[reach_node_vertex].second->get_set();
+    const auto &vertex_set = reach_graph[reach_node_vertex].data->get_set();
 
     // If the nodes do not intersect, the intersection area is zero
     if (!node_set.intersects(vertex_set)) {
@@ -164,11 +164,11 @@ double PredictiveCost<T>::vertex_cost(const typename graphs::ComponentGraph<T>::
         return cost_cache.at(vertex);
     }
 
-    const auto &[time_step, conn_comp_vertices] = component_graph_prev_cycle->get_timed_node(vertex);
+    const auto &timed_node = component_graph_prev_cycle->get_timed_node(vertex);
     const auto &reach_graph = component_graph_prev_cycle->get_reach_graph();
-    auto conn_comp = conn_comp_vertices |
-                     std::views::transform([&reach_graph](const auto &vertex) { return reach_graph[vertex].second; });
-    auto cost = cost_function->compute_cost({conn_comp.begin(), conn_comp.end()}, time_step);
+    auto conn_comp = timed_node.data |
+                     std::views::transform([&reach_graph](const auto &vertex) { return reach_graph[vertex].data; });
+    auto cost = cost_function->compute_cost({conn_comp.begin(), conn_comp.end()}, timed_node.time_step);
 
     cost_cache.emplace(vertex, cost);
     return cost;
@@ -181,7 +181,7 @@ double PredictiveCost<T>::compute_cost(const std::unordered_set<std::shared_ptr<
     // Select all candidates that intersect with the connected component as source vertices
     std::unordered_set<typename graphs::ComponentGraph<T>::Vertex> sources;
     for (const auto &candidate : candidates) {
-        if (conn_comp_intersects(conn_comp, component_graph_prev_cycle->get_timed_node(candidate).second)) {
+        if (conn_comp_intersects(conn_comp, component_graph_prev_cycle->get_timed_node(candidate).data)) {
             sources.emplace(candidate);
         }
     }
@@ -191,7 +191,7 @@ double PredictiveCost<T>::compute_cost(const std::unordered_set<std::shared_ptr<
     const auto best_path_cost = component_graph_prev_cycle->shortest_path_cost(
         {sources.begin(), sources.end()},
         [this, &final_step](const auto &vertex) {
-            return component_graph_prev_cycle->get_timed_node(vertex).first == final_step;
+            return component_graph_prev_cycle->get_timed_node(vertex).time_step == final_step;
         },
         [this, &sources](const auto &vertex) { return sources.contains(vertex) ? 0.0 : vertex_cost(vertex); });
     return std::clamp(best_path_cost, 0.0, cost_clamp);

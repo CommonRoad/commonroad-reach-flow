@@ -39,15 +39,15 @@ TEST_F(ReachGraphTest, FilterByLonTrajectory) {
     auto filtered_vertices_2 = filtered_graph.get_vertices_at_step(2);
 
     ASSERT_EQ(filtered_vertices_0.size(), 1);
-    EXPECT_EQ(filtered_graph[filtered_vertices_0[0]].second->get_set().position_rectangle(),
+    EXPECT_EQ(filtered_graph[filtered_vertices_0[0]].data->get_set().position_rectangle(),
               base_set2.position_rectangle());
 
     ASSERT_EQ(filtered_vertices_1.size(), 1);
-    EXPECT_EQ(filtered_graph[filtered_vertices_1[0]].second->get_set().position_rectangle(),
+    EXPECT_EQ(filtered_graph[filtered_vertices_1[0]].data->get_set().position_rectangle(),
               base_set3.position_rectangle());
 
     ASSERT_EQ(filtered_vertices_2.size(), 1);
-    EXPECT_EQ(filtered_graph[filtered_vertices_2[0]].second->get_set().position_rectangle(),
+    EXPECT_EQ(filtered_graph[filtered_vertices_2[0]].data->get_set().position_rectangle(),
               base_set2.position_rectangle());
 
     EXPECT_EQ(filtered_graph.num_predecessors(filtered_vertices_2[0]), 1);

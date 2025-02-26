@@ -75,7 +75,7 @@ template <typename T> void ComponentGraph<T>::find_paths(int time_step, Vertex p
 
     // Determine the predecessors of each vertex in the connected component
     std::vector<ReachGraphVertex> predecessors;
-    for (const auto &vertex : this->get_timed_node(parent_vertex).second) {
+    for (const auto &vertex : this->get_timed_node(parent_vertex).data) {
         auto pred = reach_graph.get_predecessors(vertex);
         std::ranges::move(pred, std::back_inserter(predecessors));
     }
@@ -85,7 +85,7 @@ template <typename T> void ComponentGraph<T>::find_paths(int time_step, Vertex p
     // Compute the connected components of the predecessors and explore them recursively
     for (auto &conn_comp : connected_components(predecessors)) {
         auto it = std::ranges::find_if(components_in_graph, [this, &conn_comp](const auto &vertex) {
-            return this->get_timed_node(vertex).second == conn_comp;
+            return this->get_timed_node(vertex).data == conn_comp;
         });
         if (it != components_in_graph.end()) {
             // The connected component is already in the graph, so we just need to add an edge
@@ -104,7 +104,7 @@ template <typename T> std::vector<typename ComponentGraph<T>::ConnectedComponent
 ComponentGraph<T>::connected_components(const std::vector<ReachGraphVertex> &vertices) const {
     // Compute the connected components of the associated drivable area
     auto reach_nodes =
-        vertices | std::views::transform([this](const auto &vertex) { return reach_graph[vertex].second; });
+        vertices | std::views::transform([this](const auto &vertex) { return reach_graph[vertex].data; });
     auto conn_comps = driving_corridor::ConnectedComponentExtractor<T>::connected_components_by_annotation(
         {reach_nodes.begin(), reach_nodes.end()});
 

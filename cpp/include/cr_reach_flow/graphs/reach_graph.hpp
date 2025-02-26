@@ -48,7 +48,7 @@ ReachGraph<T> ReachGraph<T>::from_reach_nodes(std::unordered_map<int, std::vecto
     // Add edges according to the parent relation
     for (const auto &[time_step, vertices] : vertices_over_time) {
         for (const auto &vertex : vertices) {
-            const auto &parents = reach_graph[vertex].second->get_parent_ids();
+            const auto &parents = reach_graph[vertex].data->get_parent_ids();
             if (!parents.empty() && !vertices_over_time.contains(time_step - 1)) {
                 throw std::invalid_argument("Parents at initial time step must be empty");
             }
@@ -74,9 +74,9 @@ ReachGraph<T> ReachGraph<T>::filter_by_lon_trajectory(const std::unordered_map<i
 
     constexpr double tolerance = 10e-3;
     return this->filter_graph(std::function([this, &lon_trajectory](Vertex vert) {
-        const auto &[time_step, node] = this->get_timed_node(vert);
-        const auto position_rectangle = node->get_set().position_rectangle();
-        const auto lon_point = lon_trajectory.at(time_step);
+        const auto &timed_node = this->get_timed_node(vert);
+        const auto position_rectangle = timed_node.data->get_set().position_rectangle();
+        const auto lon_point = lon_trajectory.at(timed_node.time_step);
         return position_rectangle.x_min - tolerance <= lon_point && position_rectangle.x_max + tolerance >= lon_point;
     }));
 }

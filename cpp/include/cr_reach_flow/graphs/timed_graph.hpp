@@ -9,11 +9,18 @@
 #include <queue>
 
 namespace reach_flow::graphs {
+
+template <typename T> struct TimedGraphNode {
+    unsigned long id;
+    int time_step;
+    T data;
+};
+
 template <typename Derived, typename T> class TimedGraphCRTP {
     // Types
   private:
     struct VertexProperty {
-        std::pair<int, T> timed_node;
+        TimedGraphNode<T> timed_node;
         bool deleted;
     };
     using Graph = boost::adjacency_list<boost::vecS, boost::vecS, boost::bidirectionalS, VertexProperty>;
@@ -29,15 +36,19 @@ template <typename Derived, typename T> class TimedGraphCRTP {
     int initial_time_step;
     int final_time_step;
 
+    unsigned long next_node_id = 0;
+
     /**
      * Create a reachability graph from its internal fields.
      *
      * @param boost_graph The backing boost graph.
      * @param initial_time_step The initial time step.
      * @param final_time_step The final time step.
+     * @param next_node_id The next node ID that is not taken yet.
      */
-    explicit TimedGraphCRTP(Graph boost_graph, int initial_time_step, int final_time_step)
-        : boost_graph(std::move(boost_graph)), initial_time_step(initial_time_step), final_time_step(final_time_step) {}
+    explicit TimedGraphCRTP(Graph boost_graph, int initial_time_step, int final_time_step, unsigned long next_node_id)
+        : boost_graph(std::move(boost_graph)), initial_time_step(initial_time_step), final_time_step(final_time_step),
+          next_node_id(next_node_id) {}
 
     /**
      * Compute the shortest path starting from any source to any goal.
@@ -116,7 +127,9 @@ template <typename Derived, typename T> class TimedGraphCRTP {
      * @return The vertex associated with the new node.
      */
     Vertex add_node_unchecked(int time_step, T node) {
-        return boost::add_vertex({{time_step, std::move(node)}, false}, boost_graph);
+        return boost::add_vertex(
+            {.timed_node = {.id = next_node_id++, .time_step = time_step, .data = std::move(node)}, .deleted = false},
+            boost_graph);
     }
 
     /**
@@ -173,7 +186,7 @@ template <typename Derived, typename T> class TimedGraphCRTP {
      * @param vertex A vertex descriptor.
      * @return A pair of the time step and the reach node.
      */
-    std::pair<int, T> &operator[](const Vertex &vertex) {
+    TimedGraphNode<T> &operator[](const Vertex &vertex) {
         auto &prop = boost_graph[vertex];
         return prop.timed_node;
     }
@@ -184,7 +197,7 @@ template <typename Derived, typename T> class TimedGraphCRTP {
      * @param vertex A vertex descriptor.
      * @return A pair of the time step and the reach node.
      */
-    const std::pair<int, T> &operator[](const Vertex &vertex) const {
+    const TimedGraphNode<T> &operator[](const Vertex &vertex) const {
         const auto &prop = boost_graph[vertex];
         return prop.timed_node;
     }
@@ -195,7 +208,7 @@ template <typename Derived, typename T> class TimedGraphCRTP {
      * @param vertex A vertex descriptor.
      * @return A pair of the time step and the reach node.
      */
-    const std::pair<int, T> &get_timed_node(const Vertex &vertex) const { return operator[](vertex); }
+    const TimedGraphNode<T> &get_timed_node(const Vertex &vertex) const { return operator[](vertex); }
 
     /**
      * Get the number of nodes in the graph.
@@ -475,7 +488,7 @@ TimedGraphCRTP<Derived, T>::get_vertices_at_step(int time_step) const {
     auto [begin, end] = boost::vertices(filter_deleted());
     std::vector<Vertex> vertices{};
     for (auto it = begin; it != end; ++it) {
-        if (boost_graph[*it].timed_node.first == time_step) {
+        if (boost_graph[*it].timed_node.time_step == time_step) {
             vertices.emplace_back(*it);
         }
     }
@@ -488,7 +501,7 @@ std::vector<T> TimedGraphCRTP<Derived, T>::get_nodes_at_step(int time_step) cons
     std::vector<T> nodes;
     nodes.reserve(vertices.size());
     for (const auto &vertex : vertices) {
-        nodes.emplace_back(boost_graph[vertex].timed_node.second);
+        nodes.emplace_back(boost_graph[vertex].timed_node.data);
     }
     return nodes;
 }
@@ -552,7 +565,7 @@ Derived TimedGraphCRTP<Derived, T>::filter_graph(const std::function<bool(Vertex
 
     Graph new_graph;
     boost::copy_graph(filtered, new_graph);
-    return Derived{std::move(new_graph), initial_time_step, final_time_step};
+    return Derived{std::move(new_graph), initial_time_step, final_time_step, next_node_id};
 }
 
 template <typename T> class TimedGraph final : public TimedGraphCRTP<TimedGraph<T>, T> {
