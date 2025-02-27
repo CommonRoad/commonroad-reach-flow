@@ -35,11 +35,10 @@ std::vector<BaseSet> OnMainCarriagewayRightLanePredicate::restrict_base_set_nega
 bool OnMainCarriagewayRightLanePredicate::region_on_mcw_right_lane(
     const std::shared_ptr<reach_flow::layers::semantic::regions::Region> &region) {
     return std::ranges::any_of(region->get_lanelets(), [](const auto &pair) {
-        auto lanelet = pair.second;
+        const auto &lanelet = pair.second;
         return (lanelet->getAdjacentRight().adj == nullptr ||
                 ((lanelet->getAdjacentRight().adj != nullptr) && (!lanelet->getAdjacentRight().oppositeDir) &&
                  !lanelet->getAdjacentRight().adj->hasLaneletType(LaneletType::mainCarriageWay))) &&
                lanelet->hasLaneletType(LaneletType::mainCarriageWay);
-        ;
     });
 }

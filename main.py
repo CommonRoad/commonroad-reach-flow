@@ -64,7 +64,7 @@ def main() -> None:
     specs = [
         """
         G (OnMainCarriageway & Behind_V8 & OnAccessRamp_V8 & F OnMainCarriageway_V8 ->
-            !(!OnRightLane & F OnRightLane))
+            !(!OnMainCarriagewayRightLane & F OnMainCarriagewayRightLane))
         """
     ]
     # specs = ["true"]

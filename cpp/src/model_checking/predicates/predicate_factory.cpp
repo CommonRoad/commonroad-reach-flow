@@ -2,11 +2,11 @@
 
 #include <commonroad_cpp/predicates/lane/on_lanelet_with_type_predicate.h>
 
-#include <ranges>
+#include <algorithm>
 
 using namespace reach_flow::model_checking::predicates;
 
-PredicateFactory::PredicateFactory(PredicateConfiguration config) : config(std::move(config)) {}
+PredicateFactory::PredicateFactory(const PredicateConfiguration &config) : config(config) {}
 
 constexpr std::string_view in_lanelet = "InLanelet_";
 constexpr std::string_view in_front_of = "InFrontOf_V";
@@ -15,7 +15,8 @@ constexpr std::string_view right_of = "RightOf_V";
 constexpr std::string_view left_of = "LeftOf_V";
 constexpr std::string_view in_same_lane = "InSameLane_V";
 constexpr std::string_view safe_distance = "KeepsSafeDistancePrec_V";
-constexpr std::string_view on_main_carriageway_right_lane = "OnRightLane";
+constexpr std::string_view on_main_carriageway_right_lane = "OnMainCarriagewayRightLane";
+constexpr std::string_view on_main_carriageway_left_lane = "OnMainCarriagewayLeftLane";
 constexpr std::string_view on_main_carriageway = "OnMainCarriageway";
 constexpr std::string_view other_on_access_ramp = "OnAccessRamp_V";
 constexpr std::string_view other_on_main_carriageway = "OnMainCarriageway_V";
@@ -26,49 +27,54 @@ std::unique_ptr<Predicate> PredicateFactory::predicate_from_proposition(const st
 
     // in lanelet predicate
     if (proposition.starts_with(in_lanelet)) {
-        size_t lanelet_id{static_cast<size_t>(std::stoi(proposition.substr(in_lanelet.size())))};
+        const auto lanelet_id{static_cast<size_t>(std::stoi(proposition.substr(in_lanelet.size())))};
         return make_in_lanelet_predicate(negated, lanelet_id);
     }
 
     // in front of predicate
     if (proposition.starts_with(in_front_of)) {
-        size_t obstacle_id{static_cast<size_t>(std::stoi(proposition.substr(in_front_of.size())))};
+        const auto obstacle_id{static_cast<size_t>(std::stoi(proposition.substr(in_front_of.size())))};
         return make_in_front_of_obstacle_predicate(negated, obstacle_id);
     }
 
     // behind predicate
     if (proposition.starts_with(behind)) {
-        size_t obstacle_id{static_cast<size_t>(std::stoi(proposition.substr(behind.size())))};
+        const auto obstacle_id{static_cast<size_t>(std::stoi(proposition.substr(behind.size())))};
         return make_behind_obstacle_predicate(negated, obstacle_id);
     }
 
     // right of predicate
     if (proposition.starts_with(right_of)) {
-        size_t obstacle_id{static_cast<size_t>(std::stoi(proposition.substr(right_of.size())))};
+        const auto obstacle_id{static_cast<size_t>(std::stoi(proposition.substr(right_of.size())))};
         return make_right_of_obstacle_predicate(negated, obstacle_id);
     }
 
     // left of predicate
     if (proposition.starts_with(left_of)) {
-        size_t obstacle_id{static_cast<size_t>(std::stoi(proposition.substr(left_of.size())))};
+        const auto obstacle_id{static_cast<size_t>(std::stoi(proposition.substr(left_of.size())))};
         return make_left_of_obstacle_predicate(negated, obstacle_id);
     }
 
     // in same lane predicate
     if (proposition.starts_with(in_same_lane)) {
-        size_t obstacle_id{static_cast<size_t>(std::stoi(proposition.substr(in_same_lane.size())))};
+        const auto obstacle_id{static_cast<size_t>(std::stoi(proposition.substr(in_same_lane.size())))};
         return make_in_same_lane_predicate(negated, obstacle_id);
     }
 
     // safe distance predicate
     if (proposition.starts_with(safe_distance)) {
-        size_t obstacle_id{static_cast<size_t>(std::stoi(proposition.substr(safe_distance.size())))};
+        const auto obstacle_id{static_cast<size_t>(std::stoi(proposition.substr(safe_distance.size())))};
         return make_safe_distance_prec_predicate(negated, obstacle_id);
     }
 
     // on main carriageway right lane predicate
     if (proposition == on_main_carriageway_right_lane) {
         return make_on_main_carriageway_right_lane_predicate(negated);
+    }
+
+    // on main carriageway left lane predicate
+    if (proposition == on_main_carriageway_left_lane) {
+        return make_on_main_carriageway_left_lane_predicate(negated);
     }
 
     // on main carriageway predicate
@@ -78,19 +84,19 @@ std::unique_ptr<Predicate> PredicateFactory::predicate_from_proposition(const st
 
     // other on access ramp predicate
     if (proposition.starts_with(other_on_access_ramp)) {
-        size_t obstacle_id{static_cast<size_t>(std::stoi(proposition.substr(other_on_access_ramp.size())))};
+        const auto obstacle_id{static_cast<size_t>(std::stoi(proposition.substr(other_on_access_ramp.size())))};
         return make_other_on_lanelet_with_type_predicate(negated, obstacle_id, LaneletType::accessRamp);
     }
 
     // other on main carriageway predicate
     if (proposition.starts_with(other_on_main_carriageway)) {
-        size_t obstacle_id{static_cast<size_t>(std::stoi(proposition.substr(other_on_main_carriageway.size())))};
+        const auto obstacle_id{static_cast<size_t>(std::stoi(proposition.substr(other_on_main_carriageway.size())))};
         return make_other_on_lanelet_with_type_predicate(negated, obstacle_id, LaneletType::mainCarriageWay);
     }
 
     // cut in predicate
     if (proposition.starts_with(cut_in)) {
-        size_t obstacle_id{static_cast<size_t>(std::stoi(proposition.substr(cut_in.size())))};
+        const auto obstacle_id{static_cast<size_t>(std::stoi(proposition.substr(cut_in.size())))};
         return make_cut_in_predicate(negated, obstacle_id);
     }
 
@@ -136,6 +142,11 @@ PredicateFactory::make_safe_distance_prec_predicate(bool negated, size_t obstacl
 std::unique_ptr<position::OnMainCarriagewayRightLanePredicate>
 PredicateFactory::make_on_main_carriageway_right_lane_predicate(bool negated) {
     return std::make_unique<position::OnMainCarriagewayRightLanePredicate>(negated);
+}
+
+std::unique_ptr<position::OnMainCarriagewayLeftLanePredicate>
+PredicateFactory::make_on_main_carriageway_left_lane_predicate(bool negated) {
+    return std::make_unique<position::OnMainCarriagewayLeftLanePredicate>(negated);
 }
 
 std::unique_ptr<position::OnLaneletWithTypePredicate>
