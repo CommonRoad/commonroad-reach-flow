@@ -186,6 +186,11 @@ double PredictiveCost<T>::compute_cost(const std::unordered_set<std::shared_ptr<
         }
     }
 
+    if (sources.empty()) {
+        // If we cannot find a match, we are conservative and underestimate the cost by returning 0
+        return 0.0;
+    }
+
     // Compute the cost of the shortest path from any source to any goal and return it
     const auto final_step = component_graph_prev_cycle->get_final_time_step();
     const auto best_path_cost = component_graph_prev_cycle->shortest_path_cost(
