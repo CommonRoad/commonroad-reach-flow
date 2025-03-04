@@ -2,12 +2,12 @@
 
 using namespace reach_flow::post_processors;
 
+using reach_flow::graphs::ReachGraph;
 using reach_flow::model_checking::StateSet;
 using reach_flow::nodes::DynamicReachNode;
-using reach_flow::reach_graph::ReachGraph;
 
 TEST_F(SemanticFinalStatePrunerTest, Process) {
-    auto reach_graph = ReachGraph<DynamicReachNode>{{
+    auto reach_graph = ReachGraph<DynamicReachNode>::from_reach_nodes({
         {0,
          {std::make_shared<DynamicReachNode>(std::nullopt, std::unordered_set<size_t>{}),
           std::make_shared<DynamicReachNode>(std::nullopt, std::unordered_set<size_t>{})}},
@@ -15,7 +15,7 @@ TEST_F(SemanticFinalStatePrunerTest, Process) {
          {std::make_shared<DynamicReachNode>(base_set, std::unordered_set<size_t>{0}, std::nullopt, StateSet{{1}, {2}}),
           std::make_shared<DynamicReachNode>(std::nullopt, std::unordered_set<size_t>{1}, std::nullopt,
                                              StateSet{automaton->initial_state()})}},
-    }};
+    });
     ASSERT_TRUE(automaton->is_accepting_state({1}));
 
     semantic_final_state_pruner.process(reach_graph);
@@ -25,5 +25,5 @@ TEST_F(SemanticFinalStatePrunerTest, Process) {
 
     auto vertices_1 = reach_graph.get_vertices_at_step(1);
     ASSERT_EQ(vertices_1.size(), 1);
-    EXPECT_EQ(reach_graph[vertices_1[0]].second->get_set().position_rectangle(), base_set.position_rectangle());
+    EXPECT_EQ(reach_graph[vertices_1[0]].data->get_set().position_rectangle(), base_set.position_rectangle());
 }

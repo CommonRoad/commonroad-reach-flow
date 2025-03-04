@@ -2,7 +2,6 @@
 
 #include "connected_base_sets.hpp"
 
-#include "cr_reach_flow/driving_corridor/connected_component_extractor.hpp"
 #include "cr_reach_flow/nodes/collision_reach_node.hpp"
 #include "cr_reach_flow/nodes/semantic_reach_node.hpp"
 

@@ -23,15 +23,31 @@ TEST_F(RectangleTest, Intersects) {
     EXPECT_TRUE(rectangle.intersects(reach_flow::sets::Rectangle{0, 0, 5, 6}));
     // other contained
     EXPECT_TRUE(rectangle.intersects(reach_flow::sets::Rectangle{2, 2, 3, 4}));
+    // overlap
+    EXPECT_TRUE(rectangle.intersects(reach_flow::sets::Rectangle{3, 4, 6, 6}));
     // touching side
     EXPECT_TRUE(rectangle.intersects(reach_flow::sets::Rectangle{0, 1, 1, 7}));
     // touching corner
     EXPECT_TRUE(rectangle.intersects(reach_flow::sets::Rectangle{4, 5, 6, 7}));
-    // overlap
-    EXPECT_TRUE(rectangle.intersects(reach_flow::sets::Rectangle{3, 4, 6, 6}));
 
     // not intersecting
     EXPECT_FALSE(rectangle.intersects(reach_flow::sets::Rectangle{5, 5, 6, 6}));
+}
+
+TEST_F(RectangleTest, InteriorIntersects) {
+    // this contained
+    EXPECT_TRUE(rectangle.interior_intersects(reach_flow::sets::Rectangle{0, 0, 5, 6}));
+    // other contained
+    EXPECT_TRUE(rectangle.interior_intersects(reach_flow::sets::Rectangle{2, 2, 3, 4}));
+    // overlap
+    EXPECT_TRUE(rectangle.interior_intersects(reach_flow::sets::Rectangle{3, 4, 6, 6}));
+
+    // touching side
+    EXPECT_FALSE(rectangle.interior_intersects(reach_flow::sets::Rectangle{0, 1, 1, 7}));
+    // touching corner
+    EXPECT_FALSE(rectangle.interior_intersects(reach_flow::sets::Rectangle{4, 5, 6, 7}));
+    // not intersecting
+    EXPECT_FALSE(rectangle.interior_intersects(reach_flow::sets::Rectangle{5, 5, 6, 6}));
 }
 
 TEST_F(RectangleTest, IntersectsShape) {

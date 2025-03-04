@@ -1,20 +1,18 @@
 #pragma once
 
-#include "cr_reach_flow/sets/polygon.hpp"
-#include "cr_reach_flow/sets/vertex.hpp"
+#include "cr_reach_flow/sets/rectangle.hpp"
 
 #include <commonroad_cpp/geometry/types.h>
 #include <commonroad_cpp/roadNetwork/lanelet/lanelet.h>
 
-#include <ranges>
 #include <unordered_map>
-#include <utility>
 
 namespace reach_flow::layers::semantic::regions {
 class Region {
   private:
-    std::unordered_map<std::size_t, std::shared_ptr<Lanelet>> lanelets;
-    reach_flow::sets::Polygon polygon;
+    const std::unordered_map<std::size_t, std::shared_ptr<Lanelet>> lanelets;
+    const sets::Rectangle bounding_box;
+    const polygon_type polygon;
 
   public:
     /**
@@ -23,16 +21,7 @@ class Region {
      * @param lanelets The lanelets the region intersects with.
      * @param polygon The spatial occupancy of the region.
      */
-    Region(std::unordered_map<std::size_t, std::shared_ptr<Lanelet>> lanelets, reach_flow::sets::Polygon polygon)
-        : lanelets(std::move(lanelets)), polygon(std::move(polygon)) {}
-
-    /**
-     * Create a new region with the given lanelet ids and polygon.
-     *
-     * @param lanelets The lanelets the region intersects with.
-     * @param polygon The spatial occupancy of the region as boost::geometry polygon.
-     */
-    Region(std::unordered_map<std::size_t, std::shared_ptr<Lanelet>> lanelets, const polygon_type &polygon);
+    Region(std::unordered_map<std::size_t, std::shared_ptr<Lanelet>> lanelets, polygon_type polygon);
 
     /**
      * Get the lanelets the region intersects with.
@@ -53,6 +42,13 @@ class Region {
      *
      * @return Polygon representing the spatial occupancy of the region.
      */
-    const reach_flow::sets::Polygon &get_polygon() const { return polygon; }
+    const polygon_type &get_polygon() const { return polygon; }
+
+    /**
+     * Get the bounding box of the region.
+     *
+     * @return Rectangle representing the bounding box of the region.
+     */
+    const sets::Rectangle &get_bounding_box() const { return bounding_box; }
 };
 } // namespace reach_flow::layers::semantic::regions

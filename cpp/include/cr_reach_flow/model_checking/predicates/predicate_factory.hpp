@@ -9,6 +9,7 @@
 #include "cr_reach_flow/model_checking/predicates/position/in_same_lane_predicate.hpp"
 #include "cr_reach_flow/model_checking/predicates/position/left_of_obstacle_predicate.hpp"
 #include "cr_reach_flow/model_checking/predicates/position/on_lanelet_with_type_predicate.hpp"
+#include "cr_reach_flow/model_checking/predicates/position/on_main_carriageway_left_lane_predicate.hpp"
 #include "cr_reach_flow/model_checking/predicates/position/on_main_carriageway_right_lane_predicate.hpp"
 #include "cr_reach_flow/model_checking/predicates/position/right_of_obstacle_predicate.hpp"
 #include "cr_reach_flow/model_checking/predicates/predicate.hpp"
@@ -33,7 +34,7 @@ class PredicateFactory {
      *
      * @param config Configuration that is used for all predicates.
      */
-    explicit PredicateFactory(PredicateConfiguration config);
+    explicit PredicateFactory(const PredicateConfiguration &config);
 
     /**
      * Tries to parse a proposition into a predicate.
@@ -50,7 +51,7 @@ class PredicateFactory {
      * Create an in lanelet predicate using the factory's configuration.
      *
      * @param negated Whether the predicate is negated.
-     * @param obstacle_id ID of the lanelet.
+     * @param lanelet_id ID of the lanelet.
      * @return The created predicate.
      */
     [[nodiscard]] static std::unique_ptr<position::InLaneletPredicate> make_in_lanelet_predicate(bool negated,
@@ -124,6 +125,15 @@ class PredicateFactory {
      */
     [[nodiscard]] static std::unique_ptr<position::OnMainCarriagewayRightLanePredicate>
     make_on_main_carriageway_right_lane_predicate(bool negated);
+
+    /**
+     * Create a on main carriageway left lane predicate using the factory's configuration.
+     *
+     * @param negated Whether the predicate is negated.
+     * @return The created predicate.
+     */
+    [[nodiscard]] static std::unique_ptr<position::OnMainCarriagewayLeftLanePredicate>
+    make_on_main_carriageway_left_lane_predicate(bool negated);
 
     /**
      * Create a on lanelet with type predicate using the factory's configuration.

@@ -2,10 +2,10 @@ import time
 from typing import Tuple
 
 import commonroad_dc.pycrccosy as pycrccosy
+import commonroad_route_planner.fast_api.fast_api as route_planner
 import cr_reach_flow.cr_reach_flow_core as core
 from commonroad.common.file_reader import CommonRoadFileReader
 from commonroad.planning.planning_problem import PlanningProblem
-from commonroad_route_planner.route_planner import RoutePlanner
 from cr_reach_flow.collision_checker.collision_checker_factory import CollisionCheckerFactory
 from cr_reach_flow.scenario.resampling import resample_scenario
 from cr_reach_flow.traffic_rules.simplified_traffic_rules import get_simplified_traffic_rules
@@ -47,7 +47,9 @@ def main() -> None:
     planning_problem = list(planning_problems.planning_problem_dict.values())[0]
 
     # plan route and create clcs
-    route = RoutePlanner(scenario, planning_problem).plan_routes().retrieve_first_route()
+    route = route_planner.generate_reference_path_from_lanelet_network_and_planning_problem(
+        scenario.lanelet_network, planning_problem
+    )
     splitter_params.route_lanelet_ids = set(route.lanelet_ids)
     reference_path = pycrccosy.Util.resample_polyline(route.reference_path, 2.0)
     clcs = pycrccosy.CurvilinearCoordinateSystem(reference_path)
@@ -63,7 +65,7 @@ def main() -> None:
     specs = [
         """
         G (OnMainCarriageway & Behind_V8 & OnAccessRamp_V8 & F OnMainCarriageway_V8 ->
-            !(!OnRightLane & F OnRightLane))
+            !(!OnMainCarriagewayRightLane & F OnMainCarriagewayRightLane))
         """
     ]
     # specs = ["true"]
@@ -84,7 +86,7 @@ def main() -> None:
     plt.show()
 
     rs = core.executors.DynamicReachExecutor(
-        init, core.layers.meta.Sequential(layers), core.post_processors.meta.Sequential(post)
+        step_start, step_end, init, core.layers.meta.Sequential(layers), core.post_processors.meta.Sequential(post)
     )
     # rs = core.executors.DynamicOtfCorridorExtractor(
     #     init, core.layers.meta.Sequential(layers), core.post_processors.meta.Sequential(post)
@@ -119,7 +121,7 @@ def main() -> None:
 
     # compute reachable sets
     tic = time.perf_counter()
-    rs.compute(step_start + 1, step_end)
+    rs.compute()
     toc = time.perf_counter()
     print(f"Reachable set computation took {toc - tic:3f} seconds")
 
@@ -133,10 +135,16 @@ def main() -> None:
 
     # InteractiveVisualization(scenario, planning_problem, clcs).draw_interactive_reach_graph(graph)
 
+    # extract components
+    tic = time.perf_counter()
+    component_graph = core.graphs.DynamicComponentGraph(graph)
+    toc = time.perf_counter()
+    print(f"Component graph creation took {toc - tic:3f} seconds")
+
     # extract driving corridors
     tic = time.perf_counter()
     dc_extractor = core.driving_corridor.DynamicDrivingCorridorExtractor()
-    driving_corridors = dc_extractor.extract(graph)
+    driving_corridors = dc_extractor.extract(component_graph)
     toc = time.perf_counter()
     print(f"Driving corridor extraction took {toc - tic:3f} seconds")
     print(f"Found {len(driving_corridors)} driving corridors")

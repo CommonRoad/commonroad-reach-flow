@@ -52,13 +52,7 @@ PositionRepartitionerBase::discretize_rectangles(const std::vector<reach_flow::s
 
 std::vector<reach_flow::sets::Rectangle>
 PositionRepartitionerBase::repartition_rectangle(const std::vector<reach_flow::sets::Rectangle> &vec_rectangles) {
-    helper::SweepLine sweep_line{};
-
-    // Obtain a list of vertical segments representing the contour of the union of the rectangles.
-    auto segments = sweep_line.obtain_vertical_segments_from_rectangles(vec_rectangles);
-
-    // Create repartitioned rectangles from the list of vertical segments using sweep line algorithm.
-    return sweep_line.create_rectangles_from_vertical_segments(segments);
+    return helper::SweepLine::repartition_rectangles(vec_rectangles);
 }
 
 std::vector<reach_flow::sets::Rectangle>
@@ -68,10 +62,10 @@ PositionRepartitionerBase::undiscretize_rectangles(const std::vector<reach_flow:
     vec_rectangles_undiscretized.reserve(vec_rectangles.size());
 
     for (auto const &rectangle : vec_rectangles) {
-        auto x_min = rectangle.x_min * grid_size + global_x_min;
-        auto y_min = rectangle.y_min * grid_size + global_y_min;
-        auto x_max = rectangle.x_max * grid_size + global_x_min;
-        auto y_max = rectangle.y_max * grid_size + global_y_min;
+        auto x_min = (rectangle.x_min * grid_size) + global_x_min;
+        auto y_min = (rectangle.y_min * grid_size) + global_y_min;
+        auto x_max = (rectangle.x_max * grid_size) + global_x_min;
+        auto y_max = (rectangle.y_max * grid_size) + global_y_min;
 
         vec_rectangles_undiscretized.emplace_back(x_min, y_min, x_max, y_max);
     }

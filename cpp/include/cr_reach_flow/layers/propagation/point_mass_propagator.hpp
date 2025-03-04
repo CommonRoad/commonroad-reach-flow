@@ -1,11 +1,9 @@
 #pragma once
 
 #include "cr_reach_flow/layers/layer.hpp"
-#include "cr_reach_flow/layers/propagation/propagatable.hpp"
+#include "cr_reach_flow/nodes/concepts/propagatable.hpp"
 #include "cr_reach_flow/sets/polygon.hpp"
 
-#include <algorithm>
-#include <ranges>
 #include <vector>
 
 namespace reach_flow::layers::propagation {
@@ -23,8 +21,8 @@ struct PointMassParameters {
 
 class PointMassPropagatorBase {
   private:
-    reach_flow::sets::Polygon zero_state_lon;
-    reach_flow::sets::Polygon zero_state_lat;
+    sets::Polygon zero_state_lon;
+    sets::Polygon zero_state_lat;
     double dt;
     PointMassParameters params;
 
@@ -36,7 +34,7 @@ class PointMassPropagatorBase {
      * @param a_max The maximal acceleration.
      * @return Polygon overapproximating the zero state response.
      */
-    static reach_flow::sets::Polygon compute_zero_state_polygon(double dt, double a_min, double a_max);
+    static sets::Polygon compute_zero_state_polygon(double dt, double a_min, double a_max);
 
     /**
      * Compute the half-space ax + by <= c for the zero state response of a bang-bang controller with the given
@@ -71,38 +69,42 @@ class PointMassPropagatorBase {
      * @param polygon The polygon to propagate.
      * @param lateral Propagate in the lateral direction if true, otherwise in the longitudinal direction.
      */
-    void propagate_polygon(reach_flow::sets::Polygon &polygon, bool lateral);
+    void propagate_polygon(sets::Polygon &polygon, bool lateral);
 };
 
-template <Propagatable T> class PointMassPropagator : public Layer<T>, private PointMassPropagatorBase {
+template <nodes::concepts::Propagatable T> class PointMassPropagator : public Layer<T>,
+                                                                       private PointMassPropagatorBase {
   public:
     explicit PointMassPropagator(double dt = 0.1, PointMassParameters const &params = PointMassParameters{});
 
     /**
      * Propagate the given node using the point mass model.
      *
-     * @param time_step The current time step (irrelevant for this layer).
      * @param node The node to propagate.
      * @param initialize If true, propagation is skipped and the node is returned unchanged.
      * @return Vector containing the propagated node (size will always be 1).
      */
-    std::vector<T> process([[maybe_unused]] int time_step, T &node, bool initialize = false) override;
+    std::vector<T> process(T &node, bool initialize = false);
+    // Conform to layer interface
+    std::vector<T> process([[maybe_unused]] int time_step, T &node, bool initialize = false) override {
+        return process(node, initialize);
+    }
 };
 
-template <Propagatable T> PointMassPropagator<T>::PointMassPropagator(double dt, PointMassParameters const &params)
+template <nodes::concepts::Propagatable T>
+PointMassPropagator<T>::PointMassPropagator(double dt, PointMassParameters const &params)
     : PointMassPropagatorBase(dt, params) {}
 
-template <Propagatable T>
-std::vector<T> PointMassPropagator<T>::process([[maybe_unused]] int time_step, T &node, bool initialize) {
+template <nodes::concepts::Propagatable T> std::vector<T> PointMassPropagator<T>::process(T &node, bool initialize) {
     if (initialize) {
         // The reach nodes of the initial time step should not be propagated
-        return {node};
+        return {std::move(node)};
     }
 
     auto &set = node.get_set();
     propagate_polygon(set.lon_polygon(), false);
     propagate_polygon(set.lat_polygon(), true);
-    return {node};
+    return {std::move(node)};
 }
 
 } // namespace reach_flow::layers::propagation

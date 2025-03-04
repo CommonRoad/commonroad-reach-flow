@@ -115,12 +115,12 @@ Regionizer::get_relevant_lanelets(const std::shared_ptr<World> &world,
 // TODO: Currently this simply enlarges the polygon by the same amount in all directions
 // to get more accurate results, we should distinguish between length and width of the ego vehicle
 // to do so, we could try adding the shape of the ego vehicle in the CCS using Minkowski sum
-polygon_type Regionizer::inflate_polygon(const polygon_type &polygon, double inflation_radius) {
-    boost::geometry::strategy::buffer::distance_symmetric<double> distance_strategy(inflation_radius);
-    boost::geometry::strategy::buffer::join_miter join_strategy{};
-    boost::geometry::strategy::buffer::end_flat end_strategy{};
-    boost::geometry::strategy::buffer::point_square point_strategy{};
-    boost::geometry::strategy::buffer::side_straight side_strategy{};
+polygon_type Regionizer::inflate_polygon(const polygon_type &polygon, const double inflation_radius) {
+    const bg::strategy::buffer::distance_symmetric distance_strategy(inflation_radius);
+    const bg::strategy::buffer::join_miter join_strategy{};
+    constexpr bg::strategy::buffer::end_flat end_strategy{};
+    constexpr bg::strategy::buffer::point_square point_strategy{};
+    constexpr bg::strategy::buffer::side_straight side_strategy{};
 
     bg::model::multi_polygon<polygon_type> multi_polygon_output;
 
@@ -321,32 +321,34 @@ void Regionizer::create_multi_regions_from_cluster(
 }
 
 std::vector<std::pair<BaseSet, std::shared_ptr<Region>>> Regionizer::regionize(const BaseSet &base_set) const {
+    const auto &position_rectangle = base_set.position_rectangle();
+    const box_type position_box{.ll = {position_rectangle.x_min, position_rectangle.y_min},
+                                .ur = {position_rectangle.x_max, position_rectangle.y_max}};
+
     std::vector<std::pair<BaseSet, std::shared_ptr<Region>>> split_sets{};
     // iterate through region and examine propagated sets that are intersecting with the region
     for (auto const &region : regions) {
         // first compute intersection with bounding box
         // --> exact intersection is more expensive, so we only want to compute it if necessary
         // there is no possibility of intersection
-        if (!region->get_polygon().bounding_box().intersects(base_set.position_rectangle())) {
+        if (!position_rectangle.intersects(region->get_bounding_box())) {
             continue;
         }
 
-        // there is a possibility of intersection
-        auto polygon_intersected = region->get_polygon();
-        // compute intersection with the position rectangle
-        polygon_intersected.intersect_halfspace(1, 0, base_set.p_lon_max());
-        polygon_intersected.intersect_halfspace(-1, 0, -base_set.p_lon_min());
-        polygon_intersected.intersect_halfspace(0, 1, base_set.p_lat_max());
-        polygon_intersected.intersect_halfspace(0, -1, -base_set.p_lat_min());
+        // there is a possibility of intersection, so compute it
+        bg::model::multi_polygon<polygon_type> polygon_intersected;
+        bg::intersection(region->get_polygon(), position_box, polygon_intersected);
 
-        if (polygon_intersected.empty()) {
+        if (bg::is_empty(polygon_intersected)) {
             continue;
         }
 
+        // copy the base set
         auto restricted_base_set = base_set;
         // intersect the reachable set with the polygon
-        // as we can only represent axis-aligned rectangles, we have to overapproximate by using the polygon bounds
-        auto [p_lon_min, p_lat_min, p_lon_max, p_lat_max] = polygon_intersected.bounding_box();
+        // as we can only represent axis-aligned rectangles in the position domain,
+        // we have to overapproximate by using the polygon bounds
+        auto [p_lon_min, p_lat_min, p_lon_max, p_lat_max] = bg::return_envelope<sets::Rectangle>(polygon_intersected);
         restricted_base_set.clamp_p_lon_min(p_lon_min);
         restricted_base_set.clamp_p_lat_min(p_lat_min);
         restricted_base_set.clamp_p_lon_max(p_lon_max);

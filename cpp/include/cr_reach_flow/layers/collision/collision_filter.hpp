@@ -1,8 +1,8 @@
 #pragma once
 
 #include "cr_reach_flow/collision_checker/collision_checker_factory.hpp"
-#include "cr_reach_flow/layers/collision/collision_checkable.hpp"
 #include "cr_reach_flow/layers/layer.hpp"
+#include "cr_reach_flow/nodes/concepts/collision_checkable.hpp"
 
 #include <collision/collision_checker.h>
 #include <geometry/curvilinear_coordinate_system.h>
@@ -90,10 +90,10 @@ class CollisionFilterBase {
      * @param set The base set.
      * @return Base sets without colliding states.
      */
-    std::vector<reach_flow::sets::BaseSet> filterCollidingStates(int step, reach_flow::sets::BaseSet &set);
+    std::vector<sets::BaseSet> filterCollidingStates(int step, sets::BaseSet &set);
 };
 
-template <CollisionCheckable T> class CollisionFilter : public Layer<T>, private CollisionFilterBase {
+template <nodes::concepts::CollisionCheckable T> class CollisionFilter : public Layer<T>, private CollisionFilterBase {
   public:
     /**
      * Create a collision filter layer with the given collision checker.
@@ -119,15 +119,15 @@ template <CollisionCheckable T> class CollisionFilter : public Layer<T>, private
     std::vector<T> process(int time_step, T &node, [[maybe_unused]] bool initialize = false) override;
 };
 
-template <CollisionCheckable T>
+template <nodes::concepts::CollisionCheckable T>
 CollisionFilter<T>::CollisionFilter(::collision::CollisionCheckerPtr collision_checker, double terminal_radius,
                                     int num_threads, double stop_omp_task_threshold_factor)
     : CollisionFilterBase(collision_checker, terminal_radius, num_threads, stop_omp_task_threshold_factor) {}
 
-template <CollisionCheckable T>
+template <nodes::concepts::CollisionCheckable T>
 std::vector<T> CollisionFilter<T>::process(int time_step, T &node, [[maybe_unused]] bool initialize) {
     auto &set = node.get_set();
-    std::vector<reach_flow::sets::BaseSet> collision_free_sets = filterCollidingStates(time_step, set);
+    std::vector<sets::BaseSet> collision_free_sets = filterCollidingStates(time_step, set);
     auto new_nodes =
         collision_free_sets | std::views::transform([&node](auto &set) { return node.copy_with_set(std::move(set)); });
     return {new_nodes.begin(), new_nodes.end()};

@@ -7,7 +7,9 @@ using namespace reach_flow::sets;
 BaseSet::BaseSet(Polygon polygon_lon, Polygon polygon_lat)
     : polygon_lon(std::move(polygon_lon)), polygon_lat(std::move(polygon_lat)) {}
 
-Rectangle BaseSet::position_rectangle() const { return {p_lon_min(), p_lat_min(), p_lon_max(), p_lat_max()}; }
+Rectangle BaseSet::position_rectangle() const {
+    return {.x_min = p_lon_min(), .y_min = p_lat_min(), .x_max = p_lon_max(), .y_max = p_lat_max()};
+}
 
 BaseSet BaseSet::convex_union(std::vector<BaseSet> sets) {
     if (sets.empty()) {
@@ -25,6 +27,26 @@ BaseSet BaseSet::convex_union(std::vector<BaseSet> sets) {
                       std::back_inserter(lat_polygons));
 
     return {Polygon::convex_union(lon_polygons), Polygon::convex_union(lat_polygons)};
+}
+
+bool BaseSet::approx_equal(const BaseSet &other, double epsilon) const {
+    return polygon_lon.approx_equal(other.polygon_lon, epsilon) && polygon_lat.approx_equal(other.polygon_lat);
+}
+
+bool BaseSet::intersects(const BaseSet &other) const {
+    return polygon_lon.intersects(other.polygon_lon) && polygon_lat.intersects(other.polygon_lat);
+}
+
+bool BaseSet::interior_intersects(const BaseSet &other) const {
+    return polygon_lon.interior_intersects(other.polygon_lon) && polygon_lat.interior_intersects(other.polygon_lat);
+}
+
+bool BaseSet::contains(const BaseSet &other) const {
+    return polygon_lon.contains(other.polygon_lon) && polygon_lat.contains(other.polygon_lat);
+}
+
+bool BaseSet::contains(double p_lon, double p_lat, double v_lon, double v_lat) const {
+    return polygon_lon.contains({p_lon, v_lon}) && polygon_lat.contains({p_lat, v_lat});
 }
 
 void BaseSet::clamp_p_lon_min(double min_value) {
@@ -73,8 +95,4 @@ void BaseSet::clamp_v_lat_max(double max_value) {
     if (_is_halfspace_intersection_necessary(v_lat_max(), max_value, true)) {
         polygon_lat.intersect_halfspace(0, 1, max_value);
     }
-}
-
-bool BaseSet::approx_equal(BaseSet &other, double epsilon) {
-    return polygon_lon.approx_equal(other.polygon_lon, epsilon) && polygon_lat.approx_equal(other.polygon_lat);
 }

@@ -202,25 +202,22 @@ run-gtest:
     - job: build-test
       artifacts: true
 
-.pytest-setup:
-  &pytest-setup
+.test-setup:
+  &test-setup
   stage: test
   image: python:${JOB_PYTHON_VERSION}-slim-bullseye
   before_script:
     # we need build-essential, since Polygon3 (dependency of the drivability checker) has to be compiled from source
     # libgl1 and libglib2.0-0 are required for the native cv2 package
     - apt-get update && apt-get install -y --no-install-recommends git build-essential libgl1 libglib2.0-0
-  script:
     # install requirements and package separately to make sure that the package is installed from the wheel and not from PyPI
     - pip install pip-tools
     - pip-compile --extra=test -o requirements_test.txt pyproject.toml
     - pip install -r requirements_test.txt
     - pip install --no-index --find-links=wheelhouse/ cr_reach_flow[test]
-    - cd tests
-    - pytest .
 
-run-pytest:
-  <<: *pytest-setup
+.source-manual:
+  &source-manual
   variables:
     JOB_PYTHON_VERSION: *python-version-unprotected-branches
   needs:
@@ -229,8 +226,8 @@ run-pytest:
   rules:
     - if: $CI_COMMIT_REF_PROTECTED == "false"
 
-run-pytest-cibw:
-  <<: *pytest-setup
+.source-cibw:
+  &source-cibw
   needs:
     - job: build-wheel-cibw
       artifacts: true
@@ -239,6 +236,42 @@ run-pytest-cibw:
       - JOB_PYTHON_VERSION: *python-versions
   rules:
     - if: $CI_COMMIT_REF_PROTECTED == "true"
+
+.pytest-setup:
+  &pytest-setup
+  <<: *test-setup
+  script:
+    - cd tests
+    - pytest .
+
+run-pytest:
+  <<: [ *pytest-setup, *source-manual ]
+
+run-pytest-cibw:
+  <<: [ *pytest-setup, *source-cibw ]
+
+.examples-setup:
+  &examples-setup
+  <<: *test-setup
+  script:
+    - python ${EXAMPLE}
+  parallel:
+    matrix:
+      - EXAMPLE:
+          &examples
+          - main.py
+          - otf_extraction.py
+
+run-examples:
+  <<: [ *examples-setup, *source-manual ]
+
+run-examples-cibw:
+  <<: [ *examples-setup, *source-cibw ]
+  parallel:
+    matrix:
+      - EXAMPLE: *examples
+        JOB_PYTHON_VERSION: *python-versions
+
 
 ### documentation ###
 build-docs:

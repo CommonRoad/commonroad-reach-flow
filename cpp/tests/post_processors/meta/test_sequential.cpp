@@ -1,9 +1,9 @@
 #include "test_sequential.hpp"
 
-#include "cr_reach_flow/reach_graph/reach_graph.hpp"
+#include "cr_reach_flow/graphs/reach_graph.hpp"
 
+using reach_flow::graphs::ReachGraph;
 using reach_flow::nodes::SemanticReachNode;
-using reach_flow::reach_graph::ReachGraph;
 using testing::InSequence;
 using testing::Return;
 using testing::UnorderedElementsAre;
@@ -25,7 +25,7 @@ SequentialPostProcessorTest::make_sequential() {
 }
 
 TEST_F(SequentialPostProcessorTest, Process) {
-    auto reach_graph = ReachGraph<SemanticReachNode>{{}};
+    auto reach_graph = ReachGraph<SemanticReachNode>::from_reach_nodes({});
 
     InSequence seq;
     EXPECT_CALL(*pp1, process(testing::_));

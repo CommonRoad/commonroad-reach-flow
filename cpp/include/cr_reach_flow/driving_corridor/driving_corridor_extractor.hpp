@@ -1,222 +1,144 @@
 #pragma once
 
-#include "cr_reach_flow/driving_corridor/connected_component_extractor.hpp"
+#include "cr_reach_flow/driving_corridor/cost_functions/connected_component/connected_component_cost.hpp"
+#include "cr_reach_flow/driving_corridor/cost_functions/cost_factory.hpp"
 #include "cr_reach_flow/driving_corridor/driving_corridor.hpp"
-#include "cr_reach_flow/nodes/base_set_represented.hpp"
-#include "cr_reach_flow/reach_graph/reach_graph.hpp"
-#include "cr_reach_flow/sets/rectangle.hpp"
+#include "cr_reach_flow/graphs/component_graph.hpp"
 
 #include <boost/polygon/polygon.hpp>
-#include <commonroad_cpp/geometry/shape.h>
 
-#include <numeric>
+#include <concepts>
 #include <ranges>
-#include <unordered_map>
 #include <unordered_set>
 #include <vector>
 
 namespace reach_flow::driving_corridor {
-template <reach_flow::nodes::BaseSetRepresented T> class DrivingCorridorExtractor {
+template <typename T> class DrivingCorridorExtractor {
   private:
-    using VertexSet = std::unordered_set<typename reach_flow::reach_graph::ReachGraph<T>::Vertex>;
-    using VertexSetVector = std::vector<VertexSet>;
+    using CompVertex = typename graphs::ComponentGraph<T>::Vertex;
+    using ConnectedComponent = typename graphs::ComponentGraph<T>::ConnectedComponent;
+    using CostPtr = std::shared_ptr<cost_functions::connected_component::ConnectedComponentCost<T, double>>;
+    using CostFactory = cost_functions::CostFactory<T>;
+
+    const CostPtr cost_function;
 
     /**
-     * Determine the vertices that overlap with the given shape.
+     * Get the cost of a set of vertices (connected component) at the current time step.
      *
      * @param reach_graph The reachability graph.
-     * @param shape The shape.
-     * @param vertices The vertices.
-     * @return The set of vertices that overlap with the shape.
+     * @param conn_comp A connected component represented by a set of vertices of the reachability graph.
+     * @param time_step The current time step.
+     * @return The cost of the connected component.
      */
-    VertexSet get_overlapping_vertices(
-        const reach_graph::ReachGraph<T> &reach_graph, const std::shared_ptr<Shape> &shape,
-        const std::vector<typename reach_flow::reach_graph::ReachGraph<T>::Vertex> &vertices) const;
+    double get_connected_component_cost(const graphs::ReachGraph<T> &reach_graph, const ConnectedComponent &conn_comp,
+                                        int time_step) const;
 
     /**
-     * Extract driving corridors up to a certain time step.
+     * Create the default drivability cost (negative exponential sum of drivable area).
      *
-     * @param reach_graph The reachability graph.
-     * @param time_step The time step up to which to extract the driving corridors.
-     * @param current_vertices The vertices to consider at the current time step.
-     * @param max_corridors The maximum number of corridors to extract.
-     * @return A vector of sets of vertices, each representing a driving corridor.
+     * @return The default drivability cost.
      */
-    VertexSetVector extract_up_to_time(const reach_flow::reach_graph::ReachGraph<T> &reach_graph, int time_step,
-                                       const VertexSet &current_vertices, int max_corridors) const;
+    static CostPtr make_default_drivability_cost() { return CostFactory::make_area_cost(); }
 
     /**
-     * Determine which vertices are connected in the position domain.
+     * Filter the component graph to only contain the given vertices and return the underlying reachability graph.
      *
-     * @param reach_graph The reachability graph.
-     * @param vertices The set of vertices.
-     * @return A vector of sets of vertices, each representing a maximal connected component.
+     * @param comp_graph The component graph.
+     * @param vertices The vertices to keep.
+     * @return The reachability graph containing only those vertices contained in the filtered component graph.
      */
-    VertexSetVector connected_components(const reach_flow::reach_graph::ReachGraph<T> &reach_graph,
-                                         const VertexSet &vertices) const;
-
-    /**
-     * Compute the drivable area of a set of vertices.
-     *
-     * @param reach_graph The reachability graph.
-     * @param vertices The set of vertices.
-     * @return Size of the drivable area of the nodes associated with the vertices.
-     */
-    double drivable_area_of_vertices(const reach_flow::reach_graph::ReachGraph<T> &reach_graph,
-                                     const VertexSet &vertices) const;
+    static graphs::ReachGraph<T> reach_graph_from_comp_vertices(const graphs::ComponentGraph<T> &comp_graph,
+                                                                const std::vector<CompVertex> &vertices) {
+        std::unordered_set<typename graphs::ReachGraph<T>::Vertex> reach_vertices;
+        for (const auto &vertex : vertices) {
+            reach_vertices.insert(comp_graph[vertex].data.begin(), comp_graph[vertex].data.end());
+        }
+        return comp_graph.get_reach_graph().filter_by_vertices(reach_vertices);
+    }
 
   public:
     /**
-     * Extract driving corridors from the reachability graph.
+     * Create a driving corridor extractor using the given cost function.
      *
-     * @param reach_graph The reachability graph.
-     * @param shape If non-null the driving corridors must overlap with this shape in the final time step.
-     *     It is expected that the shape is already in the same coordinate system as the reachability graph.
-     * @param max_corridors The maximum number of corridors to extract.
-     * @return The extracted driving corridors.
+     * @param cost_function Optional cost function to determine the suitability of a connected component for motion
+     *      planning. If this is std::nullopt, we use the negative exponential sum of the drivable area by default.
      */
-    std::vector<DrivingCorridor<T>> extract(const reach_flow::reach_graph::ReachGraph<T> &reach_graph,
-                                            const std::shared_ptr<Shape> &shape = nullptr,
-                                            int max_corridors = std::numeric_limits<int>::max()) const;
+    explicit DrivingCorridorExtractor(std::optional<CostPtr> cost_function = std::nullopt)
+        : cost_function(std::move(cost_function.value_or(make_default_drivability_cost()))) {}
 
     /**
-     * Extract lateral driving corridors using a longitudinal driving corridor and a longitudinal trajectory.
+     * Extract driving corridors from the given component graph.
      *
-     * @param driving_corridor The longitudinal driving corridor.
-     * @param lon_trajectory The longitudinal trajectory. Only nodes that overlap with the trajectory are considered.
+     * @param component_graph The component graph.
      * @param max_corridors The maximum number of corridors to extract.
      * @return The extracted driving corridors.
      */
-    std::vector<DrivingCorridor<T>> extract_lateral(const DrivingCorridor<T> &driving_corridor,
-                                                    const std::unordered_map<int, double> &lon_trajectory,
-                                                    int max_corridors = std::numeric_limits<int>::max()) const;
+    std::vector<DrivingCorridor<T>> extract(const graphs::ComponentGraph<T> &component_graph,
+                                            int max_corridors = std::numeric_limits<int>::max());
+
+    /**
+     * Extract driving corridors from the given component graph and determine their cost.
+     *
+     * @param component_graph The component graph.
+     * @param max_corridors The maximum number of corridors to extract.
+     * @return The extracted driving corridors with costs.
+     */
+    std::vector<std::pair<DrivingCorridor<T>, double>>
+    extract_with_costs(const graphs::ComponentGraph<T> &component_graph,
+                       int max_corridors = std::numeric_limits<int>::max());
 };
 
-template <reach_flow::nodes::BaseSetRepresented T> std::vector<DrivingCorridor<T>>
-DrivingCorridorExtractor<T>::extract(const reach_flow::reach_graph::ReachGraph<T> &reach_graph,
-                                     const std::shared_ptr<Shape> &shape, int max_corridors) const {
-    // Find nodes at the final time step overlapping with the goal shape
-    auto terminal_step = reach_graph.get_final_time_step();
-    auto terminal_vertices = reach_graph.get_vertices_at_step(terminal_step);
-    auto overlapping_vertices = get_overlapping_vertices(reach_graph, shape, terminal_vertices);
+template <typename T> std::vector<DrivingCorridor<T>>
+DrivingCorridorExtractor<T>::extract(const graphs::ComponentGraph<T> &component_graph, const int max_corridors) {
+    auto corridors_with_costs = extract_with_costs(component_graph, max_corridors);
 
-    // Compute sets of vertices, each representing a driving corridor
-    auto all_dc_vertices = extract_up_to_time(reach_graph, terminal_step, overlapping_vertices, max_corridors);
+    // Remove cost values
+    std::vector<DrivingCorridor<T>> without_costs;
+    without_costs.reserve(corridors_with_costs.size());
+    for (auto &[corridor, _] : corridors_with_costs) {
+        without_costs.emplace_back(std::move(corridor));
+    }
+    return without_costs;
+}
+
+template <typename T> std::vector<std::pair<DrivingCorridor<T>, double>>
+DrivingCorridorExtractor<T>::extract_with_costs(const graphs::ComponentGraph<T> &component_graph,
+                                                const int max_corridors) {
+    const auto final_step = component_graph.get_final_time_step();
+    auto goal_test = [&component_graph, &final_step](const auto &vertex) {
+        return component_graph[vertex].time_step == final_step;
+    };
+
+    std::unordered_map<CompVertex, double> vertex_cost_cache;
+    auto vertex_cost = [this, &component_graph, &vertex_cost_cache](const auto &vertex) {
+        if (!vertex_cost_cache.contains(vertex)) {
+            const auto &timed_node = component_graph[vertex];
+            vertex_cost_cache[vertex] =
+                get_connected_component_cost(component_graph.get_reach_graph(), timed_node.data, timed_node.time_step);
+        }
+        return vertex_cost_cache[vertex];
+    };
+
+    auto sources = component_graph.get_vertices_at_step(component_graph.get_initial_time_step());
+
+    auto shortest_paths = component_graph.k_shortest_paths(std::move(sources), max_corridors, goal_test, vertex_cost);
 
     // Convert to actual driving corridors by extracting the corresponding subgraph from the reachability graph
-    auto driving_corridors = all_dc_vertices | std::views::transform([&reach_graph](const auto &vertices) {
-                                 return DrivingCorridor<T>{reach_graph.filter_by_vertices(vertices)};
-                             }) |
-                             std::views::take(max_corridors);
-    return {driving_corridors.begin(), driving_corridors.end()};
-}
-
-template <reach_flow::nodes::BaseSetRepresented T> std::vector<DrivingCorridor<T>>
-DrivingCorridorExtractor<T>::extract_lateral(const DrivingCorridor<T> &driving_corridor,
-                                             const std::unordered_map<int, double> &lon_trajectory,
-                                             int max_corridors) const {
-    // Remove all nodes from the reach graph of the corridor that do not overlap with the longitudinal trajectory
-    auto reach_graph = driving_corridor.get_reach_graph().filter_by_lon_trajectory(lon_trajectory);
-    // ... and then process as usual
-    return extract(reach_graph, nullptr, max_corridors);
-}
-
-template <reach_flow::nodes::BaseSetRepresented T>
-DrivingCorridorExtractor<T>::VertexSet DrivingCorridorExtractor<T>::get_overlapping_vertices(
-    const reach_graph::ReachGraph<T> &reach_graph, const std::shared_ptr<Shape> &shape,
-    const std::vector<typename reach_flow::reach_graph::ReachGraph<T>::Vertex> &vertices) const {
-    if (shape != nullptr) {
-        auto overlapping_vertices =
-            vertices | std::views::filter([&reach_graph, &shape](const auto &vertex) {
-                return reach_graph[vertex].second->get_set().position_rectangle().intersects(shape);
-            });
-        return {overlapping_vertices.begin(), overlapping_vertices.end()};
-    } else {
-        return {vertices.begin(), vertices.end()};
+    std::vector<std::pair<DrivingCorridor<T>, double>> driving_corridors;
+    driving_corridors.reserve(shortest_paths.size());
+    for (const auto &[path, cost] : shortest_paths) {
+        driving_corridors.emplace_back(reach_graph_from_comp_vertices(component_graph, path), cost);
     }
+    return driving_corridors;
 }
 
-template <reach_flow::nodes::BaseSetRepresented T> DrivingCorridorExtractor<T>::VertexSetVector
-DrivingCorridorExtractor<T>::extract_up_to_time(const reach_flow::reach_graph::ReachGraph<T> &reach_graph,
-                                                int time_step, const VertexSet &current_vertices,
-                                                int max_corridors) const {
-    if (time_step < reach_graph.get_initial_time_step()) {
-        // If we surpassed the initial step, return an empty set of vertices, which initiates a new corridor
-        return {{}};
-    }
-
-    // Compute the connected components of the current vertices
-    auto conn_comps = connected_components(reach_graph, current_vertices);
-
-    // Compute the size of the drivable area of each component and sort by size descending
-    std::vector<std::pair<VertexSet, double>> conn_comps_area;
-    conn_comps_area.reserve(conn_comps.size());
-    std::transform(std::make_move_iterator(conn_comps.begin()), std::make_move_iterator(conn_comps.end()),
-                   std::back_inserter(conn_comps_area), [this, &reach_graph](auto conn_comp) {
-                       auto area = drivable_area_of_vertices(reach_graph, conn_comp);
-                       return std::make_pair(std::move(conn_comp), area);
-                   });
-    std::sort(conn_comps_area.begin(), conn_comps_area.end(),
-              [](const auto &lhs, const auto &rhs) { return lhs.second > rhs.second; });
-
-    VertexSetVector all_dc_vertices;
-    for (const auto &conn_comp : conn_comps_area | std::views::keys) {
-        if (all_dc_vertices.size() >= max_corridors) {
-            // Stop if we already have enough corridors
-            break;
-        }
-
-        // Determine the predecessors of each connected component
-        VertexSet predecessors;
-        for (const auto &vertex : conn_comp) {
-            const auto &pred = reach_graph.get_predecessors(vertex);
-            predecessors.insert(pred.begin(), pred.end());
-        }
-
-        // Recursively compute the driving corridors for the parents
-        auto all_dc_vertices_rec =
-            extract_up_to_time(reach_graph, time_step - 1, predecessors, max_corridors - all_dc_vertices.size());
-
-        // Add the vertices of the current connected component to all driving corridors
-        for (auto &dc_vertices : all_dc_vertices_rec) {
-            dc_vertices.insert(conn_comp.begin(), conn_comp.end());
-        }
-
-        std::ranges::move(all_dc_vertices_rec, std::back_inserter(all_dc_vertices));
-    }
-
-    return all_dc_vertices;
-}
-
-template <reach_flow::nodes::BaseSetRepresented T> DrivingCorridorExtractor<T>::VertexSetVector
-DrivingCorridorExtractor<T>::connected_components(const reach_flow::reach_graph::ReachGraph<T> &reach_graph,
-                                                  const DrivingCorridorExtractor<T>::VertexSet &vertices) const {
-    // Convert vertices to a vector so that we have indices to map the connected components back to the vertices
-    std::vector<typename reach_flow::reach_graph::ReachGraph<T>::Vertex> vertices_vec{vertices.cbegin(),
-                                                                                      vertices.cend()};
-    // Compute the connected components of the associated drivable area
+template <typename T>
+double DrivingCorridorExtractor<T>::get_connected_component_cost(const graphs::ReachGraph<T> &reach_graph,
+                                                                 const ConnectedComponent &conn_comp,
+                                                                 int time_step) const {
     auto reach_nodes =
-        vertices_vec | std::views::transform([&reach_graph](const auto &vertex) { return reach_graph[vertex].second; });
-    auto conn_comps =
-        ConnectedComponentExtractor<T>::connected_components_by_annotation({reach_nodes.begin(), reach_nodes.end()});
-
-    // Map the connected components back to the vertices
-    auto vertex_conn_comps =
-        conn_comps | std::views::transform([&vertices_vec](const auto &conn_comp) {
-            auto vertex_set =
-                conn_comp | std::views::transform([&vertices_vec](const auto &idx) { return vertices_vec[idx]; });
-            return VertexSet{vertex_set.begin(), vertex_set.end()};
-        });
-
-    return {vertex_conn_comps.begin(), vertex_conn_comps.end()};
-}
-
-template <reach_flow::nodes::BaseSetRepresented T>
-double DrivingCorridorExtractor<T>::drivable_area_of_vertices(const reach_flow::reach_graph::ReachGraph<T> &reach_graph,
-                                                              const VertexSet &vertices) const {
-    return std::accumulate(vertices.cbegin(), vertices.cend(), 0.0, [&reach_graph](double acc, const auto &vertex) {
-        return acc + reach_graph[vertex].second->get_set().position_rectangle().area();
-    });
+        conn_comp | std::views::transform([&reach_graph](const auto &vertex) { return reach_graph[vertex].data; });
+    return cost_function->compute_cost({reach_nodes.begin(), reach_nodes.end()}, time_step);
 }
 
 } // namespace reach_flow::driving_corridor

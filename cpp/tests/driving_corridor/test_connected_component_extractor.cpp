@@ -1,5 +1,7 @@
 #include "test_connected_component_extractor.hpp"
 
+#include "cr_reach_flow/driving_corridor/connected_component_extractor.hpp"
+
 #include <gmock/gmock.h>
 
 using namespace reach_flow::driving_corridor;
@@ -35,14 +37,14 @@ MATCHER(EqBoundingBox, "") {
 }
 
 TEST_F(ConnectedComponentExtractorTest, NoGroup) {
-    auto conn_comps =
+    const auto conn_comps =
         ConnectedComponentExtractor<CollisionReachNode>::connected_components_by_annotation(no_group_reach_nodes);
     EXPECT_THAT(conn_comps, UnorderedElementsAre(std::unordered_set<size_t>{0, 1, 2}, std::unordered_set<size_t>{3},
                                                  std::unordered_set<size_t>{4}));
 }
 
 TEST_F(ConnectedComponentExtractorTest, Group) {
-    auto conn_comps =
+    const auto conn_comps =
         ConnectedComponentExtractor<SemanticReachNode>::connected_components_by_annotation(group_reach_nodes);
     EXPECT_THAT(conn_comps, UnorderedElementsAre(std::unordered_set<size_t>{0, 1}, std::unordered_set<size_t>{2},
                                                  std::unordered_set<size_t>{3}, std::unordered_set<size_t>{4}));

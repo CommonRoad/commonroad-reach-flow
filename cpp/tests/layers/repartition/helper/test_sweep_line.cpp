@@ -4,7 +4,7 @@
 
 #include <gmock/gmock.h>
 
-#include <ranges>
+#include <algorithm>
 
 using reach_flow::sets::Rectangle;
 using testing::ElementsAre;
@@ -17,10 +17,18 @@ EventTest::EventTest()
               Event{EventType::ENTER, 10, 3, 10}, Event{EventType::ENTER, 10, 2, 10}}) {}
 
 TEST_F(EventTest, Ordering) {
-    std::sort(events.begin(), events.end());
+    std::ranges::sort(events);
     EXPECT_THAT(events, ElementsAre(Event{EventType::EXIT, 3, 2, 10}, Event{EventType::EXIT, 5, 5, 10},
                                     Event{EventType::ENTER, 10, 2, 10}, Event{EventType::ENTER, 10, 3, 10},
                                     Event{EventType::EXIT, 10, 2, 10}));
+}
+
+TEST_F(SweepLineTest, RepartitionRectangles) {
+    std::vector<Rectangle> rectangles{{1, 1, 3, 3}, {2, 2, 4, 4}};
+
+    auto repartitioned = SweepLine::repartition_rectangles(rectangles);
+    EXPECT_THAT(repartitioned,
+                UnorderedElementsAre(Rectangle{1, 1, 2, 3}, Rectangle{2, 1, 3, 4}, Rectangle{3, 2, 4, 4}));
 }
 
 TEST_F(SweepLineTest, VerticalSegmentsFromRectangles1) {
