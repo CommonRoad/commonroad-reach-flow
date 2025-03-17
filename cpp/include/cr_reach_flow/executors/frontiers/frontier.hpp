@@ -12,6 +12,13 @@ template <typename T> class Frontier {
     virtual ~Frontier() = default;
 
     /**
+     * Get the number of connected components in the frontier.
+     *
+     * @return The number of connected components.
+     */
+    virtual size_t size() = 0;
+
+    /**
      * Add reach nodes to the frontier.
      *
      * @param time_step The time step of the reach nodes.
