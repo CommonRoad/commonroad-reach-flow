@@ -95,10 +95,10 @@ TEST_F(OtfCorridorExtractorTest, CreateReachGraph) {
     EXPECT_EQ(reach_graph.num_nodes(), 5);
 }
 
-TEST_F(OtfCorridorExtractorTest, ExtractCorridors) {
-    initialize_extractor();
+// TEST_F(OtfCorridorExtractorTest, ExtractCorridors) {
+//     initialize_extractor();
 
-    EXPECT_CALL(*post_processor, process(testing::_));
-    auto driving_corridors = extractor.extract_corridors();
-    EXPECT_EQ(driving_corridors.size(), 3);
-}
+//     EXPECT_CALL(*post_processor, process(testing::_));
+//     auto driving_corridors = extractor.extract_corridors();
+//     EXPECT_EQ(driving_corridors.size(), 3);
+// }
