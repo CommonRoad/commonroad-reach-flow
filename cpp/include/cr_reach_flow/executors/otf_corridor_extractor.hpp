@@ -34,7 +34,7 @@ template <BaseSetAndParents T> class OtfCorridorExtractor {
 
     std::unordered_map<int, bool> are_conn_comps_updated;
 
-    double initial_velocity;
+    double initial_velocity, initial_position_x;
     double dt;
     double a_lon_max;
     int start_time, end_time;
@@ -90,6 +90,7 @@ template <BaseSetAndParents T> class OtfCorridorExtractor {
     void initialize(const State &state) {
         executor.initialize(state);
         initial_velocity = state.getVelocity();
+        initial_position_x = state.getXPosition();
     }
 
     // /**
@@ -242,21 +243,20 @@ OtfCorridorExtractor<T>::update_connected_components(int time_step,
 
     const reach_flow::reach_graph::ReachGraph<T> &reach_graph = executor.get_reach_graph();
 
-    HeuristicComputation<T> heuristic_computation(initial_velocity);
+    HeuristicComputation<T> heuristic_computation(initial_velocity, initial_position_x);
 
     auto tic = std::chrono::high_resolution_clock::now();
     auto conn_comps_utilities =
         heuristic_computation.compute_utilities(reach_graph, time_step, dt, a_lon_max, automaton);
     auto toc = std::chrono::high_resolution_clock::now();
 
-    std::unordered_map<std::string, double> curr_heuristic;
-    curr_heuristic.insert(conn_comps_utilities.second.begin(), conn_comps_utilities.second.end());
-    // auto duration_in_seconds = ;
-    curr_heuristic["All_Heurstics"] = (std::chrono::duration<double>(toc - tic)).count();
-    heuristics_time[time_step].insert(curr_heuristic.begin(), curr_heuristic.end());
-
-    connected_components[time_step] = std::move(conn_comps_utilities.first);
+    connected_components[time_step] = std::move(std::get<0>(conn_comps_utilities));
     are_conn_comps_updated[time_step] = true;
+
+    std::unordered_map<std::string, double> curr_heuristic_time;
+    curr_heuristic_time.insert(std::get<1>(conn_comps_utilities).begin(), std::get<1>(conn_comps_utilities).end());
+    curr_heuristic_time["All_Heurstics"] = (std::chrono::duration<double>(toc - tic)).count();
+    heuristics_time[time_step].insert(curr_heuristic_time.begin(), curr_heuristic_time.end());
 }
 
 template <BaseSetAndParents T> std::pair<std::vector<reach_flow::driving_corridor::DrivingCorridor<T>>,
@@ -270,7 +270,7 @@ OtfCorridorExtractor<T>::extract_corridors(const std::shared_ptr<Shape> &shape, 
     // TODO: Filter out driving corridors that we already returned previously?
     // (e.g. by storing which connected components for the final time step we already analyzed)
     std::unordered_map<int, std::vector<std::pair<std::unordered_set<Vertex>, double>>> conn_comps_driv_utils;
-    HeuristicComputation<T> heuristic_computation(initial_velocity);
+    HeuristicComputation<T> heuristic_computation(initial_velocity, initial_position_x);
     for (int time_step = start_time; time_step <= end_time; ++time_step) {
         auto tic = std::chrono::high_resolution_clock::now();
         auto drivability_utils =
@@ -281,7 +281,7 @@ OtfCorridorExtractor<T>::extract_corridors(const std::shared_ptr<Shape> &shape, 
 
         std::unordered_map<std::string, double> curr_heuristic;
         curr_heuristic.insert(drivability_utils.second.begin(), drivability_utils.second.end());
-        // auto duration_in_seconds = ;
+
         curr_heuristic["All_Drivability_Heurstics"] = (std::chrono::duration<double>(toc - tic)).count();
         corridors_heuristics_time[time_step].insert(curr_heuristic.begin(), curr_heuristic.end());
     }

@@ -51,7 +51,7 @@ template <reach_flow::nodes::BaseSetRepresented T> class DrivingCorridorExtracto
         const std::unordered_map<
             int,
             std::vector<std::pair<std::unordered_set<typename reach_flow::reach_graph::ReachGraph<T>::Vertex>, double>>>
-            *conn_comps_drivability_utilities) const;
+            *conn_comps_drivability_utilities = nullptr) const;
 
     /**
      * Determine which vertices are connected in the position domain.
@@ -172,9 +172,7 @@ DrivingCorridorExtractor<T>::VertexSetVector DrivingCorridorExtractor<T>::extrac
     std::vector<std::pair<VertexSet, double>> conn_comps_area;
     conn_comps_area.reserve(conn_comps.size());
 
-    // This part needs to be modified
-    //  Call a function from heuristic computation to return sorted conn_comps based only on drivability heuristics
-
+    // Call a function from heuristic computation to return sorted conn_comps based only on drivability heuristics
     if (conn_comps_drivability_utilities->find(time_step) != conn_comps_drivability_utilities->end()) {
         conn_comps_area = (*conn_comps_drivability_utilities).at(time_step);
     } else {
@@ -183,10 +181,10 @@ DrivingCorridorExtractor<T>::VertexSetVector DrivingCorridorExtractor<T>::extrac
                            auto area = drivable_area_of_vertices(reach_graph, conn_comp);
                            return std::make_pair(std::move(conn_comp), area);
                        });
+
+        std::sort(conn_comps_area.begin(), conn_comps_area.end(),
+                  [](const auto &lhs, const auto &rhs) { return lhs.second > rhs.second; });
     }
-    std::sort(conn_comps_area.begin(), conn_comps_area.end(),
-              [](const auto &lhs, const auto &rhs) { return lhs.second > rhs.second; });
-    // till here
     VertexSetVector all_dc_vertices;
     for (const auto &conn_comp : conn_comps_area | std::views::keys) {
         if (all_dc_vertices.size() >= max_corridors) {
@@ -213,6 +211,17 @@ DrivingCorridorExtractor<T>::VertexSetVector DrivingCorridorExtractor<T>::extrac
 
         std::ranges::move(all_dc_vertices_rec, std::back_inserter(all_dc_vertices));
     }
+
+    //    std::unordered_map<VertexSet, double> dc_score;
+    //    for (const auto &dc_set: all_dc_vertices) {
+    //        dc_score[dc_set] = 0;
+    //        for (int t = 0; t <= 20; t++) {
+    //            if (dc_set in conn_comps_drivability_utilities[t]) {
+    //                dc_score[dc_set] += conn_comps_drivability_utilities[t][dc_set];
+    //            }
+    //        }
+    //        std::cout << "DC Score: " << dc_set << " --> " << dc_score[dc_set] << std::endl;
+    //    }
 
     return all_dc_vertices;
 }
