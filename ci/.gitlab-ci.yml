@@ -169,7 +169,7 @@ build-wheel-cibw:
     GIT_STRATEGY: none
   script:
     - echo "$CI_JOB_TOKEN" | docker login $CI_REGISTRY -u $CI_REGISTRY_USER --password-stdin
-    - cibuildwheel dist/*.tar.gz
+    - pipx run 'cibuildwheel == 2.*' dist/*.tar.gz
   needs:
     - job: build-sdist
       artifacts: true
