@@ -70,59 +70,49 @@ def main() -> None:
     # specs = ["true"]
     automaton = core.model_checking.FiniteAutomaton(specs)
     init = core.initializers.base_set.CurvilinearUncertaintyInitializer(clcs, *([initial_uncertainty] * 4))
-    layers = [
-        core.layers.propagation.PointMassPropagator(dt, point_mass_params),
-        core.layers.semantic.SemanticSplitter(automaton, scenario_path, dt, clcs, splitter_params),
-        core.layers.meta.GroupedByAutomatonStates(core.layers.repartition.PositionRepartitioner()),
-        core.layers.collision.CollisionFilter(cc),
-        core.layers.meta.GroupedByAutomatonStates(core.layers.repartition.PositionRepartitioner()),
-    ]
-    post = [
-        core.post_processors.pruning.SemanticFinalStatePruner(automaton),
-        core.post_processors.pruning.DanglingNodePruner(),
-    ]
-    draw_with_regions(step_start, scenario, planning_problem, layers[1].lanelet_regions, clcs, plt.gca())
+    layers = {
+        "propagation": core.layers.propagation.PointMassPropagator(dt, point_mass_params),
+        "splitting": core.layers.semantic.SemanticSplitter(automaton, scenario_path, dt, clcs, splitter_params),
+        "repartitioning": core.layers.meta.GroupedByAutomatonStates(core.layers.repartition.PositionRepartitioner()),
+        "collision_checking": core.layers.collision.CollisionFilter(cc),
+    }
+
+    draw_with_regions(step_start, scenario, planning_problem, layers["splitting"].lanelet_regions, clcs, plt.gca())
     plt.show()
 
-    rs = core.executors.DynamicReachExecutor(
-        step_start, step_end, init, core.layers.meta.Sequential(layers), core.post_processors.meta.Sequential(post)
+    layers = {key: core.layers.meta.Timed(value) for key, value in layers.items()}
+    layer = core.layers.meta.Sequential(
+        [
+            layers["propagation"],
+            layers["splitting"],
+            layers["repartitioning"],
+            layers["collision_checking"],
+            layers["repartitioning"],
+        ]
     )
-    # rs = core.executors.DynamicOtfCorridorExtractor(
-    #     init, core.layers.meta.Sequential(layers), core.post_processors.meta.Sequential(post)
-    # )
+    post = core.post_processors.meta.Sequential(
+        [
+            core.post_processors.pruning.SemanticFinalStatePruner(automaton),
+            core.post_processors.pruning.DanglingNodePruner(),
+        ]
+    )
 
+    rs = core.executors.DynamicReachExecutor(step_start, step_end, init, layer, post)
     # rs = core.executors.CollisionReachExecutor(dt, params, cc, initial_uncertainty, clcs)
-    # rs = core.executors.CollisionOtfCorridorExtractor(dt, params, cc, initial_uncertainty, clcs)
-
     # rs = core.executors.SemanticReachExecutor(dt, params, cc, initial_uncertainty, specs, scenario_path, clcs)
-    # rs = core.executors.SemanticOtfCorridorExtractor(dt, params, cc, initial_uncertainty, specs, scenario_path, clcs)
 
     tic = time.perf_counter()
     rs.initialize(*initialize_from_planning_problem(planning_problem))
     toc = time.perf_counter()
     print(f"Initialization took {toc - tic:3f} seconds")
 
-    # for _ in range(1):
-    #     # compute reachable sets
-    #     tic = time.perf_counter()
-    #     rs.compute_next_corridor(step_start + 1, step_end)
-    #     toc = time.perf_counter()
-    #     print(f"Reachable set computation took {toc - tic:3f} seconds")
-    #
-    #     # create corridors
-    #     tic = time.perf_counter()
-    #     driving_corridors = rs.extract_corridors()
-    #     toc = time.perf_counter()
-    #     print(f"Driving corridor extraction took {toc - tic:3f} seconds")
-    #
-    #     for corridor in driving_corridors:
-    #         draw_with_slider(step_start, step_end, scenario, planning_problem, corridor.reach_graph, clcs)
-
     # compute reachable sets
     tic = time.perf_counter()
     rs.compute()
     toc = time.perf_counter()
     print(f"Reachable set computation took {toc - tic:3f} seconds")
+    for name in ("propagation", "splitting", "collision_checking", "repartitioning"):
+        print(f"    Time spent for {name}: {layers[name].execution_time_s:.3f} seconds")
 
     # create reachability graph
     tic = time.perf_counter()
