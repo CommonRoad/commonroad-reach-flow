@@ -9,8 +9,8 @@ def get_simplified_traffic_rules(automaton: FiniteAutomaton, corridor: DynamicDr
     simplified_rules: List[Tuple] = list(tuple())
     graph = corridor.reach_graph
 
-    initial_state = automaton.initial_state[0]
-    initial_transition = automaton.transitions_from({(initial_state,)})
+    initial_state = automaton.initial_state
+    initial_transition = automaton.transitions_from({tuple(initial_state)})
 
     # transitions are stored as list of sets, so that disjunction rules can be identified
     dict_next_transition: DefaultDict[int, list] = defaultdict(list)
