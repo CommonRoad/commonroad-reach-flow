@@ -19,6 +19,7 @@ set(CR_REACH_FLOW_TEST_SRC_FILES
         layers/collision/test_collision_filter.cpp
         layers/meta/test_grouped.cpp
         layers/meta/test_sequential.cpp
+        layers/meta/test_timed.cpp
         layers/propagation/test_point_mass_propagator.cpp
         layers/repartition/test_position_repartitioner.cpp
         layers/repartition/helper/test_segment_tree.cpp
