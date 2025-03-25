@@ -5,6 +5,7 @@
 #include "cr_reach_flow/layers/collision/collision_filter.hpp"
 #include "cr_reach_flow/layers/meta/grouped.hpp"
 #include "cr_reach_flow/layers/meta/sequential.hpp"
+#include "cr_reach_flow/layers/meta/timed.hpp"
 #include "cr_reach_flow/layers/propagation/point_mass_propagator.hpp"
 #include "cr_reach_flow/layers/repartition/position_repartitioner.hpp"
 #include "cr_reach_flow/layers/semantic/semantic_splitter.hpp"
@@ -35,7 +36,7 @@ void export_layers(py::module &module) {
 }
 
 void export_collision(py::module &module) {
-    auto collision = module.def_submodule("collision", "Collision detection layers.");
+    const auto collision = module.def_submodule("collision", "Collision detection layers.");
 
     py::class_<reach_flow::layers::collision::CollisionFilter<DynamicReachNode>,
                std::shared_ptr<reach_flow::layers::collision::CollisionFilter<DynamicReachNode>>,
@@ -48,7 +49,7 @@ void export_collision(py::module &module) {
 }
 
 void export_meta_layers(py::module &module) {
-    auto meta = module.def_submodule("meta", "Meta layers that combine other layers.");
+    const auto meta = module.def_submodule("meta", "Meta layers that combine other layers.");
 
     py::class_<meta::Grouped<DynamicReachNode, DynamicReachNode::automaton_annotation>,
                std::shared_ptr<meta::Grouped<DynamicReachNode, DynamicReachNode::automaton_annotation>>,
@@ -58,6 +59,13 @@ void export_meta_layers(py::module &module) {
     py::class_<meta::Sequential<DynamicReachNode>, std::shared_ptr<meta::Sequential<DynamicReachNode>>,
                Layer<DynamicReachNode>>(meta, "Sequential")
         .def(py::init<std::vector<std::shared_ptr<Layer<DynamicReachNode>>>>(), py::arg("layers"));
+
+    py::class_<meta::Timed<DynamicReachNode>, std::shared_ptr<meta::Timed<DynamicReachNode>>, Layer<DynamicReachNode>>(
+        meta, "Timed")
+        .def(py::init<std::shared_ptr<Layer<DynamicReachNode>>>(), py::arg("inner_layer"))
+        .def_property_readonly("execution_time_us", &meta::Timed<DynamicReachNode>::get_execution_time_us)
+        .def_property_readonly("execution_time_s", &meta::Timed<DynamicReachNode>::get_execution_time_s)
+        .def("reset_execution_time", &meta::Timed<DynamicReachNode>::reset_execution_time);
 }
 
 void export_propagation(py::module &module) {
@@ -81,7 +89,7 @@ void export_propagation(py::module &module) {
 }
 
 void export_repartition(py::module &module) {
-    auto repartition = module.def_submodule("repartition", "Repartitioning layers to merge nodes.");
+    const auto repartition = module.def_submodule("repartition", "Repartitioning layers to merge nodes.");
 
     py::class_<repartition::PositionRepartitioner<DynamicReachNode>,
                std::shared_ptr<repartition::PositionRepartitioner<DynamicReachNode>>, Layer<DynamicReachNode>>(
@@ -91,7 +99,7 @@ void export_repartition(py::module &module) {
 }
 
 void export_semantic(py::module &module) {
-    auto semantic = module.def_submodule("semantic", "Semantic layers to consider traffic rules.");
+    const auto semantic = module.def_submodule("semantic", "Semantic layers to consider traffic rules.");
 
     py::class_<semantic::splitters::SemanticSplitterParameters>(semantic, "SemanticSplitterParameters")
         .def(py::init<>())
