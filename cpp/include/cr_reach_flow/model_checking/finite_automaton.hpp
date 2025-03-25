@@ -11,7 +11,8 @@
 #include <unordered_map>
 
 namespace reach_flow::model_checking {
-using State = std::vector<unsigned int>;
+using SpotState = unsigned int;
+using State = std::vector<SpotState>;
 template <typename T> using StateMap = std::unordered_map<State, T, boost::hash<State>>;
 using StateSet = std::set<State>;
 template <typename T> using StateSetMap = std::unordered_map<StateSet, T, boost::hash<StateSet>>;
@@ -25,7 +26,7 @@ class FiniteAutomaton {
     const spot::bdd_dict_ptr bdict;
     const bool complete;
 
-    std::vector<std::unordered_set<unsigned int>> trap_states;
+    std::vector<std::unordered_set<SpotState>> trap_states;
 
     StateSetMap<std::vector<std::pair<Minterm, State>>> transitions_cache;
     StateSetMap<MintermMap<StateSet>> multi_transitions_cache;
@@ -50,7 +51,7 @@ class FiniteAutomaton {
      * @param map_state_to_conditions The output map that maps each product destination state to its condition.
      * @param cond The condition that has been accumulated so far.
      */
-    static void compute_edge_product(const std::vector<std::unordered_map<unsigned int, bdd>> &out_edges,
+    static void compute_edge_product(const std::vector<std::unordered_map<SpotState, bdd>> &out_edges,
                                      State &partial_product_state, StateMap<bdd> &map_state_to_conditions,
                                      bdd cond = bdd_true());
 
@@ -69,7 +70,7 @@ class FiniteAutomaton {
      * @param automaton The spot automaton.
      * @return The set of trapped states.
      */
-    static std::unordered_set<unsigned int> trapped_states(const spot::twa_graph_ptr &automaton);
+    static std::unordered_set<SpotState> trapped_states(const spot::twa_graph_ptr &automaton);
 
   public:
     /**

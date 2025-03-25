@@ -80,7 +80,7 @@ State FiniteAutomaton::initial_state() const {
     return {init_states.begin(), init_states.end()};
 }
 
-void FiniteAutomaton::compute_edge_product(const std::vector<std::unordered_map<unsigned int, bdd>> &out_edges,
+void FiniteAutomaton::compute_edge_product(const std::vector<std::unordered_map<SpotState, bdd>> &out_edges,
                                            State &partial_product_state, StateMap<bdd> &map_state_to_conditions,
                                            bdd cond) {
     // BASE CASE: an edge from each automaton has been chosen
@@ -111,7 +111,7 @@ const std::vector<std::pair<Minterm, State>> &FiniteAutomaton::transitions_from(
     if (!transitions_cache.contains(states)) {
         StateMap<bdd> map_state_to_conditions{};
         for (const auto &state : states) {
-            std::vector<std::unordered_map<unsigned int, bdd>> out_edges;
+            std::vector<std::unordered_map<SpotState, bdd>> out_edges;
             out_edges.resize(spot_automata.size());
             for (size_t i = 0; i < spot_automata.size(); ++i) {
                 for (auto &edge : spot_automata[i]->out(state[i])) {
@@ -203,12 +203,12 @@ spot::translator FiniteAutomaton::get_translator() const {
     return trans;
 }
 
-std::unordered_set<unsigned int> FiniteAutomaton::trapped_states(const spot::twa_graph_ptr &automaton) {
-    std::unordered_set<unsigned int> trapped{};
+std::unordered_set<SpotState> FiniteAutomaton::trapped_states(const spot::twa_graph_ptr &automaton) {
+    std::unordered_set<SpotState> trapped{};
     trapped.reserve(automaton->num_states());
 
     // Initialize with all states but the accepting states
-    for (unsigned int state = 0; state < automaton->num_states(); ++state) {
+    for (SpotState state = 0; state < automaton->num_states(); ++state) {
         if (!automaton->state_is_accepting(state)) {
             trapped.insert(state);
         }
@@ -219,7 +219,7 @@ std::unordered_set<unsigned int> FiniteAutomaton::trapped_states(const spot::twa
     // since this is the length of the longest simple path in the graph
     for (size_t i = 0; i < automaton->num_states() - 1; ++i) {
         auto new_non_trapped = false;
-        for (unsigned int state = 0; state < automaton->num_states(); ++state) {
+        for (SpotState state = 0; state < automaton->num_states(); ++state) {
             if (!trapped.contains(state)) {
                 continue;
             }
