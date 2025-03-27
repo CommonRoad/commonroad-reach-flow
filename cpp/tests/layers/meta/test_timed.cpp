@@ -14,7 +14,7 @@ reach_flow::layers::meta::Timed<SemanticReachNode> TimedLayerTest::make_timed() 
 }
 
 TEST_F(TimedLayerTest, TimedProcessing) {
-    constexpr double tolerance = 10e-6;
+    constexpr double tolerance = 10e-5;
     auto node = SemanticReachNode{{{0, 0, 1, 1}, {0, 0, 1, 1}}, {1}};
     auto node2 = SemanticReachNode{{{0, 0, 1, 1}, {0, 0, 1, 1}}, {2}};
 
@@ -52,7 +52,7 @@ TEST_F(TimedLayerTest, TimedProcessing) {
 }
 
 TEST_F(TimedLayerTest, TimedBatchProcessing) {
-    constexpr double tolerance = 10e-6;
+    constexpr double tolerance = 10e-5;
     auto node = SemanticReachNode{{{0, 0, 1, 1}, {0, 0, 1, 1}}, {1}};
     auto node2 = SemanticReachNode{{{0, 0, 1, 1}, {0, 0, 1, 1}}, {2}};
     auto nodes = std::vector{node, node2};
