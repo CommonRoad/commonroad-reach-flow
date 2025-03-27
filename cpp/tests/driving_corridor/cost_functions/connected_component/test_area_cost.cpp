@@ -2,7 +2,7 @@
 
 using namespace reach_flow::driving_corridor::cost_functions::connected_component;
 
-AreaCostTest::AreaCostTest() : area_cost_overlap_free(1, false), area_cost_overlap(1, true) {}
+AreaCostTest::AreaCostTest() : area_cost_overlap_free(1.0, false), area_cost_overlap(1.0, true) {}
 
 TEST_F(AreaCostTest, ComputeCostOverlapFree) {
     const auto cost1 =

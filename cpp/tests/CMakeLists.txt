@@ -8,6 +8,8 @@ set(CR_REACH_FLOW_TEST_SRC_FILES
         driving_corridor/cost_functions/test_lazy_lex_value.cpp
         driving_corridor/cost_functions/connected_component/test_area_cost.cpp
         driving_corridor/cost_functions/connected_component/test_lexicographic_cost.cpp
+        driving_corridor/cost_functions/connected_component/test_neg_exp_sum_cost.cpp
+        driving_corridor/cost_functions/connected_component/test_sum_cost.cpp
 
         executors/test_reachability_analysis.cpp
         executors/test_reach_executor.cpp
