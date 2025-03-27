@@ -6,6 +6,7 @@ set(CR_REACH_FLOW_TEST_SRC_FILES
         driving_corridor/test_driving_corridor_extractor.cpp
         driving_corridor/test_filtering_driving_corridor_extractor.cpp
         driving_corridor/cost_functions/test_lazy_lex_value.cpp
+        driving_corridor/cost_functions/connected_component/test_area_cost.cpp
 
         executors/test_reachability_analysis.cpp
         executors/test_reach_executor.cpp
