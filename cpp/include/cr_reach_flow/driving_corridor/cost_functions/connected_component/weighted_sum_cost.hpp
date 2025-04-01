@@ -28,7 +28,7 @@ template <typename T> class WeightedSumCost : public ConnectedComponentCost<T, d
 
     WeightedSumCost(std::initializer_list<std::pair<double, std::shared_ptr<ConnectedComponentCost<T, double>>>>
                         weighted_cost_functions)
-        : WeightedSumCost({weighted_cost_functions}) {}
+        : WeightedSumCost(std::vector(weighted_cost_functions)) {}
 
     /**
      * Compute the cost of the given connected component.

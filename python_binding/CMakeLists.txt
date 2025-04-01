@@ -62,6 +62,8 @@ add_library(cr_reach_flow_python OBJECT
         sets/pybind_sets.hpp
         sets/pybind_sets.cpp
 
+        helper/automaton_states.hpp
+        helper/automaton_states.cpp
         helper/world.hpp
         helper/world.cpp
 )

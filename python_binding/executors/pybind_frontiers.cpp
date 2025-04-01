@@ -13,7 +13,8 @@ using reach_flow::nodes::DynamicReachNode;
 using reach_flow::nodes::SemanticReachNode;
 
 template <typename T> auto export_frontier(py::module &module, const char *name) {
-    return py::class_<Frontier<T>, std::shared_ptr<Frontier<T>>>(module, name);
+    return py::class_<Frontier<T>, std::shared_ptr<Frontier<T>>>(module, name)
+        .def_property_readonly("size", &Frontier<T>::size);
 }
 
 template <typename T> auto export_frontier_factory(py::module &module, const char *name) {

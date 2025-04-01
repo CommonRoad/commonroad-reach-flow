@@ -2,6 +2,7 @@
 
 #include <concepts>
 #include <functional>
+#include <ostream>
 
 namespace reach_flow::driving_corridor::cost_functions {
 template <std::totally_ordered... Ts> class LazyLexValue {

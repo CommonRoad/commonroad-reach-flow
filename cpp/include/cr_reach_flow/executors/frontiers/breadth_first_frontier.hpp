@@ -16,6 +16,8 @@ template <typename T> class BreadthFirstFrontier : public Frontier<T> {
     std::vector<ReachNodeTracker<T>> frontier_nodes;
 
   public:
+    size_t size() override { return frontier_nodes.size(); }
+
     void add(int time_step, std::vector<ReachNodeTracker<T>> nodes) override;
 
     /**

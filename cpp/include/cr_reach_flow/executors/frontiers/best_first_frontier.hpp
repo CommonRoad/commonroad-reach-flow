@@ -81,6 +81,11 @@ template <typename Derived, nodes::concepts::HasDefaultRepartitioner T, std::tot
     take_repartitioned_nodes(int time_step, std::vector<ReachNodeTracker<T>> nodes);
 
   public:
+    size_t size() override {
+        return std::accumulate(connected_components.begin(), connected_components.end(), 0UL,
+                               [](const auto &sum, const auto &pair) { return sum + pair.second.size(); });
+    }
+
     void add(int time_step, std::vector<ReachNodeTracker<T>> nodes) final;
 
     /**
