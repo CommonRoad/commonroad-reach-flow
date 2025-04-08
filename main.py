@@ -139,7 +139,10 @@ def main() -> None:
     print(f"Driving corridor extraction took {toc - tic:3f} seconds")
     print(f"Found {len(driving_corridors)} driving corridors")
 
+    tic = time.perf_counter()
     rules = get_simplified_traffic_rules(automaton, driving_corridors[0])
+    toc = time.perf_counter()
+    print(f"Simplified Traffic Rule extraction took {toc-tic:3f} seconds")
     print(rules)
 
     for corridor in driving_corridors:

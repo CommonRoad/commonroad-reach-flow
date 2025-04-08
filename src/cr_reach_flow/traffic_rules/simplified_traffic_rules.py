@@ -4,8 +4,14 @@ from typing import DefaultDict, List, Tuple
 from cr_reach_flow.cr_reach_flow_core.driving_corridor import DynamicDrivingCorridor
 from cr_reach_flow.cr_reach_flow_core.model_checking import FiniteAutomaton
 
+def get_simplified_traffic_rules(automaton: FiniteAutomaton, corridor: DynamicDrivingCorridor) -> List[Tuple]:
+    """
+    Extract simplified traffic rules from driving corridor for each time step
 
-def get_simplified_traffic_rules(automaton: FiniteAutomaton, corridor: DynamicDrivingCorridor):
+    :param automaton: Finite Automata obtained from model
+    :param corridor: Dynamic Driving corridor
+    :return: A list of tuples with simplified traffic rules
+    """
     simplified_rules: List[Tuple] = list(tuple())
     graph = corridor.reach_graph
 
