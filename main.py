@@ -8,7 +8,7 @@ from commonroad.common.file_reader import CommonRoadFileReader
 from commonroad.planning.planning_problem import PlanningProblem
 from cr_reach_flow.collision_checker.collision_checker_factory import CollisionCheckerFactory
 from cr_reach_flow.scenario.resampling import resample_scenario
-from cr_reach_flow.traffic_rules.simplified_traffic_rules import get_simplified_traffic_rules
+from cr_reach_flow.traffic_rules.simplified_traffic_rules import get_simplified_traffic_rules, get_formula_from_rules
 from cr_reach_flow.visualization.scenario import draw_with_regions, draw_with_slider
 from matplotlib import pyplot as plt
 
@@ -144,6 +144,12 @@ def main() -> None:
     toc = time.perf_counter()
     print(f"Simplified Traffic Rule extraction took {toc-tic:3f} seconds")
     print(rules)
+
+    tic = time.perf_counter()
+    formula = get_formula_from_rules(rules)
+    toc = time.perf_counter()
+    print(f"Simplified Rule to Formula conversion took {toc-tic:3f} seconds")
+    print(str(formula))
 
     for corridor in driving_corridors:
         draw_with_slider(step_start, step_end, scenario, planning_problem, corridor.reach_graph, clcs)
