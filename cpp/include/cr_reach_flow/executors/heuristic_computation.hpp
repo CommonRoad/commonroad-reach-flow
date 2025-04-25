@@ -114,7 +114,13 @@ template <typename T> class HeuristicComputation {
      *   the drivability heuristics.
      *
      */
-    std::pair<std::vector<std::pair<std::unordered_set<Vertex>, int>>, std::unordered_map<std::string, double>>
+    // std::pair<std::vector<std::pair<std::unordered_set<Vertex>, int>>,
+    // std::unordered_map<std::string, std::pair<std::vector<std::pair<std::unordered_set<Vertex>, double>>, double>>
+    // compute_utilities(const reach_flow::reach_graph::ReachGraph<T> &reach_graph, int time_step, double dt,
+    //                   double a_lon_max, const reach_flow::model_checking::FiniteAutomaton &automaton);
+    std::pair<
+        std::vector<std::pair<std::unordered_set<Vertex>, int>>,
+        std::unordered_map<std::string, std::pair<std::vector<std::pair<std::unordered_set<Vertex>, double>>, double>>>
     compute_utilities(const reach_flow::reach_graph::ReachGraph<T> &reach_graph, int time_step, double dt,
                       double a_lon_max, const reach_flow::model_checking::FiniteAutomaton &automaton);
 
@@ -129,14 +135,21 @@ template <typename T> class HeuristicComputation {
      * @return Vector ordered connected components based on the drivability heuristics.
      *
      */
-    std::pair<std::vector<std::pair<std::unordered_set<Vertex>, double>>, std::unordered_map<std::string, double>>
-    compute_drivability_utilities(const reach_flow::reach_graph::ReachGraph<T> &reach_graph, int time_step, double dt,
-                                  double a_lon_max);
+    std::pair<
+        std::vector<std::pair<std::unordered_set<Vertex>, double>>,
+        std::unordered_map<std::string, std::pair<std::vector<std::pair<std::unordered_set<Vertex>, double>>, double>>>
+    compute_drivability_utilities(
+        const reach_flow::reach_graph::ReachGraph<T> &reach_graph, int time_step, double dt, double a_lon_max,
+        std::unordered_map<std::string, std::pair<std::vector<std::pair<std::unordered_set<Vertex>, double>>, double>>
+            heuristics_time = {});
 };
 
 template <typename T>
 std::pair<std::vector<std::pair<std::unordered_set<typename HeuristicComputation<T>::Vertex>, int>>,
-          std::unordered_map<std::string, double>>
+          std::unordered_map<
+              std::string,
+              std::pair<std::vector<std::pair<std::unordered_set<typename HeuristicComputation<T>::Vertex>, double>>,
+                        double>>>
 HeuristicComputation<T>::compute_utilities(const reach_flow::reach_graph::ReachGraph<T> &reach_graph, int time_step,
                                            double dt, double a_lon_max,
                                            const reach_flow::model_checking::FiniteAutomaton &automaton) {
@@ -145,7 +158,8 @@ HeuristicComputation<T>::compute_utilities(const reach_flow::reach_graph::ReachG
     std::vector<std::pair<std::unordered_set<Vertex>, int>> min_violation_utility;
     std::vector<std::pair<std::unordered_set<Vertex>, double>> drivability_utility;
 
-    std::unordered_map<std::string, double> heuristics_time;
+    std::unordered_map<std::string, std::pair<std::vector<std::pair<std::unordered_set<Vertex>, double>>, double>>
+        heuristics_time;
 
     // Compute connected components on drivable area rectangles
     const std::vector<Vertex> &vertices = reach_graph.get_vertices_at_step(time_step);
@@ -176,14 +190,31 @@ HeuristicComputation<T>::compute_utilities(const reach_flow::reach_graph::ReachG
         min_violation_utility.emplace_back(comp_vertices, tc);
     }
     auto toc = std::chrono::high_resolution_clock::now();
-    heuristics_time["Minimum_Violation"] = (std::chrono::duration<double>(toc - tic)).count();
+    auto tictoc = (std::chrono::duration<double>(toc - tic)).count();
+    // Convert int to double
+    std::vector<std::pair<std::unordered_set<Vertex>, double>> min_violation_utility_double;
+    for (const auto &entry : min_violation_utility) {
+        min_violation_utility_double.emplace_back(entry.first, static_cast<double>(entry.second));
+    }
+    heuristics_time["Minimum_Violation"] = std::make_pair(min_violation_utility_double, tictoc);
 
     // Compute drivability heuristic
     tic = std::chrono::high_resolution_clock::now();
-    auto drivability_utility_values = compute_drivability_utilities(reach_graph, time_step, dt, a_lon_max);
-    drivability_utility = drivability_utility_values.first;
+    auto drivability_utility_values =
+        compute_drivability_utilities(reach_graph, time_step, dt, a_lon_max, heuristics_time);
     toc = std::chrono::high_resolution_clock::now();
-    heuristics_time["Area"] = (std::chrono::duration<double>(toc - tic)).count();
+    drivability_utility = drivability_utility_values.first;
+    for (const auto &pair : drivability_utility) {
+        std::cout << "D{ {";
+        for (const auto &vertex : pair.first) {
+            std::cout << vertex << " ";
+        }
+        std::cout << "}, " << pair.second << " }\n";
+    }
+    heuristics_time = drivability_utility_values.second;
+
+    tictoc = (std::chrono::duration<double>(toc - tic)).count();
+    heuristics_time["Drivability_Utilities"] = std::make_pair(drivability_utility, tictoc);
 
     // Combine the vectors into a vector of tuples
     std::vector<std::tuple<std::unordered_set<Vertex>, int, double>> combined_utility;
@@ -212,9 +243,16 @@ HeuristicComputation<T>::compute_utilities(const reach_flow::reach_graph::ReachG
 
 template <typename T>
 std::pair<std::vector<std::pair<std::unordered_set<typename HeuristicComputation<T>::Vertex>, double>>,
-          std::unordered_map<std::string, double>>
-HeuristicComputation<T>::compute_drivability_utilities(const reach_flow::reach_graph::ReachGraph<T> &reach_graph,
-                                                       int time_step, double dt, double a_lon_max) {
+          std::unordered_map<
+              std::string,
+              std::pair<std::vector<std::pair<std::unordered_set<typename HeuristicComputation<T>::Vertex>, double>>,
+                        double>>>
+HeuristicComputation<T>::compute_drivability_utilities(
+    const reach_flow::reach_graph::ReachGraph<T> &reach_graph, int time_step, double dt, double a_lon_max,
+    std::unordered_map<
+        std::string,
+        std::pair<std::vector<std::pair<std::unordered_set<typename HeuristicComputation<T>::Vertex>, double>>, double>>
+        heuristics_time) {
 
     // Compute connected components on drivable area rectangles
     const std::vector<Vertex> &vertices = reach_graph.get_vertices_at_step(time_step);
@@ -228,7 +266,7 @@ HeuristicComputation<T>::compute_drivability_utilities(const reach_flow::reach_g
     std::vector<std::pair<std::unordered_set<Vertex>, double>> position_utility;
     std::vector<std::pair<std::unordered_set<Vertex>, double>> drivability_utility;
 
-    std::unordered_map<std::string, double> heuristics_time;
+    // std::unordered_map<std::string, double> heuristics_time;
 
     // Iterate and call each function based on the vector order
     for (const auto &func_name : lex_ordering) {
@@ -236,19 +274,43 @@ HeuristicComputation<T>::compute_drivability_utilities(const reach_flow::reach_g
             auto tic = std::chrono::high_resolution_clock::now();
             area_utility = compute_area_utilities(conn_comps, reach_nodes, vertices);
             auto toc = std::chrono::high_resolution_clock::now();
-            heuristics_time["Area"] = (std::chrono::duration<double>(toc - tic)).count();
+            for (const auto &pair : area_utility) {
+                std::cout << "{ {";
+                for (const auto &vertex : pair.first) {
+                    std::cout << vertex << " ";
+                }
+                std::cout << "}, " << pair.second << " }\n";
+            }
+            auto tictoc = (std::chrono::duration<double>(toc - tic)).count();
+            heuristics_time["Area"] = std::make_pair(area_utility, tictoc);
         }
         if (func_name == "velocity") {
             auto tic = std::chrono::high_resolution_clock::now();
             velocity_utility = compute_velocity_utilities(conn_comps, reach_nodes, vertices, time_step, dt, a_lon_max);
             auto toc = std::chrono::high_resolution_clock::now();
-            heuristics_time["Velocity"] = (std::chrono::duration<double>(toc - tic)).count();
+            for (const auto &pair : velocity_utility) {
+                std::cout << "{ {";
+                for (const auto &vertex : pair.first) {
+                    std::cout << vertex << " ";
+                }
+                std::cout << "}, " << pair.second << " }\n";
+            }
+            auto tictoc = (std::chrono::duration<double>(toc - tic)).count();
+            heuristics_time["Velocity"] = std::make_pair(velocity_utility, tictoc);
         }
         if (func_name == "position") {
             auto tic = std::chrono::high_resolution_clock::now();
             position_utility = compute_position_utilities(conn_comps, reach_nodes, vertices, time_step, dt, a_lon_max);
             auto toc = std::chrono::high_resolution_clock::now();
-            heuristics_time["Position"] = (std::chrono::duration<double>(toc - tic)).count();
+            for (const auto &pair : position_utility) {
+                std::cout << "{ {";
+                for (const auto &vertex : pair.first) {
+                    std::cout << vertex << " ";
+                }
+                std::cout << "}, " << pair.second << " }\n";
+            }
+            auto tictoc = (std::chrono::duration<double>(toc - tic)).count();
+            heuristics_time["Position"] = std::make_pair(position_utility, tictoc);
         }
     }
 
