@@ -36,7 +36,6 @@ template <typename T> void BreadthFirstFrontier<T>::add(int time_step, std::vect
             throw std::runtime_error("Frontier was not emptied before adding new nodes of a different time step.");
         }
         frontier_time_step = time_step;
-        frontier_nodes.clear();
     }
     frontier_nodes.reserve(frontier_nodes.size() + nodes.size());
     std::ranges::move(nodes, std::back_inserter(frontier_nodes));
