@@ -5,13 +5,13 @@
 
 #include <gmock/gmock.h>
 
-template <typename T, typename U> class MockConnectedComponentCost final
+template <typename T, typename U> class MockConnectedComponentCost
     : public reach_flow::driving_corridor::cost_functions::connected_component::ConnectedComponentCost<T, U> {
   public:
     MOCK_METHOD(U, compute_cost, (const std::unordered_set<std::shared_ptr<T>> &conn_comp, int time_step), (override));
 };
 
-template <typename T> class MockReachNodeCost final
+template <typename T> class MockReachNodeCost
     : public reach_flow::driving_corridor::cost_functions::reach_node::ReachNodeCost<T> {
   public:
     MOCK_METHOD(double, compute_cost, (const std::shared_ptr<T> &reach_node, int time_step), (override));
