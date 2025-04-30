@@ -61,7 +61,7 @@ template <typename T> class FrontierFactory {
             CostFactory::make_trap_state_cost(std::move(automaton), final_time_step),
             CostFactory::make_time_step_cost(), std::move(inner_cost));
         return std::make_shared<
-            NonAccumulatingBestFirstFrontier<T, driving_corridor::cost_functions::LazyLexValue<int, int, U>>>(
+            NonAccumulatingBestFirstFrontier<T, driving_corridor::cost_functions::LazyLexValue<size_t, int, U>>>(
             std::move(cost));
     }
 

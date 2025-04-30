@@ -110,7 +110,7 @@ template <typename T> class CostFactory {
      * @param final_time_step The final time step of the reachability analysis.
      * @return The time step cost function.
      */
-    static std::shared_ptr<connected_component::ConnectedComponentCost<T, int>>
+    static std::shared_ptr<connected_component::ConnectedComponentCost<T, size_t>>
     make_trap_state_cost(std::shared_ptr<model_checking::FiniteAutomaton> automaton, int final_time_step) {
         return std::make_shared<connected_component::TrapStateCost<T>>(std::move(automaton), final_time_step);
     }
