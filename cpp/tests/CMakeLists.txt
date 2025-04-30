@@ -13,6 +13,7 @@ set(CR_REACH_FLOW_TEST_SRC_FILES
         driving_corridor/cost_functions/connected_component/test_time_step_cost.cpp
         driving_corridor/cost_functions/connected_component/test_weighted_mean_cost.cpp
         driving_corridor/cost_functions/connected_component/test_weighted_sum_cost.cpp
+        driving_corridor/cost_functions/reach_node/test_mean_v_lon_cost.cpp
 
         executors/test_reachability_analysis.cpp
         executors/test_reach_executor.cpp
