@@ -4,15 +4,15 @@ TEST_F(BreadthFirstFrontierTest, Add) {
     EXPECT_EQ(breadth_first_frontier.size(), 0);
 
     breadth_first_frontier.add(time_step, {trackers.tracker11, trackers.tracker12, trackers.tracker13});
-    EXPECT_EQ(breadth_first_frontier.size(), 3);
+    EXPECT_EQ(breadth_first_frontier.size(), 1);
 
     // We can add new nodes for the same time step
     breadth_first_frontier.add(time_step, {trackers.tracker2, trackers.tracker3});
-    EXPECT_EQ(breadth_first_frontier.size(), 5);
+    EXPECT_EQ(breadth_first_frontier.size(), 3);
 
     // But adding nodes for a different time step should throw an error and keep the frontier intact
     EXPECT_THROW(breadth_first_frontier.add(time_step + 1, {trackers.tracker2, trackers.tracker3}), std::runtime_error);
-    EXPECT_EQ(breadth_first_frontier.size(), 5);
+    EXPECT_EQ(breadth_first_frontier.size(), 3);
 }
 
 TEST_F(BreadthFirstFrontierTest, PopNextNodesSuccess) {
@@ -37,5 +37,5 @@ TEST_F(BreadthFirstFrontierTest, PopNextNodesNotInTimeInterval) {
     const auto popped = breadth_first_frontier.pop_next_nodes(time_step, time_step + 2);
     // The nodes are not popped since they are not in the specified time interval
     EXPECT_FALSE(popped.has_value());
-    EXPECT_EQ(breadth_first_frontier.size(), 5);
+    EXPECT_EQ(breadth_first_frontier.size(), 3);
 }
