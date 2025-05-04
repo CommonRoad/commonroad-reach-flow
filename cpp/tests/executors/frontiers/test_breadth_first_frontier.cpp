@@ -18,6 +18,8 @@ TEST_F(BreadthFirstFrontierTest, Add) {
 TEST_F(BreadthFirstFrontierTest, PopNextNodesSuccess) {
     breadth_first_frontier.add(
         time_step, {trackers.tracker11, trackers.tracker12, trackers.tracker13, trackers.tracker2, trackers.tracker3});
+    ASSERT_EQ(breadth_first_frontier.size(), 3);
+
     const auto popped = breadth_first_frontier.pop_next_nodes(time_step, time_step + 2);
     EXPECT_TRUE(popped.has_value());
     EXPECT_EQ(popped->first, time_step);
