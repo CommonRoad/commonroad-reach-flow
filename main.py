@@ -39,9 +39,7 @@ def main() -> None:
     splitter_params.minimum_region_area = 0.01
     splitter_params.lanelet_inflation_radius = inflation_radius
     # read scenario
-    # scenario_path = "scenarios/ZAM_Merge-1_1_T-1.xml"
     scenario_path = "scenarios/DEU_Test-1_1_T-1.xml"
-    # scenario_path = "highD-commonroad-right/DEU_LocationEUpper16-1_162364_T-2663.xml"
     scenario, planning_problems = CommonRoadFileReader(scenario_path).open()
     scenario, planning_problems = resample_scenario(scenario, planning_problems, dt)
     planning_problem = list(planning_problems.planning_problem_dict.values())[0]
@@ -57,12 +55,7 @@ def main() -> None:
     cc = CollisionCheckerFactory(step_start, step_end, inflation_radius).create_curvilinear_collision_checker(
         scenario, wrapped_clcs
     )
-    # specs = ["G (!Behind_V8 -> LeftOf_V8)"]
-    # specs = ["F G InFrontOf_V8"]
-    # specs = ["F[10,10] G (LeftOf_V7 -> (InLanelet_3))"]
     specs = [" G !InLanelet_2 & G !InLanelet_4"]
-    # specs = ["G (!OnRightLane -> G !OnRightLane)"]
-    # specs = ["true"]
     automaton = core.model_checking.FiniteAutomaton(specs)
     init = core.initializers.base_set.CurvilinearUncertaintyInitializer(wrapped_clcs, *([initial_uncertainty] * 4))
     layers = [
@@ -106,37 +99,12 @@ def main() -> None:
 
         # create corridors
         tic = time.perf_counter()
-        driving_corridors, _ = rs.extract_corridors()
+        driving_corridors = rs.extract_corridors()
         toc = time.perf_counter()
         print("Driving corridor extraction of ", len(driving_corridors), f"corridors took {toc - tic:3f} seconds")
 
         for corridor in driving_corridors:
             draw_with_slider(step_start, step_end, scenario, planning_problem, corridor.reach_graph, clcs)
-
-    # # compute reachable sets
-    # tic = time.perf_counter()
-    # rs.compute(step_start + 1, step_end)
-    # toc = time.perf_counter()
-    # print(f"Reachable set computation took {toc - tic:3f} seconds")
-
-    # # create reachability graph
-    # tic = time.perf_counter()
-    # graph = rs.get_post_processed_reach_graph()
-    # toc = time.perf_counter()
-    # print(f"Graph creation took {toc - tic:3f} seconds")
-
-    # draw_with_slider(step_start, step_end, scenario, planning_problem, graph, clcs)
-
-    # # extract driving corridors
-    # tic = time.perf_counter()
-    # dc_extractor = core.driving_corridor.DynamicDrivingCorridorExtractor()
-    # driving_corridors = dc_extractor.extract(graph)
-    # toc = time.perf_counter()
-    # print(f"Driving corridor extraction took {toc - tic:3f} seconds")
-    # print(f"Found {len(driving_corridors)} driving corridors")
-
-    # for corridor in driving_corridors:
-    #     draw_with_slider(step_start, step_end, scenario, planning_problem, corridor.reach_graph, clcs)
 
 
 def initialize_from_planning_problem(
