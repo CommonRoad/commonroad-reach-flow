@@ -31,6 +31,12 @@ pre-commit run --all-files
 pip install -r requirements_build.txt
 ```
 
+Also consider installing `ninja` to speed up the build process by parallelizing the compilation of C++ files:
+
+```bash
+pip install ninja
+```
+
 3. Build the package and install it in editable mode with automatic rebuilds.
 
 ```bash
