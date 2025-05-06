@@ -40,15 +40,15 @@ pre_commit:
     - pip install pre-commit
     - pre-commit run --all-files --show-diff-on-failure
 
-#clang-tidy checks are disabled, since spot cannot be compiled with clang
-clang-tidy:
- stage: static-check
- script:
-   - mkdir build && cd build
-   - cmake -DCMAKE_BUILD_TYPE=Debug -DCMAKE_EXPORT_COMPILE_COMMANDS=ON ..
-   - cd ..
-   - ./ci/clang-tidy.sh
- needs: [ ]
+# clang-tidy checks are disabled, since spot cannot be compiled with clang
+#clang-tidy:
+#  stage: static-check
+#  script:
+#    - mkdir build && cd build
+#    - cmake -DCMAKE_BUILD_TYPE=Debug -DCMAKE_EXPORT_COMPILE_COMMANDS=ON ..
+#    - cd ..
+#    - ./ci/clang-tidy.sh
+#  needs: [ ]
 
 
 ### build C++ library using CMake directly ###
@@ -98,7 +98,7 @@ build-test:
 ### build wheels ###
 build-sdist:
   stage: build-wheels
-  image: $CI_REGISTRY/cps/rapid-prototyping-setup/wheelenv:1.0
+  image: $CI_REGISTRY/tum-cps/commonroad-docker/wheelenv:2025.2
   script:
     - python3 --version
     - python3 -m build --sdist
@@ -113,6 +113,9 @@ build-sdist:
     # Rule to disable a job for merge request pipelines (imitate default job behaviour)
     - &skip_merge_request_pipeline
       if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      when: never
+    - &skip_scheduled_pipeline
+      if: $CI_PIPELINE_SOURCE == "schedule"
       when: never
     - if: &full_wheel_build_condition $CI_COMMIT_TAG || $CI_COMMIT_REF_PROTECTED == "true" || $CI_COMMIT_REF_NAME == $CI_DEFAULT_BRANCH || $CI_COMMIT_REF_NAME =~ /^(main|development)$/
 
@@ -142,7 +145,7 @@ build-wheel-cibw:
   # Use the privileged runner as required for Docker-in-Docker (dind)
   tags:
     - dind
-  image: $CI_REGISTRY/cps/rapid-prototyping-setup/wheelenv:1.0
+  image: $CI_REGISTRY/tum-cps/commonroad-docker/wheelenv:2025.2
   # make a docker daemon available for cibuildwheel to use
   services:
     - name: docker:20.10-dind
@@ -166,7 +169,7 @@ build-wheel-cibw:
     GIT_STRATEGY: none
   script:
     - echo "$CI_JOB_TOKEN" | docker login $CI_REGISTRY -u $CI_REGISTRY_USER --password-stdin
-    - cibuildwheel dist/*.tar.gz
+    - pipx run 'cibuildwheel == 2.*' dist/*.tar.gz
   needs:
     - job: build-sdist
       artifacts: true
@@ -199,25 +202,22 @@ run-gtest:
     - job: build-test
       artifacts: true
 
-.pytest-setup:
-  &pytest-setup
+.test-setup:
+  &test-setup
   stage: test
   image: python:${JOB_PYTHON_VERSION}-slim-bullseye
   before_script:
     # we need build-essential, since Polygon3 (dependency of the drivability checker) has to be compiled from source
     # libgl1 and libglib2.0-0 are required for the native cv2 package
     - apt-get update && apt-get install -y --no-install-recommends git build-essential libgl1 libglib2.0-0
-  script:
     # install requirements and package separately to make sure that the package is installed from the wheel and not from PyPI
     - pip install pip-tools
     - pip-compile --extra=test -o requirements_test.txt pyproject.toml
     - pip install -r requirements_test.txt
     - pip install --no-index --find-links=wheelhouse/ cr_reach_flow[test]
-    - cd tests
-    - pytest .
 
-run-pytest:
-  <<: *pytest-setup
+.source-manual:
+  &source-manual
   variables:
     JOB_PYTHON_VERSION: *python-version-unprotected-branches
   needs:
@@ -226,8 +226,8 @@ run-pytest:
   rules:
     - if: $CI_COMMIT_REF_PROTECTED == "false"
 
-run-pytest-cibw:
-  <<: *pytest-setup
+.source-cibw:
+  &source-cibw
   needs:
     - job: build-wheel-cibw
       artifacts: true
@@ -236,6 +236,42 @@ run-pytest-cibw:
       - JOB_PYTHON_VERSION: *python-versions
   rules:
     - if: $CI_COMMIT_REF_PROTECTED == "true"
+
+.pytest-setup:
+  &pytest-setup
+  <<: *test-setup
+  script:
+    - cd tests
+    - pytest .
+
+run-pytest:
+  <<: [ *pytest-setup, *source-manual ]
+
+run-pytest-cibw:
+  <<: [ *pytest-setup, *source-cibw ]
+
+.examples-setup:
+  &examples-setup
+  <<: *test-setup
+  script:
+    - python ${EXAMPLE}
+  parallel:
+    matrix:
+      - EXAMPLE:
+          &examples
+          - main.py
+          - otf_extraction.py
+
+run-examples:
+  <<: [ *examples-setup, *source-manual ]
+
+run-examples-cibw:
+  <<: [ *examples-setup, *source-cibw ]
+  parallel:
+    matrix:
+      - EXAMPLE: *examples
+        JOB_PYTHON_VERSION: *python-versions
+
 
 ### documentation ###
 build-docs:
@@ -253,7 +289,7 @@ build-docs:
 ### deploy wheels ###
 upload-wheel-internal:
   stage: deploy
-  image: $CI_REGISTRY/cps/rapid-prototyping-setup/wheelenv:1.0
+  image: $CI_REGISTRY/tum-cps/commonroad-docker/wheelenv:2025.2
   variables:
     TWINE_USERNAME: gitlab-ci-token
     TWINE_PASSWORD: ${CI_JOB_TOKEN}
@@ -275,6 +311,7 @@ upload-wheel-internal:
   rules:
     # Disable job for merge request pipelines (imitate default job behaviour)
     - *skip_merge_request_pipeline
+    - *skip_scheduled_pipeline
     - if: $CI_COMMIT_BRANCH == "development"
       when: manual
     # Also upload wheels if the UPLOAD_WHEELS was manually set to true
@@ -299,5 +336,7 @@ pages:
     name: Gitlab Pages
     url: https://cps.pages.gitlab.lrz.de/commonroad/commonroad-reach-flow/
   rules:
+    - *skip_merge_request_pipeline
+    - *skip_scheduled_pipeline
     - if: $CI_COMMIT_BRANCH == "main"
       when: manual
