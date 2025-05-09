@@ -17,7 +17,6 @@ class CollisionFilterBase {
     double terminal_radius_squared{default_terminal_radius * default_terminal_radius};
     ::collision::CollisionCheckerPtr collision_checker;
 
-    double stop_omp_task_threshold_factor{default_stop_omp_task_threshold_factor};
     int num_threads{default_num_threads};
 
     /**
@@ -66,7 +65,6 @@ class CollisionFilterBase {
   public:
     static constexpr double default_terminal_radius{0.7};
 
-    static constexpr double default_stop_omp_task_threshold_factor{4};
     static constexpr int default_num_threads{4};
 
     /**
@@ -75,13 +73,11 @@ class CollisionFilterBase {
      * @param collision_checker The collision checker.
      * @param terminal_radius Stop splitting rectangles when the diagonal is smaller than this value.
      * @param num_threads The number of OpenMP threads to use.
-     * @param stop_omp_task_threshold_factor Stop creating new OpenMP tasks when the diagonal is smaller than this
      * factor times the terminal radius.
      */
     explicit CollisionFilterBase(::collision::CollisionCheckerPtr collision_checker,
                                  double terminal_radius = default_terminal_radius,
-                                 int num_threads = default_num_threads,
-                                 double stop_omp_task_threshold_factor = default_stop_omp_task_threshold_factor);
+                                 int num_threads = default_num_threads);
 
     /**
      * Remove colliding states from the given base set.
@@ -101,12 +97,10 @@ template <nodes::concepts::CollisionCheckable T> class CollisionFilter : public 
      * @param collision_checker The collision checker.
      * @param terminal_radius Stop splitting rectangles when the diagonal is smaller than this value.
      * @param num_threads The number of OpenMP threads to use.
-     * @param stop_omp_task_threshold_factor Stop creating new OpenMP tasks when the diagonal is smaller than this
      * factor times the terminal radius.
      */
     explicit CollisionFilter(::collision::CollisionCheckerPtr collision_checker,
-                             double terminal_radius = default_terminal_radius, int num_threads = default_num_threads,
-                             double stop_omp_task_threshold_factor = default_stop_omp_task_threshold_factor);
+                             double terminal_radius = default_terminal_radius, int num_threads = default_num_threads);
 
     /**
      * Remove colliding states from the given node.
@@ -120,9 +114,9 @@ template <nodes::concepts::CollisionCheckable T> class CollisionFilter : public 
 };
 
 template <nodes::concepts::CollisionCheckable T>
-CollisionFilter<T>::CollisionFilter(::collision::CollisionCheckerPtr collision_checker, double terminal_radius,
-                                    int num_threads, double stop_omp_task_threshold_factor)
-    : CollisionFilterBase(collision_checker, terminal_radius, num_threads, stop_omp_task_threshold_factor) {}
+CollisionFilter<T>::CollisionFilter(const ::collision::CollisionCheckerPtr collision_checker,
+                                    const double terminal_radius, const int num_threads)
+    : CollisionFilterBase(collision_checker, terminal_radius, num_threads) {}
 
 template <nodes::concepts::CollisionCheckable T>
 std::vector<T> CollisionFilter<T>::process(int time_step, T &node, [[maybe_unused]] bool initialize) {
