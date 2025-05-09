@@ -23,6 +23,7 @@ set(CR_REACH_FLOW_TEST_SRC_FILES
         executors/frontiers/test_accumulating_best_first_frontier.cpp
         executors/frontiers/test_breadth_first_frontier.cpp
         executors/frontiers/test_non_accumulating_best_first_frontier.cpp
+        executors/frontiers/helper/test_accumulating_lazy_lex_value.cpp
 
         graphs/test_component_graph.cpp
         graphs/test_reach_graph.cpp

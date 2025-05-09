@@ -67,6 +67,18 @@ class AccumulatingLazyLexValue {
     auto operator==(const AccumulatingLazyLexValue &other) const { return comparison == other.comparison; }
 
     /**
+     * Lazily get the non-accumulating cost.
+     *
+     * @return A lazy cost value.
+     */
+    driving_corridor::cost_functions::LazyLexValue<Us...> get_non_accumulating_cost() const
+        requires(sizeof...(Us) == 1)
+    {
+        return driving_corridor::cost_functions::LazyLexValue{
+            std::function([store = storage] { return store->template get<0>(); })};
+    }
+
+    /**
      * Lazily get the path cost.
      *
      * @return A lazy double.
