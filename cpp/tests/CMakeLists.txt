@@ -20,6 +20,7 @@ set(CR_REACH_FLOW_TEST_SRC_FILES
 
         executors/test_reachability_analysis.cpp
         executors/test_reach_executor.cpp
+        executors/frontiers/test_accumulating_best_first_frontier.cpp
         executors/frontiers/test_breadth_first_frontier.cpp
         executors/frontiers/test_non_accumulating_best_first_frontier.cpp
 

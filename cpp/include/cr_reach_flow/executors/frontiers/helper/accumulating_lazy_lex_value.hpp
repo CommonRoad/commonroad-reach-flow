@@ -33,7 +33,7 @@ class AccumulatingLazyLexValue {
                              std::function<double()> compute_current_cost,
                              std::function<double()> compute_cost_heuristic)
         requires(sizeof...(Us) == 1)
-        : storage(std::make_shared<driving_corridor::cost_functions::LazyLexValue<Us..., double, double>>(
+        : storage(std::make_shared<driving_corridor::cost_functions::LazyLexValue<Us..., double, double, double>>(
               std::move(closure)..., std::move(compute_path_cost), std::move(compute_current_cost),
               std::move(compute_cost_heuristic))),
           comparison(std::function([store = this->storage] { return store->template get<0>(); }),
