@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <omp.h>
 
 using namespace reach_flow::layers::repartition;
 
@@ -122,22 +123,23 @@ PositionRepartitionerBase::create_base_set_from_adjacencies(
 }
 
 std::vector<std::tuple<reach_flow::sets::BaseSet, std::vector<size_t>>>
-PositionRepartitionerBase::create_base_sets_with_parents(
-    const std::vector<reach_flow::sets::Rectangle> &repartitioned_rectangles,
-    const std::vector<reach_flow::sets::BaseSet> &original_base_sets) const {
-    auto adjacency_map = create_adjacency_map(repartitioned_rectangles, original_base_sets);
+PositionRepartitionerBase::create_base_sets_with_parents(const std::vector<sets::Rectangle> &repartitioned_rectangles,
+                                                         const std::vector<sets::BaseSet> &original_base_sets) const {
+    const auto adjacency_map = create_adjacency_map(repartitioned_rectangles, original_base_sets);
 
-    std::vector<std::tuple<reach_flow::sets::BaseSet, std::vector<size_t>>> new_base_sets_with_parents;
+    std::vector<std::tuple<sets::BaseSet, std::vector<size_t>>> new_base_sets_with_parents;
     new_base_sets_with_parents.reserve(adjacency_map.size());
 
     auto idx_upper_bound = repartitioned_rectangles.size();
     // rough estimate for nodes processed by each thread
     auto reserve_size = adjacency_map.size() / static_cast<size_t>(num_threads);
+    std::vector<std::vector<std::tuple<sets::BaseSet, std::vector<size_t>>>> thread_local_results(num_threads);
+
 #pragma omp parallel num_threads(num_threads) default(none)                                                            \
-    shared(adjacency_map, repartitioned_rectangles, original_base_sets, new_base_sets_with_parents, std::ranges::move) \
-    firstprivate(reserve_size, idx_upper_bound)
+    shared(adjacency_map, repartitioned_rectangles, original_base_sets, thread_local_results, reserve_size,            \
+               idx_upper_bound)
     {
-        std::vector<std::tuple<reach_flow::sets::BaseSet, std::vector<size_t>>> local_new_base_sets_with_parents;
+        auto &local_new_base_sets_with_parents = thread_local_results[omp_get_thread_num()];
         local_new_base_sets_with_parents.reserve(reserve_size);
 
 #pragma omp for nowait
@@ -152,8 +154,11 @@ PositionRepartitionerBase::create_base_sets_with_parents(
                 local_new_base_sets_with_parents.push_back(std::move(base_set_with_parents.value()));
             }
         }
-#pragma omp critical
-        std::ranges::move(local_new_base_sets_with_parents, std::back_inserter(new_base_sets_with_parents));
+    }
+
+    // Merge thread-local results into the shared vector in a deterministic order
+    for (const auto &local_result : thread_local_results) {
+        std::ranges::move(local_result, std::back_inserter(new_base_sets_with_parents));
     }
 
     return new_base_sets_with_parents;
