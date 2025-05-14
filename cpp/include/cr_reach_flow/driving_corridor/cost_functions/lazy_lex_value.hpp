@@ -2,6 +2,7 @@
 
 #include <concepts>
 #include <functional>
+#include <optional>
 #include <ostream>
 
 namespace reach_flow::driving_corridor::cost_functions {
