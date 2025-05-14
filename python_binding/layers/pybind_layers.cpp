@@ -41,11 +41,9 @@ void export_collision(py::module &module) {
     py::class_<reach_flow::layers::collision::CollisionFilter<DynamicReachNode>,
                std::shared_ptr<reach_flow::layers::collision::CollisionFilter<DynamicReachNode>>,
                Layer<DynamicReachNode>>(collision, "CollisionFilter")
-        .def(py::init<::collision::CollisionCheckerPtr, double, int, double>(), py::arg("collision_checker"),
+        .def(py::init<::collision::CollisionCheckerPtr, double, int>(), py::arg("collision_checker"),
              py::arg("terminal_radius") = reach_flow::layers::collision::CollisionFilterBase::default_terminal_radius,
-             py::arg("num_threads") = reach_flow::layers::collision::CollisionFilterBase::default_num_threads,
-             py::arg("stop_omp_task_threshold_factor") =
-                 reach_flow::layers::collision::CollisionFilterBase::default_stop_omp_task_threshold_factor);
+             py::arg("num_threads") = reach_flow::layers::collision::CollisionFilterBase::default_num_threads);
 }
 
 void export_meta_layers(py::module &module) {

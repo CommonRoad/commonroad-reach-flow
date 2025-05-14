@@ -52,15 +52,15 @@ CollisionCheckerPtr CollisionCheckerFactory::create_cartesian_collision_checker(
 
 std::vector<PolygonPtr>
 CollisionCheckerFactory::create_cartesian_polygons_from_polylines(std::vector<Polyline> const &vec_polylines) {
+    // rough estimate for polylines processed by each thread
+    const auto reserve_size = vec_polylines.size() / static_cast<size_t>(num_omp_threads);
+    std::vector<std::vector<PolygonPtr>> thread_local_results(num_omp_threads);
 
-    // initialize output vector of collision Polygons
-    std::vector<PolygonPtr> vec_polygons;
-    vec_polygons.reserve(vec_polylines.size());
-
-#pragma omp parallel num_threads(num_omp_threads) default(none) shared(vec_polylines, buffer_config, vec_polygons)
+#pragma omp parallel num_threads(num_omp_threads) default(none)                                                        \
+    shared(vec_polylines, buffer_config, reserve_size, thread_local_results)
     {
-        std::vector<PolygonPtr> vec_polygons_thread;
-        vec_polygons_thread.reserve(vec_polylines.size());
+        auto &vec_polygons_thread = thread_local_results[omp_get_thread_num()];
+        vec_polygons_thread.reserve(reserve_size);
 
 #pragma omp for nowait
         for (auto const &polyline : vec_polylines) {
@@ -72,10 +72,14 @@ CollisionCheckerFactory::create_cartesian_polygons_from_polylines(std::vector<Po
                 vec_polygons_thread.emplace_back(create_polygon_from_polyline(polyline_inflated));
             }
         }
+    }
 
-#pragma omp critical
-        vec_polygons.insert(vec_polygons.end(), std::make_move_iterator(vec_polygons_thread.begin()),
-                            std::make_move_iterator(vec_polygons_thread.end()));
+    // Merge thread-local results into the shared vector in a deterministic order
+    // initialize output vector of collision Polygons
+    std::vector<PolygonPtr> vec_polygons;
+    vec_polygons.reserve(vec_polylines.size());
+    for (const auto &local_result : thread_local_results) {
+        std::ranges::move(local_result, std::back_inserter(vec_polygons));
     }
     return vec_polygons;
 }
@@ -106,14 +110,15 @@ CollisionCheckerPtr CollisionCheckerFactory::create_curvilinear_collision_checke
 
 std::vector<RectangleAABBPtr> CollisionCheckerFactory::create_curvilinear_aabbs_from_cartesian_polylines(
     std::vector<Polyline> const &vec_polylines, std::shared_ptr<geometry::CurvilinearCoordinateSystem> const &CLCS) {
+    // rough estimate for polylines processed by each thread
+    const auto reserve_size = vec_polylines.size() / static_cast<size_t>(num_omp_threads);
+    std::vector<std::vector<RectangleAABBPtr>> thread_local_results(num_omp_threads);
 
-    std::vector<RectangleAABBPtr> vec_aabbs;
-    vec_aabbs.reserve(vec_polylines.size());
-
-#pragma omp parallel num_threads(num_omp_threads) default(none) shared(vec_polylines, buffer_config, CLCS, vec_aabbs)
+#pragma omp parallel num_threads(num_omp_threads) default(none)                                                        \
+    shared(vec_polylines, buffer_config, CLCS, reserve_size, thread_local_results)
     {
-        std::vector<RectangleAABBPtr> vec_aabbs_thread;
-        vec_aabbs_thread.reserve(vec_polylines.size());
+        auto &vec_aabbs_thread = thread_local_results[omp_get_thread_num()];
+        vec_aabbs_thread.reserve(reserve_size);
 
 #pragma omp for nowait
         for (auto const &polyline : vec_polylines) {
@@ -126,10 +131,13 @@ std::vector<RectangleAABBPtr> CollisionCheckerFactory::create_curvilinear_aabbs_
                 vec_aabbs_thread.emplace_back(create_aabb_from_polyline(polyline_CVLN));
             }
         }
+    }
 
-#pragma omp critical
-        vec_aabbs.insert(vec_aabbs.end(), std::make_move_iterator(vec_aabbs_thread.begin()),
-                         std::make_move_iterator(vec_aabbs_thread.end()));
+    std::vector<RectangleAABBPtr> vec_aabbs;
+    vec_aabbs.reserve(vec_polylines.size());
+    // Merge thread-local results into the shared vector in a deterministic order
+    for (const auto &local_result : thread_local_results) {
+        std::ranges::move(local_result, std::back_inserter(vec_aabbs));
     }
     return vec_aabbs;
 }

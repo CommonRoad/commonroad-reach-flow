@@ -2,6 +2,8 @@
 
 #include "cr_reach_flow/model_checking/predicates/predicate.hpp"
 
+#include <ranges>
+
 using namespace reach_flow::layers::semantic::splitters;
 
 using reach_flow::model_checking::Literal;

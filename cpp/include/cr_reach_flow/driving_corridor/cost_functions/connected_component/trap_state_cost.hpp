@@ -4,6 +4,8 @@
 #include "cr_reach_flow/model_checking/finite_automaton.hpp"
 #include "cr_reach_flow/nodes/concepts/semantic_splittable.hpp"
 
+#include <ranges>
+
 namespace reach_flow::driving_corridor::cost_functions::connected_component {
 template <nodes::concepts::SemanticSplittable T> class TrapStateCost : public ConnectedComponentCost<T, size_t> {
   private:

@@ -2,6 +2,8 @@
 
 #include <gmock/gmock.h>
 
+#include <ranges>
+
 using namespace reach_flow::layers::semantic::regions;
 using reach_flow::sets::BaseSet;
 using reach_flow::sets::Rectangle;
