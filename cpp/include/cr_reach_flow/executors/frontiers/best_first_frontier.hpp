@@ -175,6 +175,8 @@ BestFirstFrontier<Derived, T, U>::take_repartitioned_nodes(int time_step, std::v
         parent_ids.clear();
         parent_ids.emplace(i);
         reach_nodes.emplace_back(std::move(*nodes[i].node));
+        // Set pointer to null, since we moved its contents
+        nodes[i].node = nullptr;
     }
 
     // Repartition nodes

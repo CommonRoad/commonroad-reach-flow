@@ -33,7 +33,7 @@ class AccumulatingLazyLexValue {
                              std::function<double()> compute_current_cost,
                              std::function<double()> compute_cost_heuristic)
         requires(sizeof...(Us) == 1)
-        : storage(std::make_shared<driving_corridor::cost_functions::LazyLexValue<Us..., double, double>>(
+        : storage(std::make_shared<driving_corridor::cost_functions::LazyLexValue<Us..., double, double, double>>(
               std::move(closure)..., std::move(compute_path_cost), std::move(compute_current_cost),
               std::move(compute_cost_heuristic))),
           comparison(std::function([store = this->storage] { return store->template get<0>(); }),
@@ -65,6 +65,18 @@ class AccumulatingLazyLexValue {
     auto operator<=>(const AccumulatingLazyLexValue &other) const { return comparison <=> other.comparison; }
 
     auto operator==(const AccumulatingLazyLexValue &other) const { return comparison == other.comparison; }
+
+    /**
+     * Lazily get the non-accumulating cost.
+     *
+     * @return A lazy cost value.
+     */
+    driving_corridor::cost_functions::LazyLexValue<Us...> get_non_accumulating_cost() const
+        requires(sizeof...(Us) == 1)
+    {
+        return driving_corridor::cost_functions::LazyLexValue{
+            std::function([store = storage] { return store->template get<0>(); })};
+    }
 
     /**
      * Lazily get the path cost.

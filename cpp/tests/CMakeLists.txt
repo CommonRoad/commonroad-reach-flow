@@ -9,11 +9,21 @@ set(CR_REACH_FLOW_TEST_SRC_FILES
         driving_corridor/cost_functions/connected_component/test_area_cost.cpp
         driving_corridor/cost_functions/connected_component/test_lexicographic_cost.cpp
         driving_corridor/cost_functions/connected_component/test_neg_exp_sum_cost.cpp
+        driving_corridor/cost_functions/connected_component/test_predictive_cost.cpp
         driving_corridor/cost_functions/connected_component/test_sum_cost.cpp
+        driving_corridor/cost_functions/connected_component/test_time_step_cost.cpp
+        driving_corridor/cost_functions/connected_component/test_trap_state_cost.cpp
+        driving_corridor/cost_functions/connected_component/test_weighted_mean_cost.cpp
         driving_corridor/cost_functions/connected_component/test_weighted_sum_cost.cpp
+        driving_corridor/cost_functions/reach_node/test_cached_cost.cpp
+        driving_corridor/cost_functions/reach_node/test_mean_v_lon_cost.cpp
 
         executors/test_reachability_analysis.cpp
         executors/test_reach_executor.cpp
+        executors/frontiers/test_accumulating_best_first_frontier.cpp
+        executors/frontiers/test_breadth_first_frontier.cpp
+        executors/frontiers/test_non_accumulating_best_first_frontier.cpp
+        executors/frontiers/helper/test_accumulating_lazy_lex_value.cpp
 
         graphs/test_component_graph.cpp
         graphs/test_reach_graph.cpp

@@ -37,7 +37,7 @@ size_t Polygon::vertex_idx_bottom_left() const {
     return std::distance(std::ranges::min_element(boost_polygon.outer()), boost_polygon.outer().begin());
 }
 
-bool Polygon::empty() const { return boost_polygon.outer().empty(); }
+bool Polygon::empty() const { return bg::is_empty(boost_polygon); }
 
 const std::vector<Vertex> &Polygon::vertices() const { return boost_polygon.outer(); }
 
@@ -76,11 +76,11 @@ void Polygon::intersect_halfspace(double a, double b, double c) {
         throw std::invalid_argument("Halfspace parameters are invalid.");
     }
 
-    auto &vertices = boost_polygon.outer();
-
-    if (vertices.empty()) {
+    if (empty()) {
         return;
     }
+
+    auto &vertices = boost_polygon.outer();
 
     auto any_inside = false;
 
@@ -122,6 +122,7 @@ void Polygon::intersect_halfspace(double a, double b, double c) {
     assert(q == -1 ? r == q : true); // if q == -1 then also r == -1
     if (q == -1) {
         if (any_inside) {
+            // Don't need to compute bounding box, as we did not change the polygon
             return;
         }
         // polyhedron is empty

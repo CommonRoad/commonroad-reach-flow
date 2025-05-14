@@ -136,7 +136,8 @@ class DynamicReachNode {
         requires(annotation_idx == automaton_annotation)
     [[nodiscard]] size_t get_annotation_hash() const {
         if (!source_states.has_value() || !target_states.has_value()) {
-            throw std::logic_error("Source and target states are not present.");
+            // If no annotation is present, all nodes belong to the same group
+            return 0;
         }
         return boost::hash_value(std::tuple{source_states, target_states});
     }
@@ -148,14 +149,7 @@ class DynamicReachNode {
      *
      * @return The driving corridor group of this node.
      */
-    [[nodiscard]] size_t get_driving_corridor_group() const {
-        if (!source_states.has_value() || !target_states.has_value()) {
-            // If no annotation is present, all nodes belong to the same group
-            return 0;
-        } else {
-            return boost::hash_value(std::tuple{source_states, target_states});
-        }
-    }
+    [[nodiscard]] size_t get_driving_corridor_group() const { return get_annotation_hash<automaton_annotation>(); }
 
     /**
      * Get the default repartitioning layer for this type of node.
