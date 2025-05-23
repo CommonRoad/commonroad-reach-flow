@@ -80,8 +80,7 @@ class InteractiveVisualization:
 
         # not using n.from_nx(g), because it requires the nodes to be strings or ints
         # for positioning of nodes: https://stackoverflow.com/a/74113567
-        node_ids = dict()
-        for i, (time_step, node) in enumerate(g.nodes.keys()):
+        for node_id, time_step, node in g.nodes:
             if hasattr(node, "current_automaton_states"):
                 group = frozenset(node.current_automaton_states).__hash__()
             else:
@@ -90,7 +89,7 @@ class InteractiveVisualization:
                 f"Lon: [{node.set.p_lon_min:.4f}; {node.set.p_lon_max:.4f}] "
                 + f"Lat: [{node.set.p_lat_min:.4f}; {node.set.p_lat_max:.4f}]"
             )
-            pos_key = (time_step, node)
+            pos_key = (node_id, time_step, node)
             shared_options = {
                 "x": pos[pos_key][0],
                 "y": -pos[pos_key][1],
@@ -100,14 +99,13 @@ class InteractiveVisualization:
                 "group": group,
             }
             if self.use_images:
-                image_path = self._plot_reach_node(node, output_path, time_step, i)
-                n.add_node(i, shape="image", image=str(image_path), **shared_options)
+                image_path = self._plot_reach_node(node, output_path, time_step, node_id)
+                n.add_node(node_id, shape="image", image=str(image_path), **shared_options)
             else:
-                n.add_node(i, **shared_options)
-            node_ids[pos_key] = i
+                n.add_node(node_id, **shared_options)
 
         for src, dst in g.edges():
-            n.add_edge(node_ids[src], node_ids[dst], width=2, physics=False)
+            n.add_edge(src[0], dst[0], width=2, physics=False)
 
         n.toggle_physics(False)
         n.toggle_drag_nodes(self.draggable)
