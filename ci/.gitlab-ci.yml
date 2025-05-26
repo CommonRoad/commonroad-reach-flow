@@ -17,6 +17,7 @@ stages:
 
 .update-git-config: &update-git-config
   - git config --global url."https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.lrz.de/".insteadOf "git@gitlab.lrz.de:"
+  - git config --global url."https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.lrz.de".insteadOf "ssh://git@gitlab.lrz.de"
 
 .install-rust: &install-rust
   - apt-get update && apt-get install -y git curl build-essential
