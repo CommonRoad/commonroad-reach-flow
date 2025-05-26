@@ -18,6 +18,11 @@ stages:
 .update-git-config: &update-git-config
   - git config --global url."https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.lrz.de/".insteadOf "git@gitlab.lrz.de:"
 
+.install-rust: &install-rust
+  - apt-get update && apt-get install -y git curl build-essential
+  - curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- --default-toolchain=stable --profile=minimal -y
+  - source "$HOME/.cargo/env"
+
 default:
   image: $CI_REGISTRY/cps/commonroad/commonroad-reach-flow/ci:1.1
   before_script:
