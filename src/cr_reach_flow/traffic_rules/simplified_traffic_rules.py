@@ -1,9 +1,11 @@
 from collections import defaultdict
 from typing import DefaultDict, List, Tuple
 
+from ltl_augmentation import Formula
+
 from cr_reach_flow.cr_reach_flow_core.driving_corridor import DynamicDrivingCorridor
 from cr_reach_flow.cr_reach_flow_core.model_checking import FiniteAutomaton
-from ltl_augmentation import Formula
+
 
 def get_simplified_traffic_rules(automaton: FiniteAutomaton, corridor: DynamicDrivingCorridor) -> List[Tuple]:
     """
@@ -46,6 +48,7 @@ def get_simplified_traffic_rules(automaton: FiniteAutomaton, corridor: DynamicDr
 
     return simplified_rules
 
+
 def get_formula_from_rules(simplified_rules: List[Tuple]) -> Formula:
     """
     Converts simplified rules to LTL formula.
@@ -76,6 +79,7 @@ def get_formula_from_rules(simplified_rules: List[Tuple]) -> Formula:
     formula = Formula.conjunction(rule_next)
     return formula
 
+
 def format_string_to_proposition(rule: str) -> Formula:
     """
     Formats rules to atomic proposition.
@@ -92,5 +96,5 @@ def format_string_to_proposition(rule: str) -> Formula:
             rule_part[0] = "InFrontOf"
         ap = Formula.ap(rule_part[0], obs_id)
     else:
-        ap  = Formula.ap(rule)
+        ap = Formula.ap(rule)
     return ap

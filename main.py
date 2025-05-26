@@ -8,7 +8,7 @@ from commonroad.common.file_reader import CommonRoadFileReader
 from commonroad.planning.planning_problem import PlanningProblem
 from cr_reach_flow.collision_checker.collision_checker_factory import CollisionCheckerFactory
 from cr_reach_flow.scenario.resampling import resample_scenario
-from cr_reach_flow.traffic_rules.simplified_traffic_rules import get_simplified_traffic_rules, get_formula_from_rules
+from cr_reach_flow.traffic_rules.simplified_traffic_rules import get_formula_from_rules, get_simplified_traffic_rules
 from cr_reach_flow.visualization.scenario import draw_with_regions, draw_with_slider
 from matplotlib import pyplot as plt
 
