@@ -28,7 +28,6 @@ default:
   image: $CI_REGISTRY/cps/commonroad/commonroad-reach-flow/ci:1.1
   before_script:
     - *update-git-config
-    - *install-rust
 
 variables:
   CXX_TEST_TARGET: "cr_reach_flow_test"
@@ -222,6 +221,7 @@ run-gtest:
     - pip-compile --extra=test -o requirements_test.txt pyproject.toml
     - pip install -r requirements_test.txt
     - pip install --no-index --find-links=wheelhouse/ cr_reach_flow[test]
+    - *install-rust
 
 .source-manual:
   &source-manual
