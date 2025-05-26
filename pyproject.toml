@@ -26,6 +26,7 @@ dependencies = [
     "numpy~=1.22, <2.0",
     "pyvis~=0.3.1",
     "seaborn~=0.13",
+    "ltl_augmentation@git+ssh://git@gitlab.lrz.de/cps/ltl-augmentation.git#main",
 ]
 
 classifiers = [
