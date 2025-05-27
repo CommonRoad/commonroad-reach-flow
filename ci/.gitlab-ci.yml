@@ -222,7 +222,7 @@ run-gtest:
     - pip install pip-tools
     - pip-compile --extra=test -o requirements_test.txt pyproject.toml
     - pip install -r requirements_test.txt
-    - pip install --no-index --find-links=wheelhouse/ cr_reach_flow[test]
+    - pip install --no-index --find-links=wheelhouse/ --no-deps cr_reach_flow[test]
 
 .source-manual:
   &source-manual
