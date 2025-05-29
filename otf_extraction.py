@@ -3,12 +3,12 @@ from typing import Iterator, List, Tuple
 
 import commonroad_dc.pycrccosy as pycrccosy
 import commonroad_route_planner.fast_api.fast_api as route_planner
-import cr_reach_flow.cr_reach_flow_core as core
+import cr_reach_flow.cr_reach_flow_core as core  # type: ignore
 import numpy as np
 from commonroad.common.file_reader import CommonRoadFileReader
 from commonroad.planning.planning_problem import PlanningProblem
 from commonroad.scenario.scenario import Scenario
-from commonroad_dc import pycrcc
+from commonroad_dc import pycrcc  # type: ignore
 from cr_reach_flow.collision_checker.collision_checker_factory import CollisionCheckerFactory
 from cr_reach_flow.scenario.resampling import resample_scenario
 from cr_reach_flow.visualization.scenario import draw_with_slider
@@ -218,8 +218,8 @@ class Runner:
         init_state = self.planning_problem.initial_state
         init_state.time_step += self.planning_cycle_steps
         dt = self.dt * self.planning_cycle_steps
-        init_state.position[0] += np.cos(init_state.orientation) * init_state.velocity * dt
-        init_state.position[1] += np.sin(init_state.orientation) * init_state.velocity * dt
+        init_state.position[0] += np.cos(init_state.orientation) * init_state.velocity * dt  # type: ignore
+        init_state.position[1] += np.sin(init_state.orientation) * init_state.velocity * dt  # type: ignore
         self.step_start += self.planning_cycle_steps
         self.step_end += self.planning_cycle_steps
 
@@ -251,7 +251,7 @@ class Runner:
         """Create arguments to initialize an executor from a planning problem."""
         state = self.planning_problem.initial_state
         # the planning problem does not contain an acceleration, so we return 0
-        return state.time_step, state.position[0], state.position[1], state.velocity, 0, state.orientation
+        return state.time_step, state.position[0], state.position[1], state.velocity, 0, state.orientation  # type: ignore
 
     @staticmethod
     def _create_drivability_cost(
