@@ -1,5 +1,7 @@
 #include "pybind_driving_corridor.hpp"
 
+#include "../helper/py_connected_component_cost.hpp"
+
 #include "cr_reach_flow/driving_corridor/cost_functions/connected_component/connected_component_cost.hpp"
 #include "cr_reach_flow/driving_corridor/cost_functions/cost_factory.hpp"
 #include "cr_reach_flow/driving_corridor/cost_functions/reach_node/reach_node_cost.hpp"
@@ -78,7 +80,9 @@ template <typename T> void export_reach_node_cost(py::module &module, const char
 template <typename T, std::totally_ordered U>
 void export_connected_component_cost(py::module &module, const char *name) {
     py::class_<cost_functions::connected_component::ConnectedComponentCost<T, U>,
-               std::shared_ptr<cost_functions::connected_component::ConnectedComponentCost<T, U>>>(module, name)
+               std::shared_ptr<cost_functions::connected_component::ConnectedComponentCost<T, U>>,
+               PyConnectedComponentCost<T, U>>(module, name)
+        .def(py::init<>())
         .def("compute_cost", &cost_functions::connected_component::ConnectedComponentCost<T, U>::compute_cost,
              py::arg("conn_comp"), py::arg("time_step"));
 }

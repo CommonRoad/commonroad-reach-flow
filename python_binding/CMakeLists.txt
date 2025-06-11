@@ -64,6 +64,7 @@ add_library(cr_reach_flow_python OBJECT
 
         helper/automaton_states.hpp
         helper/automaton_states.cpp
+        helper/py_connected_component_cost.hpp
         helper/world.hpp
         helper/world.cpp
 )
