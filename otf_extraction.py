@@ -1,5 +1,5 @@
 import time
-from typing import Iterator, List, Tuple
+from typing import Iterator, List, Set, Tuple
 
 import commonroad_dc.pycrccosy as pycrccosy
 import commonroad_route_planner.fast_api.fast_api as route_planner
@@ -12,6 +12,23 @@ from commonroad_dc import pycrcc  # type: ignore
 from cr_reach_flow.collision_checker.collision_checker_factory import CollisionCheckerFactory
 from cr_reach_flow.scenario.resampling import resample_scenario
 from cr_reach_flow.visualization.scenario import draw_with_slider
+
+
+class SizeCost(core.driving_corridor.cost_functions.DynamicDrivabilityCost):
+    _scaling: float
+
+    def __init__(self, scaling: float = 1.0) -> None:
+        # explicitly call the constructor of the C++ base class, note that super() should not be used here,
+        # see https://pybind11.readthedocs.io/en/stable/advanced/classes.html#overriding-virtual-functions-in-python
+        core.driving_corridor.cost_functions.DynamicDrivabilityCost.__init__(self)
+        self._scaling = scaling
+
+    def compute_cost(self, conn_comp: Set[core.nodes.DynamicReachNode], time_step: int) -> float:
+        cost = self._scaling * len(conn_comp)
+        print(f"Computing cost for component at time step {time_step}")
+        for node in conn_comp:
+            print(f"\tReach node at position: {node.set.position_rectangle.bounds}")
+        return cost
 
 
 class Runner:
@@ -257,8 +274,9 @@ class Runner:
     def _create_drivability_cost(
         overlap_free: bool = True,
     ) -> core.driving_corridor.cost_functions.DynamicDrivabilityCost:
-        cost_factory = core.driving_corridor.cost_functions.DynamicCostFactory
-        return cost_factory.make_area_cost(0.001, overlap_free)
+        # cost_factory = core.driving_corridor.cost_functions.DynamicCostFactory
+        # return cost_factory.make_area_cost(0.001, overlap_free)
+        return SizeCost(0.5)
 
 
 def main() -> None:
