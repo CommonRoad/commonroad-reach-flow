@@ -193,9 +193,10 @@ class Runner:
         )
 
         # create driving corridor extractor
-        dc_extractor = core.driving_corridor.DynamicFilteringDrivingCorridorExtractor(
-            self._create_drivability_cost(overlap_free=False)
-        )
+        # We need to store the cost in a variable to extend its lifetime, in case we override it from Python
+        # see https://github.com/pybind/pybind11/issues/1145, https://github.com/pybind/pybind11/issues/1333
+        drivability_cost_dc_extractor = self._create_drivability_cost(overlap_free=False)
+        dc_extractor = core.driving_corridor.DynamicFilteringDrivingCorridorExtractor(drivability_cost_dc_extractor)
 
         # initialize executor
         tic = time.perf_counter()
