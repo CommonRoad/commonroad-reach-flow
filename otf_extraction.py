@@ -13,21 +13,43 @@ from cr_reach_flow.collision_checker.collision_checker_factory import CollisionC
 from cr_reach_flow.scenario.resampling import resample_scenario
 from cr_reach_flow.visualization.scenario import draw_with_slider
 
+import visualize_costs as jokke
+
 
 class SizeCost(core.driving_corridor.cost_functions.DynamicDrivabilityCost):
     _scaling: float
+    last_step: int
 
     def __init__(self, scaling: float = 1.0) -> None:
         # explicitly call the constructor of the C++ base class, note that super() should not be used here,
         # see https://pybind11.readthedocs.io/en/stable/advanced/classes.html#overriding-virtual-functions-in-python
         core.driving_corridor.cost_functions.DynamicDrivabilityCost.__init__(self)
         self._scaling = scaling
+        self.last_step = 1
+        self.jviz = jokke.visualizer()
 
-    def compute_cost(self, conn_comp: Set[core.nodes.DynamicReachNode], time_step: int) -> float:
+    def compute_cost(self, conn_comp: Set[core.nodes.DynamicReachNode], time_step: int, verbose=False) -> float:
         cost = self._scaling * len(conn_comp)
-        print(f"Computing cost for component at time step {time_step}")
+
+        size_cost = 0
         for node in conn_comp:
-            print(f"\tReach node at position: {node.set.position_rectangle.bounds}")
+            lat_range = abs(node.set.position_rectangle.bounds[0] - node.set.position_rectangle.bounds[1])
+            lon_range = abs(node.set.position_rectangle.bounds[2] - node.set.position_rectangle.bounds[3])
+            size_cost += lat_range + lon_range
+
+        if verbose:
+            print(f"Computing cost for component at time step {time_step}")
+            print(f"\tLength of CC:                 {len(conn_comp)}")
+            print(f"\tCost                          {cost}")
+            for node in conn_comp:
+                print(f"\tReach node at position:   {node.set.position_rectangle.bounds}")
+                print(f"\tNode parents:             {node.parent_ids}")
+                print(f"\tAutomaton states:         {node.current_automaton_states}")
+            print(f"\tSize Cost:                    {size_cost}")
+
+        cost = cost * size_cost
+        self.jviz.add_node(time_step, cost)
+        self.last_step = time_step
         return cost
 
 
@@ -236,8 +258,8 @@ class Runner:
         init_state = self.planning_problem.initial_state
         init_state.time_step += self.planning_cycle_steps
         dt = self.dt * self.planning_cycle_steps
-        init_state.position[0] += np.cos(init_state.orientation) * init_state.velocity * dt  # type: ignore
-        init_state.position[1] += np.sin(init_state.orientation) * init_state.velocity * dt  # type: ignore
+        init_state.position[0] += np.cos(init_state.orientation) * init_state.velocity * dt
+        init_state.position[1] += np.sin(init_state.orientation) * init_state.velocity * dt
         self.step_start += self.planning_cycle_steps
         self.step_end += self.planning_cycle_steps
 
@@ -281,19 +303,22 @@ class Runner:
 
 
 def main() -> None:
-    print("\n=====Sequential Driving Corridor Extraction=====\n")
-    runner_sequential = Runner()
-    driving_corridors = list(runner_sequential.run_sequential_dc())
-    print(f"Found {len(driving_corridors)} driving corridors")
-    for corridor in driving_corridors:
-        runner_sequential.draw_with_slider(corridor.reach_graph)
+    # print("\n=====Sequential Driving Corridor Extraction=====\n")
+    # runner_sequential = Runner()
+    # driving_corridors = list(runner_sequential.run_sequential_dc())
+    # print(f"Found {len(driving_corridors)} driving corridors")
+    # for corridor in driving_corridors:
+    # runner_sequential.draw_with_slider(corridor.reach_graph)
+    # pass
 
     print("\n=====On-the-Fly Driving Corridor Extraction=====\n")
     runner_otf = Runner()
     driving_corridors = list(runner_otf.run_otf_dc(min_violation=False))
     print(f"Found {len(driving_corridors)} driving corridors")
     for corridor in driving_corridors:
-        runner_otf.draw_with_slider(corridor.reach_graph)
+        # runner_otf._get_corridor_info(corridor)
+        # runner_otf.draw_with_slider(corridor.reach_graph)
+        pass
 
     # print("\n=====On-the-Fly Driving Corridor Extraction with Minimum Violation=====\n")
     # runner_otf = Runner()
