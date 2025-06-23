@@ -301,6 +301,15 @@ class Runner:
         # return cost_factory.make_area_cost(0.001, overlap_free)
         return SizeCost(0.5)
 
+    def _get_corridor_info(self, corridor):
+        print(corridor)
+        print("=====" * 20)
+        print("dir(corridor): ")
+        print("\t", dir(corridor))
+
+        print("\ndir(corridor.reach_graph)):")
+        print("\t", dir(corridor.reach_graph))
+
 
 def main() -> None:
     # print("\n=====Sequential Driving Corridor Extraction=====\n")
