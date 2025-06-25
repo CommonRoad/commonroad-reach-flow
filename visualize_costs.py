@@ -16,6 +16,8 @@ class visualizer:
         self.graph.add_node(self.prev_node)  # might be unecessary
         self.pos = nx.bfs_layout(self.graph, "0")  # layout determinator
 
+        self.count_calculations = 0  # Used to show the order of calculation
+
     def __del__(self):
         self.save_graph(show_graph=True)
         print("=====" * 5, "TERMINATE", "=====" * 5)
@@ -34,17 +36,19 @@ class visualizer:
             pass
 
         elif step != self.prev_step + 1 and self.prev_step == 0:  # initial condition
-            # self.prev_node = "init"  # OBS: might break here
+            # self.prev_node = "0"  # OBS: might break here
             pass
         else:
             pass
 
-        self.graph.add_node(node_id)
+        self.graph.add_node(node_id, calc_step=self.count_calculations)
         self.graph.add_edge(self.prev_node, node_id, weight=cost)
         self.dict_nodes[f"{step}"].append(node_id)
         self.list_nodes.append(node_id)
+
         self.prev_node = node_id
         self.prev_step = step
+        self.count_calculations += 1
 
     def save_graph(self, save_path="data/test.png", show_graph=True):
         """
@@ -60,9 +64,10 @@ class visualizer:
         labels = {}
         for node_name in self.list_nodes:
             labels[str(node_name)] = str(node_name)
-        nx.draw_networkx_labels(self.graph, self.pos, labels)  # , font_size=7
+        nx.draw_networkx_labels(self.graph, self.pos, labels, font_size=7)
 
-        self.show_weight_on_graph()
+        self.add_weight_labels()
+        self.add_node_labels()
 
         plt.tight_layout()
         plt.draw()
@@ -70,11 +75,11 @@ class visualizer:
         if show_graph:
             plt.show()
 
-    def show_weight_on_graph(self):
+    def add_weight_labels(self):
         """
         Viasualizes edge weights on the graph. By adding weight as edge label and changing the edge thickness.
         Code addapted from: https://qxf2.com/blog/drawing-weighted-graphs-with-networkx/
-        :return:
+        :return: None
         """
         all_weights = []
         # 4 a. Iterate through the graph nodes to gather all the weights
@@ -101,6 +106,11 @@ class visualizer:
         for lab in labels:
             labels[lab] = "{:.2f}".format(labels[lab])
         nx.draw_networkx_edge_labels(self.graph, self.pos, edge_labels=labels)
+
+    def add_node_labels(self):
+        node_label_pos = {n: (x + 0.0, y + 0.03) for n, (x, y) in self.pos.items()}
+        node_labels = nx.get_node_attributes(self.graph, "calc_step")
+        nx.draw_networkx_labels(self.graph, node_label_pos, labels=node_labels, font_size=8, font_color="orange")
 
     def graph_info(self):
         """
