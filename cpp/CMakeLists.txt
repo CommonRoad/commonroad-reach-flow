@@ -209,24 +209,28 @@ target_link_libraries(cr_reach_flow
 
 target_link_libraries(cr_reach_flow
         PUBLIC
-        crcc
-        crccosy
-        EnvironmentModel::env_model
-        Spot::Spot
-        Boost::headers
         Eigen3::Eigen
+        Boost::headers
+        Boost::geometry
+        Boost::graph
+        Spot::Spot
+        CommonRoadDC::crcc
+        CommonRoadCLCS::crccosy
+        EnvironmentModel::env_model
 )
 
 add_library(CommonRoadReachFlow::cr_reach_flow ALIAS cr_reach_flow)
 
-foreach (target IN ITEMS cr_reach_flow)
-    # this adds many warnings to the build. They usually help to find some bugs
-    # TODO: Check whether each warning flag is actually supported by the compiler before adding it
-    if (CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang|AppleClang")
-        target_compile_options(${target} PRIVATE -Wall -Wextra -Wconversion
-                -pedantic -Wfatal-errors -Wno-unused-parameter)
-    endif ()
-    if (CMAKE_CXX_COMPILER_ID MATCHES "MSVC")
-        target_compile_options(${target} PRIVATE /W3)
-    endif ()
-endforeach ()
+if (${PROJECT_NAME}_IS_TOP_LEVEL)
+    foreach (target IN ITEMS cr_reach_flow)
+        # this adds many warnings to the build. They usually help to find some bugs
+        # TODO: Check whether each warning flag is actually supported by the compiler before adding it
+        if (CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang|AppleClang")
+            target_compile_options(${target} PRIVATE -Wall -Wextra -Wconversion
+                    -pedantic -Wfatal-errors -Wno-unused-parameter)
+        endif ()
+        if (CMAKE_CXX_COMPILER_ID MATCHES "MSVC")
+            target_compile_options(${target} PRIVATE /W3)
+        endif ()
+    endforeach ()
+endif ()

@@ -8,16 +8,22 @@
 # Source: https://cmake.org/cmake/help/v3.25/command/cmake_minimum_required.html
 cmake_minimum_required(VERSION 3.20..3.31)
 
+# Set Version (if SKBUILD: automatic retrieval of version)
 if (SKBUILD)
     set(CR_REACH_FLOW_VERSION ${SKBUILD_PROJECT_VERSION})
 else ()
     set(CR_REACH_FLOW_VERSION 0.1.0)
 endif ()
 
+# Define project
 project(CommonRoadReachFlow
         LANGUAGES CXX
         VERSION ${CR_REACH_FLOW_VERSION}
         DESCRIPTION "C++ extension for the commonroad-reach-flow Python package")
+
+# CMP0077 (3.13) - option() honors normal variables.
+# Relevant for Eigen3
+set(CMAKE_POLICY_DEFAULT_CMP0077 NEW)
 
 # CMP0126 (3.21) - Removal of normal variables by set(CACHE)
 if (POLICY CMP0126)
@@ -53,60 +59,57 @@ set(CMAKE_COLOR_DIAGNOSTICS ON)
 
 # This needs to be set here, as the environment model also writes it to the cache
 # Otherwise, we need to rebuild once, because then the value from the cache takes effect
-
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON CACHE INTERNAL "")
 
 if (CMAKE_EXPORT_COMPILE_COMMANDS)
     set(CMAKE_CXX_STANDARD_INCLUDE_DIRECTORIES ${CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES})
 endif ()
 
+option(CR_REACH_FLOW_BUILD_PYTHON_BINDINGS "Build Python bindings for CommonRoadReachFlow" OFF)
+
 # IMPORTANT: DO NOT MOVE this section, in particular the calls to find_package(Python)
 # and find_package(pybind11), without careful consideration
-if (SKBUILD)
-    # Scikit-Build does not add your site-packages to the search path
-    # automatically, so we need to add it _or_ the pybind11 specific directory
-    # here.
+if (CR_REACH_FLOW_BUILD_PYTHON_BINDINGS)
+    find_package(Python 3.8 COMPONENTS Interpreter Development.Module REQUIRED)
+
     execute_process(
-            COMMAND "${PYTHON_EXECUTABLE}" -c
-            "import pybind11; print(pybind11.get_cmake_dir())"
-            OUTPUT_VARIABLE _tmp_dir
-            OUTPUT_STRIP_TRAILING_WHITESPACE)
-    list(APPEND CMAKE_PREFIX_PATH "${_tmp_dir}")
+            COMMAND "${PYTHON_EXECUTABLE}" -m nanobind --cmake_dir
+            OUTPUT_STRIP_TRAILING_WHITESPACE OUTPUT_VARIABLE NB_DIR)
+    list(APPEND CMAKE_PREFIX_PATH "${NB_DIR}")
+    find_package(nanobind CONFIG REQUIRED)
 
-    set(Python_FIND_VIRTUALENV FIRST)
+    if (SKBUILD)
+        # SKBUILD_SELF_CONTAINED controls whether we try to build all dependencies
+        # ourselves. This is used in order to build cross-platform wheels
+        # using cibuildwheel.
+        # We don't enable this in normal Python builds since it will generally
+        # just slow down the build.
+        set(SKBUILD_SELF_CONTAINED OFF)
 
-    set(PYBIND11_FINDPYTHON ON)
-    find_package(Python 3.7 REQUIRED COMPONENTS Development.Module Interpreter)
+        if (DEFINED ENV{CIBUILDWHEEL})
+            set(SKBUILD_SELF_CONTAINED ON)
+        endif ()
 
-    # Now we can find pybind11
-    find_package(pybind11 2.7.0 CONFIG REQUIRED)
+        message(STATUS "PYTHON MODE - assuming we are invoked by pip/setup.py")
+        message(STATUS "PYTHON MODE - building static libraries")
 
-    # SKBUILD_SELF_CONTAINED controls whether we try to build all dependencies
-    # ourselves. This is used in order to build cross-platform wheels
-    # using cibuildwheel.
-    # We don't enable this in normal Python builds since it will generally
-    # just slow down the build.
-    set(SKBUILD_SELF_CONTAINED OFF)
+        set(FETCHCONTENT_QUIET ON)
 
-    if (DEFINED ENV{CIBUILDWHEEL})
-        set(SKBUILD_SELF_CONTAINED ON)
+        # Globally build static libraries (affects all calls to add_library
+        # without an explicit library type)
+        set(BUILD_SHARED_LIBS OFF)
+        set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+
+        # Globally set visibility preset
+        set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
+        set(CMAKE_CXX_VISIBILITY_PRESET default)
+    else ()
+        message(STATUS "PYTHON MODE - adding Python interface for compilation only")
     endif ()
+endif (CR_REACH_FLOW_BUILD_PYTHON_BINDINGS)
 
-    message(STATUS "PYTHON MODE - assuming we are invoked by pip/setup.py")
-    message(STATUS "PYTHON MODE - building static libraries")
-
-    set(FETCHCONTENT_QUIET ON)
-
-    # Globally build static libraries (affects all calls to add_library
-    # without an explicit library type)
-    set(BUILD_SHARED_LIBS OFF)
-    set(CMAKE_POSITION_INDEPENDENT_CODE ON)
-
-    # Globally set visibility preset
-    set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
-    set(CMAKE_CXX_VISIBILITY_PRESET default)
-endif ()
-
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 # Some extra debugging for project developers - safe to disable, but read on why they might be useful:
@@ -125,26 +128,27 @@ if (NOT CommonRoadReachFlow_IS_TOP_LEVEL)
     set(CR_REACH_FLOW_BUILD_EXTRAS_DEFAULT OFF)
 endif ()
 
+# TODO Move below dependency discovery
+find_package(Doxygen QUIET COMPONENTS dot)
+
 cmake_dependent_option(CR_REACH_FLOW_BUILD_DOXYGEN
         "Build doxygen"
         ${CR_REACH_FLOW_BUILD_EXTRAS_DEFAULT}
-        "NOT SKBUILD"
+        "Doxygen_FOUND;NOT SKBUILD"
         OFF)
 
+# Build tests
 cmake_dependent_option(CR_REACH_FLOW_BUILD_TESTS
         "Build tests"
         ${CR_REACH_FLOW_BUILD_EXTRAS_DEFAULT}
         "NOT SKBUILD"
         OFF)
 
-option(CR_REACH_FLOW_BUILD_PYTHON_BINDINGS
-        "Build Python bindings"
-        ${CR_REACH_FLOW_BUILD_EXTRAS_DEFAULT})
-
-option(BUILD_SHARED_LIBS "Build reach as a shared library" ON)
-
+# Build as shared library
+option(BUILD_SHARED_LIBS "Build CommonRoadReachFlow as a shared library" ON)
 option(CR_REACH_FLOW_BUILD_SHARED_LIBS "Build using shared libraries" ${BUILD_SHARED_LIBS})
 
+# CMake find packages (depending on CMake version)
 set(CMAKE_SUPPORTS_TRY_FIND_PACKAGE OFF)
 if (CMAKE_VERSION VERSION_GREATER_EQUAL 3.24.0)
     set(CMAKE_SUPPORTS_TRY_FIND_PACKAGE ON)
@@ -161,6 +165,7 @@ else ()
             "which will force using find_package for all dependencies.")
 endif ()
 
+# Option: Use system-wide installed packages for dependencies
 option(CR_REACH_FLOW_SYSTEM_PACKAGES "Try to use system packages for dependencies" ON)
 cmake_dependent_option(CR_REACH_FLOW_SYSTEM_PACKAGES_FORCE
         "For CMake<3.24: Force using system packages for all dependencies"
@@ -205,11 +210,20 @@ list(APPEND CMAKE_MODULE_PATH
         ${CMAKE_CURRENT_SOURCE_DIR}/cmake/find
 )
 
-# We have custom logic to check for system Boost, therefore we include ExternalBoost unconditionally
-include(ExternalBoost)
-
 # We currently have no fetch content configuration for spot, so it always has to be installed as a system package
 find_package(Spot REQUIRED)
+
+# We have custom logic to check for system Boost, therefore we include ExternalBoost unconditionally
+include(external/ExternalBoost)
+
+# CommonRoad drivability checker
+include(ExternalDrivabilityChecker)
+
+# CommonRoad curvilinear coordinate system
+include(ExternalCLCS)
+
+# CommonRoad environment model
+include(ExternalEnvironmentModel)
 
 if (CMAKE_SUPPORTS_TRY_FIND_PACKAGE)
     if (SKBUILD_SELF_CONTAINED)
@@ -247,24 +261,16 @@ else ()
     # Normal path: We try to use find_package via FetchContent, otherwise we fall
     # back to normal FetchContent
 
-    include(ExternalEigen)
-    include(ExternalSpdlog)
-    include(ExternalGoogleTest)
-    include(ExternalYamlCpp)
+    include(external/ExternalEigen)
+    include(external/ExternalSpdlog)
+    include(external/ExternalGoogleTest)
+    include(external/ExternalYamlCpp)
 endif ()
-
-# Include pybind if we are not invoked by pip/setup.py
-if (NOT SKBUILD)
-    include(ExternalPybind)
-endif ()
-
-include(ExternalDrivabilityChecker)
-include(ExternalEnvironmentModel)
 
 # Add subdirectory for the main library
 add_subdirectory(cpp)
 
-# Add subdirectory for Python bindings
+# Add subdirectory for the Python bindings
 if (CR_REACH_FLOW_BUILD_PYTHON_BINDINGS)
     add_subdirectory(python_binding)
 endif ()
@@ -279,3 +285,5 @@ endif ()
 if (CR_REACH_FLOW_BUILD_DOXYGEN)
     include(extras/Doxygen)
 endif ()
+
+include(cmake/install.cmake)
