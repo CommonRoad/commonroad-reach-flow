@@ -27,7 +27,7 @@ endif ()
 # our own version (via FetchContent) or a system version (via find_package)
 # This information is used in the installed config file.
 include(FetchContent)
-foreach (fc_target Eigen3 spdlog yaml-cpp)
+foreach (fc_target Eigen3 spdlog)
     FetchContent_GetProperties(${fc_target})
 
     message(DEBUG "check ${fc_target} (variable name: ${fc_target}_SOURCE_DIR)")
@@ -85,7 +85,6 @@ set(foreign_targets_base
         Boost::geometry
         Boost::graph
         spdlog::spdlog
-        yaml-cpp::yaml-cpp
 )
 set(foreign_targets ${foreign_targets_base})
 set(checked)

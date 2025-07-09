@@ -236,7 +236,7 @@ if (CMAKE_SUPPORTS_TRY_FIND_PACKAGE)
     endif ()
 endif ()
 
-# Include spdlog, GTest and yaml-cpp
+# Include Eigen3, spdlog, GTest
 if (CR_REACH_FLOW_SYSTEM_PACKAGES_FORCE)
     # This is the fallback branch in case the CMake version is older than 3.24
     # and the user requested we try to use system packages
@@ -251,12 +251,6 @@ if (CR_REACH_FLOW_SYSTEM_PACKAGES_FORCE)
     find_package(Eigen3 3.3.7 REQUIRED)
     find_package(spdlog 1.8.0 REQUIRED)
     find_package(GTest)
-    find_package(yaml-cpp 0.6.0 REQUIRED)
-
-    # yaml-cpp::yaml-cpp is not present in installed config file as of version 0.7.0
-    if (NOT TARGET yaml-cpp::yaml-cpp)
-        add_library(yaml-cpp::yaml-cpp ALIAS yaml-cpp)
-    endif ()
 else ()
     # Normal path: We try to use find_package via FetchContent, otherwise we fall
     # back to normal FetchContent
@@ -264,7 +258,6 @@ else ()
     include(external/ExternalEigen)
     include(external/ExternalSpdlog)
     include(external/ExternalGoogleTest)
-    include(external/ExternalYamlCpp)
 endif ()
 
 # Add subdirectory for the main library
