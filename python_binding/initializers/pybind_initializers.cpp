@@ -4,6 +4,8 @@
 #include "cr_reach_flow/initializers/node_initializer.hpp"
 #include "cr_reach_flow/nodes/dynamic_reach_node.hpp"
 
+#include <nanobind/stl/shared_ptr.h>
+
 namespace nb = nanobind;
 using namespace nanobind::literals;
 using namespace reach_flow::initializers;

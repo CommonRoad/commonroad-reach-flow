@@ -6,6 +6,8 @@
 #include "cr_reach_flow/nodes/dynamic_reach_node.hpp"
 #include "cr_reach_flow/nodes/semantic_reach_node.hpp"
 
+#include <nanobind/stl/shared_ptr.h>
+
 namespace nb = nanobind;
 using namespace nanobind::literals;
 using namespace reach_flow::executors::frontiers;

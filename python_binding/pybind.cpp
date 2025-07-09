@@ -11,6 +11,8 @@
 #include "regions/pybind_regions.hpp"
 #include "sets/pybind_sets.hpp"
 
+#include <nanobind/stl/string.h>
+
 #include <optional>
 
 namespace nb = nanobind;

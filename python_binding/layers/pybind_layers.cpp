@@ -12,6 +12,8 @@
 #include "cr_reach_flow/nodes/dynamic_reach_node.hpp"
 
 #include <nanobind/stl/shared_ptr.h>
+#include <nanobind/stl/string.h>
+#include <nanobind/stl/unordered_set.h>
 #include <nanobind/stl/vector.h>
 
 #include <utility>
