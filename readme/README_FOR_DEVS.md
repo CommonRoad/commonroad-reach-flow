@@ -28,8 +28,11 @@ pre-commit run --all-files
 2. Install the Python build dependencies (required to make `--no-build-isolation` work in the next step):
 
 ```bash
-pip install -r requirements_build.txt
+pip install "scikit-build-core~=0.11.0" "nanobind~=2.2.0" "pathspec>=0.12.1" "pyproject-metadata>=0.7.1" "typing_extensions~=4.12.2" "cmake (>=3.24, <4.0)"
 ```
+
+> **Note:** The versions of the dependencies might have changed from the time of writing this README. Please check the
+> optional build dependencies in the [`pyproject.toml`](../pyproject.toml) file for the latest versions.
 
 Also consider installing `ninja` to speed up the build process by parallelizing the compilation of C++ files:
 
@@ -85,3 +88,14 @@ CLion will now just use your manual debug installation with automatic rebuilds e
 > It also appears that breakpoints are not recognized if you start debugging immediately after changing the code.
 > In this case, restarting the debugging session should help.
 > If all else fails, uninstalling and reinstalling the package also seems to fix the breakpoint recognition.
+
+## Building the Python Bindings Manually
+
+For development purposes it can be convenient to set up your IDE to build the Python bindings without invoking `pip`.
+To this end, you need to manually enable the Python bindings by passing `-DCR_REACH_FLOW_BUILD_PYTHON_BINDINGS=ON`
+when configuring the CMake project.
+If you do so, it is also necessary to install the Python build dependencies as described above.
+Finally, you need to point CMake to the correct Python `site-packages` directory by specifying
+`-DCMAKE_PREFIX_PATH=/path/to/site-packages` when configuring the CMake project.
+If you are using a Conda environment, this path is typically `${CONDA_PREFIX}/lib/python3.10/site-packages`.
+Note that the Python version may vary depending on your setup.

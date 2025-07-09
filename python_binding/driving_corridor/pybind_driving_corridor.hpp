@@ -1,9 +1,7 @@
 #pragma once
 
-#include <pybind11/pybind11.h>
+#include <nanobind/nanobind.h>
 
-namespace py = pybind11;
+void export_driving_corridor(nanobind::module_ &module);
 
-void export_driving_corridor(py::module &module);
-
-void export_cost_functions(py::module &module);
+void export_cost_functions(nanobind::module_ &module);

@@ -1,7 +1,5 @@
 #pragma once
 
-#include <pybind11/pybind11.h>
+#include <nanobind/nanobind.h>
 
-namespace py = pybind11;
-
-void export_frontiers(py::module &module);
+void export_frontiers(nanobind::module_ &module);

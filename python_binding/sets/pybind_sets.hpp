@@ -1,13 +1,11 @@
 #pragma once
 
-#include <pybind11/pybind11.h>
+#include <nanobind/nanobind.h>
 
-namespace py = pybind11;
+void export_sets(nanobind::module_ &module);
 
-void export_sets(py::module &module);
+void export_rectangle(const nanobind::module_ &module);
 
-void export_rectangle(py::module &module);
+void export_polygon(const nanobind::module_ &module);
 
-void export_polygon(py::module &module);
-
-void export_base_set(py::module &module);
+void export_base_set(const nanobind::module_ &module);
