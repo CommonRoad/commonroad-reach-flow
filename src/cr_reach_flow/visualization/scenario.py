@@ -7,7 +7,8 @@ from commonroad.planning.planning_problem import PlanningProblem
 from commonroad.scenario.scenario import Scenario
 from commonroad.visualization.draw_params import MPDrawParams, ShapeParams
 from commonroad.visualization.mp_renderer import MPRenderer
-from commonroad_dc.pycrccosy import CurvilinearCoordinateSystem
+from commonroad_clcs import pycrccosy
+from commonroad_clcs.pycrccosy import CurvilinearCoordinateSystem
 from matplotlib import pyplot as plt
 from matplotlib.axes import Axes
 from matplotlib.widgets import Slider
@@ -115,7 +116,7 @@ def convert_to_cartesian_polygons(
         vertex3 = CLCS.convert_to_cartesian_coords(p_lon_max, p_lat_max)
         vertex4 = CLCS.convert_to_cartesian_coords(p_lon_min, p_lat_max)
 
-    except ValueError:
+    except (pycrccosy.CurvilinearProjectionDomainLongitudinalError, pycrccosy.CurvilinearProjectionDomainLateralError):
         return []
 
     else:

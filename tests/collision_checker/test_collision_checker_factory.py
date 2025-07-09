@@ -2,7 +2,7 @@ from unittest.mock import Mock
 
 import pytest
 from commonroad.scenario.scenario import Scenario
-from commonroad_dc import pycrccosy
+from commonroad_clcs import pycrccosy
 from cr_reach_flow.collision_checker.collision_checker_factory import CollisionCheckerFactory
 
 

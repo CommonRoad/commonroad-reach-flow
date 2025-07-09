@@ -18,8 +18,9 @@ keywords = [
 ]
 dependencies = [
     "commonroad-io~=2024.2",
-    "commonroad-drivability-checker~=2024.1",
-    "commonroad-route-planner~=2025.0.1",
+    "commonroad-route-planner~=2025.1.0",
+    "commonroad-drivability-checker~=2025.3.0",
+    "commonroad-clcs~=2025.2.0",
     "more-itertools~=10.5",
     "matplotlib~=3.8",
     "networkx~=3.1",

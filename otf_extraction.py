@@ -1,7 +1,7 @@
 import time
 from typing import Iterator, List, Tuple
 
-import commonroad_dc.pycrccosy as pycrccosy
+import commonroad_clcs.pycrccosy as pycrccosy
 import commonroad_route_planner.fast_api.fast_api as route_planner
 import cr_reach_flow.cr_reach_flow_core as core
 import numpy as np

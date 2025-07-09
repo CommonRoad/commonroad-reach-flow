@@ -4,13 +4,12 @@ import numpy as np
 import pytest
 from commonroad.scenario.lanelet import Lanelet
 from commonroad.scenario.scenario import Scenario, ScenarioID
-from commonroad_dc import pycrccosy
-from commonroad_dc.geometry.geometry import CurvilinearCoordinateSystem
+from commonroad_clcs import pycrccosy
 
 
 @pytest.fixture
 def ccs() -> pycrccosy.CurvilinearCoordinateSystem:
-    return CurvilinearCoordinateSystem(np.array([[0, 1], [1, 1]]))
+    return pycrccosy.CurvilinearCoordinateSystem(np.array([[0, 1], [0.5, 1], [1, 1]]))
 
 
 @pytest.fixture
