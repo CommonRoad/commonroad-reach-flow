@@ -17,6 +17,7 @@ stages:
 
 .update-git-config: &update-git-config
   - git config --global url."https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.lrz.de/".insteadOf "git@gitlab.lrz.de:"
+  - git config --global url."https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.lrz.de".insteadOf "ssh://git@gitlab.lrz.de"
 
 default:
   image: $CI_REGISTRY/cps/commonroad/commonroad-reach-flow/ci:1.1
@@ -193,6 +194,22 @@ build-wheel-cibw:
       variables:
         CIBW_BUILD: "*-manylinux_x86_64"
 
+build-crcpp-wheel:
+  stage: build-wheels
+  image: $CI_REGISTRY/cps/commonroad/commonroad-reach-flow/manylinux2014_x86_64:1.1
+  variables:
+    # pretend to CMake that we are using cibuildwheel to build the wheel
+    CIBUILDWHEEL: "1"
+    PYTHON_VERSION: *python-version-unprotected-branches
+  script:
+    - python$PYTHON_VERSION -m pip wheel --no-deps -v -w built_wheel commonroad_cpp@git+ssh://git@gitlab.lrz.de/cps/commonroad/environment-model.git@acc5cb5728565dc26f1feee56b19f266e8aa7aee
+    - auditwheel repair -w wheelhouse built_wheel/commonroad_cpp-*.whl
+  needs: [ ]
+  artifacts:
+    paths:
+      - wheelhouse/*.whl
+    expire_in: 30 minutes
+
 ### tests ###
 run-gtest:
   stage: test
@@ -209,12 +226,14 @@ run-gtest:
   before_script:
     # we need build-essential, since Polygon3 (dependency of the drivability checker) has to be compiled from source
     # libgl1 and libglib2.0-0 are required for the native cv2 package
-    - apt-get update && apt-get install -y --no-install-recommends git build-essential libgl1 libglib2.0-0
+    - apt-get update && apt-get install -y --no-install-recommends git build-essential libgl1 libglib2.0-0 zlib1g zlib1g-dev
+    - *update-git-config
     # install requirements and package separately to make sure that the package is installed from the wheel and not from PyPI
     - pip install pip-tools
     - pip-compile --extra=test -o requirements_test.txt pyproject.toml
+    - sed -i '/commonroad-cpp/d' ./requirements_test.txt
     - pip install -r requirements_test.txt
-    - pip install --no-index --find-links=wheelhouse/ cr_reach_flow[test]
+    - pip install --no-index --no-deps --find-links=wheelhouse/ cr_reach_flow[test] commonroad_cpp
 
 .source-manual:
   &source-manual
@@ -223,6 +242,8 @@ run-gtest:
   needs:
     - job: build-wheel
       artifacts: true
+    - job: build-crcpp-wheel
+      artifacts: true
   rules:
     - if: $CI_COMMIT_REF_PROTECTED == "false"
 
@@ -230,6 +251,8 @@ run-gtest:
   &source-cibw
   needs:
     - job: build-wheel-cibw
+      artifacts: true
+    - job: build-crcpp-wheel
       artifacts: true
   parallel:
     matrix:

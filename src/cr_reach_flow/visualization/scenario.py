@@ -87,7 +87,7 @@ def draw_with_regions(
     scenario.draw(rnd)
     planning_problem.draw(rnd)
 
-    # draw reions
+    # draw regions
     colors = sns.color_palette("deep")
     color_idx = 0
     for region in regions:
