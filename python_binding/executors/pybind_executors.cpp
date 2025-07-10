@@ -153,7 +153,22 @@ void export_executors(nb::module_ &module) {
                                              initial_uncertainty, ltlf_specifications, world, ccs)};
             },
             "initial_time_step"_a, "final_time_step"_a, "dt"_a, "point_mass_parameters"_a, "splitter_parameters"_a,
-            "collision_checker"_a, "initial_uncertainty"_a, "ltlf_specifications"_a, "scenario_path"_a, "ccs"_a);
+            "collision_checker"_a, "initial_uncertainty"_a, "ltlf_specifications"_a, "scenario_path"_a, "ccs"_a)
+        .def(
+            "__init__",
+            [](ReachExecutor<SemanticReachNode> *self, int initial_time_step, int final_time_step, double dt,
+               const PointMassParameters &point_mass_params, const SemanticSplitterParameters &splitter_params,
+               const collision::CollisionCheckerPtr &collision_checker, double initial_uncertainty,
+               const std::shared_ptr<reach_flow::model_checking::FiniteAutomaton> &automaton,
+               const std::string &scenario_path, const geometry::CurvilinearCoordinateSystemPtr &ccs) {
+                auto world = pybind_helper::open_world(scenario_path, dt);
+                new (self) ReachExecutor{initial_time_step, final_time_step,
+                                         ReachSuiteFactory::make_semantic_reach_suite(
+                                             dt, point_mass_params, splitter_params, collision_checker,
+                                             initial_uncertainty, automaton, world, ccs)};
+            },
+            "initial_time_step"_a, "final_time_step"_a, "dt"_a, "point_mass_parameters"_a, "splitter_parameters"_a,
+            "collision_checker"_a, "initial_uncertainty"_a, "automaton"_a, "scenario_path"_a, "ccs"_a);
 
     export_reachability_analysis<SemanticReachNode>(executors, "SemanticReachabilityAnalysis")
         .def(
@@ -173,5 +188,23 @@ void export_executors(nb::module_ &module) {
             },
             "initial_time_step"_a, "final_time_step"_a, "dt"_a, "point_mass_parameters"_a, "splitter_parameters"_a,
             "collision_checker"_a, "initial_uncertainty"_a, "ltlf_specifications"_a, "scenario_path"_a, "ccs"_a,
+            "frontier"_a = nb::none())
+        .def(
+            "__init__",
+            [](ReachabilityAnalysis<SemanticReachNode> *self, int initial_time_step, int final_time_step, double dt,
+               const PointMassParameters &point_mass_params, const SemanticSplitterParameters &splitter_params,
+               const collision::CollisionCheckerPtr &collision_checker, double initial_uncertainty,
+               const std::shared_ptr<reach_flow::model_checking::FiniteAutomaton> &automaton,
+               const std::string &scenario_path, const geometry::CurvilinearCoordinateSystemPtr &ccs,
+               std::optional<std::shared_ptr<frontiers::Frontier<SemanticReachNode>>> frontier) {
+                auto world = pybind_helper::open_world(scenario_path, dt);
+                new (self) ReachabilityAnalysis{initial_time_step, final_time_step,
+                                                ReachSuiteFactory::make_semantic_reach_suite(
+                                                    dt, point_mass_params, splitter_params, collision_checker,
+                                                    initial_uncertainty, automaton, world, ccs),
+                                                std::move(frontier)};
+            },
+            "initial_time_step"_a, "final_time_step"_a, "dt"_a, "point_mass_parameters"_a, "splitter_parameters"_a,
+            "collision_checker"_a, "initial_uncertainty"_a, "automaton"_a, "scenario_path"_a, "ccs"_a,
             "frontier"_a = nb::none());
 }
