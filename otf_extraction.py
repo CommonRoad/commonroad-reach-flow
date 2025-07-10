@@ -81,7 +81,7 @@ class Runner:
             self.step_start, self.step_end + self.planning_cycle_steps, self.inflation_radius
         ).create_curvilinear_collision_checker(self.scenario, self.ccs)
 
-        # create specification automaton
+        # create specifications
         # self.specs = ["F[10,10] G (LeftOf_V8 -> (Behind_V8 | InFrontOf_V8))"]
         # self.specs = [
         #     """
