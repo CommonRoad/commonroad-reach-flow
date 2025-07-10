@@ -7,7 +7,7 @@ FetchContent_Declare(
         EnvironmentModel
         SYSTEM
         GIT_REPOSITORY git@gitlab.lrz.de:cps/commonroad/environment-model.git
-        GIT_TAG 7f4d65af664a43be9d3bfe0b161c4ed9e7729de5
+        GIT_TAG acc5cb5728565dc26f1feee56b19f266e8aa7aee
 )
 
 FetchContent_MakeAvailable(EnvironmentModel)
