@@ -17,6 +17,7 @@ keywords = [
     "temporal logic",
 ]
 dependencies = [
+    "commonroad_cpp@git+ssh://git@gitlab.lrz.de/cps/commonroad/environment-model.git@7f4d65af664a43be9d3bfe0b161c4ed9e7729de5", # if you change the commit here also update the CMake dependency
     "commonroad-io~=2024.2",
     "commonroad-route-planner~=2025.1.0",
     "commonroad-drivability-checker~=2025.3.0",

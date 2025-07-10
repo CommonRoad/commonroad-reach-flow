@@ -12,6 +12,7 @@ from cr_reach_flow.collision_checker.collision_checker_factory import CollisionC
 from cr_reach_flow.scenario.resampling import resample_scenario
 from cr_reach_flow.visualization.interactive import InteractiveVisualization
 from cr_reach_flow.visualization.scenario import draw_with_regions, draw_with_slider
+from crcpp import World
 from matplotlib import pyplot as plt
 
 
@@ -23,8 +24,8 @@ class Runner:
     point_mass_params: core.layers.propagation.PointMassParameters
     predicate_config: core.model_checking.PredicateConfiguration
     splitter_params: core.layers.semantic.SemanticSplitterParameters
-    scenario_path: str
     scenario: Scenario
+    world: World
     planning_problem: PlanningProblem
     ccs: pycrccosy.CurvilinearCoordinateSystem
     collision_checker: pycrcc.CollisionChecker
@@ -58,13 +59,14 @@ class Runner:
         self.splitter_params.minimum_region_area = 0.01
         self.splitter_params.lanelet_inflation_radius = self.inflation_radius
         # read scenario
-        self.scenario_path = "scenarios/ZAM_Merge-1_1_T-1.xml"
-        # self.scenario_path = "scenarios/ZAM_Yield-1_1_T-1.xml"
-        # self.scenario_path = "scenarios/USA_US101-6_1_T-1.xml"
-        # self.scenario_path = "scenarios/ZAM_Tutorial-1_2_T-1.xml"
-        self.scenario, planning_problems = CommonRoadFileReader(self.scenario_path).open()
+        scenario_path = "scenarios/ZAM_Merge-1_1_T-1.xml"
+        # scenario_path = "scenarios/ZAM_Yield-1_1_T-1.xml"
+        # scenario_path = "scenarios/USA_US101-6_1_T-1.xml"
+        # scenario_path = "scenarios/ZAM_Tutorial-1_2_T-1.xml"
+        self.scenario, planning_problems = CommonRoadFileReader(scenario_path).open()
         self.scenario, planning_problems = resample_scenario(self.scenario, planning_problems, self.dt)
         self.planning_problem = list(planning_problems.planning_problem_dict.values())[0]
+        self.world = World(self.scenario)
 
         # plan route and create CCS
         route = route_planner.generate_reference_path_from_lanelet_network_and_planning_problem(
@@ -98,7 +100,7 @@ class Runner:
         layers = {
             "propagation": core.layers.propagation.PointMassPropagator(self.dt, self.point_mass_params),
             "splitting": core.layers.semantic.SemanticSplitter(
-                self.automaton, self.scenario_path, self.dt, self.ccs, self.splitter_params
+                self.automaton, self.world, self.ccs, self.splitter_params
             ),
             "repartitioning": core.layers.meta.GroupedByAutomatonStates(
                 core.layers.repartition.PositionRepartitioner()
@@ -146,7 +148,7 @@ class Runner:
         #     self.collision_checker,
         #     self.initial_uncertainty,
         #     self.automaton,
-        #     self.scenario_path,
+        #     self.world,
         #     self.ccs,
         # )
 
@@ -168,6 +170,8 @@ class Runner:
         graph = rs.get_post_processed_reach_graph()
         toc = time.perf_counter()
         print(f"Graph creation took {toc - tic:3f} seconds")
+
+        print(self.ccs)
 
         return graph
 
@@ -219,9 +223,16 @@ def main() -> None:
     # runner.interactive_visualization(graph)
 
     driving_corridors = runner.extract_corridors(graph)
-
     for corridor in driving_corridors:
         runner.draw_with_slider(corridor.reach_graph)
+
+    # There is a really strange bug here where nanobind reports a memory leak of a CCS instance, whose address does not
+    # match that of the CCS stored in runner (so there must be some other instance somewhere).
+    # However, this only happens after we instantiate a (completely unrelated) matplotlib slider widget while the
+    # C++ instance is alive.
+    # Somehow, explicitly deleting the world instance of the runner fixes this.
+    # Thus, I assume that some internal CCSs of the environment model are not properly deleted.
+    del runner.world
 
 
 if __name__ == "__main__":

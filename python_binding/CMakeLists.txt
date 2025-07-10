@@ -41,8 +41,6 @@ nanobind_add_module(${python_module_name} MODULE
 
         helper/automaton_states.hpp
         helper/automaton_states.cpp
-        helper/world.hpp
-        helper/world.cpp
 )
 target_link_libraries(${python_module_name} PRIVATE cr_reach_flow)
 

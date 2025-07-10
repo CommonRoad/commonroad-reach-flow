@@ -1,4 +1,4 @@
-## CommonRoad-Reach-Semantic: A Toolbox for Specification-Compliant Reachability Analysis of Automated Vehicles
+## CommonRoad-Reach-Flow: A Modular Toolbox for Specification-Compliant Reachability Analysis of Automated Vehicles
 
 ### System Requirements
 
@@ -111,11 +111,15 @@ The scenarios themselves are located in the `./scenarios/` directory.
 
 ### Possible installation problems
 
-* `error: 'to_finite' is not a member of 'spot'` during cmake build:
+- Protobuf error like this `CHECK failed: GeneratedDatabase()->Add(encoded_file_descriptor, size)`:
+  this is caused by the `commonroad_cpp` Python package and the version of the environment model used by our C++ code
+  trying to register the same type with the same protobuf instance twice. To work around this issue, you can add the
+  `--config-settings=cmake.define.COMMONROAD_SYSTEM_PROTOBUF=OFF` option to the `pip install` command.
+- `error: 'to_finite' is not a member of 'spot'` during cmake build:
   this is caused by an old version being used for compiling even you have installed the latest one.
   The function `to_finite` is declared in the header `remprop.hh`.
   You can search for `sudo find / -name remprop.hh 2>/dev/null` and then delete the folders that are not under `/usr/`.
-* `ImportError: /.../commonroad-reach-flow/commonroad_reach_flow/cr_reach_flow_core.cpython-310-x86_64-linux-gnu.so: undefined symbol: _ZN4spot9to_finiteESt10shared_ptrIKNS_9twa_graphEEPKc`
+- `ImportError: /.../commonroad-reach-flow/commonroad_reach_flow/cr_reach_flow_core.cpython-310-x86_64-linux-gnu.so: undefined symbol: _ZN4spot9to_finiteESt10shared_ptrIKNS_9twa_graphEEPKc`
   when importing pybind11 bindings:
   you can use [this tool](https://demangler.com) to demangle the symbol name.
   There might still be some old version of `spot` is used from your conda environment.

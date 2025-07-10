@@ -12,6 +12,7 @@ from commonroad_dc import pycrcc
 from cr_reach_flow.collision_checker.collision_checker_factory import CollisionCheckerFactory
 from cr_reach_flow.scenario.resampling import resample_scenario
 from cr_reach_flow.visualization.scenario import draw_with_slider
+from crcpp import World
 
 
 class Runner:
@@ -23,8 +24,8 @@ class Runner:
     point_mass_params: core.layers.propagation.PointMassParameters
     predicate_config: core.model_checking.PredicateConfiguration
     splitter_params: core.layers.semantic.SemanticSplitterParameters
-    scenario_path: str
     scenario: Scenario
+    world: World
     planning_problem: PlanningProblem
     ccs: pycrccosy.CurvilinearCoordinateSystem
     collision_checker: pycrcc.CollisionChecker
@@ -59,14 +60,15 @@ class Runner:
         self.splitter_params = core.layers.semantic.SemanticSplitterParameters()
         self.splitter_params.minimum_region_area = 0.01
         self.splitter_params.lanelet_inflation_radius = self.inflation_radius
-        self.scenario_path = "scenarios/ZAM_Merge-1_1_T-1.xml"
-        # self.scenario_path = "scenarios/DEU_Test-1_1_T-1.xml"
-        # self.scenario_path = "scenarios/ZAM_Yield-1_1_T-1.xml"
-        # self.scenario_path = "scenarios/USA_US101-6_1_T-1.xml"
-        # self.scenario_path = "scenarios/ZAM_Tutorial-1_2_T-1.xml"
-        self.scenario, planning_problems = CommonRoadFileReader(self.scenario_path).open()
+        scenario_path = "scenarios/ZAM_Merge-1_1_T-1.xml"
+        # scenario_path = "scenarios/DEU_Test-1_1_T-1.xml"
+        # scenario_path = "scenarios/ZAM_Yield-1_1_T-1.xml"
+        # scenario_path = "scenarios/USA_US101-6_1_T-1.xml"
+        # scenario_path = "scenarios/ZAM_Tutorial-1_2_T-1.xml"
+        self.scenario, planning_problems = CommonRoadFileReader(scenario_path).open()
         self.scenario, planning_problems = resample_scenario(self.scenario, planning_problems, self.dt)
         self.planning_problem = list(planning_problems.planning_problem_dict.values())[0]
+        self.world = World(self.scenario)
 
         # plan route and create CCS
         route = route_planner.generate_reference_path_from_lanelet_network_and_planning_problem(
@@ -234,9 +236,7 @@ class Runner:
         init = core.initializers.base_set.CurvilinearUncertaintyInitializer(self.ccs, *([self.initial_uncertainty] * 4))
         layers = [
             core.layers.propagation.PointMassPropagator(self.dt, self.point_mass_params),
-            core.layers.semantic.SemanticSplitter(
-                automaton, self.scenario_path, self.dt, self.ccs, self.splitter_params
-            ),
+            core.layers.semantic.SemanticSplitter(automaton, self.world, self.ccs, self.splitter_params),
             core.layers.meta.GroupedByAutomatonStates(core.layers.repartition.PositionRepartitioner()),
             core.layers.collision.CollisionFilter(self.collision_checker),
             core.layers.meta.GroupedByAutomatonStates(core.layers.repartition.PositionRepartitioner()),

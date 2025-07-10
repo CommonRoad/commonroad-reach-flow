@@ -35,10 +35,11 @@ std::optional<nb::module_> try_import(const char *name) {
 } // namespace
 
 NB_MODULE(cr_reach_flow_core, module) {
-    // Import the Python bindings of the collision checker to ensure that the necessary types are bound
+    // Import the Python bindings of the collision checker, CLCS, and environment model
+    // to ensure that the necessary types are bound
     try_import("commonroad_dc.pycrcc");
     try_import("commonroad_clcs.pycrccosy");
-    // TODO: import crcpp?
+    try_import("crcpp");
 
     module.doc() = "C++ extension for commonroad-reach-flow.";
 

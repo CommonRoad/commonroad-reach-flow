@@ -1,7 +1,5 @@
 #include "pybind_layers.hpp"
 
-#include "../helper/world.hpp"
-
 #include "cr_reach_flow/layers/collision/collision_filter.hpp"
 #include "cr_reach_flow/layers/meta/grouped.hpp"
 #include "cr_reach_flow/layers/meta/sequential.hpp"
@@ -10,6 +8,8 @@
 #include "cr_reach_flow/layers/repartition/position_repartitioner.hpp"
 #include "cr_reach_flow/layers/semantic/semantic_splitter.hpp"
 #include "cr_reach_flow/nodes/dynamic_reach_node.hpp"
+
+#include <commonroad_cpp/world.h>
 
 #include <nanobind/stl/shared_ptr.h>
 #include <nanobind/stl/string.h>
@@ -104,16 +104,9 @@ void export_semantic(nb::module_ &module) {
         .def_rw("route_lanelet_ids", &semantic::splitters::SemanticSplitterParameters::route_lanelet_ids);
 
     nb::class_<semantic::SemanticSplitter<DynamicReachNode>, Layer<DynamicReachNode>>(semantic, "SemanticSplitter")
-        .def(
-            "__init__",
-            [](semantic::SemanticSplitter<DynamicReachNode> *self,
-               const std::shared_ptr<reach_flow::model_checking::FiniteAutomaton> &automaton,
-               const std::string &scenario_path, double dt,
-               const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs,
-               const semantic::splitters::SemanticSplitterParameters &params) {
-                auto world = pybind_helper::open_world(scenario_path, dt);
-                new (self) semantic::SemanticSplitter<DynamicReachNode>{automaton, std::move(world), ego_ccs, params};
-            },
-            "automaton"_a, "scenario_path"_a, "dt"_a, "ego_ccs"_a, "params"_a)
+        .def(nb::init<std::shared_ptr<reach_flow::model_checking::FiniteAutomaton>, std::shared_ptr<World>,
+                      std::shared_ptr<geometry::CurvilinearCoordinateSystem>,
+                      semantic::splitters::SemanticSplitterParameters>(),
+             "automaton"_a, "world"_a, "ego_ccs"_a, "params"_a)
         .def_prop_ro("lanelet_regions", &semantic::SemanticSplitter<DynamicReachNode>::get_lanelet_regions);
 }
