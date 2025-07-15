@@ -171,8 +171,6 @@ class Runner:
         toc = time.perf_counter()
         print(f"Graph creation took {toc - tic:3f} seconds")
 
-        print(self.ccs)
-
         return graph
 
     @staticmethod

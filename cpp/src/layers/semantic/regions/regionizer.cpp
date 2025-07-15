@@ -58,13 +58,13 @@ Regionizer::initialize(const std::shared_ptr<World> &world,
     // Create regions by separating multi polygon into single polygons
     std::vector<std::shared_ptr<Region>> regions;
     regions.reserve(multi_regions.size());
-    for (auto &[lanelet_ids, multi_polygon] : multi_regions) {
+    for (auto &region : multi_regions) {
         auto lanelets_ =
             world->getRoadNetwork()->getLaneletNetwork() |
-            std::views::filter([&lanelet_ids](const auto &lanelet) { return lanelet_ids.contains(lanelet->getId()); }) |
+            std::views::filter([&region](const auto &lanelet) { return region.first.contains(lanelet->getId()); }) |
             std::views::transform([](const auto &lanelet) { return std::make_pair(lanelet->getId(), lanelet); });
         std::unordered_map<size_t, std::shared_ptr<Lanelet>> lanelets{lanelets_.begin(), lanelets_.end()};
-        for (auto &polygon : multi_polygon) {
+        for (auto &polygon : region.second) {
             regions.emplace_back(std::make_shared<Region>(lanelets, std::move(polygon)));
         }
     }
@@ -195,6 +195,7 @@ Regionizer::cluster_polygons(const std::vector<Regionizer::LaneletPolygon> &poly
     return active_clusters;
 }
 
+namespace {
 /**
  * Generate the immediate supersets of a given set.
  *
@@ -203,9 +204,11 @@ Regionizer::cluster_polygons(const std::vector<Regionizer::LaneletPolygon> &poly
  * @param max_idx The maximum index into the full set of elements in cur_set
  * @param supersets Output vector of pairs of supersets and the maximum index of the last element added to the superset
  */
-void generate_supersets(const std::set<size_t> &cur_set, const std::vector<size_t> &full_set, size_t max_idx,
-                        std::vector<std::pair<std::set<size_t>, size_t>> &supersets) {
-    for (size_t i = max_idx + 1; i < full_set.size(); ++i) {
+void generate_supersets(const std::set<size_t> &cur_set, const std::vector<size_t> &full_set,
+                        std::optional<size_t> max_idx,
+                        std::vector<std::pair<std::set<size_t>, std::optional<size_t>>> &supersets) {
+    const size_t max_idx_value = max_idx.has_value() ? *max_idx + 1 : 0;
+    for (size_t i = max_idx_value; i < full_set.size(); ++i) {
         auto next = cur_set;
         next.insert(full_set[i]);
         supersets.emplace_back(next, i);
@@ -219,10 +222,10 @@ void generate_supersets(const std::set<size_t> &cur_set, const std::vector<size_
  * @param func The function to apply to each subset. If the function returns false, the subset is not further processed.
  */
 template <typename Func> void iterate_powerset(const std::vector<size_t> &full_set, Func func) {
-    std::vector<std::pair<std::set<size_t>, size_t>> subsets{{{}, -1}};
+    std::vector<std::pair<std::set<size_t>, std::optional<size_t>>> subsets{{{}, std::nullopt}};
     // In every iteration, the cardinality of the subsets increases by one
     while (!subsets.empty()) {
-        std::vector<std::pair<std::set<size_t>, size_t>> new_subsets;
+        std::vector<std::pair<std::set<size_t>, std::optional<size_t>>> new_subsets;
         for (const auto &[subset, max_idx] : subsets) {
             // Apply the function to the subset and only generate supersets if the function returns true
             if (func(subset)) {
@@ -259,6 +262,7 @@ auto immediate_subsets(const std::set<size_t> &set) {
 template <typename Geometry> bool is_almost_empty(const Geometry &geometry, double minimal_area) {
     return bg::is_empty(geometry) || bg::area(geometry) < minimal_area;
 }
+} // namespace
 
 void Regionizer::create_multi_regions_from_cluster(
     const std::unordered_set<size_t> &cluster, double minimal_area,

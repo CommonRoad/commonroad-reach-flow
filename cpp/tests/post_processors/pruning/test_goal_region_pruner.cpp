@@ -3,7 +3,6 @@
 using namespace reach_flow::post_processors;
 
 using reach_flow::graphs::ReachGraph;
-using reach_flow::model_checking::StateSet;
 using reach_flow::nodes::DynamicReachNode;
 
 TEST_F(GoalRegionPrunerTest, Process) {

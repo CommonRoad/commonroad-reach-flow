@@ -24,8 +24,8 @@ class SemanticSplitterBase {
      * @param base_sets Vector of base sets + annotations with possible duplicates.
      * @return Vector of unique base sets + annotations.
      */
-    static std::vector<std::pair<sets::BaseSet, model_checking::StateSet>>
-    deduplicate_base_sets(std::vector<std::pair<sets::BaseSet, model_checking::StateSet>> base_sets);
+    static std::vector<std::pair<sets::BaseSet, model_checking::AutStateSet>>
+    deduplicate_base_sets(std::vector<std::pair<sets::BaseSet, model_checking::AutStateSet>> base_sets);
 
   protected:
     layers::semantic::splitters::MintermBaseSetSplitter splitter;
@@ -56,8 +56,8 @@ class SemanticSplitterBase {
      * of at least one transition (up to overapproximation).
      * Each base set is annotated with the target states of the used transition.
      */
-    std::vector<std::pair<sets::BaseSet, model_checking::StateSet>>
-    split_base_set(int step, sets::BaseSet &base_set, const model_checking::StateSet &source_states);
+    std::vector<std::pair<sets::BaseSet, model_checking::AutStateSet>>
+    split_base_set(int step, sets::BaseSet &base_set, const model_checking::AutStateSet &source_states);
 };
 
 template <nodes::concepts::SemanticSplittable T> class SemanticSplitter : public Layer<T>,
@@ -108,7 +108,7 @@ std::vector<T> SemanticSplitter<T>::process(int time_step, T &node, bool initial
     if (initialize) {
         node.set_current_automaton_states({automaton->initial_state()});
     }
-    std::vector<std::pair<sets::BaseSet, model_checking::StateSet>> split_sets =
+    std::vector<std::pair<sets::BaseSet, model_checking::AutStateSet>> split_sets =
         split_base_set(time_step, set, node.get_current_automaton_states());
     auto new_nodes = split_sets | std::views::transform([&node](auto &pair) {
                          return node.transition_to(std::move(pair.first), std::move(pair.second));

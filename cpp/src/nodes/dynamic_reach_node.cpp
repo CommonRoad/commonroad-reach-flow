@@ -13,8 +13,8 @@ std::shared_ptr<layers::Layer<DynamicReachNode>> DynamicReachNode::default_repar
 
 DynamicReachNode::DynamicReachNode(std::optional<sets::BaseSet> set,
                                    std::optional<std::unordered_set<size_t>> parent_ids,
-                                   std::optional<model_checking::StateSet> source_states,
-                                   std::optional<model_checking::StateSet> target_states)
+                                   std::optional<model_checking::AutStateSet> source_states,
+                                   std::optional<model_checking::AutStateSet> target_states)
     : set(std::move(set)), parent_ids(std::move(parent_ids)), source_states(std::move(source_states)),
       target_states(std::move(target_states)) {}
 
@@ -54,19 +54,19 @@ void DynamicReachNode::set_parent_ids(std::unordered_set<size_t> new_parent_ids)
     parent_ids = std::move(new_parent_ids);
 }
 
-[[nodiscard]] const reach_flow::model_checking::StateSet &DynamicReachNode::get_current_automaton_states() const {
+[[nodiscard]] const reach_flow::model_checking::AutStateSet &DynamicReachNode::get_current_automaton_states() const {
     if (!target_states.has_value()) {
         throw std::logic_error("Current automaton states are not present.");
     }
     return target_states.value();
 }
 
-void DynamicReachNode::set_current_automaton_states(model_checking::StateSet new_states) {
+void DynamicReachNode::set_current_automaton_states(model_checking::AutStateSet new_states) {
     target_states = std::move(new_states);
 }
 
 [[nodiscard]] DynamicReachNode DynamicReachNode::transition_to(sets::BaseSet new_set,
-                                                               model_checking::StateSet new_states) const {
+                                                               model_checking::AutStateSet new_states) const {
     return DynamicReachNode{std::move(new_set), parent_ids, target_states, std::move(new_states)};
 }
 

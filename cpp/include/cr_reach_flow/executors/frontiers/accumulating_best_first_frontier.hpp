@@ -61,8 +61,14 @@ template <typename T, std::totally_ordered U = std::tuple<>> class AccumulatingB
                                  const driving_corridor::cost_functions::LazyLexValue<double> &parent_cost) const;
 
     void pop_cost_hook(CostValue &cost_of_popped);
-    static_assert(HasPopCostHook<AccumulatingBestFirstFrontier, CostValue>,
-                  "AccumulatingBestFirstFrontier requires a pop cost hook");
+
+    /**
+     * This is a fake function to provide a place for a static assert associated with the class template.
+     * The static assert cannot be placed directly in the class template definition, since it would access an
+     * incomplete type. It should be called in every constructor of the class template to ensure that the static
+     * assert is checked at compile time.
+     */
+    static void place_for_static_assert();
 
   public:
     /**
@@ -80,7 +86,9 @@ template <typename T, std::totally_ordered U = std::tuple<>> class AccumulatingB
         requires(has_non_acc)
         : non_accumulating_cost_function(std::move(non_accumulating_cost_function)),
           accumulating_cost_function(std::move(accumulating_cost_function)),
-          predictive_cost_function(std::move(predictive_cost_function)) {}
+          predictive_cost_function(std::move(predictive_cost_function)) {
+        place_for_static_assert();
+    }
 
     /**
      * Create an accumulating best-first frontier using the given cost function.
@@ -94,7 +102,9 @@ template <typename T, std::totally_ordered U = std::tuple<>> class AccumulatingB
                                            std::optional<CostPtr<double>> predictive_cost_function = std::nullopt)
         requires(!has_non_acc)
         : accumulating_cost_function(std::move(accumulating_cost_function)),
-          predictive_cost_function(std::move(predictive_cost_function)) {}
+          predictive_cost_function(std::move(predictive_cost_function)) {
+        place_for_static_assert();
+    }
 };
 
 template <typename T, std::totally_ordered U>
@@ -174,6 +184,11 @@ AccumulatingBestFirstFrontier<T, U>::get_connected_component_cost(
 template <typename T, std::totally_ordered U>
 void AccumulatingBestFirstFrontier<T, U>::pop_cost_hook(CostValue &cost_of_popped) {
     this->cost_of_popped = std::move(cost_of_popped);
+}
+
+template <typename T, std::totally_ordered U> void AccumulatingBestFirstFrontier<T, U>::place_for_static_assert() {
+    static_assert(HasPopCostHook<AccumulatingBestFirstFrontier, CostValue>,
+                  "AccumulatingBestFirstFrontier requires a pop cost hook");
 }
 
 } // namespace reach_flow::executors::frontiers

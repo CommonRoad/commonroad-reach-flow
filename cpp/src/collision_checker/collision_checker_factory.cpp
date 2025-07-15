@@ -11,10 +11,8 @@
 
 using namespace reach_flow::collision_checker;
 using collision::CollisionCheckerPtr;
-using collision::Polygon;
 using collision::PolygonPtr;
 using collision::RectangleAABBPtr;
-using collision::ShapeGroup;
 using collision::TimeVariantCollisionObject;
 using namespace geometry;
 namespace bg = boost::geometry;
@@ -256,7 +254,7 @@ CollisionCheckerPtr CollisionCheckerFactory::create_collision_checker_from_shape
 
     // static obstacles
     if (!shapes_static.empty()) {
-        auto shape_group_static = std::make_shared<ShapeGroup>();
+        auto shape_group_static = std::make_shared<collision::ShapeGroup>();
         for (const auto &shape : shapes_static) {
             shape_group_static->addToGroup(shape);
         }
@@ -279,12 +277,12 @@ CollisionCheckerPtr CollisionCheckerFactory::create_collision_checker_from_shape
         for (const auto &[step, shapes] : shapes_dynamic) {
             // Fill skipped time steps with empty shape groups
             while (done_until < step) {
-                tvo_dynamic->appendObstacle(std::make_shared<ShapeGroup>());
+                tvo_dynamic->appendObstacle(std::make_shared<collision::ShapeGroup>());
                 ++done_until;
             }
 
             // Add the shapes for the current time step
-            auto shape_group = std::make_shared<ShapeGroup>();
+            auto shape_group = std::make_shared<collision::ShapeGroup>();
             for (const auto &shape : shapes) {
                 shape_group->addToGroup(shape);
             }
@@ -307,8 +305,8 @@ PolygonPtr CollisionCheckerFactory::create_polygon_from_polyline(Polyline const 
     std::vector<std::vector<Eigen::Vector2d>> hole_vertices{};
     // std::vector<collision::TriangleConstPtr> mesh_triangles;
 
-    return std::make_shared<Polygon>(outer_vertices, hole_vertices, 0,
-                                     collision::triangulation::TriangulationQuality());
+    return std::make_shared<collision::Polygon>(outer_vertices, hole_vertices, 0,
+                                                collision::triangulation::TriangulationQuality());
 }
 
 CollisionCheckerFactory::GeometryPolygon

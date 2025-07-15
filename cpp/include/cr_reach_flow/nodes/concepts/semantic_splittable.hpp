@@ -7,9 +7,9 @@
 namespace reach_flow::nodes::concepts {
 template <typename T>
 concept SemanticSplittable = requires(T t) {
-    BaseSetRepresented<T>;
-    { t.transition_to(std::declval<sets::BaseSet>(), std::declval<model_checking::StateSet>()) } -> std::same_as<T>;
-    { t.get_current_automaton_states() } -> std::convertible_to<const model_checking::StateSet &>;
-    { t.set_current_automaton_states(std::declval<model_checking::StateSet>()) } -> std::same_as<void>;
+    requires BaseSetRepresented<T>;
+    { t.transition_to(std::declval<sets::BaseSet>(), std::declval<model_checking::AutStateSet>()) } -> std::same_as<T>;
+    { t.get_current_automaton_states() } -> std::convertible_to<const model_checking::AutStateSet &>;
+    { t.set_current_automaton_states(std::declval<model_checking::AutStateSet>()) } -> std::same_as<void>;
 };
 } // namespace reach_flow::nodes::concepts

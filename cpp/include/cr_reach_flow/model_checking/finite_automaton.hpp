@@ -12,10 +12,10 @@
 
 namespace reach_flow::model_checking {
 using SpotState = unsigned int;
-using State = std::vector<SpotState>;
-template <typename T> using StateMap = std::unordered_map<State, T, boost::hash<State>>;
-using StateSet = std::set<State>;
-template <typename T> using StateSetMap = std::unordered_map<StateSet, T, boost::hash<StateSet>>;
+using AutState = std::vector<SpotState>;
+template <typename T> using AutStateMap = std::unordered_map<AutState, T, boost::hash<AutState>>;
+using AutStateSet = std::set<AutState>;
+template <typename T> using AutStateSetMap = std::unordered_map<AutStateSet, T, boost::hash<AutStateSet>>;
 
 /**
  * Represents a finite automaton on words over the powerset of propositions.
@@ -28,8 +28,8 @@ class FiniteAutomaton {
 
     std::vector<std::unordered_set<SpotState>> trap_states;
 
-    StateSetMap<std::vector<std::pair<Minterm, State>>> transitions_cache;
-    StateSetMap<MintermMap<StateSet>> multi_transitions_cache;
+    AutStateSetMap<std::vector<std::pair<Minterm, AutState>>> transitions_cache;
+    AutStateSetMap<MintermMap<AutStateSet>> multi_transitions_cache;
 
     /**
      * Convert a condition on an automaton edge given as a BDD into a list of minterms.
@@ -52,7 +52,7 @@ class FiniteAutomaton {
      * @param cond The condition that has been accumulated so far.
      */
     static void compute_edge_product(const std::vector<std::unordered_map<SpotState, bdd>> &out_edges,
-                                     State &partial_product_state, StateMap<bdd> &map_state_to_conditions,
+                                     AutState &partial_product_state, AutStateMap<bdd> &map_state_to_conditions,
                                      bdd cond = bdd_true());
 
     /**
@@ -91,7 +91,7 @@ class FiniteAutomaton {
      *
      * @returns The initial state.
      */
-    State initial_state() const;
+    AutState initial_state() const;
 
     /**
      * Find all transitions outgoing from the given states.
@@ -101,7 +101,7 @@ class FiniteAutomaton {
      * @param states The source states.
      * @returns A list of pairs of minterms and destination states.
      */
-    const std::vector<std::pair<Minterm, State>> &transitions_from(const StateSet &states);
+    const std::vector<std::pair<Minterm, AutState>> &transitions_from(const AutStateSet &states);
 
     /**
      * Based on the transitions outgoing from the given states get a mapping from minterms to the states they reach.
@@ -109,7 +109,7 @@ class FiniteAutomaton {
      * @param states The source states.
      * @returns A mapping from minterms to the states they reach.
      */
-    const MintermMap<StateSet> &multi_transitions_from(const StateSet &states);
+    const MintermMap<AutStateSet> &multi_transitions_from(const AutStateSet &states);
 
     /**
      * Check whether the given state is an accepting state.
@@ -117,7 +117,7 @@ class FiniteAutomaton {
      * @param state The state to check.
      * @returns True if and only if the state is accepting.
      */
-    bool is_accepting_state(const State &state) const;
+    bool is_accepting_state(const AutState &state) const;
 
     /**
      * Determine the number of sub-automata that are in an accepting state for the given state.
@@ -125,7 +125,7 @@ class FiniteAutomaton {
      * @param state The state.
      * @return The number of accepting sub-automata.
      */
-    size_t num_accepting(const State &state) const;
+    size_t num_accepting(const AutState &state) const;
 
     /**
      * Determine the number of trapped sub-automata in the given state.
@@ -133,6 +133,6 @@ class FiniteAutomaton {
      * @param state The state.
      * @return The number of trapped sub-automata.
      */
-    size_t num_trapped(const State &state) const;
+    size_t num_trapped(const AutState &state) const;
 };
 } // namespace reach_flow::model_checking

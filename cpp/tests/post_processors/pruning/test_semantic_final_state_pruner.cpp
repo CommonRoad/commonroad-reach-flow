@@ -3,7 +3,7 @@
 using namespace reach_flow::post_processors;
 
 using reach_flow::graphs::ReachGraph;
-using reach_flow::model_checking::StateSet;
+using reach_flow::model_checking::AutStateSet;
 using reach_flow::nodes::DynamicReachNode;
 
 TEST_F(SemanticFinalStatePrunerTest, Process) {
@@ -12,9 +12,10 @@ TEST_F(SemanticFinalStatePrunerTest, Process) {
          {std::make_shared<DynamicReachNode>(std::nullopt, std::unordered_set<size_t>{}),
           std::make_shared<DynamicReachNode>(std::nullopt, std::unordered_set<size_t>{})}},
         {1,
-         {std::make_shared<DynamicReachNode>(base_set, std::unordered_set<size_t>{0}, std::nullopt, StateSet{{1}, {2}}),
+         {std::make_shared<DynamicReachNode>(base_set, std::unordered_set<size_t>{0}, std::nullopt,
+                                             AutStateSet{{1}, {2}}),
           std::make_shared<DynamicReachNode>(std::nullopt, std::unordered_set<size_t>{1}, std::nullopt,
-                                             StateSet{automaton->initial_state()})}},
+                                             AutStateSet{automaton->initial_state()})}},
     });
     ASSERT_TRUE(automaton->is_accepting_state({1}));
 

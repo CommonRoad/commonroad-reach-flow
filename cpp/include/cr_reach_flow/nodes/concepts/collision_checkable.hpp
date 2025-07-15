@@ -6,7 +6,7 @@
 namespace reach_flow::nodes::concepts {
 template <typename T>
 concept CollisionCheckable = requires(T t) {
-    BaseSetRepresented<T>;
+    requires BaseSetRepresented<T>;
     { t.copy_with_set(std::declval<sets::BaseSet>()) } -> std::same_as<T>;
 };
 } // namespace reach_flow::nodes::concepts
