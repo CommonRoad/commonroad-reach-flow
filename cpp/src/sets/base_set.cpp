@@ -4,7 +4,7 @@
 
 using namespace reach_flow::sets;
 
-BaseSet::BaseSet(Polygon polygon_lon, Polygon polygon_lat)
+BaseSet::BaseSet(ReachPolygon polygon_lon, ReachPolygon polygon_lat)
     : polygon_lon(std::move(polygon_lon)), polygon_lat(std::move(polygon_lat)) {}
 
 Rectangle BaseSet::position_rectangle() const {
@@ -16,17 +16,17 @@ BaseSet BaseSet::convex_union(std::vector<BaseSet> sets) {
         return {};
     }
 
-    std::vector<Polygon> lon_polygons;
+    std::vector<ReachPolygon> lon_polygons;
     lon_polygons.reserve(sets.size());
     std::ranges::move(sets | std::views::transform([](const BaseSet &set) { return set.polygon_lon; }),
                       std::back_inserter(lon_polygons));
 
-    std::vector<Polygon> lat_polygons;
+    std::vector<ReachPolygon> lat_polygons;
     lat_polygons.reserve(sets.size());
     std::ranges::move(sets | std::views::transform([](const BaseSet &set) { return set.polygon_lat; }),
                       std::back_inserter(lat_polygons));
 
-    return {Polygon::convex_union(lon_polygons), Polygon::convex_union(lat_polygons)};
+    return {ReachPolygon::convex_union(lon_polygons), ReachPolygon::convex_union(lat_polygons)};
 }
 
 bool BaseSet::approx_equal(const BaseSet &other, double epsilon) const {

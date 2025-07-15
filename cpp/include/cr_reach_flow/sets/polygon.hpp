@@ -17,7 +17,7 @@ namespace reach_flow::sets {
  *  a polygon in either the longitudinal or the lateral direction; When used to represent a position, it is defined in
  *  the longitudinal/lateral position domain.
  */
-class Polygon {
+class ReachPolygon {
   private:
     // Boost.Geometry polygon using Vertex as point type, counter-clockwise orientation, and not closed
     // (i.e., first vertex is not repeated at the end)
@@ -32,7 +32,7 @@ class Polygon {
                   .x_max = -std::numeric_limits<double>::infinity(),
                   .y_max = -std::numeric_limits<double>::infinity()};
 
-    explicit Polygon(BoostPolygon boost_polygon);
+    explicit ReachPolygon(BoostPolygon boost_polygon);
 
     // Vertex operations
 
@@ -61,13 +61,13 @@ class Polygon {
   public:
     // Constructors
 
-    Polygon() = default;
+    ReachPolygon() = default;
 
-    explicit Polygon(std::vector<Vertex> vertices);
+    explicit ReachPolygon(std::vector<Vertex> vertices);
 
-    explicit Polygon(std::tuple<double, double, double, double> const &rectangle);
+    explicit ReachPolygon(std::tuple<double, double, double, double> const &rectangle);
 
-    Polygon(double x_min, double y_min, double x_max, double y_max);
+    ReachPolygon(double x_min, double y_min, double x_max, double y_max);
 
     /**
      * Compute the convex union (union then convex hull) of the given polygons.
@@ -75,7 +75,7 @@ class Polygon {
      * @param polygons The polygons to unify.
      * @return The polygon representing the convex union of the given polygons.
      */
-    static Polygon convex_union(std::vector<Polygon> polygons);
+    static ReachPolygon convex_union(std::vector<ReachPolygon> polygons);
 
     // Getters
 
@@ -102,7 +102,7 @@ class Polygon {
      * @param epsilon The maximum distance between corresponding vertices.
      * @return True iff the polygons are approximately equal.
      */
-    bool approx_equal(const Polygon &other, double epsilon = 1e-6) const;
+    bool approx_equal(const ReachPolygon &other, double epsilon = 1e-6) const;
 
     /**
      * Convexify the polygon.
@@ -127,7 +127,7 @@ class Polygon {
      *
      * @param other second summand
      */
-    void minkowski_sum(const Polygon &other);
+    void minkowski_sum(const ReachPolygon &other);
 
     /**
      * Linear mapping in two-dimensional plane.
@@ -144,7 +144,7 @@ class Polygon {
      * @param other The other polygon.
      * @return True iff the bounding boxes of the two polygons intersect.
      */
-    [[nodiscard]] bool bb_intersects(const Polygon &other) const;
+    [[nodiscard]] bool bb_intersects(const ReachPolygon &other) const;
 
     /**
      * Check whether the polygon intersects with another polygon.
@@ -152,7 +152,7 @@ class Polygon {
      * @param other The other polygon.
      * @return True iff the polygons intersect.
      */
-    [[nodiscard]] bool intersects(const Polygon &other) const;
+    [[nodiscard]] bool intersects(const ReachPolygon &other) const;
 
     /**
      * Check whether the interiors of the polygon intersects with the interior of another polygon.
@@ -163,7 +163,7 @@ class Polygon {
      * @param other The other polygon.
      * @return True iff the interiors of the polygons intersect.
      */
-    [[nodiscard]] bool interior_intersects(const Polygon &other) const;
+    [[nodiscard]] bool interior_intersects(const ReachPolygon &other) const;
 
     /**
      * Check whether the polygon fully contains the given polygon.
@@ -171,7 +171,7 @@ class Polygon {
      * @param other The other polygon.
      * @return True iff the polygon contains the other polygon.
      */
-    [[nodiscard]] bool contains(const Polygon &other) const;
+    [[nodiscard]] bool contains(const ReachPolygon &other) const;
 
     /**
      * Check whether the polygon contains the given point.

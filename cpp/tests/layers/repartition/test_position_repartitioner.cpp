@@ -9,7 +9,7 @@
 #include <ranges>
 
 using reach_flow::sets::BaseSet;
-using reach_flow::sets::Polygon;
+using reach_flow::sets::ReachPolygon;
 using reach_flow::sets::Rectangle;
 using testing::HasSubstr;
 using testing::UnorderedElementsAre;

@@ -7,5 +7,5 @@
 
 class PolygonTest : public testing::Test {
   protected:
-    reach_flow::sets::Polygon polygon_halfspace_special{-10, -10, 10, 10};
+    reach_flow::sets::ReachPolygon polygon_halfspace_special{-10, -10, 10, 10};
 };

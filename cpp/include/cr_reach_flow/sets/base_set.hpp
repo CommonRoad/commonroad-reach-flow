@@ -6,8 +6,8 @@
 namespace reach_flow::sets {
 class BaseSet {
   private:
-    Polygon polygon_lon;
-    Polygon polygon_lat;
+    ReachPolygon polygon_lon;
+    ReachPolygon polygon_lat;
 
     /// Check whether it is necessary to perform a halfspace intersection given current and target bounds.
     /// @param current current bound of the polygon
@@ -23,7 +23,7 @@ class BaseSet {
 
     BaseSet() = default;
 
-    BaseSet(Polygon polygon_lon, Polygon polygon_lat);
+    BaseSet(ReachPolygon polygon_lon, ReachPolygon polygon_lat);
 
     /**
      * Compute the convex union (union then convex hull) of the given base sets.
@@ -95,13 +95,13 @@ class BaseSet {
 
     // Getters
 
-    [[nodiscard]] Polygon &lon_polygon() { return polygon_lon; };
+    [[nodiscard]] ReachPolygon &lon_polygon() { return polygon_lon; };
 
-    [[nodiscard]] const Polygon &lon_polygon() const { return polygon_lon; };
+    [[nodiscard]] const ReachPolygon &lon_polygon() const { return polygon_lon; };
 
-    [[nodiscard]] Polygon &lat_polygon() { return polygon_lat; };
+    [[nodiscard]] ReachPolygon &lat_polygon() { return polygon_lat; };
 
-    [[nodiscard]] const Polygon &lat_polygon() const { return polygon_lat; };
+    [[nodiscard]] const ReachPolygon &lat_polygon() const { return polygon_lat; };
 
     [[nodiscard]] Rectangle position_rectangle() const;
 

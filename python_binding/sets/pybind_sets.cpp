@@ -42,36 +42,36 @@ void export_rectangle(const nb::module_ &module) {
 }
 
 void export_polygon(const nb::module_ &module) {
-    nb::class_<Polygon>(module, "Polygon")
+    nb::class_<ReachPolygon>(module, "ReachPolygon")
         .def(
             "__init__",
-            [](Polygon *self, const std::vector<std::tuple<double, double>> &vertices) {
+            [](ReachPolygon *self, const std::vector<std::tuple<double, double>> &vertices) {
                 auto vertices_ = vertices | std::views::transform([](const auto &vertex) {
                                      return Vertex{std::get<0>(vertex), std::get<1>(vertex)};
                                  });
-                new (self) Polygon{std::vector<Vertex>{vertices_.begin(), vertices_.end()}};
+                new (self) ReachPolygon{std::vector<Vertex>{vertices_.begin(), vertices_.end()}};
             },
             "vertices"_a)
         .def(nb::init<double, double, double, double>(), "x_min"_a, "y_min"_a, "x_max"_a, "y_max"_a)
         .def_prop_ro("vertices",
-                     [](const Polygon &polygon) {
+                     [](const ReachPolygon &polygon) {
                          auto vertices_ = polygon.vertices() | std::views::transform([](const Vertex &vertex) {
                                               return std::make_tuple(vertex.x, vertex.y);
                                           });
                          return std::vector<std::tuple<double, double>>{vertices_.begin(), vertices_.end()};
                      })
-        .def_prop_ro("bounding_box", &Polygon::bounding_box)
-        .def_prop_ro("empty", &Polygon::empty)
-        .def("convexify", &Polygon::convexify)
-        .def("intersect_halfspace", &Polygon::intersect_halfspace, "a"_a, "b"_a, "c"_a)
-        .def("minkowski_sum", &Polygon::minkowski_sum, "polygon_other"_a)
-        .def("linear_mapping", &Polygon::linear_mapping, "a11"_a, "a12"_a, "a21"_a, "a22"_a)
-        .def("bb_intersects", &Polygon::bb_intersects, "other"_a)
-        .def("intersects", &Polygon::intersects, "other"_a)
-        .def("contains", nb::overload_cast<const Polygon &>(&Polygon::contains, nb::const_), "other"_a)
+        .def_prop_ro("bounding_box", &ReachPolygon::bounding_box)
+        .def_prop_ro("empty", &ReachPolygon::empty)
+        .def("convexify", &ReachPolygon::convexify)
+        .def("intersect_halfspace", &ReachPolygon::intersect_halfspace, "a"_a, "b"_a, "c"_a)
+        .def("minkowski_sum", &ReachPolygon::minkowski_sum, "polygon_other"_a)
+        .def("linear_mapping", &ReachPolygon::linear_mapping, "a11"_a, "a12"_a, "a21"_a, "a22"_a)
+        .def("bb_intersects", &ReachPolygon::bb_intersects, "other"_a)
+        .def("intersects", &ReachPolygon::intersects, "other"_a)
+        .def("contains", nb::overload_cast<const ReachPolygon &>(&ReachPolygon::contains, nb::const_), "other"_a)
         .def(
             "contains_point",
-            [](const Polygon &polygon, const std::tuple<double, double> &point) {
+            [](const ReachPolygon &polygon, const std::tuple<double, double> &point) {
                 return polygon.contains(Vertex{std::get<0>(point), std::get<1>(point)});
             },
             "point"_a);
@@ -79,7 +79,7 @@ void export_polygon(const nb::module_ &module) {
 
 void export_base_set(const nb::module_ &module) {
     nb::class_<BaseSet>(module, "BaseSet")
-        .def(nb::init<Polygon, Polygon>(), "polygon_lon"_a, "polygon_lat"_a)
+        .def(nb::init<ReachPolygon, ReachPolygon>(), "polygon_lon"_a, "polygon_lat"_a)
         .def_prop_ro("lon_polygon", nb::overload_cast<>(&BaseSet::lon_polygon))
         .def_prop_ro("lat_polygon", nb::overload_cast<>(&BaseSet::lat_polygon))
         .def_prop_ro("position_rectangle", &BaseSet::position_rectangle)

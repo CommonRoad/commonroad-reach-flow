@@ -10,11 +10,11 @@ using namespace reach_flow::sets;
 
 namespace bg = boost::geometry;
 
-using RFPolygon = reach_flow::sets::Polygon;
+ReachPolygon::ReachPolygon(BoostPolygon boost_polygon) : boost_polygon(std::move(boost_polygon)) {
+    compute_bounding_box();
+}
 
-RFPolygon::Polygon(BoostPolygon boost_polygon) : boost_polygon(std::move(boost_polygon)) { compute_bounding_box(); }
-
-RFPolygon::Polygon(std::vector<Vertex> vertices) {
+ReachPolygon::ReachPolygon(std::vector<Vertex> vertices) {
     if (vertices.size() < 3) {
         throw std::invalid_argument("A non-empty polygon requires at least 3 vertices.");
     }
@@ -24,27 +24,27 @@ RFPolygon::Polygon(std::vector<Vertex> vertices) {
     compute_bounding_box();
 }
 
-RFPolygon::Polygon(double x_min, double y_min, double x_max, double y_max)
-    : Polygon(std::vector<Vertex>{{x_min, y_min}, {x_max, y_min}, {x_max, y_max}, {x_min, y_max}}) {}
+ReachPolygon::ReachPolygon(double x_min, double y_min, double x_max, double y_max)
+    : ReachPolygon(std::vector<Vertex>{{x_min, y_min}, {x_max, y_min}, {x_max, y_max}, {x_min, y_max}}) {}
 
-RFPolygon::Polygon(const std::tuple<double, double, double, double> &rectangle)
-    : Polygon(std::get<0>(rectangle), std::get<1>(rectangle), std::get<2>(rectangle), std::get<3>(rectangle)) {}
+ReachPolygon::ReachPolygon(const std::tuple<double, double, double, double> &rectangle)
+    : ReachPolygon(std::get<0>(rectangle), std::get<1>(rectangle), std::get<2>(rectangle), std::get<3>(rectangle)) {}
 
-const Vertex &RFPolygon::get_vertex_mod(const int idx) const {
+const Vertex &ReachPolygon::get_vertex_mod(const int idx) const {
     const int num_vertices = static_cast<int>(boost_polygon.outer().size());
     // We need to remainder operations, since we have: -1 % 5 = -1 and not 4 (as for example in Python)
     return boost_polygon.outer()[(idx % num_vertices + num_vertices) % num_vertices];
 }
 
-size_t RFPolygon::vertex_idx_bottom_left() const {
+size_t ReachPolygon::vertex_idx_bottom_left() const {
     return std::distance(std::ranges::min_element(boost_polygon.outer()), boost_polygon.outer().begin());
 }
 
-bool RFPolygon::empty() const { return bg::is_empty(boost_polygon); }
+bool ReachPolygon::empty() const { return bg::is_empty(boost_polygon); }
 
-const std::vector<Vertex> &RFPolygon::vertices() const { return boost_polygon.outer(); }
+const std::vector<Vertex> &ReachPolygon::vertices() const { return boost_polygon.outer(); }
 
-RFPolygon RFPolygon::convex_union(std::vector<RFPolygon> polygons) {
+ReachPolygon ReachPolygon::convex_union(std::vector<ReachPolygon> polygons) {
     if (polygons.empty()) {
         return {};
     }
@@ -56,19 +56,19 @@ RFPolygon RFPolygon::convex_union(std::vector<RFPolygon> polygons) {
 
     BoostPolygon unified;
     bg::convex_hull(multi_polygon, unified);
-    return RFPolygon{unified};
+    return ReachPolygon{unified};
 }
 
-void RFPolygon::compute_bounding_box() { bg::envelope(boost_polygon, box); }
+void ReachPolygon::compute_bounding_box() { bg::envelope(boost_polygon, box); }
 
-void RFPolygon::convexify() {
+void ReachPolygon::convexify() {
     BoostPolygon convex_hull;
     bg::convex_hull(boost_polygon, convex_hull);
     boost_polygon = std::move(convex_hull);
     compute_bounding_box();
 }
 
-void RFPolygon::intersect_halfspace(double a, double b, double c) {
+void ReachPolygon::intersect_halfspace(double a, double b, double c) {
     // Searches in counter-clockwise order through vertices for two vertices marked by index r and q:
     // vertex[q] is inside the intersected polyhedron, but its previous vertex not
     // vertex[r] is inside the intersected polyhedron, but its successor vertex not
@@ -158,7 +158,7 @@ void RFPolygon::intersect_halfspace(double a, double b, double c) {
     compute_bounding_box();
 }
 
-void RFPolygon::minkowski_sum(const RFPolygon &other) {
+void ReachPolygon::minkowski_sum(const ReachPolygon &other) {
     // See https://cp-algorithms.com/geometry/minkowski.html for a detailed explanation of the algorithm.
 
     if (this->empty() || other.empty()) {
@@ -218,7 +218,7 @@ void RFPolygon::minkowski_sum(const RFPolygon &other) {
     compute_bounding_box();
 }
 
-void RFPolygon::linear_mapping(const double a11, const double a12, const double a21, const double a22) {
+void ReachPolygon::linear_mapping(const double a11, const double a12, const double a21, const double a22) {
     for (auto &vertex : boost_polygon.outer()) {
         const double tmp = a11 * vertex.x + a12 * vertex.y;
         vertex.y = a21 * vertex.x + a22 * vertex.y;
@@ -228,20 +228,24 @@ void RFPolygon::linear_mapping(const double a11, const double a12, const double 
     compute_bounding_box();
 }
 
-bool RFPolygon::bb_intersects(const RFPolygon &other) const { return bg::intersects(box, other.box); }
+bool ReachPolygon::bb_intersects(const ReachPolygon &other) const { return bg::intersects(box, other.box); }
 
-bool RFPolygon::intersects(const RFPolygon &other) const { return bg::intersects(boost_polygon, other.boost_polygon); }
+bool ReachPolygon::intersects(const ReachPolygon &other) const {
+    return bg::intersects(boost_polygon, other.boost_polygon);
+}
 
-bool RFPolygon::interior_intersects(const RFPolygon &other) const {
+bool ReachPolygon::interior_intersects(const ReachPolygon &other) const {
     constexpr auto interior_intersects_mask = bg::de9im::static_mask<'T'>{};
     return bg::relate(boost_polygon, other.boost_polygon, interior_intersects_mask);
 }
 
-bool RFPolygon::contains(const RFPolygon &other) const { return bg::covered_by(other.boost_polygon, boost_polygon); }
+bool ReachPolygon::contains(const ReachPolygon &other) const {
+    return bg::covered_by(other.boost_polygon, boost_polygon);
+}
 
-bool RFPolygon::contains(const Vertex &point) const { return bg::covered_by(point, boost_polygon); }
+bool ReachPolygon::contains(const Vertex &point) const { return bg::covered_by(point, boost_polygon); }
 
-bool RFPolygon::approx_equal(const RFPolygon &other, const double epsilon) const {
+bool ReachPolygon::approx_equal(const ReachPolygon &other, const double epsilon) const {
     if (boost_polygon.outer().size() != other.boost_polygon.outer().size()) {
         return false;
     }

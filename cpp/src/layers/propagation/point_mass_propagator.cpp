@@ -8,8 +8,9 @@ PointMassPropagatorBase::PointMassPropagatorBase(double dt, const PointMassParam
     : zero_state_lon(compute_zero_state_polygon(dt, params.a_lon_min, params.a_lon_max)),
       zero_state_lat(compute_zero_state_polygon(dt, params.a_lat_min, params.a_lat_max)), dt(dt), params(params) {}
 
-reach_flow::sets::Polygon PointMassPropagatorBase::compute_zero_state_polygon(double dt, double a_min, double a_max) {
-    reach_flow::sets::Polygon polygon{0.5 * a_min * pow(dt, 2), a_min * dt, 0.5 * a_max * pow(dt, 2), a_max * dt};
+reach_flow::sets::ReachPolygon PointMassPropagatorBase::compute_zero_state_polygon(double dt, double a_min,
+                                                                                   double a_max) {
+    reach_flow::sets::ReachPolygon polygon{0.5 * a_min * pow(dt, 2), a_min * dt, 0.5 * a_max * pow(dt, 2), a_max * dt};
 
     for (auto gamma : {0.0, 0.5, 1.0}) {
         // Upper half-space
@@ -37,7 +38,7 @@ PointMassPropagatorBase::compute_zero_state_halfspace(double dt, double a_first,
     return {dv, -dx, dv * x - dx * v};
 }
 
-void PointMassPropagatorBase::propagate_polygon(reach_flow::sets::Polygon &polygon, bool lateral) {
+void PointMassPropagatorBase::propagate_polygon(reach_flow::sets::ReachPolygon &polygon, bool lateral) {
     auto v_min = lateral ? params.v_lat_min : params.v_lon_min;
     auto v_max = lateral ? params.v_lat_max : params.v_lon_max;
     auto &zero_state = lateral ? zero_state_lat : zero_state_lon;
