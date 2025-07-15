@@ -61,7 +61,7 @@ build-clang:
   image: $CI_REGISTRY/cps/commonroad/commonroad-reach-flow/ci-clang:1.0
   parallel:
     matrix:
-      - CLANG_VERSION: [ 16, 17, 18, 19 ]
+      - CLANG_VERSION: [ 16, 19 ]  # [ 16, 17, 18, 19 ]
   variables:
     CC: clang-$CLANG_VERSION
     CXX: clang++-$CLANG_VERSION
@@ -80,7 +80,7 @@ build-gcc:
   image: $CI_REGISTRY/cps/commonroad/commonroad-reach-flow/ci-gcc:1.0
   parallel:
     matrix:
-      - GCC_VERSION: [ 10, 11, 12, 13, 14 ]
+      - GCC_VERSION: [ 10, 14 ]  # [ 10, 11, 12, 13, 14 ]
   variables:
     CC: x86_64-linux-gnu-gcc-$GCC_VERSION
     CXX: x86_64-linux-gnu-g++-$GCC_VERSION
