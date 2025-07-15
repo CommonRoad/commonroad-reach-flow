@@ -1,12 +1,3 @@
-# Authors: Florian Lercher, Gerald Würsching, Tobias Mascetta. Cyber-Physical Systems Group, TUM
-
-
-# --------------- Gitlab Internal Variables ------------------------
-# Predefined internal variables from gitlab ci: see https://docs.gitlab.com/ee/ci/variables/predefined_variables.html
-# CI_REGISTRY: Gitlab Container Registry with Docker container for project
-# CI_JOB_TOKEN: Token, valid as long as the job is running
-# CI_PROJECT_DIR: path where project is cloned to and gitlab job runs from
-
 stages:
   - static-check
   - compile
@@ -20,36 +11,30 @@ stages:
   - git config --global url."https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.lrz.de".insteadOf "ssh://git@gitlab.lrz.de"
 
 default:
-  image: $CI_REGISTRY/cps/commonroad/commonroad-reach-flow/ci:1.1
+  image: $CI_REGISTRY/cps/commonroad/commonroad-reach-flow/ci-base:1.0
   before_script:
     - *update-git-config
+    - apt-get update && apt-get install -y --no-install-recommends python3-dev
 
 variables:
   CXX_TEST_TARGET: "cr_reach_flow_test"
 
-.python-version-unprotected-branches: &python-version-unprotected-branches "3.10"
-
 .python-versions: &python-versions
-  - *python-version-unprotected-branches
+  - &default-python-version "3.10"
+  - "3.11"
+#  - "3.12"
+#  - "3.13"
 
 pre_commit:
   stage: static-check
-  image: python:3.10-slim-bullseye
+  image: python:${PYTHON_VERSION}-slim-bullseye
+  variables:
+    PYTHON_VERSION: *default-python-version
   before_script:
-    - apt-get update && apt-get install -y git
+    - apt-get update && apt-get install -y --no-install-recommends git
   script:
     - pip install pre-commit
     - pre-commit run --all-files --show-diff-on-failure
-
-# clang-tidy checks are disabled, since spot cannot be compiled with clang
-#clang-tidy:
-#  stage: static-check
-#  script:
-#    - mkdir build && cd build
-#    - cmake -DCMAKE_BUILD_TYPE=Debug -DCMAKE_EXPORT_COMPILE_COMMANDS=ON ..
-#    - cd ..
-#    - ./ci/clang-tidy.sh
-#  needs: [ ]
 
 
 ### build C++ library using CMake directly ###
@@ -69,13 +54,36 @@ generate-cache:
     - cmake -G "Ninja Multi-Config" -S . -B build -DFETCHCONTENT_QUIET:BOOL=OFF
   needs: [ ]
 
+build-clang:
+  stage: compile
+  cache:
+    <<: *cache_dependency_archives
+  image: $CI_REGISTRY/cps/commonroad/commonroad-reach-flow/ci-clang:1.0
+  parallel:
+    matrix:
+      - CLANG_VERSION: [ 16, 17, 18, 19 ]
+  variables:
+    CC: clang-$CLANG_VERSION
+    CXX: clang++-$CLANG_VERSION
+  script:
+    - apt-get remove -y libomp-dev &&
+      apt-get update &&
+      apt-get install -y --no-install-recommends libomp-$CLANG_VERSION-dev
+    - cmake -G "Ninja Multi-Config" -S . -B build
+    - cmake --build build --config Release
+  needs: [ ]
+
 build-gcc:
   stage: compile
   cache:
     <<: *cache_dependency_archives
+  image: $CI_REGISTRY/cps/commonroad/commonroad-reach-flow/ci-gcc:1.0
+  parallel:
+    matrix:
+      - GCC_VERSION: [ 10, 11, 12, 13, 14 ]
   variables:
-    CC: gcc
-    CXX: g++
+    CC: x86_64-linux-gnu-gcc-$GCC_VERSION
+    CXX: x86_64-linux-gnu-g++-$GCC_VERSION
   script:
     - cmake -G "Ninja Multi-Config" -S . -B build
     - cmake --build build --config Release
@@ -122,11 +130,13 @@ build-sdist:
 
 build-wheel:
   stage: build-wheels
-  image: $CI_REGISTRY/cps/commonroad/commonroad-reach-flow/manylinux2014_x86_64:1.1
+  image: quay.io/pypa/manylinux2014_x86_64:2025.01.05-1
   variables:
     # pretend to CMake that we are using cibuildwheel to build the wheel
     CIBUILDWHEEL: "1"
-    PYTHON_VERSION: *python-version-unprotected-branches
+  parallel:
+    matrix:
+      - PYTHON_VERSION: *python-versions
   script:
     - python$PYTHON_VERSION -m pip wheel --no-deps -v -w built_wheel dist/*.tar.gz
     - auditwheel repair -w wheelhouse built_wheel/cr_reach_flow-*.whl
@@ -137,9 +147,6 @@ build-wheel:
     paths:
       - wheelhouse/*.whl
     expire_in: 30 minutes
-  rules:
-    # Only run this on the unprotected branches, for protected branches we use cibuildwheel with docker-in-docker
-    - if: $CI_COMMIT_REF_PROTECTED == "false"
 
 build-wheel-cibw:
   stage: build-wheels
@@ -165,11 +172,9 @@ build-wheel-cibw:
     # For example, use git push -o ci.variable="CIBW_BUILD_VERBOSITY=1"
     # to make cibuildwheel verbose in the pipeline created for the pushed commit.
     CIBW_BUILD_VERBOSITY: 1
-    CIBW_TEST_SKIP: "*-musllinux*"
     # We only use the artifacts (sdist/wheels) from previous jobs, so skip all Git operations
     GIT_STRATEGY: none
   script:
-    - echo "$CI_JOB_TOKEN" | docker login $CI_REGISTRY -u $CI_REGISTRY_USER --password-stdin
     - pipx run 'cibuildwheel == 2.*' dist/*.tar.gz
   needs:
     - job: build-sdist
@@ -196,11 +201,13 @@ build-wheel-cibw:
 
 build-crcpp-wheel:
   stage: build-wheels
-  image: $CI_REGISTRY/cps/commonroad/commonroad-reach-flow/manylinux2014_x86_64:1.1
+  image: quay.io/pypa/manylinux2014_x86_64:2025.01.05-1
   variables:
     # pretend to CMake that we are using cibuildwheel to build the wheel
     CIBUILDWHEEL: "1"
-    PYTHON_VERSION: *python-version-unprotected-branches
+  parallel:
+    matrix:
+      - PYTHON_VERSION: *python-versions
   script:
     - python$PYTHON_VERSION -m pip wheel --no-deps -v -w built_wheel commonroad_cpp@git+ssh://git@gitlab.lrz.de/cps/commonroad/environment-model.git@acc5cb5728565dc26f1feee56b19f266e8aa7aee
     - auditwheel repair -w wheelhouse built_wheel/commonroad_cpp-*.whl
@@ -214,7 +221,8 @@ build-crcpp-wheel:
 run-gtest:
   stage: test
   script:
-    - build/RelWithDebInfo/$CXX_TEST_TARGET
+    - cd build
+    - RelWithDebInfo/$CXX_TEST_TARGET
   needs:
     - job: build-test
       artifacts: true
@@ -222,7 +230,7 @@ run-gtest:
 .test-setup:
   &test-setup
   stage: test
-  image: python:${JOB_PYTHON_VERSION}-slim-bullseye
+  image: python:${PYTHON_VERSION}-slim-bullseye
   before_script:
     # we need build-essential, since Polygon3 (dependency of the drivability checker) has to be compiled from source
     # libgl1 and libglib2.0-0 are required for the native cv2 package
@@ -237,14 +245,13 @@ run-gtest:
 
 .source-manual:
   &source-manual
-  variables:
-    JOB_PYTHON_VERSION: *python-version-unprotected-branches
   needs:
     - job: build-wheel
       artifacts: true
     - job: build-crcpp-wheel
       artifacts: true
   rules:
+    - *skip_merge_request_pipeline
     - if: $CI_COMMIT_REF_PROTECTED == "false"
 
 .source-cibw:
@@ -254,10 +261,8 @@ run-gtest:
       artifacts: true
     - job: build-crcpp-wheel
       artifacts: true
-  parallel:
-    matrix:
-      - JOB_PYTHON_VERSION: *python-versions
   rules:
+    - *skip_merge_request_pipeline
     - if: $CI_COMMIT_REF_PROTECTED == "true"
 
 .pytest-setup:
@@ -266,6 +271,9 @@ run-gtest:
   script:
     - cd tests
     - pytest .
+  parallel:
+    matrix:
+      - PYTHON_VERSION: *python-versions
 
 run-pytest:
   <<: [ *pytest-setup, *source-manual ]
@@ -280,8 +288,8 @@ run-pytest-cibw:
     - python ${EXAMPLE}
   parallel:
     matrix:
-      - EXAMPLE:
-          &examples
+      - PYTHON_VERSION: *python-versions
+        EXAMPLE:
           - main.py
           - otf_extraction.py
 
@@ -290,11 +298,6 @@ run-examples:
 
 run-examples-cibw:
   <<: [ *examples-setup, *source-cibw ]
-  parallel:
-    matrix:
-      - EXAMPLE: *examples
-        JOB_PYTHON_VERSION: *python-versions
-
 
 ### documentation ###
 build-docs:
@@ -317,7 +320,6 @@ upload-wheel-internal:
     TWINE_USERNAME: gitlab-ci-token
     TWINE_PASSWORD: ${CI_JOB_TOKEN}
     TWINE_REPOSITORY_URL: ${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/pypi
-    UPLOAD_WHEELS: "0"
     # We only use the artifacts (sdist/wheels) from previous jobs, so skip all Git operations
     GIT_STRATEGY: none
   script:
@@ -325,21 +327,14 @@ upload-wheel-internal:
   needs:
     - job: build-sdist
       artifacts: true
-    - job: build-wheel
-      artifacts: true
-      optional: true
     - job: build-wheel-cibw
       artifacts: true
-      optional: true
   rules:
     # Disable job for merge request pipelines (imitate default job behaviour)
     - *skip_merge_request_pipeline
     - *skip_scheduled_pipeline
     - if: $CI_COMMIT_BRANCH == "development"
       when: manual
-    # Also upload wheels if the UPLOAD_WHEELS was manually set to true
-    # For example, use git push -o ci.variable="UPLOAD_WHEELS=1" to test this
-    - if: $UPLOAD_WHEELS == "1"
 
 ### deploy documentation ###
 pages:

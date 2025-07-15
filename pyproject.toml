@@ -89,9 +89,6 @@ environment = { PIP_DISABLE_PIP_VERSION_CHECK = "1" }
 build-verbosity = 1
 test-extras = ["test"]
 
-# use our own Docker images where spot is installed as static library
-manylinux-x86_64-image = "gitlab.lrz.de:5005/cps/commonroad/commonroad-reach-flow/manylinux2014_x86_64:1.1"
-
 [tool.ruff]
 line-length = 120
 indent-width = 4
