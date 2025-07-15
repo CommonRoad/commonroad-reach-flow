@@ -10,6 +10,9 @@ if (NOT Spot_FOUND)
     include(ProcessorCount)
     ProcessorCount(N)
     math(EXPR N "${N} - 2") # leave two cores free
+    if (N GREATER 20)
+        set(N 20) # limit to 20 cores
+    endif()
     if(N LESS_EQUAL 0)
         set(MAKE_JOBS "")
     else()
