@@ -39,6 +39,14 @@ foreach (fc_target Eigen3 spdlog)
         set(INSTALL_${fc_target}_FROM_SYSTEM ON)
     endif ()
 endforeach ()
+# Check whether spot was added as an ExternalProject
+if (TARGET Spot)
+    message(DEBUG "Spot is an external project")
+    set(INSTALL_Spot_FROM_SYSTEM OFF)
+else ()
+    message(DEBUG "Spot is not an external project")
+    set(INSTALL_Spot_FROM_SYSTEM ON)
+endif ()
 
 set(cr_reach_flow_install_cmakedir ${CMAKE_INSTALL_LIBDIR}/cmake/${PROJECT_NAME})
 set(cr_reach_flow_config_file ${CMAKE_CURRENT_BINARY_DIR}/${PROJECT_NAME}Config.cmake)
@@ -85,6 +93,7 @@ set(foreign_targets_base
         Boost::geometry
         Boost::graph
         spdlog::spdlog
+        Spot::Spot
 )
 set(foreign_targets ${foreign_targets_base})
 set(checked)

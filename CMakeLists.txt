@@ -210,11 +210,11 @@ list(APPEND CMAKE_MODULE_PATH
         ${CMAKE_CURRENT_SOURCE_DIR}/cmake/find
 )
 
-# We currently have no fetch content configuration for spot, so it always has to be installed as a system package
-find_package(Spot REQUIRED)
-
 # We have custom logic to check for system Boost, therefore we include ExternalBoost unconditionally
 include(external/ExternalBoost)
+
+# We have custom logic to check for system Spot, therefore we include ExternalSpot unconditionally
+include(ExternalSpot)
 
 # CommonRoad drivability checker
 include(ExternalDrivabilityChecker)
