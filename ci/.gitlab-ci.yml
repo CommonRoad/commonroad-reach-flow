@@ -302,14 +302,27 @@ run-examples-cibw:
 ### documentation ###
 build-docs:
   stage: docs
+  image: python:${PYTHON_VERSION}-slim-bullseye
+  variables:
+    PYTHON_VERSION: *default-python-version
+  needs:
+    - job: build-wheel
+      artifacts: true
+    - job: build-crcpp-wheel
+      artifacts: true
+  before_script:
+    - apt-get update && apt-get install -y --no-install-recommends build-essential git doxygen zlib1g zlib1g-dev
+    - *update-git-config
+    - pip install pip-tools
+    - pip-compile --extra=docs -o requirements_docs.txt pyproject.toml
+    - sed -i '/commonroad-cpp/d' ./requirements_docs.txt
+    - pip install -r requirements_docs.txt
+    - pip install --no-index --find-links=wheelhouse/ --no-deps cr_reach_flow[docs] commonroad_cpp
   script:
-    - cmake -G "Ninja Multi-Config" -S . -B build -DCR_REACH_FLOW_BUILD_DOXYGEN=ON
-    - cmake --build build --config RelWithDebInfo --target doc_doxygen
-  needs: [ ]
+    - mkdocs build
   artifacts:
     paths:
-      - build/doc_doxygen/html/
-    expose_as: 'Doxygen Documentation'
+      - site
     expire_in: 30 minutes
 
 ### deploy wheels ###
@@ -342,7 +355,7 @@ pages:
   variables:
     GIT_STRATEGY: none
   script:
-    - mv build/doc_doxygen/html public
+    - mv site public
   needs:
     - job: build-docs
       artifacts: true

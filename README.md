@@ -24,11 +24,11 @@ your package manager to speed up the build process.
 **Manual installation required:**
 
 - [OpenMP](https://www.openmp.org/)
-- [spot](https://spot.lrde.epita.fr/)
 
 **Manual installation recommended to speed up the build:**
 
 - [Boost](https://www.boost.org/)
+- [spot](https://spot.lrde.epita.fr/)
 
 **Manual installation optional:**
 

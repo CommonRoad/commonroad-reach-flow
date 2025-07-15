@@ -128,15 +128,6 @@ if (NOT CommonRoadReachFlow_IS_TOP_LEVEL)
     set(CR_REACH_FLOW_BUILD_EXTRAS_DEFAULT OFF)
 endif ()
 
-# TODO Move below dependency discovery
-find_package(Doxygen QUIET COMPONENTS dot)
-
-cmake_dependent_option(CR_REACH_FLOW_BUILD_DOXYGEN
-        "Build doxygen"
-        ${CR_REACH_FLOW_BUILD_EXTRAS_DEFAULT}
-        "Doxygen_FOUND;NOT SKBUILD"
-        OFF)
-
 # Build tests
 cmake_dependent_option(CR_REACH_FLOW_BUILD_TESTS
         "Build tests"
@@ -272,11 +263,6 @@ endif ()
 if (CR_REACH_FLOW_BUILD_TESTS)
     enable_testing()
     add_subdirectory(cpp/tests)
-endif ()
-
-# Add documentation
-if (CR_REACH_FLOW_BUILD_DOXYGEN)
-    include(extras/Doxygen)
 endif ()
 
 include(cmake/install.cmake)
