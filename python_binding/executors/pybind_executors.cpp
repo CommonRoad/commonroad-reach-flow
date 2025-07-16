@@ -41,7 +41,7 @@ template <typename T> auto export_reach_executor(nb::module_ &module, const char
             "time_step"_a, "x_pos"_a, "y_pos"_a, "velocity"_a, "acceleration"_a, "orientation"_a)
         .def("compute", nb::overload_cast<>(&ReachExecutor<T>::compute))
         .def("compute", nb::overload_cast<int>(&ReachExecutor<T>::compute), "time_step"_a)
-        .def("compute", nb::overload_cast<int, int>(&ReachExecutor<T>::compute), "from"_a, "to"_a)
+        .def("compute", nb::overload_cast<int, int>(&ReachExecutor<T>::compute), "start"_a, "end"_a)
         .def("post_process", &ReachExecutor<T>::post_process, "reach_graph"_a)
         .def("get_post_processed_reach_graph", &ReachExecutor<T>::get_post_processed_reach_graph)
         .def_prop_ro("reach_graph", &ReachExecutor<T>::get_reach_graph);
