@@ -22,12 +22,12 @@ dependencies = [
     "commonroad-route-planner~=2025.1.0",
     "commonroad-drivability-checker~=2025.3.0",
     "commonroad-clcs~=2025.2.0",
-    "more-itertools~=10.5",
-    "matplotlib~=3.8",
-    "networkx~=3.1",
-    "numpy~=1.22, <2.0",
-    "pyvis~=0.3.1",
-    "seaborn~=0.13",
+    "more-itertools (>=10.5, <11.0)",
+    "matplotlib (>=3.8, <4.0)",
+    "networkx (>=3.1, <4.0)",
+    "numpy (>=1.22.0, <3.0)",
+    "pyvis (>=0.3.1, <0.4.0)",
+    "seaborn (>=0.13, <0.14.0)",
 ]
 
 classifiers = [
