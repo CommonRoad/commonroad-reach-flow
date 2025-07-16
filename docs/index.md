@@ -1,10 +1,10 @@
-## CommonRoad-Reach-Flow: A Modular Toolbox for Specification-Compliant Reachability Analysis of Automated Vehicles
+# CommonRoad-Reach-Flow: A Modular Toolbox for Specification-Compliant Reachability Analysis of Automated Vehicles
 
-### System Requirements
+## System Requirements
 
 The software is written in Python 3.10 and C++-20, and was tested on Ubuntu 22.04.
 
-### Building from Source
+## Building from Source
 
 > **Note:** If you want to use this package with the PyPI versions of its dependencies, you need to compile it using GCC 10 (which is the compiler we use to create the PyPI wheels).
 > Otherwise, nanobind will not be able to detect the Python bindings of the dependencies correctly (see [here](https://nanobind.readthedocs.io/en/latest/faq.html#how-can-i-avoid-conflicts-with-other-projects-using-nanobind)).
@@ -19,7 +19,7 @@ The software is written in Python 3.10 and C++-20, and was tested on Ubuntu 22.0
 > Thus, an SSH key in your LRZ GitLab account is required.
 > See [here](https://docs.gitlab.com/ee/ssh/) for instructions on how to add an SSH key.
 
-#### Third-Party Dependencies
+### Third-Party Dependencies
 
 While most of these dependencies are added automatically during the build process, you can install them manually via
 your package manager to speed up the build process.
@@ -46,7 +46,7 @@ your package manager to speed up the build process.
 
 The additional Python dependencies are listed in `pyproject.toml`.
 
-#### Building the Code
+### Building the Code
 
 1. We strongly recommend using [Anaconda](https://www.anaconda.com/) to manage your virtual python environment.
    If you don't want to use Anaconda for space reasons, consider
@@ -102,7 +102,7 @@ for further information on configuring CMake arguments via our build system (`sc
 You can also have a look at the [Dockerfile](./ci/docker/ci/Dockerfile) for the CI pipeline to see how to set up a
 consistent development environment on Debian/Ubuntu.
 
-### Running the Code
+## Running the Code
 
 Run the example script `main.py` to compute specification-compliant reachable sets.
 
@@ -112,7 +112,7 @@ The scenarios themselves are located in the `./scenarios/` directory.
 
 > **Note:** You might need to adjust the `path_root` argument of `SemanticConfigurationBuilder` to your setup.
 
-### Possible installation problems
+## Possible Installation Problems
 
 - Protobuf error like this `CHECK failed: GeneratedDatabase()->Add(encoded_file_descriptor, size)`:
   this is caused by the `commonroad_cpp` Python package and the version of the environment model used by our C++ code

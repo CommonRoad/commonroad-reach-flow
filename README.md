@@ -112,7 +112,7 @@ The scenarios themselves are located in the `./scenarios/` directory.
 
 > **Note:** You might need to adjust the `path_root` argument of `SemanticConfigurationBuilder` to your setup.
 
-### Possible installation problems
+### Possible Installation Problems
 
 - Protobuf error like this `CHECK failed: GeneratedDatabase()->Add(encoded_file_descriptor, size)`:
   this is caused by the `commonroad_cpp` Python package and the version of the environment model used by our C++ code
