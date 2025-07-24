@@ -29,7 +29,9 @@ if (NOT Spot_FOUND)
     ExternalProject_Add(
             Spot
             URL "https://www.lre.epita.fr/dload/spot/spot-2.14.1.tar.gz"
-            CONFIGURE_COMMAND <SOURCE_DIR>/configure --disable-shared --with-pic --disable-python --prefix <INSTALL_DIR>
+            # Enabled C++20 to circumvent errors with newer C++ compilers.
+            # Errors are already fixed on upstream in https://gitlab.lrde.epita.fr/spot/spot/-/commit/c8d4b9a0e1e90f75fd10d4e7476f57dbd6dceb1c since spot 2.13.1.
+            CONFIGURE_COMMAND <SOURCE_DIR>/configure --disable-shared --with-pic --disable-python --prefix <INSTALL_DIR> --enable-c++20
             BUILD_COMMAND make ${MAKE_JOBS}
             INSTALL_COMMAND make ${MAKE_JOBS} install
             BUILD_IN_SOURCE TRUE
