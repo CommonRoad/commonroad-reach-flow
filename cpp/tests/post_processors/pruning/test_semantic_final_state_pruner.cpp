@@ -6,6 +6,11 @@ using reach_flow::graphs::ReachGraph;
 using reach_flow::model_checking::AutStateSet;
 using reach_flow::nodes::DynamicReachNode;
 
+void SemanticFinalStatePrunerTest::SetUp() {
+    ASSERT_TRUE(automaton->is_accepting_state(accepting_state));
+    ASSERT_FALSE(automaton->is_accepting_state(non_accepting_state));
+}
+
 TEST_F(SemanticFinalStatePrunerTest, Process) {
     auto reach_graph = ReachGraph<DynamicReachNode>::from_reach_nodes({
         {0,
@@ -13,12 +18,10 @@ TEST_F(SemanticFinalStatePrunerTest, Process) {
           std::make_shared<DynamicReachNode>(std::nullopt, std::unordered_set<size_t>{})}},
         {1,
          {std::make_shared<DynamicReachNode>(base_set, std::unordered_set<size_t>{0}, std::nullopt,
-                                             AutStateSet{{1}, {2}}),
+                                             AutStateSet{accepting_state, non_accepting_state}),
           std::make_shared<DynamicReachNode>(std::nullopt, std::unordered_set<size_t>{1}, std::nullopt,
-                                             AutStateSet{automaton->initial_state()})}},
+                                             AutStateSet{non_accepting_state})}},
     });
-    ASSERT_TRUE(automaton->is_accepting_state({1}));
-
     semantic_final_state_pruner.process(reach_graph);
 
     // Note that the pruner only affects the final time step

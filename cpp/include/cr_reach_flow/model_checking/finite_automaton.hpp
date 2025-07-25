@@ -63,6 +63,13 @@ class FiniteAutomaton {
     spot::translator get_translator() const;
 
     /**
+     * Create a configured postprocessor for the Spot automaton.
+     *
+     * @return The postprocessor.
+     */
+    spot::postprocessor get_postprocessor() const;
+
+    /**
      * Determine the set of trapped states of a spot automaton.
      *
      * A state is trapped if it cannot reach any accepting state.

@@ -33,6 +33,7 @@ FiniteAutomaton::FiniteAutomaton(const std::vector<std::string> &ltlf_formulas, 
                    });
 
     auto trans{get_translator()};
+    auto post{get_postprocessor()};
 
     switch (mode) {
     case 1: {
@@ -42,19 +43,18 @@ FiniteAutomaton::FiniteAutomaton(const std::vector<std::string> &ltlf_formulas, 
                             [&trans](const spot::twa_graph_ptr &acc, const spot::formula &formula) {
                                 return spot::product(acc, trans.run(formula));
                             });
-        spot_automata = {spot::to_finite(product_automaton)};
+        spot_automata = {post.run(spot::to_finite(product_automaton))};
         break;
     }
     case 2: {
         auto conjunction = spot::formula::And(std::move(spot_formulas));
-        spot_automata = {spot::to_finite(trans.run(conjunction))};
+        spot_automata = {post.run(spot::to_finite(trans.run(conjunction)))};
         break;
     }
     case 3: {
         spot_automata.reserve(spot_formulas.size());
         for (const auto &formula : spot_formulas) {
-            auto automaton = trans.run(formula);
-            spot_automata.emplace_back(spot::to_finite(automaton));
+            spot_automata.emplace_back(post.run(spot::to_finite(trans.run(formula))));
         }
         break;
     }
@@ -195,12 +195,23 @@ spot::translator FiniteAutomaton::get_translator() const {
     options.set("simul", 0);
     spot::translator trans{bdict, &options};
     trans.set_type(spot::postprocessor::Buchi);
+    trans.set_pref(spot::postprocessor::SBAcc | spot::postprocessor::Small);
+    return trans;
+}
+
+spot::postprocessor FiniteAutomaton::get_postprocessor() const {
+    spot::option_map options{};
+    // disable simulation based reductions to speed up translation
+    // see https://spot.lre.epita.fr/man/spot-x.7.html
+    options.set("simul", 0);
+    spot::postprocessor post{&options};
+    post.set_type(spot::postprocessor::Buchi);
     auto pref = spot::postprocessor::SBAcc | spot::postprocessor::Small;
-    if (complete) {
+    if (this->complete) {
         pref |= spot::postprocessor::Complete;
     }
-    trans.set_pref(pref);
-    return trans;
+    post.set_pref(pref);
+    return post;
 }
 
 std::unordered_set<SpotState> FiniteAutomaton::trapped_states(const spot::twa_graph_ptr &automaton) {

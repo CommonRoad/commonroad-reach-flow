@@ -11,6 +11,13 @@ SemanticSplitterTest::SemanticSplitterTest()
       semantic_splitter_base(automaton, test_envs.world_one, test_envs.ccs_one),
       semantic_splitter(automaton, test_envs.world_one, test_envs.ccs_one) {}
 
+void SemanticSplitterTest::SetUp() {
+    ASSERT_EQ(automaton->initial_state(), init_state);
+    const auto &trans = automaton->transitions_from({automaton->initial_state()});
+    ASSERT_EQ(trans.size(), 1);
+    ASSERT_EQ(trans[0].second, succ_state);
+}
+
 TEST_F(SemanticSplitterTest, SplitBaseSet) {
     auto split_base_sets =
         semantic_splitter_base.split_base_set(TestEnvironments::time_step, base_set1, {automaton->initial_state()});
@@ -27,7 +34,7 @@ TEST_F(SemanticSplitterTest, SplitBaseSet) {
     EXPECT_EQ(split_base_set.lat_polygon().bounding_box(), base_set1.lat_polygon().bounding_box());
 
     // states should have transitioned to the only successor state of the initial state
-    EXPECT_THAT(target_states, UnorderedElementsAre(reach_flow::model_checking::AutState{1}));
+    EXPECT_THAT(target_states, UnorderedElementsAre(succ_state));
 }
 
 TEST_F(SemanticSplitterTest, SplitBaseSetEmptyStates) {
@@ -50,8 +57,7 @@ TEST_F(SemanticSplitterTest, Process) {
     EXPECT_THAT(split_node.get_parent_ids(), UnorderedElementsAre(3));
 
     // states should have transitioned to the only successor state of the initial state
-    EXPECT_THAT(split_node.get_current_automaton_states(),
-                UnorderedElementsAre(reach_flow::model_checking::AutState{1}));
+    EXPECT_THAT(split_node.get_current_automaton_states(), UnorderedElementsAre(succ_state));
 }
 
 TEST_F(SemanticSplitterTest, Initialize) {
@@ -68,8 +74,7 @@ TEST_F(SemanticSplitterTest, Initialize) {
     EXPECT_THAT(split_node.get_parent_ids(), UnorderedElementsAre(3));
 
     // states should have transitioned to the only successor state of the initial state
-    EXPECT_THAT(split_node.get_current_automaton_states(),
-                UnorderedElementsAre(reach_flow::model_checking::AutState{1}));
+    EXPECT_THAT(split_node.get_current_automaton_states(), UnorderedElementsAre(succ_state));
 }
 
 TEST_F(SemanticSplitterTest, ProcessAll) {
@@ -89,10 +94,8 @@ TEST_F(SemanticSplitterTest, ProcessAll) {
     EXPECT_THAT(split_nodes[1].get_parent_ids(), UnorderedElementsAre(4));
 
     // states should have transitioned to the only successor state of the initial state
-    EXPECT_THAT(split_nodes[0].get_current_automaton_states(),
-                UnorderedElementsAre(reach_flow::model_checking::AutState{1}));
-    EXPECT_THAT(split_nodes[1].get_current_automaton_states(),
-                UnorderedElementsAre(reach_flow::model_checking::AutState{1}));
+    EXPECT_THAT(split_nodes[0].get_current_automaton_states(), UnorderedElementsAre(succ_state));
+    EXPECT_THAT(split_nodes[1].get_current_automaton_states(), UnorderedElementsAre(succ_state));
 }
 
 TEST_F(SemanticSplitterTest, InitializeAll) {
@@ -112,8 +115,6 @@ TEST_F(SemanticSplitterTest, InitializeAll) {
     EXPECT_THAT(split_nodes[1].get_parent_ids(), UnorderedElementsAre(4));
 
     // states should have transitioned to the only successor state of the initial state
-    EXPECT_THAT(split_nodes[0].get_current_automaton_states(),
-                UnorderedElementsAre(reach_flow::model_checking::AutState{1}));
-    EXPECT_THAT(split_nodes[1].get_current_automaton_states(),
-                UnorderedElementsAre(reach_flow::model_checking::AutState{1}));
+    EXPECT_THAT(split_nodes[0].get_current_automaton_states(), UnorderedElementsAre(succ_state));
+    EXPECT_THAT(split_nodes[1].get_current_automaton_states(), UnorderedElementsAre(succ_state));
 }
