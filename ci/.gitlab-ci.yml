@@ -11,12 +11,13 @@ stages:
   - git config --global url."https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.lrz.de".insteadOf "ssh://git@gitlab.lrz.de"
 
 default:
-  image: $CI_REGISTRY/cps/commonroad/commonroad-reach-flow/ci-base:1.1
+  image: $CI_REGISTRY/cps/commonroad/commonroad-reach-flow/ci-base:${CI_IMAGE_TAG}
   before_script:
     - *update-git-config
     - apt-get update && apt-get install -y --no-install-recommends python3-dev
 
 variables:
+  CI_IMAGE_TAG: "1.1"
   CXX_TEST_TARGET: "cr_reach_flow_test"
 
 .python-versions: &python-versions
@@ -58,7 +59,7 @@ build-clang:
   stage: compile
   cache:
     <<: *cache_dependency_archives
-  image: $CI_REGISTRY/cps/commonroad/commonroad-reach-flow/ci-clang:1.0
+  image: $CI_REGISTRY/cps/commonroad/commonroad-reach-flow/ci-clang:${CI_IMAGE_TAG}
   parallel:
     matrix:
       - CLANG_VERSION: [ 16, 19 ]  # [ 16, 17, 18, 19 ]
@@ -77,7 +78,7 @@ build-gcc:
   stage: compile
   cache:
     <<: *cache_dependency_archives
-  image: $CI_REGISTRY/cps/commonroad/commonroad-reach-flow/ci-gcc:1.0
+  image: $CI_REGISTRY/cps/commonroad/commonroad-reach-flow/ci-gcc:${CI_IMAGE_TAG}
   parallel:
     matrix:
       - GCC_VERSION: [ 10, 14 ]  # [ 10, 11, 12, 13, 14 ]
