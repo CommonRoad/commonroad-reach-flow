@@ -124,7 +124,7 @@ def convert_to_cartesian_polygons(
         vector_p_lon_max = vertex2 - vertex3
         unit_vector_1 = vector_p_lon_min / np.linalg.norm(vector_p_lon_min)
         unit_vector_2 = vector_p_lon_max / np.linalg.norm(vector_p_lon_max)
-        dot_product = np.dot(unit_vector_1, unit_vector_2)
+        dot_product = np.clip(np.dot(unit_vector_1, unit_vector_2), -1, 1)
         angle = np.arccos(dot_product)
 
         if split_wrt_angle and np.abs(angle) > 0.2:
