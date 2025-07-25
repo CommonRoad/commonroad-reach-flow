@@ -11,7 +11,7 @@ stages:
   - git config --global url."https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.lrz.de".insteadOf "ssh://git@gitlab.lrz.de"
 
 default:
-  image: $CI_REGISTRY/cps/commonroad/commonroad-reach-flow/ci-base:1.0
+  image: $CI_REGISTRY/cps/commonroad/commonroad-reach-flow/ci-base:1.1
   before_script:
     - *update-git-config
     - apt-get update && apt-get install -y --no-install-recommends python3-dev

@@ -4,7 +4,7 @@ REGISTRY=gitlab.lrz.de:5005
 IMAGE_BASE=$REGISTRY/cps/commonroad/commonroad-reach-flow
 
 # Update this when creating a new version of the image
-TAG=1.0
+TAG=1.1
 
 function build_and_push_docker { # image tag
   FULL_IMAGE=${IMAGE_BASE}/$1
