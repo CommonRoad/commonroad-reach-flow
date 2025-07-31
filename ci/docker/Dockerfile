@@ -3,15 +3,15 @@ ARG BASE_TAG=latest
 FROM gitlab.lrz.de:5005/tum-cps/commonroad-docker/${BASE_IMAGE}:${BASE_TAG}
 
 # Install spot
-ARG SPOT_VERSION="2.14.1.0-1"
-RUN mkdir -p /etc/apt/keyrings && \
-    wget -q -O - https://www.lrde.epita.fr/repo/debian.gpg | tee /etc/apt/keyrings/lrde-spot.gpg && \
-    echo 'deb [signed-by=/etc/apt/keyrings/lrde-spot.gpg] http://www.lrde.epita.fr/repo/debian/ stable/' | tee -a /etc/apt/sources.list && \
-    apt-get update && \
-    apt-get install -y  \
-        libspot-dev=$SPOT_VERSION  \
-        libbddx-dev=$SPOT_VERSION  \
-        libspot0=$SPOT_VERSION  \
-        libspotltsmin0=$SPOT_VERSION  \
-        libbddx0=$SPOT_VERSION && \
-    rm -rf /var/lib/apt/lists/*
+ARG SPOT_VERSION="2.14.1"
+RUN mkdir -p /spot && \
+    cd /spot && \
+    wget https://www.lrde.epita.fr/dload/spot/spot-${SPOT_VERSION}.tar.gz && \
+    tar -xvzf spot-${SPOT_VERSION}.tar.gz && \
+    cd spot-${SPOT_VERSION} && \
+    ./configure --disable-python && \
+    make -j$(nproc) && \
+    make install && \
+    ldconfig && \
+    cd / && \
+    rm -rf /spot

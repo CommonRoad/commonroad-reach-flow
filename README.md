@@ -31,7 +31,7 @@ your package manager to speed up the build process.
 **Manual installation recommended to speed up the build:**
 
 - [Boost](https://www.boost.org/)
-- [spot](https://spot.lrde.epita.fr/)
+- [spot](https://spot.lre.epita.fr/)
 
 **Manual installation optional:**
 
@@ -57,8 +57,8 @@ See the [spot documentation](https://spot.lre.epita.fr/install.html) for instruc
 If you are using Ubuntu, you can install spot with:
 
 ```bash
-wget -q -O - https://www.lrde.epita.fr/repo/debian.gpg | sudo tee /etc/apt/keyrings/lrde-spot.gpg
-echo 'deb [signed-by=/etc/apt/keyrings/lrde-spot.gpg] http://www.lrde.epita.fr/repo/debian/ stable/' | sudo tee -a /etc/apt/sources.list
+wget -q -O - https://www.lre.epita.fr/repo/debian.gpg | sudo tee /etc/apt/keyrings/lre-spot.gpg
+echo 'deb [signed-by=/etc/apt/keyrings/lre-spot.gpg] http://www.lre.epita.fr/repo/debian/ stable/' | sudo tee -a /etc/apt/sources.list
 sudo apt-get update
 sudo apt-get install libspot-dev=2.14.1.0-1 libbddx-dev=2.14.1.0-1 libspot0=2.14.1.0-1 libspotltsmin0=2.14.1.0-1 libbddx0=2.14.1.0-1
 ```

@@ -1,5 +1,5 @@
 # Find spot, a platform for LTL and ω-automata manipulation
-# See https://spot.lrde.epita.fr
+# See https://spot.lre.epita.fr
 
 # Adapted from https://github.com/ompl/ompl/blob/main/CMakeModules/Findspot.cmake
 
