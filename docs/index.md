@@ -31,7 +31,7 @@ your package manager to speed up the build process.
 **Manual installation recommended to speed up the build:**
 
 - [Boost](https://www.boost.org/)
-- [spot](https://spot.lrde.epita.fr/)
+- [spot](https://spot.lre.epita.fr/)
 
 **Manual installation optional:**
 
