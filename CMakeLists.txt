@@ -204,14 +204,6 @@ list(APPEND CMAKE_MODULE_PATH
 # We have custom logic to check for system Boost, therefore we include ExternalBoost unconditionally
 include(external/ExternalBoost)
 
-# Ensure that CMake can find the header-only libs graph, align and polygon.
-foreach(target graph align polygon)
-    if(NOT TARGET Boost::${target})
-        add_library(Boost::${target} ALIAS Boost::headers)
-    endif()
-endforeach()
-
-
 # We have custom logic to check for system Spot, therefore we include ExternalSpot unconditionally
 include(ExternalSpot)
 
