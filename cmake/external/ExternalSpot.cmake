@@ -28,7 +28,8 @@ if (NOT Spot_FOUND)
     endif ()
     ExternalProject_Add(
             Spot
-            URL "https://www.lre.epita.fr/dload/spot/spot-2.14.1.tar.gz"
+            URL "https://www.lre.epita.fr/dload/spot/spot-2.14.1.tar.gz" "https://www.lrde.epita.fr/dload/spot/spot-2.14.1.tar.gz"
+            URL_HASH SHA256=25df8a6af4e4bb3ae67515ac98e3d37c4303a682e33aaa66e72d74b39459a530
             CONFIGURE_COMMAND <SOURCE_DIR>/configure --disable-shared --with-pic --disable-python --prefix <INSTALL_DIR>
             BUILD_COMMAND make ${MAKE_JOBS}
             INSTALL_COMMAND make ${MAKE_JOBS} install
