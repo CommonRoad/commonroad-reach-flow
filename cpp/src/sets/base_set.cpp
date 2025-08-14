@@ -96,3 +96,31 @@ void BaseSet::clamp_v_lat_max(double max_value) {
         polygon_lat.intersect_halfspace(0, 1, max_value);
     }
 }
+
+void BaseSet::clamp_to_inside_of_box(bg::model::box<bg::model::d2::point_xy<double>> box) {
+    clamp_p_lon_min(box.min_corner().x());
+    clamp_p_lon_max(box.max_corner().x());
+    clamp_p_lat_min(box.min_corner().y());
+    clamp_p_lat_max(box.max_corner().y());
+}
+
+std::vector<BaseSet> BaseSet::clamp_to_outside_of_box(BaseSet base_set,
+                                                      bg::model::box<bg::model::d2::point_xy<double>> box) {
+    BaseSet base_set2 = base_set;
+    BaseSet base_set3 = base_set;
+
+    base_set.clamp_p_lon_max(box.min_corner().x());
+    base_set2.clamp_p_lon_min(box.max_corner().x());
+
+    // clamp in lon direction for no overlapping with base_bet and base_set2
+
+    base_set3.clamp_p_lon_min(box.min_corner().x());
+    base_set3.clamp_p_lon_max(box.max_corner().x());
+
+    BaseSet base_set4 = base_set3;
+
+    base_set3.clamp_p_lat_max(box.min_corner().y());
+    base_set4.clamp_p_lat_min(box.max_corner().y());
+
+    return {base_set, base_set2, base_set3, base_set4};
+}

@@ -55,5 +55,7 @@ void export_model_checking(nb::module_ &module) {
         .def_rw("ego_length", &PredicateConfiguration::ego_length)
         .def_rw("ego_width", &PredicateConfiguration::ego_width)
         .def_rw("ego_reaction_time", &PredicateConfiguration::ego_reaction_time)
-        .def_rw("ego_deceleration", &PredicateConfiguration::ego_deceleration);
+        .def_rw("ego_deceleration", &PredicateConfiguration::ego_deceleration)
+        .def_rw("v_so", &PredicateConfiguration::v_so)
+        .def_rw("v_err", &PredicateConfiguration::v_err);
 }

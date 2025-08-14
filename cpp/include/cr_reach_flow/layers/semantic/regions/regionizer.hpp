@@ -47,17 +47,6 @@ class Regionizer {
     static polygon_type inflate_polygon(const polygon_type &polygon, double inflation_radius);
 
     /**
-     * Convert a polygon to the given curvilinear coordinate system, filtering out points that are not in the projection
-     * domain.
-     *
-     * @param polygon Polygon to convert (at least one vertex must be in the projection domain).
-     * @param ccs The curvilinear coordinate system.
-     * @return The converted polygon.
-     */
-    static polygon_type convert_to_ccs(const polygon_type &polygon,
-                                       const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ccs);
-
-    /**
      * Cluster a vector of polygons into intersecting groups.
      *
      * @param polygons A vector of polygons with associated lanelet IDs.
