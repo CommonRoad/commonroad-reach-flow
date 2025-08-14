@@ -31,9 +31,17 @@ struct TestEnvironments {
     std::shared_ptr<World> world_cut_in;
     std::shared_ptr<geometry::CurvilinearCoordinateSystem> ccs_cut_in;
 
+    static constexpr size_t intersection_conflict_area_id_ego_lane = 1;
+    static constexpr size_t intersection_conflict_area_id_obs_lane = 2;
+    static constexpr size_t intersection_conflict_area_id_obstacle = 100;
+
+    std::shared_ptr<World> world_intersection_conflict_area;
+    std::shared_ptr<geometry::CurvilinearCoordinateSystem> ccs_intersection_conflict_area;
+
     TestEnvironments();
 
     static Environment setup_env_one();
     static Environment setup_env_two();
     static Environment setup_env_cut_in();
+    static Environment setup_env_intersection_conflict_area();
 };

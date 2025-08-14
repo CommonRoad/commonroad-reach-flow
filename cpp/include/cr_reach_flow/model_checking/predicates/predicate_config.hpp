@@ -28,6 +28,16 @@ struct PredicateConfiguration {
     double ego_deceleration{-10.0};
 
     /**
+     * Slightly higher speed
+     */
+    double v_so{5.55};
+
+    /**
+     * uncertainty in velocity
+     */
+    double v_err{0.01};
+
+    /**
      * Construct predicate configuration with all default values.
      */
     PredicateConfiguration() = default;

@@ -5,6 +5,7 @@
 #include "cr_reach_flow/model_checking/predicates/general/cut_in_predicate.hpp"
 #include "cr_reach_flow/model_checking/predicates/position/behind_obstacle_predicate.hpp"
 #include "cr_reach_flow/model_checking/predicates/position/in_front_of_obstacle_predicate.hpp"
+#include "cr_reach_flow/model_checking/predicates/position/in_intersection_conflict_area_predicate.hpp"
 #include "cr_reach_flow/model_checking/predicates/position/in_lanelet_predicate.hpp"
 #include "cr_reach_flow/model_checking/predicates/position/in_same_lane_predicate.hpp"
 #include "cr_reach_flow/model_checking/predicates/position/left_of_obstacle_predicate.hpp"
@@ -14,6 +15,9 @@
 #include "cr_reach_flow/model_checking/predicates/position/right_of_obstacle_predicate.hpp"
 #include "cr_reach_flow/model_checking/predicates/predicate.hpp"
 #include "cr_reach_flow/model_checking/predicates/predicate_config.hpp"
+#include "cr_reach_flow/model_checking/predicates/velocity/drives_faster_predicate.hpp"
+#include "cr_reach_flow/model_checking/predicates/velocity/reverses_predicate.hpp"
+#include "cr_reach_flow/model_checking/predicates/velocity/slightly_higher_speed_predicate.hpp"
 
 #include <memory>
 
@@ -157,6 +161,16 @@ class PredicateFactory {
     make_other_on_lanelet_with_type_predicate(bool negated, size_t obstacle_id, LaneletType lanelet_type);
 
     /**
+     * Create an in intersection area predicate using the factory's configuration.
+     *
+     * @param negated Whether the predicate is negated.
+     * @param obstacle_id ID of the obstacle.
+     * @return The created predicate.
+     */
+    [[nodiscard]] std::unique_ptr<position::InIntersectionConflictAreaPredicate>
+    make_in_intersection_conflict_area_predicate(bool negated, size_t obstacle_id) const;
+
+    /**
      * Create a cut in predicate using the factory's configuration.
      *
      * @param negated Whether the predicate is negated.
@@ -165,5 +179,32 @@ class PredicateFactory {
      */
     [[nodiscard]] static std::unique_ptr<general::CutInPredicate> make_cut_in_predicate(bool negated,
                                                                                         size_t obstacle_id);
+    /**
+     * Create a drives faster predicate using the factory's configuration.
+     *
+     * @param negated Whether the predicate is negated.
+     * @param obstacle_id ID of the obstacle.
+     * @return The created predicate.
+     */
+    [[nodiscard]] static std::unique_ptr<velocity::DrivesFasterPredicate>
+    make_drives_faster_predicate(bool negated, size_t obstacle_id);
+
+    /**
+     * Create a slightly higher speed predicate using the factory's configuration.
+     *
+     * @param negated Whether the predicate is negated.
+     * @param obstacle_id ID of the obstacle.
+     * @return The created predicate.
+     */
+    [[nodiscard]] std::unique_ptr<velocity::SlightlyHigherSpeedPredicate>
+    make_slightly_higher_speed_predicate(bool negated, size_t obstacle_id) const;
+
+    /**
+     * Create a reverses speed predicate using the factory's configuration.
+     *
+     * @param negated Whether the predicate is negated.
+     * @return The created predicate.
+     */
+    [[nodiscard]] std::unique_ptr<velocity::ReversesPredicate> make_reverses_predicate(bool negated) const;
 };
 } // namespace reach_flow::model_checking::predicates

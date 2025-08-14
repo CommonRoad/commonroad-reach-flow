@@ -3,6 +3,8 @@
 #include "cr_reach_flow/sets/polygon.hpp"
 #include "cr_reach_flow/sets/rectangle.hpp"
 
+namespace bg = boost::geometry;
+
 namespace reach_flow::sets {
 class BaseSet {
   private:
@@ -142,5 +144,12 @@ class BaseSet {
     void clamp_v_lat_min(double min_value);
 
     void clamp_v_lat_max(double max_value);
+
+    // Clamp position box
+
+    void clamp_to_inside_of_box(bg::model::box<bg::model::d2::point_xy<double>> box);
+
+    [[nodiscard]] static std::vector<BaseSet>
+    clamp_to_outside_of_box(BaseSet base_set, bg::model::box<bg::model::d2::point_xy<double>> box);
 };
 } // namespace reach_flow::sets

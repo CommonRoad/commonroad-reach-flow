@@ -56,6 +56,10 @@ set(CR_REACH_FLOW_TEST_SRC_FILES
         model_checking/predicates/position/test_on_main_carriageway_left_lane_predicate.cpp
         model_checking/predicates/position/test_on_main_carriageway_right_lane_predicate.cpp
         model_checking/predicates/position/test_right_of_obstacle_predicate.cpp
+        model_checking/predicates/position/test_in_intersection_conflict_area_predicate.cpp
+        model_checking/predicates/velocity/test_drives_faster_predicate.cpp
+        model_checking/predicates/velocity/test_slightly_higher_speed_predicate.cpp
+        model_checking/predicates/velocity/test_reverses_predicate.cpp
 
         model_checking/test_spot_helper.cpp
 

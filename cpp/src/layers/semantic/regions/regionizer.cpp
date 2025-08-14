@@ -2,6 +2,7 @@
 
 #include "commonroad_cpp/roadNetwork/lanelet/lanelet.h"
 #include "commonroad_cpp/roadNetwork/road_network.h"
+#include "cr_reach_flow/sets/conversion.hpp"
 
 #include <ranges>
 
@@ -36,10 +37,10 @@ Regionizer::initialize(const std::shared_ptr<World> &world,
                                     });
                                 });
     // Convert to ego CCS
-    auto ccs_polygons_ =
-        convertible_polygons | std::views::transform([&](const auto &lanelet_polygon) {
-            return LaneletPolygon{lanelet_polygon.lanelet_id, convert_to_ccs(lanelet_polygon.polygon, ego_ccs)};
-        });
+    auto ccs_polygons_ = convertible_polygons | std::views::transform([&](const auto &lanelet_polygon) {
+                             return LaneletPolygon{lanelet_polygon.lanelet_id,
+                                                   sets::conversion::convert_to_ccs(lanelet_polygon.polygon, ego_ccs)};
+                         });
     std::vector<LaneletPolygon> ccs_polygons{ccs_polygons_.begin(), ccs_polygons_.end()};
 
     // Compute clusters of intersecting polygons
@@ -133,23 +134,6 @@ polygon_type Regionizer::inflate_polygon(const polygon_type &polygon, const doub
     }
 
     return multi_polygon_output[0];
-}
-
-polygon_type Regionizer::convert_to_ccs(const polygon_type &polygon,
-                                        const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ccs) {
-    geometry::EigenPolyline outer_polyline;
-    for (const auto &vertex : polygon.outer()) {
-        if (ccs->cartesianPointInProjectionDomain(vertex.x(), vertex.y())) {
-            outer_polyline.emplace_back(vertex.x(), vertex.y());
-        }
-    }
-    auto ccs_polyline = ccs->convertListOfPointsToCurvilinearCoords(outer_polyline, 4);
-    polygon_type ccs_polygon;
-    ccs_polygon.outer().reserve(ccs_polyline.size());
-    for (const auto &point : ccs_polyline) {
-        ccs_polygon.outer().emplace_back(point.x(), point.y());
-    }
-    return ccs_polygon;
 }
 
 std::vector<std::unordered_set<size_t>>

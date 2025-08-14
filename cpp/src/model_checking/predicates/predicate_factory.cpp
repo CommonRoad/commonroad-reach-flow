@@ -20,7 +20,11 @@ constexpr std::string_view on_main_carriageway_left_lane = "OnMainCarriagewayLef
 constexpr std::string_view on_main_carriageway = "OnMainCarriageway";
 constexpr std::string_view other_on_access_ramp = "OnAccessRamp_V";
 constexpr std::string_view other_on_main_carriageway = "OnMainCarriageway_V";
+constexpr std::string_view in_intersection_conflict_area = "InIntersectionConflictArea_V";
 constexpr std::string_view cut_in = "CutIn_V";
+constexpr std::string_view drives_faster = "DrivesFaster_V";
+constexpr std::string_view slightly_higher_speed = "SlightlyHigherSpeed_V";
+constexpr std::string_view reverses = "Reverses";
 
 std::unique_ptr<Predicate> PredicateFactory::predicate_from_proposition(const std::string &proposition,
                                                                         bool negated) const {
@@ -94,10 +98,34 @@ std::unique_ptr<Predicate> PredicateFactory::predicate_from_proposition(const st
         return make_other_on_lanelet_with_type_predicate(negated, obstacle_id, LaneletType::mainCarriageWay);
     }
 
+    // in intersection conflict area predicate
+    if (proposition.starts_with(in_intersection_conflict_area)) {
+        const auto obstacle_id{
+            static_cast<size_t>(std::stoi(proposition.substr(in_intersection_conflict_area.size())))};
+        return make_in_intersection_conflict_area_predicate(negated, obstacle_id);
+    }
+
     // cut in predicate
     if (proposition.starts_with(cut_in)) {
         const auto obstacle_id{static_cast<size_t>(std::stoi(proposition.substr(cut_in.size())))};
         return make_cut_in_predicate(negated, obstacle_id);
+    }
+
+    // drives faster predicate
+    if (proposition.starts_with(drives_faster)) {
+        const auto obstacle_id{static_cast<size_t>(std::stoi(proposition.substr(drives_faster.size())))};
+        return make_drives_faster_predicate(negated, obstacle_id);
+    }
+
+    // slightly higher speed predicate
+    if (proposition.starts_with(slightly_higher_speed)) {
+        const auto obstacle_id{static_cast<size_t>(std::stoi(proposition.substr(slightly_higher_speed.size())))};
+        return make_slightly_higher_speed_predicate(negated, obstacle_id);
+    }
+
+    // reverses predicate
+    if (proposition.starts_with(reverses)) {
+        return make_reverses_predicate(negated);
     }
 
     throw std::invalid_argument("Unknown proposition: " + proposition);
@@ -168,6 +196,25 @@ PredicateFactory::make_other_on_lanelet_with_type_predicate(bool negated, size_t
         negated, std::move(inner_pred), obstacle_id, std::vector{lanelet_type_to_string(lanelet_type)});
 }
 
+std::unique_ptr<position::InIntersectionConflictAreaPredicate>
+PredicateFactory::make_in_intersection_conflict_area_predicate(bool negated, size_t obstacle_id) const {
+    return std::make_unique<position::InIntersectionConflictAreaPredicate>(negated, obstacle_id);
+}
+
 std::unique_ptr<general::CutInPredicate> PredicateFactory::make_cut_in_predicate(bool negated, size_t obstacle_id) {
     return std::make_unique<general::CutInPredicate>(negated, obstacle_id);
+}
+
+std::unique_ptr<velocity::DrivesFasterPredicate> PredicateFactory::make_drives_faster_predicate(bool negated,
+                                                                                                size_t obstacle_id) {
+    return std::make_unique<velocity::DrivesFasterPredicate>(negated, obstacle_id);
+}
+
+std::unique_ptr<velocity::SlightlyHigherSpeedPredicate>
+PredicateFactory::make_slightly_higher_speed_predicate(bool negated, size_t obstacle_id) const {
+    return std::make_unique<velocity::SlightlyHigherSpeedPredicate>(negated, obstacle_id, config.v_so);
+}
+
+std::unique_ptr<velocity::ReversesPredicate> PredicateFactory::make_reverses_predicate(bool negated) const {
+    return std::make_unique<velocity::ReversesPredicate>(negated, config.v_err);
 }
