@@ -319,7 +319,7 @@ dependencies = [
     { name = "seaborn" },
 ]
 
-[package.optional-dependencies]
+[package.dev-dependencies]
 build = [
     { name = "cmake" },
     { name = "nanobind" },
@@ -329,7 +329,12 @@ build = [
     { name = "typing-extensions" },
 ]
 dev = [
+    { name = "mkdocs" },
+    { name = "mkdocs-material" },
+    { name = "mkdocstrings-python" },
+    { name = "mkdoxy" },
     { name = "pre-commit" },
+    { name = "pytest" },
     { name = "ruff" },
 ]
 docs = [
@@ -338,37 +343,58 @@ docs = [
     { name = "mkdocstrings-python" },
     { name = "mkdoxy" },
 ]
+lint = [
+    { name = "pre-commit" },
+    { name = "ruff" },
+]
 test = [
     { name = "pytest" },
 ]
 
 [package.metadata]
 requires-dist = [
-    { name = "cmake", marker = "extra == 'build'", specifier = ">=3.24,<4.0" },
     { name = "commonroad-clcs", specifier = "~=2025.2.0" },
     { name = "commonroad-cpp", git = "ssh://git@gitlab.lrz.de/cps/commonroad/environment-model?rev=develop" },
     { name = "commonroad-drivability-checker", specifier = "~=2025.3.0" },
     { name = "commonroad-io", git = "https://github.com/commonroad/commonroad-io?rev=feature%2Fnew-format" },
     { name = "commonroad-route-planner", specifier = "~=2025.1.0" },
     { name = "matplotlib", specifier = ">=3.8,<4.0" },
-    { name = "mkdocs", marker = "extra == 'docs'", specifier = "~=1.6.1" },
-    { name = "mkdocs-material", marker = "extra == 'docs'", specifier = "~=9.5.42" },
-    { name = "mkdocstrings-python", marker = "extra == 'docs'", specifier = "~=1.8" },
-    { name = "mkdoxy", marker = "extra == 'docs'", specifier = "~=1.2.4" },
     { name = "more-itertools", specifier = ">=10.5,<11.0" },
-    { name = "nanobind", marker = "extra == 'build'", specifier = "~=2.2.0" },
     { name = "networkx", specifier = ">=3.1,<4.0" },
     { name = "numpy", specifier = ">=1.22.0,<3.0" },
-    { name = "pathspec", marker = "extra == 'build'", specifier = ">=0.12.1" },
-    { name = "pre-commit", marker = "extra == 'dev'", specifier = ">=3.7.0" },
-    { name = "pyproject-metadata", marker = "extra == 'build'", specifier = ">=0.7.1" },
-    { name = "pytest", marker = "extra == 'test'", specifier = ">=6.2.2" },
     { name = "pyvis", specifier = ">=0.3.1,<0.4.0" },
-    { name = "ruff", marker = "extra == 'dev'", specifier = "~=0.9" },
-    { name = "scikit-build-core", marker = "extra == 'build'", specifier = "~=0.11.0" },
     { name = "seaborn", specifier = ">=0.13,<0.14.0" },
-    { name = "typing-extensions", marker = "extra == 'build'", specifier = "~=4.12.2" },
 ]
+
+[package.metadata.requires-dev]
+build = [
+    { name = "cmake", specifier = ">=3.24,<4.0" },
+    { name = "nanobind", specifier = "~=2.2.0" },
+    { name = "pathspec", specifier = ">=0.12.1" },
+    { name = "pyproject-metadata", specifier = ">=0.7.1" },
+    { name = "scikit-build-core", specifier = "~=0.11.0" },
+    { name = "typing-extensions", specifier = "~=4.12.2" },
+]
+dev = [
+    { name = "mkdocs", specifier = "~=1.6.1" },
+    { name = "mkdocs-material", specifier = "~=9.5.42" },
+    { name = "mkdocstrings-python", specifier = "~=1.8" },
+    { name = "mkdoxy", specifier = "~=1.2.4" },
+    { name = "pre-commit", specifier = ">=3.7.0" },
+    { name = "pytest", specifier = ">=6.2.2" },
+    { name = "ruff", specifier = "~=0.9" },
+]
+docs = [
+    { name = "mkdocs", specifier = "~=1.6.1" },
+    { name = "mkdocs-material", specifier = "~=9.5.42" },
+    { name = "mkdocstrings-python", specifier = "~=1.8" },
+    { name = "mkdoxy", specifier = "~=1.2.4" },
+]
+lint = [
+    { name = "pre-commit", specifier = ">=3.7.0" },
+    { name = "ruff", specifier = "~=0.9" },
+]
+test = [{ name = "pytest", specifier = ">=6.2.2" }]
 
 [[package]]
 name = "cycler"
