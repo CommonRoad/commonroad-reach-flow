@@ -109,6 +109,7 @@ build-test:
 build-sdist:
   stage: build-wheels
   image: $CI_REGISTRY/tum-cps/commonroad-docker/wheelenv:2025.2
+  before_script: [ ]
   script:
     - python3 --version
     - python3 -m build --sdist
@@ -238,11 +239,9 @@ run-gtest:
     - apt-get update && apt-get install -y --no-install-recommends git build-essential libgl1 libglib2.0-0 zlib1g zlib1g-dev
     - *update-git-config
     # install requirements and package separately to make sure that the package is installed from the wheel and not from PyPI
-    - pip install pip-tools
-    - pip-compile --extra=test -o requirements_test.txt pyproject.toml
-    - sed -i '/commonroad-cpp/d' ./requirements_test.txt
-    - pip install -r requirements_test.txt
-    - pip install --no-index --no-deps --find-links=wheelhouse/ cr_reach_flow[test] commonroad_cpp
+    - pip install uv
+    - uv sync --group test --no-default-groups --no-install-project --no-install-package commonroad_cpp
+    - uv pip install --no-index --no-deps --find-links=wheelhouse/ cr_reach_flow[test] commonroad_cpp
 
 .source-manual:
   &source-manual
@@ -271,7 +270,7 @@ run-gtest:
   <<: *test-setup
   script:
     - cd tests
-    - pytest .
+    - uv run --no-sync pytest .
   parallel:
     matrix:
       - PYTHON_VERSION: *python-versions
@@ -286,7 +285,7 @@ run-pytest-cibw:
   &examples-setup
   <<: *test-setup
   script:
-    - python ${EXAMPLE}
+    - uv run --no-sync ${EXAMPLE}
   parallel:
     matrix:
       - PYTHON_VERSION: *python-versions
@@ -314,13 +313,11 @@ build-docs:
   before_script:
     - apt-get update && apt-get install -y --no-install-recommends build-essential git doxygen zlib1g zlib1g-dev
     - *update-git-config
-    - pip install pip-tools
-    - pip-compile --extra=docs -o requirements_docs.txt pyproject.toml
-    - sed -i '/commonroad-cpp/d' ./requirements_docs.txt
-    - pip install -r requirements_docs.txt
-    - pip install --no-index --find-links=wheelhouse/ --no-deps cr_reach_flow[docs] commonroad_cpp
+    - pip install uv
+    - uv sync --group docs --no-default-groups --no-install-project --no-install-package commonroad_cpp
+    - uv pip install --no-index --find-links=wheelhouse/ --no-deps cr_reach_flow commonroad_cpp
   script:
-    - mkdocs build
+    - uv run --no-sync mkdocs build
   artifacts:
     paths:
       - site
