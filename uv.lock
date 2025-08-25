@@ -1,4 +1,5 @@
 version = 1
+revision = 3
 requires-python = ">=3.10, <3.12"
 resolution-markers = [
     "python_full_version >= '3.11'",
@@ -323,10 +324,7 @@ dependencies = [
 build = [
     { name = "cmake" },
     { name = "nanobind" },
-    { name = "pathspec" },
-    { name = "pyproject-metadata" },
     { name = "scikit-build-core" },
-    { name = "typing-extensions" },
 ]
 dev = [
     { name = "cmake" },
@@ -335,13 +333,10 @@ dev = [
     { name = "mkdocstrings-python" },
     { name = "mkdoxy" },
     { name = "nanobind" },
-    { name = "pathspec" },
     { name = "pre-commit" },
-    { name = "pyproject-metadata" },
     { name = "pytest" },
     { name = "ruff" },
     { name = "scikit-build-core" },
-    { name = "typing-extensions" },
 ]
 docs = [
     { name = "mkdocs" },
@@ -363,23 +358,20 @@ requires-dist = [
     { name = "commonroad-cpp", git = "ssh://git@gitlab.lrz.de/cps/commonroad/environment-model?rev=develop" },
     { name = "commonroad-drivability-checker", specifier = "~=2025.3.0" },
     { name = "commonroad-io", git = "https://github.com/commonroad/commonroad-io?rev=feature%2Fnew-format" },
-    { name = "commonroad-route-planner", specifier = "~=2025.1.0" },
-    { name = "matplotlib", specifier = ">=3.8,<4.0" },
-    { name = "more-itertools", specifier = ">=10.5,<11.0" },
-    { name = "networkx", specifier = ">=3.1,<4.0" },
-    { name = "numpy", specifier = ">=1.22.0,<3.0" },
-    { name = "pyvis", specifier = ">=0.3.1,<0.4.0" },
-    { name = "seaborn", specifier = ">=0.13,<0.14.0" },
+    { name = "commonroad-route-planner", specifier = ">=2025.1.0,<2026.0.0" },
+    { name = "matplotlib", specifier = ">=3.8" },
+    { name = "more-itertools", specifier = ">=10.5" },
+    { name = "networkx", specifier = ">=3.1" },
+    { name = "numpy", specifier = ">=1.22.0" },
+    { name = "pyvis", specifier = ">=0.3.1" },
+    { name = "seaborn", specifier = ">=0.13" },
 ]
 
 [package.metadata.requires-dev]
 build = [
     { name = "cmake", specifier = ">=3.24,<4.0" },
     { name = "nanobind", specifier = "~=2.2.0" },
-    { name = "pathspec", specifier = ">=0.12.1" },
-    { name = "pyproject-metadata", specifier = ">=0.7.1" },
-    { name = "scikit-build-core", specifier = "~=0.11.0" },
-    { name = "typing-extensions", specifier = "~=4.12.2" },
+    { name = "scikit-build-core", specifier = ">=0.11.0" },
 ]
 dev = [
     { name = "cmake", specifier = ">=3.24,<4.0" },
@@ -388,13 +380,10 @@ dev = [
     { name = "mkdocstrings-python", specifier = "~=1.8" },
     { name = "mkdoxy", specifier = "~=1.2.4" },
     { name = "nanobind", specifier = "~=2.2.0" },
-    { name = "pathspec", specifier = ">=0.12.1" },
     { name = "pre-commit", specifier = ">=3.7.0" },
-    { name = "pyproject-metadata", specifier = ">=0.7.1" },
     { name = "pytest", specifier = ">=6.2.2" },
     { name = "ruff", specifier = "~=0.9" },
-    { name = "scikit-build-core", specifier = "~=0.11.0" },
-    { name = "typing-extensions", specifier = "~=4.12.2" },
+    { name = "scikit-build-core", specifier = ">=0.11.0" },
 ]
 docs = [
     { name = "mkdocs", specifier = "~=1.6.1" },
@@ -1349,18 +1338,6 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/bb/22/f1129e69d94ffff626bdb5c835506b3a5b4f3d070f17ea295e12c2c6f60f/pyparsing-3.2.3.tar.gz", hash = "sha256:b9c13f1ab8b3b542f72e28f634bad4de758ab3ce4546e4301970ad6fa77c38be", size = 1088608, upload-time = "2025-03-25T05:01:28.114Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/05/e7/df2285f3d08fee213f2d041540fa4fc9ca6c2d44cf36d3a035bf2a8d2bcc/pyparsing-3.2.3-py3-none-any.whl", hash = "sha256:a749938e02d6fd0b59b356ca504a24982314bb090c383e3cf201c95ef7e2bfcf", size = 111120, upload-time = "2025-03-25T05:01:24.908Z" },
-]
-
-[[package]]
-name = "pyproject-metadata"
-version = "0.9.1"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "packaging" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/64/ae/5fa065b049e97f96880de0611dbba513f0ee313b6edd0a64664c7b46a8e8/pyproject_metadata-0.9.1.tar.gz", hash = "sha256:b8b2253dd1b7062b78cf949a115f02ba7fa4114aabe63fa10528e9e1a954a816", size = 38415, upload-time = "2025-03-10T22:15:11.313Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/7e/b1/8e63033b259e0a4e40dd1ec4a9fee17718016845048b43a36ec67d62e6fe/pyproject_metadata-0.9.1-py3-none-any.whl", hash = "sha256:ee5efde548c3ed9b75a354fc319d5afd25e9585fa918a34f62f904cc731973ad", size = 18829, upload-time = "2025-03-10T22:15:09.632Z" },
 ]
 
 [[package]]

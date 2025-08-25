@@ -19,15 +19,15 @@ keywords = [
 dependencies = [
     "commonroad-io @ git+https://github.com/commonroad/commonroad-io@feature/new-format",
     "commonroad_cpp @ git+ssh://git@gitlab.lrz.de/cps/commonroad/environment-model@develop", # if you change the commit here also update the CMake dependency
-    "commonroad-route-planner~=2025.1.0",
+    "commonroad-route-planner(>=2025.1.0, <2026.0.0)",
     "commonroad-drivability-checker~=2025.3.0",
     "commonroad-clcs~=2025.2.0",
-    "more-itertools (>=10.5, <11.0)",
-    "matplotlib (>=3.8, <4.0)",
-    "networkx (>=3.1, <4.0)",
-    "numpy (>=1.22.0, <3.0)",
-    "pyvis (>=0.3.1, <0.4.0)",
-    "seaborn (>=0.13, <0.14.0)",
+    "more-itertools>=10.5",
+    "matplotlib>=3.8",
+    "networkx>=3.1",
+    "numpy>=1.22.0",
+    "pyvis>=0.3.1",
+    "seaborn>=0.13",
 ]
 
 classifiers = [
@@ -64,19 +64,15 @@ docs = [
     "mkdocstrings-python~=1.8",
 ]
 build = [
-    "scikit-build-core~=0.11.0",
+    "scikit-build-core>=0.11.0",
     "nanobind~=2.2.0",
-    "pathspec>=0.12.1",
-    "pyproject-metadata>=0.7.1",
-    "typing_extensions~=4.12.2",
     "cmake (>=3.24, <4.0)",
 ]
 
 [build-system]
 requires = [
-    "scikit-build-core~=0.11.0",
+    "scikit-build-core>=0.11.0",
     "nanobind~=2.2.0",
-    "typing_extensions~=4.12.2",
     "cmake (>=3.24, <4.0)",
 ]
 build-backend = "scikit_build_core.build"
@@ -86,7 +82,7 @@ build-dir = "build/{build_type}_{wheel_tag}"
 
 editable.rebuild = true
 
-minimum-version = "0.11"
+minimum-version = "build-system.requires"
 cmake.version = ">=3.24"
 
 [tool.scikit-build.cmake.define]
