@@ -7,6 +7,8 @@ import cr_reach_flow.cr_reach_flow_core as core
 from commonroad.common.file_reader import CommonRoadFileReader
 from commonroad.planning.planning_problem import PlanningProblem
 from commonroad.scenario.scenario import Scenario
+from commonroad_clcs.clcs import CurvilinearCoordinateSystem
+from commonroad_clcs.config import CLCSParams
 from commonroad_dc import pycrcc
 from cr_reach_flow.collision_checker.collision_checker_factory import CollisionCheckerFactory
 from cr_reach_flow.scenario.resampling import resample_scenario
@@ -73,8 +75,7 @@ class Runner:
             self.scenario.lanelet_network, self.planning_problem
         )
         self.splitter_params.route_lanelet_ids = set(route.lanelet_ids)
-        reference_path = pycrccosy.Util.resample_polyline(route.reference_path, 2.0)
-        self.ccs = pycrccosy.CurvilinearCoordinateSystem(reference_path)
+        self.ccs = CurvilinearCoordinateSystem(route.reference_path, CLCSParams())
 
         # create collision checker
         self.collision_checker = CollisionCheckerFactory(
