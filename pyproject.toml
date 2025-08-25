@@ -48,6 +48,7 @@ dev = [
     { include-group = "lint" },
     { include-group = "test" },
     { include-group = "docs" },
+    { include-group = "build" },
 ]
 lint = [
     "pre-commit>=3.7.0",
@@ -71,10 +72,6 @@ build = [
     "cmake (>=3.24, <4.0)",
 ]
 
-[tool.uv]
-default-groups = ["dev", "build"]
-no-build-isolation-package = ["cr_reach_flow"]
-
 [build-system]
 requires = [
     "scikit-build-core~=0.11.0",
@@ -87,7 +84,6 @@ build-backend = "scikit_build_core.build"
 [tool.scikit-build]
 build-dir = "build/{build_type}_{wheel_tag}"
 
-editable.verbose = true
 editable.rebuild = true
 
 minimum-version = "0.11"

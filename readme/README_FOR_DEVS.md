@@ -23,16 +23,34 @@ pre-commit run --all-files
 
 ## Editable Install (experimental)
 
-1. Install the C++ dependencies as described [above](#third-party-dependencies).
+### With `uv`
+
+1. Install the C++ dependencies as described in the [README](../README.md#third-party-dependencies).
+
+2. Install the package without build isolation
+
+```bash
+uv sync -v --no-build-isolation-package cr_reach_flow
+```
+
+Sometimes, it can be necessary to force a reinstallation of the package:
+
+```bash
+uv sync -v --no-build-isolation-package cr_reach_flow --force-reinstall-package cr_reach_flow
+```
+
+
+### Without `uv`
+
+1. Install the C++ dependencies as described in the [README](../README.md#third-party-dependencies).
 
 2. Install the Python build dependencies (required to make `--no-build-isolation` work in the next step):
 
 ```bash
-pip install "scikit-build-core~=0.11.0" "nanobind~=2.2.0" "pathspec>=0.12.1" "pyproject-metadata>=0.7.1" "typing_extensions~=4.12.2" "cmake (>=3.24, <4.0)"
+pip install --group build
 ```
-
-> **Note:** The versions of the dependencies might have changed from the time of writing this README. Please check the
-> optional build dependencies in the [`pyproject.toml`](../pyproject.toml) file for the latest versions.
+The `--group` option is only available with `pip>=25.1`.
+Otherwise, install the dependencies from the `build` group manually as listed in [`pyproject.toml`](../pyproject.toml).
 
 Also consider installing `ninja` to speed up the build process by parallelizing the compilation of C++ files:
 
@@ -43,7 +61,7 @@ pip install ninja
 3. Build the package and install it in editable mode with automatic rebuilds.
 
 ```bash
-pip install -v --no-build-isolation --config-settings=editable.rebuild=true -e .
+pip install -v --no-build-isolation -e .
 ```
 
 Note that this is considered experimental by `scikit-build-core` and is subject to change.
@@ -54,8 +72,6 @@ Flags:
 
 - `-v` (verbose) prints information about the build progress
 - `--no-build-isolation` disables build isolation, which means the build runs in your local environment
-- `--config-settings=editable.rebuild=true` enables automatic rebuilds when the source code changes (see the caveats in
-  the documentation of `scikit-build-core`)
 - `-e` (editable) installs the package in editable mode
 
 ## Debugging the C++ Code

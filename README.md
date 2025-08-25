@@ -48,9 +48,10 @@ The additional Python dependencies are listed in `pyproject.toml`.
 
 #### Building the Code
 
-1. We strongly recommend using [Anaconda](https://www.anaconda.com/) to manage your virtual python environment.
-   If you don't want to use Anaconda for space reasons, consider
-   using [Miniconda](https://docs.conda.io/en/latest/miniconda.html).
+1. We strongly recommend installing this package in a virtual Python environment using one of the following tools:
+   - [uv](https://docs.astral.sh/uv/)
+   - [Anaconda](https://www.anaconda.com/)
+   - [Miniconda](https://docs.conda.io/en/latest/miniconda.html)
 
 2. Install [spot](https://spot.lre.epita.fr/) (version 2.14.1).
 See the [spot documentation](https://spot.lre.epita.fr/install.html) for instructions.
@@ -79,14 +80,22 @@ sudo apt-get install libomp-dev libboost-all-dev libeigen3-dev libyaml-cpp-dev l
 pip install -v .
 ```
 
+or, if you are using `uv`:
+
+```bash
+uv sync -v
+```
+
 This will build the Python bindings (cr_reach_flow_core) required for C++-boosted computations.
 
 > **Note**: The `-v` flag (verbose) prints information about the build progress
 
 **Optional:**
 
-- To build the code in Debug mode, add the flag `--config-settings=cmake.build-type="Debug"` to the `pip` command.
--
+- To build the code in Debug mode, add the flag
+  - `--config-settings=cmake.build-type="Debug"` if you are using `pip`
+  - `--config-settings-package cr_reach_flow:cmake.build-type="Debug"` if you are using `uv`
+
 See [here](https://scikit-build-core.readthedocs.io/en/latest/configuration.html#configuring-cmake-arguments-and-defines)
 for further information on configuring CMake arguments via our build system (`scikit-build-core`).
 
@@ -95,6 +104,7 @@ for further information on configuring CMake arguments via our build system (`sc
 > If you want to explicitly configure the number of build jobs, you can do so by passing the
 > flag `--config-settings=cmake.define.CMAKE_BUILD_PARALLEL_LEVEL=$BUILD_JOBS` to the `pip` command, where `$BUILD_JOBS`
 > is the number of parallel jobs to use.
+> For `uv`, use `--config-settings-package cr_reach_flow:cmake.define.CMAKE_BUILD_PARALLEL_LEVEL=$BUILD_JOBS`.
 > See [here](https://scikit-build-core.readthedocs.io/en/latest/faqs.html#multithreaded-builds) for further details.
 
 > **Note**: Building the package in Debug mode (see above) significantly increases the computation time of the C++
@@ -105,7 +115,17 @@ consistent development environment on Debian/Ubuntu.
 
 ### Running the Code
 
-Run the example script `main.py` to compute specification-compliant reachable sets.
+Run the example script `main.py` to compute specification-compliant reachable sets:
+
+```bash
+python main.py
+```
+
+or, if you are using `uv`:
+
+```bash
+uv run main.py
+```
 
 The outputs will be stored in the `./output/` directory.
 Default and scenario-specific configurations are stored in the `./configurations/` directory.
