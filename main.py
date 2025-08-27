@@ -211,7 +211,14 @@ class Runner:
         """Create arguments to initialize an executor from a planning problem."""
         state = self.planning_problem.initial_state
         # the planning problem does not contain an acceleration, so we return 0
-        return state.time_step, state.position[0], state.position[1], state.velocity, 0, state.orientation
+        return (
+            state.time_step,
+            state.position[0],
+            state.position[1],
+            state.velocity,
+            state.acceleration,
+            state.orientation,
+        )
 
 
 def main() -> None:
