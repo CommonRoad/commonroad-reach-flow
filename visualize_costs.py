@@ -69,6 +69,8 @@ class visualizer:
         self.add_weight_labels()
         self.add_node_labels()
 
+        plt.suptitle("e**area cost")
+
         plt.tight_layout()
         plt.draw()
         plt.savefig(save_path)

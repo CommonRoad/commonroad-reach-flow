@@ -25,32 +25,31 @@ class SizeCost(core.driving_corridor.cost_functions.DynamicDrivabilityCost):
         # see https://pybind11.readthedocs.io/en/stable/advanced/classes.html#overriding-virtual-functions-in-python
         core.driving_corridor.cost_functions.DynamicDrivabilityCost.__init__(self)
         self._scaling = scaling
-        self.last_step = 1
         self.jviz = jokke.visualizer()
 
-    def compute_cost(self, conn_comp: Set[core.nodes.DynamicReachNode], time_step: int, verbose=False) -> float:
+    def compute_cost(self, conn_comp: Set[core.nodes.DynamicReachNode], time_step: int) -> float:
         cost = self._scaling * len(conn_comp)
 
-        size_cost = 0
+        size_cost = 0  # currently area
         for node in conn_comp:
             lat_range = abs(node.set.position_rectangle.bounds[0] - node.set.position_rectangle.bounds[1])
             lon_range = abs(node.set.position_rectangle.bounds[2] - node.set.position_rectangle.bounds[3])
-            size_cost += lat_range + lon_range
+            size_cost += lat_range * lon_range  # Compute area of a reachable set / rectangle
 
-        if verbose:
-            print(f"Computing cost for component at time step {time_step}")
-            print(f"\tLength of CC:                 {len(conn_comp)}")
-            print(f"\tCost                          {cost}")
-            for node in conn_comp:
-                print(f"\tReach node at position:   {node.set.position_rectangle.bounds}")
-                print(f"\tNode parents:             {node.parent_ids}")
-                print(f"\tAutomaton states:         {node.current_automaton_states}")
-            print(f"\tSize Cost:                    {size_cost}")
-
-        cost = cost * size_cost
+        cost = np.exp(size_cost)  # compute e^(sum(area reachnodes)
         self.jviz.add_node(time_step, cost)
-        self.last_step = time_step
+
+        # self._print_cost_info(conn_comp, time_step, cost)
         return cost
+
+    def _print_cost_info(self, conn_comp, time_step, cost):
+        print(f"Computing cost for component at time step {time_step}")
+        print(f"\tLength of CC:                 {len(conn_comp)}")
+        print(f"\tCost                          {cost}")
+        for node in conn_comp:
+            print(f"\tReach node at position:   {node.set.position_rectangle.bounds}")
+            print(f"\tNode parents:             {node.parent_ids}")
+            print(f"\tAutomaton states:         {node.current_automaton_states}")
 
 
 class Runner:
@@ -301,7 +300,7 @@ class Runner:
         # return cost_factory.make_area_cost(0.001, overlap_free)
         return SizeCost(0.5)
 
-    def _get_corridor_info(self, corridor):
+    def _print_corridor_info(self, corridor):
         print(corridor)
         print("=====" * 20)
         print("dir(corridor): ")
