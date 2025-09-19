@@ -1,0 +1,490 @@
+jokkus@jokkus-Laptop:~/Downloads/spot-2.14.1$ sudo make check -j 8
+[sudo] password for jokkus: 
+Making check in picosat
+make[1]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/picosat'
+make[1]: Nothing to be done for 'check'.
+make[1]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/picosat'
+Making check in buddy
+make[1]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/buddy'
+Making check in src
+make[2]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/buddy/src'
+make  bddtest
+make[3]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/buddy/src'
+make[3]: 'bddtest' is up to date.
+make[3]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/buddy/src'
+make  check-TESTS
+make[3]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/buddy/src'
+make[4]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/buddy/src'
+PASS: bddtest
+============================================================================
+Testsuite summary for buddy 2.3a
+============================================================================
+# TOTAL: 1
+# PASS:  1
+# SKIP:  0
+# XFAIL: 0
+# FAIL:  0
+# XPASS: 0
+# ERROR: 0
+============================================================================
+make[4]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/buddy/src'
+make[3]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/buddy/src'
+make[2]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/buddy/src'
+Making check in examples
+make[2]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples'
+Making check in adder
+make[3]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/adder'
+make  adder
+make[4]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/adder'
+make[4]: 'adder' is up to date.
+make[4]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/adder'
+make[3]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/adder'
+Making check in bddcalc
+make[3]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/bddcalc'
+make  check-am
+make[4]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/bddcalc'
+make  bddcalc
+make[5]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/bddcalc'
+make[5]: 'bddcalc' is up to date.
+make[5]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/bddcalc'
+make[4]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/bddcalc'
+make[3]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/bddcalc'
+Making check in bddtest
+make[3]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/bddtest'
+make  bddtest
+make[4]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/bddtest'
+make[4]: 'bddtest' is up to date.
+make[4]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/bddtest'
+make  check-TESTS
+make[4]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/bddtest'
+make[5]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/bddtest'
+PASS: bddtest
+============================================================================
+Testsuite summary for buddy 2.3a
+============================================================================
+# TOTAL: 1
+# PASS:  1
+# SKIP:  0
+# XFAIL: 0
+# FAIL:  0
+# XPASS: 0
+# ERROR: 0
+============================================================================
+make[5]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/bddtest'
+make[4]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/bddtest'
+make[3]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/bddtest'
+Making check in cmilner
+make[3]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/cmilner'
+make  cmilner
+make[4]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/cmilner'
+make[4]: 'cmilner' is up to date.
+make[4]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/cmilner'
+make[3]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/cmilner'
+Making check in fdd
+make[3]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/fdd'
+make  fdd
+make[4]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/fdd'
+make[4]: 'fdd' is up to date.
+make[4]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/fdd'
+make[3]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/fdd'
+Making check in milner
+make[3]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/milner'
+make  milner
+make[4]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/milner'
+make[4]: 'milner' is up to date.
+make[4]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/milner'
+make[3]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/milner'
+Making check in money
+make[3]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/money'
+make  money
+make[4]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/money'
+make[4]: 'money' is up to date.
+make[4]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/money'
+make[3]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/money'
+Making check in mtbdd
+make[3]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/mtbdd'
+make  mtbdd
+make[4]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/mtbdd'
+make[4]: 'mtbdd' is up to date.
+make[4]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/mtbdd'
+make[3]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/mtbdd'
+Making check in queen
+make[3]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/queen'
+make  queen
+make[4]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/queen'
+make[4]: 'queen' is up to date.
+make[4]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/queen'
+make[3]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/queen'
+Making check in solitare
+make[3]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/solitare'
+make  solitare
+make[4]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/solitare'
+make[4]: 'solitare' is up to date.
+make[4]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/solitare'
+make[3]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/solitare'
+make[3]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples'
+make[3]: Nothing to be done for 'check-am'.
+make[3]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples'
+make[2]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples'
+Making check in doc
+make[2]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/buddy/doc'
+make[2]: Nothing to be done for 'check'.
+make[2]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/buddy/doc'
+make[2]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/buddy'
+make[2]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/buddy'
+make[1]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/buddy'
+Making check in lib
+make[1]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/lib'
+make  check-recursive
+make[2]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/lib'
+make[3]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/lib'
+make[3]: Nothing to be done for 'check-am'.
+make[3]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/lib'
+make[2]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/lib'
+make[1]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/lib'
+Making check in ltdl
+make[1]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/ltdl'
+make  check-am
+make[2]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/ltdl'
+make[2]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/ltdl'
+make[1]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/ltdl'
+Making check in spot
+make[1]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/spot'
+Making check in misc
+make[2]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/spot/misc'
+make[2]: Nothing to be done for 'check'.
+make[2]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/spot/misc'
+Making check in priv
+make[2]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/spot/priv'
+make[2]: Nothing to be done for 'check'.
+make[2]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/spot/priv'
+Making check in tl
+make[2]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/spot/tl'
+make[2]: Nothing to be done for 'check'.
+make[2]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/spot/tl'
+Making check in graph
+make[2]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/spot/graph'
+make[2]: Nothing to be done for 'check'.
+make[2]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/spot/graph'
+Making check in twa
+make[2]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/spot/twa'
+make[2]: Nothing to be done for 'check'.
+make[2]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/spot/twa'
+Making check in twacube
+make[2]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/spot/twacube'
+make[2]: Nothing to be done for 'check'.
+make[2]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/spot/twacube'
+Making check in twaalgos
+make[2]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/spot/twaalgos'
+Making check in gtec
+make[3]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/spot/twaalgos/gtec'
+make[3]: Nothing to be done for 'check'.
+make[3]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/spot/twaalgos/gtec'
+make[3]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/spot/twaalgos'
+make[3]: Nothing to be done for 'check-am'.
+make[3]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/spot/twaalgos'
+make[2]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/spot/twaalgos'
+Making check in ta
+make[2]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/spot/ta'
+make[2]: Nothing to be done for 'check'.
+make[2]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/spot/ta'
+Making check in taalgos
+make[2]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/spot/taalgos'
+make[2]: Nothing to be done for 'check'.
+make[2]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/spot/taalgos'
+Making check in kripke
+make[2]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/spot/kripke'
+make[2]: Nothing to be done for 'check'.
+make[2]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/spot/kripke'
+Making check in twacube_algos
+make[2]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/spot/twacube_algos'
+make[2]: Nothing to be done for 'check'.
+make[2]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/spot/twacube_algos'
+Making check in mc
+make[2]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/spot/mc'
+make[2]: Nothing to be done for 'check'.
+make[2]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/spot/mc'
+Making check in parseaut
+make[2]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/spot/parseaut'
+make  check-am
+make[3]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/spot/parseaut'
+make[3]: Nothing to be done for 'check-am'.
+make[3]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/spot/parseaut'
+make[2]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/spot/parseaut'
+Making check in parsetl
+make[2]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/spot/parsetl'
+make  check-am
+make[3]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/spot/parsetl'
+make[3]: Nothing to be done for 'check-am'.
+make[3]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/spot/parsetl'
+make[2]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/spot/parsetl'
+Making check in .
+make[2]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/spot'
+make[2]: Nothing to be done for 'check-am'.
+make[2]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/spot'
+Making check in ltsmin
+make[2]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/spot/ltsmin'
+make[2]: Nothing to be done for 'check'.
+make[2]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/spot/ltsmin'
+Making check in gen
+make[2]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/spot/gen'
+make[2]: Nothing to be done for 'check'.
+make[2]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/spot/gen'
+make[1]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/spot'
+Making check in bin
+make[1]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/bin'
+Making check in .
+make[2]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/bin'
+make[2]: Nothing to be done for 'check-am'.
+make[2]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/bin'
+Making check in man
+make[2]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/bin/man'
+make[2]: Nothing to be done for 'check'.
+make[2]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/bin/man'
+make[1]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/bin'
+Making check in tests
+make[1]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/tests'
+make  core/acc core/bdddict core/bitvect core/bricks core/checkpsl core/checkta core/consterm core/cube core/emptchk core/equals core/graph core/kind core/length core/ikwiad core/intvcomp core/intvcmp2 core/kripkecat core/ltl2dot core/ltl2text core/ltlrel core/lunabbrev core/mempool core/minterm core/nequals core/nenoform core/ngraph core/parity core/randtgba core/reduc core/reduccmp core/reduceu core/reductaustr core/safra core/sccif core/syntimpl core/taatgba core/trival core/tgbagraph core/tostring core/tunabbrev core/tunenoform core/twacube ltsmin/modelcheck ltsmin/testconvert run core/defs ltsmin/defs
+make[2]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/tests'
+make[2]: 'core/acc' is up to date.
+make[2]: 'core/bdddict' is up to date.
+make[2]: 'core/bitvect' is up to date.
+make[2]: 'core/bricks' is up to date.
+make[2]: 'core/checkpsl' is up to date.
+make[2]: 'core/checkta' is up to date.
+make[2]: 'core/consterm' is up to date.
+make[2]: 'core/cube' is up to date.
+make[2]: 'core/emptchk' is up to date.
+make[2]: 'core/equals' is up to date.
+make[2]: 'core/graph' is up to date.
+make[2]: 'core/kind' is up to date.
+make[2]: 'core/length' is up to date.
+make[2]: 'core/ikwiad' is up to date.
+make[2]: 'core/intvcomp' is up to date.
+make[2]: 'core/intvcmp2' is up to date.
+make[2]: 'core/kripkecat' is up to date.
+make[2]: 'core/ltl2dot' is up to date.
+make[2]: 'core/ltl2text' is up to date.
+make[2]: 'core/ltlrel' is up to date.
+make[2]: 'core/lunabbrev' is up to date.
+make[2]: 'core/mempool' is up to date.
+make[2]: 'core/minterm' is up to date.
+make[2]: 'core/nequals' is up to date.
+make[2]: 'core/nenoform' is up to date.
+make[2]: 'core/ngraph' is up to date.
+make[2]: 'core/parity' is up to date.
+make[2]: 'core/randtgba' is up to date.
+make[2]: 'core/reduc' is up to date.
+make[2]: 'core/reduccmp' is up to date.
+make[2]: 'core/reduceu' is up to date.
+make[2]: 'core/reductaustr' is up to date.
+make[2]: 'core/safra' is up to date.
+make[2]: 'core/sccif' is up to date.
+make[2]: 'core/syntimpl' is up to date.
+make[2]: 'core/taatgba' is up to date.
+make[2]: 'core/trival' is up to date.
+make[2]: 'core/tgbagraph' is up to date.
+make[2]: 'core/tostring' is up to date.
+make[2]: 'core/tunabbrev' is up to date.
+make[2]: 'core/tunenoform' is up to date.
+make[2]: 'core/twacube' is up to date.
+make[2]: 'ltsmin/modelcheck' is up to date.
+make[2]: 'ltsmin/testconvert' is up to date.
+make[2]: 'run' is up to date.
+make[2]: 'core/defs' is up to date.
+make[2]: 'ltsmin/defs' is up to date.
+make[2]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/tests'
+make  check-TESTS
+make[2]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/tests'
+make[3]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/tests'
+PASS: sanity/ipynb.pl
+PASS: sanity/readme.pl
+PASS: sanity/getenv.test
+PASS: sanity/namedprop.test
+FAIL: python/298.py
+FAIL: python/341.py
+PASS: sanity/private.test
+FAIL: python/471.py
+FAIL: python/acc.py
+PASS: sanity/bin.test
+FAIL: python/acd.py
+FAIL: python/accparse2.py
+FAIL: python/alarm.py
+FAIL: python/aliases.py
+FAIL: python/aiger.py
+FAIL: python/bdddict.py
+FAIL: python/alternating.py
+FAIL: python/bddnqueen.py
+FAIL: python/bdditer.py
+FAIL: python/bugdet.py
+FAIL: python/complement_semidet.py
+FAIL: python/dbranch.py
+FAIL: python/declenv.py
+FAIL: python/decompose_scc.py
+FAIL: python/deadends.py
+FAIL: python/delta2.py
+FAIL: python/det.py
+FAIL: python/dualize.py
+FAIL: python/ecfalse.py
+FAIL: python/except.py
+FAIL: python/_aux.ipynb
+FAIL: python/forq_contains.py
+FAIL: python/game.py
+FAIL: python/gen.py
+FAIL: python/genem.py
+FAIL: python/implies.py
+FAIL: python/interdep.py
+FAIL: python/intrun.py
+FAIL: python/kripke.py
+FAIL: python/_altscc.ipynb
+FAIL: python/langmap.py
+FAIL: python/ltl2tgba.test
+FAIL: python/ltlf.py
+FAIL: python/ltlf2dfa.py
+FAIL: python/ltlsimple.py
+FAIL: python/ltlparse.py
+FAIL: python/matchstates.py
+FAIL: python/mealy.py
+FAIL: python/merge.py
+FAIL: python/_autparserr.ipynb
+FAIL: python/mergedge.py
+FAIL: python/minato.py
+FAIL: python/misc-ec.py
+FAIL: python/optionmap.py
+FAIL: python/otfcrash.py
+FAIL: python/origstate.py
+PASS: sanity/80columns.test
+FAIL: python/parsetgba.py
+FAIL: python/powerset.py
+FAIL: python/parity.py
+FAIL: python/pdegen.py
+FAIL: python/prodexpt.py
+FAIL: python/randgen.py
+FAIL: python/relabel.py
+FAIL: python/remfin.py
+FAIL: python/removeap.py
+FAIL: python/safety.py
+FAIL: python/satmin.py
+FAIL: python/sbacc.py
+FAIL: python/sccfilter.py
+FAIL: python/sccinfo.py
+FAIL: python/sccsplit.py
+FAIL: python/semidet.py
+FAIL: python/setacc.py
+FAIL: python/setxor.py
+FAIL: python/simplacc.py
+FAIL: python/simstate.py
+FAIL: python/sonf.py
+FAIL: python/split.py
+FAIL: python/splitedge.py
+FAIL: python/streett_totgba.py
+FAIL: python/_mealy.ipynb
+FAIL: python/streett_totgba2.py
+FAIL: python/stutter.py
+FAIL: python/sum.py
+FAIL: python/rs_like.py
+FAIL: python/synthesis.py
+FAIL: python/toparity.py
+FAIL: python/_partitioned_relabel.ipynb
+FAIL: python/_product_susp.ipynb
+FAIL: python/trival.py
+FAIL: python/tra2tba.py
+FAIL: python/twagraph.py
+FAIL: python/toweak.py
+FAIL: python/zlktree.py
+FAIL: python/_product_weak.ipynb
+FAIL: python/_word.ipynb
+FAIL: python/accparse.ipynb
+FAIL: python/aliases.ipynb
+FAIL: python/alternation.ipynb
+FAIL: python/atva16-fig2a.ipynb
+FAIL: python/atva16-fig2b.ipynb
+FAIL: python/_synthesis.ipynb
+FAIL: python/automata-io.ipynb
+FAIL: python/acc_cond.ipynb
+FAIL: python/cav22-figs.ipynb
+FAIL: python/automata.ipynb
+FAIL: python/decompose.ipynb
+FAIL: python/backprop.ipynb
+FAIL: python/contains.ipynb
+FAIL: python/formulas.ipynb
+FAIL: python/gen.ipynb
+FAIL: python/given.ipynb
+FAIL: python/games.ipynb
+FAIL: python/mtdtwa.ipynb
+FAIL: python/ltsmin-pml.ipynb
+FAIL: python/highlighting.ipynb
+FAIL: python/ltsmin-dve.ipynb
+FAIL: python/randaut.ipynb
+FAIL: python/product.ipynb
+FAIL: python/randltl.ipynb
+FAIL: python/parity.ipynb
+FAIL: python/split.ipynb
+FAIL: python/satmin.ipynb
+FAIL: python/testingaut.ipynb
+FAIL: python/stutter-inv.ipynb
+FAIL: python/ltlf2dfa.ipynb
+PASS: core/bitvect.test
+FAIL: python/synthesis.ipynb
+PASS: core/intvcomp.test
+PASS: core/minterm.test
+PASS: core/bricks.test
+FAIL: python/word.ipynb
+PASS: core/trival.test
+PASS: core/bare.test
+PASS: core/parse.test
+PASS: core/parseerr.test
+PASS: core/minusx.test
+PASS: core/utf8.test
+PASS: core/length.test
+FAIL: python/twagraph-internals.ipynb
+PASS: core/equals.test
+PASS: core/tostring.test
+PASS: core/full.test
+PASS: core/lunabbrev.test
+PASS: core/tunabbrev.test
+PASS: core/nenoform.test
+PASS: core/tunenoform.test
+PASS: core/genaut.test
+PASS: core/consterm.test
+PASS: core/kind.test
+PASS: core/remove_x.test
+PASS: core/ltlrel.test
+PASS: core/ltlmix.test
+PASS: core/ltlgrind.test
+PASS: core/ltlcrossgrind.test
+FAIL: python/zlktree.ipynb
+PASS: core/exclusive-ltl.test
+PASS: core/ltlf2dfa.test
+SKIP: core/latex.test
+PASS: core/unabbrevwm.test
+PASS: core/lenient.test
+PASS: core/ltlfilt.test
+PASS: core/lbt.test
+PASS: core/isop.test
+PASS: core/syntimpl.test
+PASS: core/rand.test
+PASS: core/reduc0.test
+PASS: core/reduccmp.test
+PASS: core/uwrm.test
+PASS: core/eventuniv.test
+^Cmake[3]: *** Deleting file 'core/stutter-ltl.test.log'
+make[3]: *** Deleting file 'core/reducpsl.test.log'
+make[3]: *** Deleting file 'core/reduc.test.log'
+make[3]: *** Deleting file 'core/genltl.test.log'
+make[3]: *** Deleting file 'core/500.test.log'
+make[3]: *** Deleting file 'core/bdd.test.log'
+make[3]: *** Deleting file 'sanity/style.test.log'
+make[3]: *** Deleting file 'sanity/includes.test.log'
+make[3]: *** [Makefile:3012: sanity/style.test.log] Error 130
+make[3]: *** [Makefile:2977: sanity/includes.test.log] Error 130
+make[3]: *** [Makefile:3971: core/500.test.log] Error 130
+make[3]: *** [Makefile:4006: core/genltl.test.log] Error 130
+make[3]: *** [Makefile:4160: core/reduc.test.log] Error 130
+make[3]: *** [Makefile:4174: core/reducpsl.test.log] Error 130
+make[3]: *** [Makefile:4202: core/stutter-ltl.test.log] Error 130
+make[3]: *** [Makefile:3887: core/bdd.test.log] Error 130
+make[2]: *** [Makefile:2939: check-TESTS] Interrupt
+make[1]: *** [Makefile:5335: check-am] Interrupt
+make: *** [Makefile:1356: check-recursive] Interrupt
+
