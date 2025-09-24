@@ -1,0 +1,382 @@
+error: unexpected argument '--force-reinstall-package' found
+
+  tip: a similar argument exists: '--force-reinstall'
+
+Usage: uv sync --verbose... --no-build-isolation-package <NO_BUILD_ISOLATION_PACKAGE> --reinstall
+
+For more information, try '--help'.
+DEBUG uv 0.8.20
+DEBUG Acquired shared lock for `/home/jokkus/.cache/uv`
+DEBUG Found project root: `/home/jokkus/git/commonroad-reach-flow`
+DEBUG No workspace root found, using project root
+DEBUG Acquired lock for `/home/jokkus/git/commonroad-reach-flow`
+DEBUG No Python version file found in workspace: /home/jokkus/git/commonroad-reach-flow
+DEBUG Using Python request `==3.10.*` from `requires-python` metadata
+DEBUG Checking for Python environment at: `.venv`
+DEBUG The project environment's Python version satisfies the request: `Python ==3.10.*`
+DEBUG Released lock at `/tmp/uv-2b8f0de8ac99b957.lock`
+DEBUG Acquired lock for `.venv`
+DEBUG Using request timeout of 30s
+DEBUG Found static `pyproject.toml` for: cr-reach-flow @ file:///home/jokkus/git/commonroad-reach-flow
+DEBUG No workspace root found, using project root
+DEBUG Existing `uv.lock` satisfies workspace requirements
+Resolved 74 packages in 1ms
+DEBUG Using request timeout of 30s
+DEBUG Must revalidate requirement: cr-reach-flow
+DEBUG Requirement already installed: commonroad-drivability-checker==2024.2
+DEBUG Requirement already installed: commonroad-io==2024.3
+DEBUG Requirement already installed: commonroad-route-planner==2025.0.1
+DEBUG Requirement already installed: matplotlib==3.8.4
+DEBUG Requirement already installed: more-itertools==10.8.0
+DEBUG Requirement already installed: networkx==3.4.2
+DEBUG Requirement already installed: numpy==1.26.4
+DEBUG Requirement already installed: pyvis==0.3.2
+DEBUG Requirement already installed: seaborn==0.13.2
+DEBUG Requirement already installed: commonroad-vehicle-models==3.0.2
+DEBUG Requirement already installed: polygon3==3.0.9.1
+DEBUG Requirement already installed: scipy==1.15.3
+DEBUG Requirement already installed: setuptools==80.9.0
+DEBUG Requirement already installed: shapely==2.1.1
+DEBUG Requirement already installed: iso3166==2.1.1
+DEBUG Requirement already installed: lxml==6.0.2
+DEBUG Requirement already installed: omegaconf==2.3.0
+DEBUG Requirement already installed: pillow==11.3.0
+DEBUG Requirement already installed: protobuf==3.20.2
+DEBUG Requirement already installed: rtree==1.4.1
+DEBUG Requirement already installed: tqdm==4.67.1
+DEBUG Requirement already installed: contourpy==1.3.2
+DEBUG Requirement already installed: cycler==0.12.1
+DEBUG Requirement already installed: fonttools==4.60.0
+DEBUG Requirement already installed: kiwisolver==1.4.9
+DEBUG Requirement already installed: packaging==25.0
+DEBUG Requirement already installed: pyparsing==3.2.5
+DEBUG Requirement already installed: python-dateutil==2.9.0.post0
+DEBUG Requirement already installed: ipython==8.37.0
+DEBUG Requirement already installed: jinja2==3.1.6
+DEBUG Requirement already installed: jsonpickle==4.1.1
+DEBUG Requirement already installed: pandas==2.3.2
+DEBUG Requirement already installed: antlr4-python3-runtime==4.9.3
+DEBUG Requirement already installed: pyyaml==6.0.2
+DEBUG Requirement already installed: six==1.17.0
+DEBUG Requirement already installed: decorator==5.2.1
+DEBUG Requirement already installed: exceptiongroup==1.3.0
+DEBUG Requirement already installed: jedi==0.19.2
+DEBUG Requirement already installed: matplotlib-inline==0.1.7
+DEBUG Requirement already installed: pexpect==4.9.0
+DEBUG Requirement already installed: prompt-toolkit==3.0.52
+DEBUG Requirement already installed: pygments==2.19.2
+DEBUG Requirement already installed: stack-data==0.6.3
+DEBUG Requirement already installed: traitlets==5.14.3
+DEBUG Requirement already installed: typing-extensions==4.15.0
+DEBUG Requirement already installed: markupsafe==3.0.2
+DEBUG Requirement already installed: pytz==2025.2
+DEBUG Requirement already installed: tzdata==2025.2
+DEBUG Requirement already installed: parso==0.8.5
+DEBUG Requirement already installed: ptyprocess==0.7.0
+DEBUG Requirement already installed: wcwidth==0.2.14
+DEBUG Requirement already installed: asttokens==3.0.0
+DEBUG Requirement already installed: executing==2.2.1
+DEBUG Requirement already installed: pure-eval==0.2.3
+DEBUG Unnecessary package: cfgv==3.4.0
+DEBUG Unnecessary package: distlib==0.4.0
+DEBUG Unnecessary package: filelock==3.19.1
+DEBUG Unnecessary package: identify==2.6.14
+DEBUG Unnecessary package: nodeenv==1.9.1
+DEBUG Unnecessary package: platformdirs==4.4.0
+DEBUG Unnecessary package: pre-commit==4.3.0
+DEBUG Unnecessary package: virtualenv==20.34.0
+DEBUG Acquired lock for `/home/jokkus/.cache/uv/sdists-v9/editable/66cc8cb331520148`
+DEBUG Computed cache info: Some(Timestamp(SystemTime { tv_sec: 1758633860, tv_nsec: 723469449 })), None, None, {}, {"src": Some(Timestamp(Timestamp(SystemTime { tv_sec: 1747646901, tv_nsec: 953821722 })))}
+   Building cr-reach-flow @ file:///home/jokkus/git/commonroad-reach-flow
+DEBUG Building: cr-reach-flow @ file:///home/jokkus/git/commonroad-reach-flow
+DEBUG Not using uv build backend direct build of `cr-reach-flow @ file:///home/jokkus/git/commonroad-reach-flow`, pyproject.toml does not match: The value for `build_system.build-backend` should be `"uv_build"`, not `"scikit_build_core.build"`
+DEBUG Assessing Python executable as base candidate: /home/jokkus/git/commonroad-reach-flow/.venv/bin/python3
+DEBUG Assessing Python executable as base candidate: /home/jokkus/git/commonroad-reach-flow/.venv/bin/python
+DEBUG Assessing Python executable as base candidate: /home/jokkus/.local/share/uv/python/cpython-3.10.18-linux-x86_64-gnu/bin/python3.10
+DEBUG Reusing existing build environment for: cr-reach-flow @ file:///home/jokkus/git/commonroad-reach-flow
+DEBUG No workspace root found, using project root
+DEBUG Proceeding without build isolation
+DEBUG Calling `scikit_build_core.build.build_editable("/home/jokkus/.cache/uv/builds-v0/.tmpQolHA4", {}, None)`
+DEBUG Traceback (most recent call last):
+DEBUG   File "<string>", line 8, in <module>
+DEBUG ModuleNotFoundError: No module named 'scikit_build_core'
+DEBUG Released lock at `/home/jokkus/.cache/uv/sdists-v9/editable/66cc8cb331520148/.lock`
+  × Failed to build `cr-reach-flow @ file:///home/jokkus/git/commonroad-reach-flow`
+  ├─▶ The build backend returned an error
+  ╰─▶ Call to `scikit_build_core.build.build_editable` failed (exit status: 1)
+
+      [stderr]
+      Traceback (most recent call last):
+        File "<string>", line 8, in <module>
+      ModuleNotFoundError: No module named 'scikit_build_core'
+
+      hint: This error likely indicates that `cr-reach-flow@0.1.0` depends on
+      `scikit_build_core`, but doesn't declare it as a build dependency. If
+      `cr-reach-flow` is a first-party package, consider adding `scikit_build_core` to its
+      `build-system.requires`. Otherwise, either add it to your `pyproject.toml` under:
+
+      [tool.uv.extra-build-dependencies]
+      cr-reach-flow = ["scikit_build_core"]
+
+      or `uv pip install scikit_build_core` into the environment and re-run with
+      `--no-build-isolation`.
+DEBUG Released lock at `/home/jokkus/git/commonroad-reach-flow/.venv/.lock`
+DEBUG Released lock at `/home/jokkus/.cache/uv/.lock`
+
+(commonroad-reach-flow) jokkus@jokkus-Laptop:~/git/commonroad-reach-flow$ uv pip install scikit_build_core
+Resolved 6 packages in 144ms
+Installed 3 packages in 21ms
+ + pathspec==0.12.1
+ + scikit-build-core==0.11.6
+ + tomli==2.2.1
+
+(commonroad-reach-flow) jokkus@jokkus-Laptop:~/git/commonroad-reach-flow$ uv sync -v --no-build-isolation-package cr_reach_flow --reinstall-package cr_reach_flow
+DEBUG uv 0.8.20
+DEBUG Acquired shared lock for `/home/jokkus/.cache/uv`
+DEBUG Found project root: `/home/jokkus/git/commonroad-reach-flow`
+DEBUG No workspace root found, using project root
+DEBUG Acquired lock for `/home/jokkus/git/commonroad-reach-flow`
+DEBUG No Python version file found in workspace: /home/jokkus/git/commonroad-reach-flow
+DEBUG Using Python request `==3.10.*` from `requires-python` metadata
+DEBUG Checking for Python environment at: `.venv`
+DEBUG The project environment's Python version satisfies the request: `Python ==3.10.*`
+DEBUG Released lock at `/tmp/uv-2b8f0de8ac99b957.lock`
+DEBUG Acquired lock for `.venv`
+DEBUG Using request timeout of 30s
+DEBUG Found static `pyproject.toml` for: cr-reach-flow @ file:///home/jokkus/git/commonroad-reach-flow
+DEBUG No workspace root found, using project root
+DEBUG Existing `uv.lock` satisfies workspace requirements
+Resolved 74 packages in 1ms
+DEBUG Using request timeout of 30s
+DEBUG Must revalidate requirement: cr-reach-flow
+DEBUG Requirement already installed: commonroad-drivability-checker==2024.2
+DEBUG Requirement already installed: commonroad-io==2024.3
+DEBUG Requirement already installed: commonroad-route-planner==2025.0.1
+DEBUG Requirement already installed: matplotlib==3.8.4
+DEBUG Requirement already installed: more-itertools==10.8.0
+DEBUG Requirement already installed: networkx==3.4.2
+DEBUG Requirement already installed: numpy==1.26.4
+DEBUG Requirement already installed: pyvis==0.3.2
+DEBUG Requirement already installed: seaborn==0.13.2
+DEBUG Requirement already installed: commonroad-vehicle-models==3.0.2
+DEBUG Requirement already installed: polygon3==3.0.9.1
+DEBUG Requirement already installed: scipy==1.15.3
+DEBUG Requirement already installed: setuptools==80.9.0
+DEBUG Requirement already installed: shapely==2.1.1
+DEBUG Requirement already installed: iso3166==2.1.1
+DEBUG Requirement already installed: lxml==6.0.2
+DEBUG Requirement already installed: omegaconf==2.3.0
+DEBUG Requirement already installed: pillow==11.3.0
+DEBUG Requirement already installed: protobuf==3.20.2
+DEBUG Requirement already installed: rtree==1.4.1
+DEBUG Requirement already installed: tqdm==4.67.1
+DEBUG Requirement already installed: contourpy==1.3.2
+DEBUG Requirement already installed: cycler==0.12.1
+DEBUG Requirement already installed: fonttools==4.60.0
+DEBUG Requirement already installed: kiwisolver==1.4.9
+DEBUG Requirement already installed: packaging==25.0
+DEBUG Requirement already installed: pyparsing==3.2.5
+DEBUG Requirement already installed: python-dateutil==2.9.0.post0
+DEBUG Requirement already installed: ipython==8.37.0
+DEBUG Requirement already installed: jinja2==3.1.6
+DEBUG Requirement already installed: jsonpickle==4.1.1
+DEBUG Requirement already installed: pandas==2.3.2
+DEBUG Requirement already installed: antlr4-python3-runtime==4.9.3
+DEBUG Requirement already installed: pyyaml==6.0.2
+DEBUG Requirement already installed: six==1.17.0
+DEBUG Requirement already installed: decorator==5.2.1
+DEBUG Requirement already installed: exceptiongroup==1.3.0
+DEBUG Requirement already installed: jedi==0.19.2
+DEBUG Requirement already installed: matplotlib-inline==0.1.7
+DEBUG Requirement already installed: pexpect==4.9.0
+DEBUG Requirement already installed: prompt-toolkit==3.0.52
+DEBUG Requirement already installed: pygments==2.19.2
+DEBUG Requirement already installed: stack-data==0.6.3
+DEBUG Requirement already installed: traitlets==5.14.3
+DEBUG Requirement already installed: typing-extensions==4.15.0
+DEBUG Requirement already installed: markupsafe==3.0.2
+DEBUG Requirement already installed: pytz==2025.2
+DEBUG Requirement already installed: tzdata==2025.2
+DEBUG Requirement already installed: parso==0.8.5
+DEBUG Requirement already installed: ptyprocess==0.7.0
+DEBUG Requirement already installed: wcwidth==0.2.14
+DEBUG Requirement already installed: asttokens==3.0.0
+DEBUG Requirement already installed: executing==2.2.1
+DEBUG Requirement already installed: pure-eval==0.2.3
+DEBUG Unnecessary package: cfgv==3.4.0
+DEBUG Unnecessary package: distlib==0.4.0
+DEBUG Unnecessary package: filelock==3.19.1
+DEBUG Unnecessary package: identify==2.6.14
+DEBUG Unnecessary package: nodeenv==1.9.1
+DEBUG Unnecessary package: pathspec==0.12.1
+DEBUG Unnecessary package: platformdirs==4.4.0
+DEBUG Unnecessary package: pre-commit==4.3.0
+DEBUG Unnecessary package: scikit-build-core==0.11.6
+DEBUG Unnecessary package: tomli==2.2.1
+DEBUG Unnecessary package: virtualenv==20.34.0
+DEBUG Acquired lock for `/home/jokkus/.cache/uv/sdists-v9/editable/66cc8cb331520148`
+DEBUG Computed cache info: Some(Timestamp(SystemTime { tv_sec: 1758633860, tv_nsec: 723469449 })), None, None, {}, {"src": Some(Timestamp(Timestamp(SystemTime { tv_sec: 1747646901, tv_nsec: 953821722 })))}
+   Building cr-reach-flow @ file:///home/jokkus/git/commonroad-reach-flow
+DEBUG Building: cr-reach-flow @ file:///home/jokkus/git/commonroad-reach-flow
+DEBUG Not using uv build backend direct build of `cr-reach-flow @ file:///home/jokkus/git/commonroad-reach-flow`, pyproject.toml does not match: The value for `build_system.build-backend` should be `"uv_build"`, not `"scikit_build_core.build"`
+DEBUG Assessing Python executable as base candidate: /home/jokkus/git/commonroad-reach-flow/.venv/bin/python3
+DEBUG Assessing Python executable as base candidate: /home/jokkus/git/commonroad-reach-flow/.venv/bin/python
+DEBUG Assessing Python executable as base candidate: /home/jokkus/.local/share/uv/python/cpython-3.10.18-linux-x86_64-gnu/bin/python3.10
+DEBUG Reusing existing build environment for: cr-reach-flow @ file:///home/jokkus/git/commonroad-reach-flow
+DEBUG No workspace root found, using project root
+DEBUG Proceeding without build isolation
+DEBUG Calling `scikit_build_core.build.build_editable("/home/jokkus/.cache/uv/builds-v0/.tmptWCRhL", {}, None)`
+DEBUG 2025-09-24 13:28:29,065 - scikit_build_core - WARNING - cmake should not be in build-system.requires - scikit-build-core will inject it as needed
+DEBUG Traceback (most recent call last):
+DEBUG   File "<string>", line 11, in <module>
+DEBUG   File "/home/jokkus/git/commonroad-reach-flow/.venv/lib/python3.10/site-packages/scikit_build_core/build/__init__.py", line 57, in build_editable
+DEBUG     return _build_wheel_impl(
+DEBUG   File "/home/jokkus/git/commonroad-reach-flow/.venv/lib/python3.10/site-packages/scikit_build_core/build/wheel.py", line 176, in _build_wheel_impl
+DEBUG     return _build_wheel_impl_impl(
+DEBUG   File "/home/jokkus/git/commonroad-reach-flow/.venv/lib/python3.10/site-packages/scikit_build_core/build/wheel.py", line 248, in _build_wheel_impl_impl
+DEBUG     cmake = CMake.default_search(version=settings.cmake.version, env=os.environ)
+DEBUG   File "/home/jokkus/git/commonroad-reach-flow/.venv/lib/python3.10/site-packages/scikit_build_core/cmake.py", line 67, in default_search
+DEBUG     raise CMakeNotFoundError(msg)
+DEBUG scikit_build_core.errors.CMakeNotFoundError: Could not find CMake with version >=3.24
+DEBUG Released lock at `/home/jokkus/.cache/uv/sdists-v9/editable/66cc8cb331520148/.lock`
+  × Failed to build `cr-reach-flow @ file:///home/jokkus/git/commonroad-reach-flow`
+  ├─▶ The build backend returned an error
+  ╰─▶ Call to `scikit_build_core.build.build_editable` failed (exit status: 1)
+
+      [stderr]
+      2025-09-24 13:28:29,065 - scikit_build_core - WARNING - cmake should not be in
+      build-system.requires - scikit-build-core will inject it as needed
+      Traceback (most recent call last):
+        File "<string>", line 11, in <module>
+        File
+      "/home/jokkus/git/commonroad-reach-flow/.venv/lib/python3.10/site-packages/scikit_build_core/build/__init__.py",
+      line 57, in build_editable
+          return _build_wheel_impl(
+        File
+      "/home/jokkus/git/commonroad-reach-flow/.venv/lib/python3.10/site-packages/scikit_build_core/build/wheel.py",
+      line 176, in _build_wheel_impl
+          return _build_wheel_impl_impl(
+        File
+      "/home/jokkus/git/commonroad-reach-flow/.venv/lib/python3.10/site-packages/scikit_build_core/build/wheel.py",
+      line 248, in _build_wheel_impl_impl
+          cmake = CMake.default_search(version=settings.cmake.version, env=os.environ)
+        File
+      "/home/jokkus/git/commonroad-reach-flow/.venv/lib/python3.10/site-packages/scikit_build_core/cmake.py",
+      line 67, in default_search
+          raise CMakeNotFoundError(msg)
+      scikit_build_core.errors.CMakeNotFoundError: Could not find CMake with version >=3.24
+
+      hint: This usually indicates a problem with the package or the build environment.
+DEBUG Released lock at `/home/jokkus/git/commonroad-reach-flow/.venv/.lock`
+DEBUG Released lock at `/home/jokkus/.cache/uv/.lock`
+
+(commonroad-reach-flow) jokkus@jokkus-Laptop:~/git/commonroad-reach-flow$ uv sync -v --no-build-isolation-package cr_reach_flow
+DEBUG uv 0.8.20
+DEBUG Acquired shared lock for `/home/jokkus/.cache/uv`
+DEBUG Found project root: `/home/jokkus/git/commonroad-reach-flow`
+DEBUG No workspace root found, using project root
+DEBUG Acquired lock for `/home/jokkus/git/commonroad-reach-flow`
+DEBUG No Python version file found in workspace: /home/jokkus/git/commonroad-reach-flow
+DEBUG Using Python request `==3.10.*` from `requires-python` metadata
+DEBUG Checking for Python environment at: `.venv`
+DEBUG The project environment's Python version satisfies the request: `Python ==3.10.*`
+DEBUG Released lock at `/tmp/uv-2b8f0de8ac99b957.lock`
+DEBUG Acquired lock for `.venv`
+DEBUG Using request timeout of 30s
+DEBUG Found static `pyproject.toml` for: cr-reach-flow @ file:///home/jokkus/git/commonroad-reach-flow
+DEBUG No workspace root found, using project root
+DEBUG Existing `uv.lock` satisfies workspace requirements
+Resolved 74 packages in 2ms
+DEBUG Using request timeout of 30s
+DEBUG Computed cache info: Some(Timestamp(SystemTime { tv_sec: 1758633860, tv_nsec: 723469449 })), None, None, {}, {"src": Some(Timestamp(Timestamp(SystemTime { tv_sec: 1747646901, tv_nsec: 953821722 })))}
+DEBUG Requirement already installed: cr-reach-flow==0.1.0 (from file:///home/jokkus/git/commonroad-reach-flow)
+DEBUG Requirement already installed: commonroad-drivability-checker==2024.2
+DEBUG Requirement already installed: commonroad-io==2024.3
+DEBUG Requirement already installed: commonroad-route-planner==2025.0.1
+DEBUG Requirement already installed: matplotlib==3.8.4
+DEBUG Requirement already installed: more-itertools==10.8.0
+DEBUG Requirement already installed: networkx==3.4.2
+DEBUG Requirement already installed: numpy==1.26.4
+DEBUG Requirement already installed: pyvis==0.3.2
+DEBUG Requirement already installed: seaborn==0.13.2
+DEBUG Requirement already installed: commonroad-vehicle-models==3.0.2
+DEBUG Requirement already installed: polygon3==3.0.9.1
+DEBUG Requirement already installed: scipy==1.15.3
+DEBUG Requirement already installed: setuptools==80.9.0
+DEBUG Requirement already installed: shapely==2.1.1
+DEBUG Requirement already installed: iso3166==2.1.1
+DEBUG Requirement already installed: lxml==6.0.2
+DEBUG Requirement already installed: omegaconf==2.3.0
+DEBUG Requirement already installed: pillow==11.3.0
+DEBUG Requirement already installed: protobuf==3.20.2
+DEBUG Requirement already installed: rtree==1.4.1
+DEBUG Requirement already installed: tqdm==4.67.1
+DEBUG Requirement already installed: contourpy==1.3.2
+DEBUG Requirement already installed: cycler==0.12.1
+DEBUG Requirement already installed: fonttools==4.60.0
+DEBUG Requirement already installed: kiwisolver==1.4.9
+DEBUG Requirement already installed: packaging==25.0
+DEBUG Requirement already installed: pyparsing==3.2.5
+DEBUG Requirement already installed: python-dateutil==2.9.0.post0
+DEBUG Requirement already installed: ipython==8.37.0
+DEBUG Requirement already installed: jinja2==3.1.6
+DEBUG Requirement already installed: jsonpickle==4.1.1
+DEBUG Requirement already installed: pandas==2.3.2
+DEBUG Requirement already installed: antlr4-python3-runtime==4.9.3
+DEBUG Requirement already installed: pyyaml==6.0.2
+DEBUG Requirement already installed: six==1.17.0
+DEBUG Requirement already installed: decorator==5.2.1
+DEBUG Requirement already installed: exceptiongroup==1.3.0
+DEBUG Requirement already installed: jedi==0.19.2
+DEBUG Requirement already installed: matplotlib-inline==0.1.7
+DEBUG Requirement already installed: pexpect==4.9.0
+DEBUG Requirement already installed: prompt-toolkit==3.0.52
+DEBUG Requirement already installed: pygments==2.19.2
+DEBUG Requirement already installed: stack-data==0.6.3
+DEBUG Requirement already installed: traitlets==5.14.3
+DEBUG Requirement already installed: typing-extensions==4.15.0
+DEBUG Requirement already installed: markupsafe==3.0.2
+DEBUG Requirement already installed: pytz==2025.2
+DEBUG Requirement already installed: tzdata==2025.2
+DEBUG Requirement already installed: parso==0.8.5
+DEBUG Requirement already installed: ptyprocess==0.7.0
+DEBUG Requirement already installed: wcwidth==0.2.14
+DEBUG Requirement already installed: asttokens==3.0.0
+DEBUG Requirement already installed: executing==2.2.1
+DEBUG Requirement already installed: pure-eval==0.2.3
+DEBUG Unnecessary package: cfgv==3.4.0
+DEBUG Unnecessary package: distlib==0.4.0
+DEBUG Unnecessary package: filelock==3.19.1
+DEBUG Unnecessary package: identify==2.6.14
+DEBUG Unnecessary package: nodeenv==1.9.1
+DEBUG Unnecessary package: pathspec==0.12.1
+DEBUG Unnecessary package: platformdirs==4.4.0
+DEBUG Unnecessary package: pre-commit==4.3.0
+DEBUG Unnecessary package: scikit-build-core==0.11.6
+DEBUG Unnecessary package: tomli==2.2.1
+DEBUG Unnecessary package: virtualenv==20.34.0
+DEBUG Uninstalled cfgv (8 files, 1 directory)
+DEBUG Uninstalled distlib (26 files, 2 directories)
+DEBUG Uninstalled filelock (16 files, 3 directories)
+DEBUG Uninstalled identify (17 files, 5 directories)
+DEBUG Uninstalled nodeenv (11 files, 1 directory)
+DEBUG Uninstalled pathspec (15 files, 5 directories)
+DEBUG Uninstalled platformdirs (15 files, 3 directories)
+DEBUG Uninstalled pre-commit (93 files, 9 directories)
+DEBUG Uninstalled scikit-build-core (103 files, 32 directories)
+DEBUG Uninstalled tomli (11 files, 3 directories)
+DEBUG Uninstalled virtualenv (117 files, 34 directories)
+Uninstalled 11 packages in 15ms
+ - cfgv==3.4.0
+ - distlib==0.4.0
+ - filelock==3.19.1
+ - identify==2.6.14
+ - nodeenv==1.9.1
+ - pathspec==0.12.1
+ - platformdirs==4.4.0
+ - pre-commit==4.3.0
+ - scikit-build-core==0.11.6
+ - tomli==2.2.1
+ - virtualenv==20.34.0
+DEBUG Released lock at `/home/jokkus/git/commonroad-reach-flow/.venv/.lock`
+DEBUG Released lock at `/home/jokkus/.cache/uv/.lock`
