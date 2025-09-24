@@ -1,5 +1,5 @@
 jokkus@jokkus-Laptop:~/Downloads/spot-2.14.1$ sudo make check -j 8
-[sudo] password for jokkus: 
+[sudo] password for jokkus:
 Making check in picosat
 make[1]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/picosat'
 make[1]: Nothing to be done for 'check'.
@@ -487,4 +487,3 @@ make[3]: *** [Makefile:3887: core/bdd.test.log] Error 130
 make[2]: *** [Makefile:2939: check-TESTS] Interrupt
 make[1]: *** [Makefile:5335: check-am] Interrupt
 make: *** [Makefile:1356: check-recursive] Interrupt
-

@@ -17,7 +17,7 @@ checking how to create a ustar tar archive... gnutar
 checking for gcc... gcc
 checking whether the C compiler works... yes
 checking for C compiler default output file name... a.out
-checking for suffix of executables... 
+checking for suffix of executables...
 checking whether we are cross compiling... no
 checking for suffix of object files... o
 checking whether the compiler supports GNU C... yes
@@ -324,7 +324,7 @@ checking how to hardcode library paths into programs... immediate
 checking for g++ options needed to detect all undeclared functions... none needed
 checking what extension is used for runtime loadable modules... .so
 checking what variable specifies run-time module search path... LD_LIBRARY_PATH
-checking for the default library search path... /lib /usr/lib /usr/lib/x86_64-linux-gnu/libfakeroot /usr/local/lib/i386-linux-gnu /lib/i386-linux-gnu /usr/lib/i386-linux-gnu /usr/local/lib/i686-linux-gnu /lib/i686-linux-gnu /usr/lib/i686-linux-gnu /usr/local/lib /usr/local/lib/x86_64-linux-gnu /lib/x86_64-linux-gnu /usr/lib/x86_64-linux-gnu /lib32 /usr/lib32 
+checking for the default library search path... /lib /usr/lib /usr/lib/x86_64-linux-gnu/libfakeroot /usr/local/lib/i386-linux-gnu /lib/i386-linux-gnu /usr/lib/i386-linux-gnu /usr/local/lib/i686-linux-gnu /lib/i686-linux-gnu /usr/lib/i686-linux-gnu /usr/local/lib /usr/local/lib/x86_64-linux-gnu /lib/x86_64-linux-gnu /usr/lib/x86_64-linux-gnu /lib32 /usr/lib32
 checking for library containing dlopen... none required
 checking for dlerror... yes
 checking for shl_load... no
@@ -346,7 +346,7 @@ checking whether libtool supports -dlopen/-dlpreopen... yes
 checking for ltdl.h... yes
 checking whether lt_dlinterface_register is declared... yes
 checking for lt_dladvise_preload in -lltdl... yes
-checking where to find libltdl headers... 
+checking where to find libltdl headers...
 checking where to find libltdl library... -lltdl
 checking for unistd.h... (cached) yes
 checking for dl.h... no
@@ -375,7 +375,7 @@ checking for Python.h... yes
 checking for gcc optimization options... -O3
 checking for g++ optimization options... -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer
 checking whether we are using the INTEL C++ compiler... no
-checking to add extra CXXFLAGS for the INTEL C++ compiler... 
+checking to add extra CXXFLAGS for the INTEL C++ compiler...
 checking for dot... dot
 checking for ltl2ba... no
 checking for ltl3ba... no
@@ -459,7 +459,7 @@ checking xargs -n works... yes
 checking for gcc... gcc
 checking whether the C compiler works... yes
 checking for C compiler default output file name... a.out
-checking for suffix of executables... 
+checking for suffix of executables...
 checking whether we are cross compiling... no
 checking for suffix of object files... o
 checking whether the compiler supports GNU C... yes
@@ -552,7 +552,7 @@ checking whether C++ compiler accepts -fvisibility-inlines-hidden... yes
 checking for gcc optimization options... -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer
 checking for g++ optimization options... -O3
 checking whether we are using the INTEL C compiler... no
-checking to add extra CFLAGS for the INTEL C compiler... 
+checking to add extra CFLAGS for the INTEL C compiler...
 checking whether C++ compiler accepts -std=c++17... yes
 checking that generated files are newer than configure... done
 configure: creating ./config.status
@@ -592,7 +592,7 @@ checking whether make supports the include directive... yes (GNU style)
 checking for gcc... gcc
 checking whether the C compiler works... yes
 checking for C compiler default output file name... a.out
-checking for suffix of executables... 
+checking for suffix of executables...
 checking whether we are cross compiling... no
 checking for suffix of object files... o
 checking whether the compiler supports GNU C... yes
@@ -660,7 +660,7 @@ checking whether to build shared libraries... yes
 checking whether to build static libraries... yes
 checking what extension is used for runtime loadable modules... .so
 checking what variable specifies run-time module search path... LD_LIBRARY_PATH
-checking for the default library search path... /lib /usr/lib /usr/lib/x86_64-linux-gnu/libfakeroot /usr/local/lib/i386-linux-gnu /lib/i386-linux-gnu /usr/lib/i386-linux-gnu /usr/local/lib/i686-linux-gnu /lib/i686-linux-gnu /usr/lib/i686-linux-gnu /usr/local/lib /usr/local/lib/x86_64-linux-gnu /lib/x86_64-linux-gnu /usr/lib/x86_64-linux-gnu /lib32 /usr/lib32 
+checking for the default library search path... /lib /usr/lib /usr/lib/x86_64-linux-gnu/libfakeroot /usr/local/lib/i386-linux-gnu /lib/i386-linux-gnu /usr/lib/i386-linux-gnu /usr/local/lib/i686-linux-gnu /lib/i686-linux-gnu /usr/lib/i686-linux-gnu /usr/local/lib /usr/local/lib/x86_64-linux-gnu /lib/x86_64-linux-gnu /usr/lib/x86_64-linux-gnu /lib32 /usr/lib32
 checking for gcc options needed to detect all undeclared functions... none needed
 checking for library containing dlopen... none required
 checking for dlerror... yes
@@ -702,7 +702,7 @@ WARNING: Python bindings will be installed in /usr/local/lib/python3.10/site-pac
          however this path is not searched by default by /usr/bin/python3.
 
 /usr/bin/python3's sys.path contains the following paths:
- 
+
 /usr/lib/python310.zip
 /usr/lib/python3.10
 /usr/lib/python3.10/lib-dynload
@@ -719,8 +719,8 @@ make[1]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/picosat'
 libtool: compile:  gcc -DHAVE_CONFIG_H -I. -I.. -DNDEBUG -DNGETRUSAGE -DNDEBUG -std=c11 -fvisibility=hidden -g -O3 -MT libpico_la-picosat.lo -MD -MP -MF .deps/libpico_la-picosat.Tpo -c picosat.c  -fPIC -DPIC -o .libs/libpico_la-picosat.o
 libtool: compile:  gcc -DHAVE_CONFIG_H -I. -I.. -DNDEBUG -DNGETRUSAGE -DNDEBUG -std=c11 -fvisibility=hidden -g -O3 -MT libpico_la-picosat.lo -MD -MP -MF .deps/libpico_la-picosat.Tpo -c picosat.c -o libpico_la-picosat.o >/dev/null 2>&1
 mv -f .deps/libpico_la-picosat.Tpo .deps/libpico_la-picosat.Plo
-/bin/bash ../libtool  --tag=CC   --mode=link gcc  -std=c11 -fvisibility=hidden -g -O3   -o libpico.la  libpico_la-picosat.lo  
-libtool: link: ar cr .libs/libpico.a .libs/libpico_la-picosat.o 
+/bin/bash ../libtool  --tag=CC   --mode=link gcc  -std=c11 -fvisibility=hidden -g -O3   -o libpico.la  libpico_la-picosat.lo
+libtool: link: ar cr .libs/libpico.a .libs/libpico_la-picosat.o
 libtool: link: ranlib .libs/libpico.a
 libtool: link: ( cd ".libs" && rm -f "libpico.la" && ln -s "../libpico.la" "libpico.la" )
 make[1]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/picosat'
@@ -776,7 +776,7 @@ mv -f .deps/libbddx_la-reorder.Tpo .deps/libbddx_la-reorder.Plo
 libtool: compile:  gcc -DHAVE_CONFIG_H -I.. -DVERSION=23 -DBUDDY_DLL_EXPORTS -DBUDDY_DLL -DNDEBUG -fvisibility=hidden -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT libbddx_la-tree.lo -MD -MP -MF .deps/libbddx_la-tree.Tpo -c tree.c  -fPIC -DPIC -o .libs/libbddx_la-tree.o
 libtool: compile:  gcc -DHAVE_CONFIG_H -I.. -DVERSION=23 -DBUDDY_DLL_EXPORTS -DBUDDY_DLL -DNDEBUG -fvisibility=hidden -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT libbddx_la-tree.lo -MD -MP -MF .deps/libbddx_la-tree.Tpo -c tree.c -o libbddx_la-tree.o >/dev/null 2>&1
 mv -f .deps/libbddx_la-tree.Tpo .deps/libbddx_la-tree.Plo
-/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -g -O3 -std=c++17 -no-undefined -version-info 0:0:0 -Wl,-Bsymbolic-functions  -o libbddx.la -rpath /usr/local/lib libbddx_la-bddio.lo libbddx_la-bddop.lo libbddx_la-bvec.lo libbddx_la-cache.lo libbddx_la-cppext.lo libbddx_la-fdd.lo libbddx_la-imatrix.lo libbddx_la-kernel.lo libbddx_la-pairs.lo libbddx_la-prime.lo libbddx_la-reorder.lo libbddx_la-tree.lo  
+/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -g -O3 -std=c++17 -no-undefined -version-info 0:0:0 -Wl,-Bsymbolic-functions  -o libbddx.la -rpath /usr/local/lib libbddx_la-bddio.lo libbddx_la-bddop.lo libbddx_la-bvec.lo libbddx_la-cache.lo libbddx_la-cppext.lo libbddx_la-fdd.lo libbddx_la-imatrix.lo libbddx_la-kernel.lo libbddx_la-pairs.lo libbddx_la-prime.lo libbddx_la-reorder.lo libbddx_la-tree.lo
 libtool: link: g++  -fPIC -DPIC -shared -nostdlib /usr/lib/gcc/x86_64-linux-gnu/11/../../../x86_64-linux-gnu/crti.o /usr/lib/gcc/x86_64-linux-gnu/11/crtbeginS.o  .libs/libbddx_la-bddio.o .libs/libbddx_la-bddop.o .libs/libbddx_la-bvec.o .libs/libbddx_la-cache.o .libs/libbddx_la-cppext.o .libs/libbddx_la-fdd.o .libs/libbddx_la-imatrix.o .libs/libbddx_la-kernel.o .libs/libbddx_la-pairs.o .libs/libbddx_la-prime.o .libs/libbddx_la-reorder.o .libs/libbddx_la-tree.o   -L/usr/lib/gcc/x86_64-linux-gnu/11 -L/usr/lib/gcc/x86_64-linux-gnu/11/../../../x86_64-linux-gnu -L/usr/lib/gcc/x86_64-linux-gnu/11/../../../../lib -L/lib/x86_64-linux-gnu -L/lib/../lib -L/usr/lib/x86_64-linux-gnu -L/usr/lib/../lib -L/usr/lib/gcc/x86_64-linux-gnu/11/../../.. -lstdc++ -lm -lc -lgcc_s /usr/lib/gcc/x86_64-linux-gnu/11/crtendS.o /usr/lib/gcc/x86_64-linux-gnu/11/../../../x86_64-linux-gnu/crtn.o  -g -O3 -Wl,-Bsymbolic-functions   -Wl,-soname -Wl,libbddx.so.0 -o .libs/libbddx.so.0.0.0
 libtool: link: (cd ".libs" && rm -f "libbddx.so.0" && ln -s "libbddx.so.0.0.0" "libbddx.so.0")
 libtool: link: (cd ".libs" && rm -f "libbddx.so" && ln -s "libbddx.so.0.0.0" "libbddx.so")
@@ -793,7 +793,7 @@ make  bddtest
 make[3]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/buddy/src'
 g++ -DHAVE_CONFIG_H   -I.. -DNDEBUG  -fvisibility=hidden -fvisibility-inlines-hidden -g -O3 -std=c++17 -MT bddtest-bddtest.o -MD -MP -MF .deps/bddtest-bddtest.Tpo -c -o bddtest-bddtest.o `test -f 'bddtest.cxx' || echo './'`bddtest.cxx
 mv -f .deps/bddtest-bddtest.Tpo .deps/bddtest-bddtest.Po
-/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -g -O3 -std=c++17   -o bddtest bddtest-bddtest.o ./libbddx.la 
+/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -g -O3 -std=c++17   -o bddtest bddtest-bddtest.o ./libbddx.la
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -g -O3 -std=c++17 -o .libs/bddtest bddtest-bddtest.o  ./.libs/libbddx.so
 make[3]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/buddy/src'
 make  check-TESTS
@@ -822,7 +822,7 @@ make  adder
 make[4]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/adder'
 g++ -DHAVE_CONFIG_H   -I../../src -I. -DNDEBUG  -fvisibility=hidden -fvisibility-inlines-hidden -g -O3 -std=c++17 -MT adder.o -MD -MP -MF .deps/adder.Tpo -c -o adder.o adder.cxx
 mv -f .deps/adder.Tpo .deps/adder.Po
-/bin/bash ../../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -g -O3 -std=c++17   -o adder adder.o ../../src/libbddx.la 
+/bin/bash ../../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -g -O3 -std=c++17   -o adder adder.o ../../src/libbddx.la
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -g -O3 -std=c++17 -o .libs/adder adder.o  ../../src/.libs/libbddx.so
 make[4]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/adder'
 make[3]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/adder'
@@ -838,7 +838,7 @@ g++ -DHAVE_CONFIG_H   -I../../src -I. -I. -DNDEBUG  -fvisibility=hidden -fvisibi
 mv -f .deps/lexer.Tpo .deps/lexer.Po
 g++ -DHAVE_CONFIG_H   -I../../src -I. -I. -DNDEBUG  -fvisibility=hidden -fvisibility-inlines-hidden -g -O3 -std=c++17 -MT parser_.o -MD -MP -MF .deps/parser_.Tpo -c -o parser_.o parser_.cxx
 mv -f .deps/parser_.Tpo .deps/parser_.Po
-/bin/bash ../../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -g -O3 -std=c++17   -o bddcalc hashtbl.o lexer.o parser_.o ../../src/libbddx.la 
+/bin/bash ../../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -g -O3 -std=c++17   -o bddcalc hashtbl.o lexer.o parser_.o ../../src/libbddx.la
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -g -O3 -std=c++17 -o .libs/bddcalc hashtbl.o lexer.o parser_.o  ../../src/.libs/libbddx.so
 make[5]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/bddcalc'
 make[4]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/bddcalc'
@@ -849,7 +849,7 @@ make  bddtest
 make[4]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/bddtest'
 g++ -DHAVE_CONFIG_H   -I../../src -I. -DNDEBUG  -fvisibility=hidden -fvisibility-inlines-hidden -g -O3 -std=c++17 -MT bddtest.o -MD -MP -MF .deps/bddtest.Tpo -c -o bddtest.o bddtest.cxx
 mv -f .deps/bddtest.Tpo .deps/bddtest.Po
-/bin/bash ../../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -g -O3 -std=c++17   -o bddtest bddtest.o ../../src/libbddx.la 
+/bin/bash ../../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -g -O3 -std=c++17   -o bddtest bddtest.o ../../src/libbddx.la
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -g -O3 -std=c++17 -o .libs/bddtest bddtest.o  ../../src/.libs/libbddx.so
 make[4]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/bddtest'
 make  check-TESTS
@@ -876,7 +876,7 @@ make  cmilner
 make[4]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/cmilner'
 gcc -DHAVE_CONFIG_H   -I../../src -I. -DNDEBUG  -fvisibility=hidden -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT cmilner.o -MD -MP -MF .deps/cmilner.Tpo -c -o cmilner.o cmilner.c
 mv -f .deps/cmilner.Tpo .deps/cmilner.Po
-/bin/bash ../../libtool  --tag=CC   --mode=link gcc  -fvisibility=hidden -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o cmilner cmilner.o ../../src/libbddx.la -lm 
+/bin/bash ../../libtool  --tag=CC   --mode=link gcc  -fvisibility=hidden -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o cmilner cmilner.o ../../src/libbddx.la -lm
 libtool: link: gcc -fvisibility=hidden -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -o .libs/cmilner cmilner.o  ../../src/.libs/libbddx.so -lm
 make[4]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/cmilner'
 make[3]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/cmilner'
@@ -886,7 +886,7 @@ make  fdd
 make[4]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/fdd'
 g++ -DHAVE_CONFIG_H   -I../../src -I. -DNDEBUG  -fvisibility=hidden -fvisibility-inlines-hidden -g -O3 -std=c++17 -MT fdd.o -MD -MP -MF .deps/fdd.Tpo -c -o fdd.o fdd.cxx
 mv -f .deps/fdd.Tpo .deps/fdd.Po
-/bin/bash ../../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -g -O3 -std=c++17   -o fdd fdd.o ../../src/libbddx.la 
+/bin/bash ../../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -g -O3 -std=c++17   -o fdd fdd.o ../../src/libbddx.la
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -g -O3 -std=c++17 -o .libs/fdd fdd.o  ../../src/.libs/libbddx.so
 make[4]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/fdd'
 make[3]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/fdd'
@@ -896,7 +896,7 @@ make  milner
 make[4]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/milner'
 g++ -DHAVE_CONFIG_H   -I../../src -I. -DNDEBUG  -fvisibility=hidden -fvisibility-inlines-hidden -g -O3 -std=c++17 -MT milner.o -MD -MP -MF .deps/milner.Tpo -c -o milner.o milner.cxx
 mv -f .deps/milner.Tpo .deps/milner.Po
-/bin/bash ../../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -g -O3 -std=c++17   -o milner milner.o ../../src/libbddx.la 
+/bin/bash ../../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -g -O3 -std=c++17   -o milner milner.o ../../src/libbddx.la
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -g -O3 -std=c++17 -o .libs/milner milner.o  ../../src/.libs/libbddx.so
 make[4]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/milner'
 make[3]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/milner'
@@ -906,7 +906,7 @@ make  money
 make[4]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/money'
 g++ -DHAVE_CONFIG_H   -I../../src -I. -DNDEBUG  -fvisibility=hidden -fvisibility-inlines-hidden -g -O3 -std=c++17 -MT money.o -MD -MP -MF .deps/money.Tpo -c -o money.o money.cxx
 mv -f .deps/money.Tpo .deps/money.Po
-/bin/bash ../../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -g -O3 -std=c++17   -o money money.o ../../src/libbddx.la 
+/bin/bash ../../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -g -O3 -std=c++17   -o money money.o ../../src/libbddx.la
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -g -O3 -std=c++17 -o .libs/money money.o  ../../src/.libs/libbddx.so
 make[4]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/money'
 make[3]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/money'
@@ -916,7 +916,7 @@ make  mtbdd
 make[4]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/mtbdd'
 g++ -DHAVE_CONFIG_H   -I../../src -I. -DNDEBUG  -fvisibility=hidden -fvisibility-inlines-hidden -g -O3 -std=c++17 -MT mtbdd.o -MD -MP -MF .deps/mtbdd.Tpo -c -o mtbdd.o mtbdd.cc
 mv -f .deps/mtbdd.Tpo .deps/mtbdd.Po
-/bin/bash ../../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -g -O3 -std=c++17   -o mtbdd mtbdd.o ../../src/libbddx.la 
+/bin/bash ../../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -g -O3 -std=c++17   -o mtbdd mtbdd.o ../../src/libbddx.la
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -g -O3 -std=c++17 -o .libs/mtbdd mtbdd.o  ../../src/.libs/libbddx.so
 make[4]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/mtbdd'
 make[3]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/mtbdd'
@@ -926,7 +926,7 @@ make  queen
 make[4]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/queen'
 g++ -DHAVE_CONFIG_H   -I../../src -I. -DNDEBUG  -fvisibility=hidden -fvisibility-inlines-hidden -g -O3 -std=c++17 -MT queen.o -MD -MP -MF .deps/queen.Tpo -c -o queen.o queen.cxx
 mv -f .deps/queen.Tpo .deps/queen.Po
-/bin/bash ../../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -g -O3 -std=c++17   -o queen queen.o ../../src/libbddx.la 
+/bin/bash ../../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -g -O3 -std=c++17   -o queen queen.o ../../src/libbddx.la
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -g -O3 -std=c++17 -o .libs/queen queen.o  ../../src/.libs/libbddx.so
 make[4]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/queen'
 make[3]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/queen'
@@ -940,7 +940,7 @@ solitare.cxx:218:10: warning: ignoring return value of ‘int system(const char*
   218 |    system("ps aux | grep \"./solitare\" | grep -v \"grep\"");
       |    ~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 mv -f .deps/solitare.Tpo .deps/solitare.Po
-/bin/bash ../../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -g -O3 -std=c++17   -o solitare solitare.o ../../src/libbddx.la 
+/bin/bash ../../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -g -O3 -std=c++17   -o solitare solitare.o ../../src/libbddx.la
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -g -O3 -std=c++17 -o .libs/solitare solitare.o  ../../src/.libs/libbddx.so
 make[4]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/solitare'
 make[3]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/buddy/examples/solitare'
@@ -2010,8 +2010,8 @@ mv -f .deps/printf-parse.Tpo .deps/printf-parse.Plo
 libtool: compile:  gcc -DHAVE_CONFIG_H -I. -I.. -DNDEBUG -std=c11 -fvisibility=hidden -g -O3 -MT vasnprintf.lo -MD -MP -MF .deps/vasnprintf.Tpo -c vasnprintf.c  -fPIC -DPIC -o .libs/vasnprintf.o
 libtool: compile:  gcc -DHAVE_CONFIG_H -I. -I.. -DNDEBUG -std=c11 -fvisibility=hidden -g -O3 -MT vasnprintf.lo -MD -MP -MF .deps/vasnprintf.Tpo -c vasnprintf.c -o vasnprintf.o >/dev/null 2>&1
 mv -f .deps/vasnprintf.Tpo .deps/vasnprintf.Plo
-/bin/bash ../libtool  --tag=CC   --mode=link gcc  -std=c11 -fvisibility=hidden -g -O3  -no-undefined      -o libgnu.la  argmatch.lo argp-ba.lo argp-eexst.lo argp-fmtstream.lo argp-fs-xinl.lo argp-help.lo argp-parse.lo argp-pin.lo argp-pv.lo argp-pvh.lo argp-xinl.lo c-ctype.lo c-strcasecmp.lo c-strncasecmp.lo close-stream.lo closeout.lo dirname-lgpl.lo basename-lgpl.lo stripslash.lo exitfail.lo getprogname.lo hard-locale.lo localcharset.lo malloca.lo progname.lo quotearg.lo setlocale_null.lo stat-time.lo tempname.lo unistd.lo wctype-h.lo xmalloc.lo xalloc-die.lo xsize.lo asnprintf.lo getopt.lo getopt1.lo localtime-buffer.lo mbrtowc.lo printf-args.lo printf-parse.lo vasnprintf.lo  
-libtool: link: ar cr .libs/libgnu.a .libs/argmatch.o .libs/argp-ba.o .libs/argp-eexst.o .libs/argp-fmtstream.o .libs/argp-fs-xinl.o .libs/argp-help.o .libs/argp-parse.o .libs/argp-pin.o .libs/argp-pv.o .libs/argp-pvh.o .libs/argp-xinl.o .libs/c-ctype.o .libs/c-strcasecmp.o .libs/c-strncasecmp.o .libs/close-stream.o .libs/closeout.o .libs/dirname-lgpl.o .libs/basename-lgpl.o .libs/stripslash.o .libs/exitfail.o .libs/getprogname.o .libs/hard-locale.o .libs/localcharset.o .libs/malloca.o .libs/progname.o .libs/quotearg.o .libs/setlocale_null.o .libs/stat-time.o .libs/tempname.o .libs/unistd.o .libs/wctype-h.o .libs/xmalloc.o .libs/xalloc-die.o .libs/xsize.o .libs/asnprintf.o .libs/getopt.o .libs/getopt1.o .libs/localtime-buffer.o .libs/mbrtowc.o .libs/printf-args.o .libs/printf-parse.o .libs/vasnprintf.o 
+/bin/bash ../libtool  --tag=CC   --mode=link gcc  -std=c11 -fvisibility=hidden -g -O3  -no-undefined      -o libgnu.la  argmatch.lo argp-ba.lo argp-eexst.lo argp-fmtstream.lo argp-fs-xinl.lo argp-help.lo argp-parse.lo argp-pin.lo argp-pv.lo argp-pvh.lo argp-xinl.lo c-ctype.lo c-strcasecmp.lo c-strncasecmp.lo close-stream.lo closeout.lo dirname-lgpl.lo basename-lgpl.lo stripslash.lo exitfail.lo getprogname.lo hard-locale.lo localcharset.lo malloca.lo progname.lo quotearg.lo setlocale_null.lo stat-time.lo tempname.lo unistd.lo wctype-h.lo xmalloc.lo xalloc-die.lo xsize.lo asnprintf.lo getopt.lo getopt1.lo localtime-buffer.lo mbrtowc.lo printf-args.lo printf-parse.lo vasnprintf.lo
+libtool: link: ar cr .libs/libgnu.a .libs/argmatch.o .libs/argp-ba.o .libs/argp-eexst.o .libs/argp-fmtstream.o .libs/argp-fs-xinl.o .libs/argp-help.o .libs/argp-parse.o .libs/argp-pin.o .libs/argp-pv.o .libs/argp-pvh.o .libs/argp-xinl.o .libs/c-ctype.o .libs/c-strcasecmp.o .libs/c-strncasecmp.o .libs/close-stream.o .libs/closeout.o .libs/dirname-lgpl.o .libs/basename-lgpl.o .libs/stripslash.o .libs/exitfail.o .libs/getprogname.o .libs/hard-locale.o .libs/localcharset.o .libs/malloca.o .libs/progname.o .libs/quotearg.o .libs/setlocale_null.o .libs/stat-time.o .libs/tempname.o .libs/unistd.o .libs/wctype-h.o .libs/xmalloc.o .libs/xalloc-die.o .libs/xsize.o .libs/asnprintf.o .libs/getopt.o .libs/getopt1.o .libs/localtime-buffer.o .libs/mbrtowc.o .libs/printf-args.o .libs/printf-parse.o .libs/vasnprintf.o
 libtool: link: ranlib .libs/libgnu.a
 libtool: link: ( cd ".libs" && rm -f "libgnu.la" && ln -s "../libgnu.la" "libgnu.la" )
 make[3]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/lib'
@@ -2097,8 +2097,8 @@ mv -f .deps/tmpfile.Tpo .deps/tmpfile.Plo
 libtool: compile:  g++ -DHAVE_CONFIG_H -I. -I../.. -I../.. -I../.. -I../../buddy/src -I../../lib -I../../lib -DNDEBUG -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT version.lo -MD -MP -MF .deps/version.Tpo -c version.cc  -fPIC -DPIC -o .libs/version.o
 libtool: compile:  g++ -DHAVE_CONFIG_H -I. -I../.. -I../.. -I../.. -I../../buddy/src -I../../lib -I../../lib -DNDEBUG -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT version.lo -MD -MP -MF .deps/version.Tpo -c version.cc -o version.o >/dev/null 2>&1
 mv -f .deps/version.Tpo .deps/version.Plo
-/bin/bash ../../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o libmisc.la  bareword.lo bitset.lo bitvect.lo escape.lo formater.lo intvcomp.lo intvcmp2.lo memusage.lo minato.lo optionmap.lo random.lo satsolver.lo timer.lo tmpfile.lo version.lo  
-libtool: link: ar cr .libs/libmisc.a .libs/bareword.o .libs/bitset.o .libs/bitvect.o .libs/escape.o .libs/formater.o .libs/intvcomp.o .libs/intvcmp2.o .libs/memusage.o .libs/minato.o .libs/optionmap.o .libs/random.o .libs/satsolver.o .libs/timer.o .libs/tmpfile.o .libs/version.o 
+/bin/bash ../../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o libmisc.la  bareword.lo bitset.lo bitvect.lo escape.lo formater.lo intvcomp.lo intvcmp2.lo memusage.lo minato.lo optionmap.lo random.lo satsolver.lo timer.lo tmpfile.lo version.lo
+libtool: link: ar cr .libs/libmisc.a .libs/bareword.o .libs/bitset.o .libs/bitvect.o .libs/escape.o .libs/formater.o .libs/intvcomp.o .libs/intvcmp2.o .libs/memusage.o .libs/minato.o .libs/optionmap.o .libs/random.o .libs/satsolver.o .libs/timer.o .libs/tmpfile.o .libs/version.o
 libtool: link: ranlib .libs/libmisc.a
 libtool: link: ( cd ".libs" && rm -f "libmisc.la" && ln -s "../libmisc.la" "libmisc.la" )
 make[2]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/spot/misc'
@@ -2128,8 +2128,8 @@ mv -f .deps/trim.Tpo .deps/trim.Plo
 libtool: compile:  g++ -DHAVE_CONFIG_H -I. -I../.. -I../.. -I../.. -I../../buddy/src -I../../lib -I../../lib -DNDEBUG -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT weight.lo -MD -MP -MF .deps/weight.Tpo -c weight.cc  -fPIC -DPIC -o .libs/weight.o
 libtool: compile:  g++ -DHAVE_CONFIG_H -I. -I../.. -I../.. -I../.. -I../../buddy/src -I../../lib -I../../lib -DNDEBUG -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT weight.lo -MD -MP -MF .deps/weight.Tpo -c weight.cc -o weight.o >/dev/null 2>&1
 mv -f .deps/weight.Tpo .deps/weight.Plo
-/bin/bash ../../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o libpriv.la  bddalloc.lo freelist.lo partitioned_relabel.lo satcommon.lo trim.lo weight.lo  
-libtool: link: ar cr .libs/libpriv.a .libs/bddalloc.o .libs/freelist.o .libs/partitioned_relabel.o .libs/satcommon.o .libs/trim.o .libs/weight.o 
+/bin/bash ../../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o libpriv.la  bddalloc.lo freelist.lo partitioned_relabel.lo satcommon.lo trim.lo weight.lo
+libtool: link: ar cr .libs/libpriv.a .libs/bddalloc.o .libs/freelist.o .libs/partitioned_relabel.o .libs/satcommon.o .libs/trim.o .libs/weight.o
 libtool: link: ranlib .libs/libpriv.a
 libtool: link: ( cd ".libs" && rm -f "libpriv.la" && ln -s "../libpriv.la" "libpriv.la" )
 make[2]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/spot/priv'
@@ -2223,8 +2223,8 @@ mv -f .deps/sonf.Tpo .deps/sonf.Plo
 libtool: compile:  g++ -DHAVE_CONFIG_H -I. -I../.. -I../.. -I../.. -I../../buddy/src -I../../lib -I../../lib -DNDEBUG -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT unabbrev.lo -MD -MP -MF .deps/unabbrev.Tpo -c unabbrev.cc  -fPIC -DPIC -o .libs/unabbrev.o
 libtool: compile:  g++ -DHAVE_CONFIG_H -I. -I../.. -I../.. -I../.. -I../../buddy/src -I../../lib -I../../lib -DNDEBUG -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT unabbrev.lo -MD -MP -MF .deps/unabbrev.Tpo -c unabbrev.cc -o unabbrev.o >/dev/null 2>&1
 mv -f .deps/unabbrev.Tpo .deps/unabbrev.Plo
-/bin/bash ../../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o libtl.la  apcollect.lo contain.lo declenv.lo defaultenv.lo delta2.lo dot.lo exclusive.lo formula.lo hierarchy.lo length.lo ltlf.lo mark.lo mutation.lo nenoform.lo print.lo randomltl.lo relabel.lo remove_x.lo simplify.lo snf.lo sonf.lo unabbrev.lo  
-libtool: link: ar cr .libs/libtl.a .libs/apcollect.o .libs/contain.o .libs/declenv.o .libs/defaultenv.o .libs/delta2.o .libs/dot.o .libs/exclusive.o .libs/formula.o .libs/hierarchy.o .libs/length.o .libs/ltlf.o .libs/mark.o .libs/mutation.o .libs/nenoform.o .libs/print.o .libs/randomltl.o .libs/relabel.o .libs/remove_x.o .libs/simplify.o .libs/snf.o .libs/sonf.o .libs/unabbrev.o 
+/bin/bash ../../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o libtl.la  apcollect.lo contain.lo declenv.lo defaultenv.lo delta2.lo dot.lo exclusive.lo formula.lo hierarchy.lo length.lo ltlf.lo mark.lo mutation.lo nenoform.lo print.lo randomltl.lo relabel.lo remove_x.lo simplify.lo snf.lo sonf.lo unabbrev.lo
+libtool: link: ar cr .libs/libtl.a .libs/apcollect.o .libs/contain.o .libs/declenv.o .libs/defaultenv.o .libs/delta2.o .libs/dot.o .libs/exclusive.o .libs/formula.o .libs/hierarchy.o .libs/length.o .libs/ltlf.o .libs/mark.o .libs/mutation.o .libs/nenoform.o .libs/print.o .libs/randomltl.o .libs/relabel.o .libs/remove_x.o .libs/simplify.o .libs/snf.o .libs/sonf.o .libs/unabbrev.o
 libtool: link: ranlib .libs/libtl.a
 libtool: link: ( cd ".libs" && rm -f "libtl.la" && ln -s "../libtl.la" "libtl.la" )
 make[2]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/spot/tl'
@@ -2266,8 +2266,8 @@ mv -f .deps/twagraph.Tpo .deps/twagraph.Plo
 libtool: compile:  g++ -DHAVE_CONFIG_H -I. -I../.. -I../.. -I../.. -I../../buddy/src -I../../lib -I../../lib -DNDEBUG -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT twaproduct.lo -MD -MP -MF .deps/twaproduct.Tpo -c twaproduct.cc  -fPIC -DPIC -o .libs/twaproduct.o
 libtool: compile:  g++ -DHAVE_CONFIG_H -I. -I../.. -I../.. -I../.. -I../../buddy/src -I../../lib -I../../lib -DNDEBUG -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT twaproduct.lo -MD -MP -MF .deps/twaproduct.Tpo -c twaproduct.cc -o twaproduct.o >/dev/null 2>&1
 mv -f .deps/twaproduct.Tpo .deps/twaproduct.Plo
-/bin/bash ../../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o libtwa.la  acc.lo bdddict.lo bddprint.lo formula2bdd.lo taatgba.lo twa.lo twagraph.lo twaproduct.lo  
-libtool: link: ar cr .libs/libtwa.a .libs/acc.o .libs/bdddict.o .libs/bddprint.o .libs/formula2bdd.o .libs/taatgba.o .libs/twa.o .libs/twagraph.o .libs/twaproduct.o 
+/bin/bash ../../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o libtwa.la  acc.lo bdddict.lo bddprint.lo formula2bdd.lo taatgba.lo twa.lo twagraph.lo twaproduct.lo
+libtool: link: ar cr .libs/libtwa.a .libs/acc.o .libs/bdddict.o .libs/bddprint.o .libs/formula2bdd.o .libs/taatgba.o .libs/twa.o .libs/twagraph.o .libs/twaproduct.o
 libtool: link: ranlib .libs/libtwa.a
 libtool: link: ( cd ".libs" && rm -f "libtwa.la" && ln -s "../libtwa.la" "libtwa.la" )
 make[2]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/spot/twa'
@@ -2281,8 +2281,8 @@ mv -f .deps/cube.Tpo .deps/cube.Plo
 libtool: compile:  g++ -DHAVE_CONFIG_H -I. -I../.. -I../.. -I../.. -I../../buddy/src -DNDEBUG -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT twacube.lo -MD -MP -MF .deps/twacube.Tpo -c twacube.cc  -fPIC -DPIC -o .libs/twacube.o
 libtool: compile:  g++ -DHAVE_CONFIG_H -I. -I../.. -I../.. -I../.. -I../../buddy/src -DNDEBUG -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT twacube.lo -MD -MP -MF .deps/twacube.Tpo -c twacube.cc -o twacube.o >/dev/null 2>&1
 mv -f .deps/twacube.Tpo .deps/twacube.Plo
-/bin/bash ../../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o libtwacube.la  cube.lo twacube.lo  
-libtool: link: ar cr .libs/libtwacube.a .libs/cube.o .libs/twacube.o 
+/bin/bash ../../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o libtwacube.la  cube.lo twacube.lo
+libtool: link: ar cr .libs/libtwacube.a .libs/cube.o .libs/twacube.o
 libtool: link: ranlib .libs/libtwacube.a
 libtool: link: ( cd ".libs" && rm -f "libtwacube.la" && ln -s "../libtwacube.la" "libtwacube.la" )
 make[2]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/spot/twacube'
@@ -2306,8 +2306,8 @@ mv -f .deps/sccstack.Tpo .deps/sccstack.Plo
 libtool: compile:  g++ -DHAVE_CONFIG_H -I. -I../../.. -I../../.. -I../../.. -I../../../buddy/src -I../../../lib -I../../../lib -DNDEBUG -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT status.lo -MD -MP -MF .deps/status.Tpo -c status.cc  -fPIC -DPIC -o .libs/status.o
 libtool: compile:  g++ -DHAVE_CONFIG_H -I. -I../../.. -I../../.. -I../../.. -I../../../buddy/src -I../../../lib -I../../../lib -DNDEBUG -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT status.lo -MD -MP -MF .deps/status.Tpo -c status.cc -o status.o >/dev/null 2>&1
 mv -f .deps/status.Tpo .deps/status.Plo
-/bin/bash ../../../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o libgtec.la  ce.lo gtec.lo sccstack.lo status.lo  
-libtool: link: ar cr .libs/libgtec.a .libs/ce.o .libs/gtec.o .libs/sccstack.o .libs/status.o 
+/bin/bash ../../../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o libgtec.la  ce.lo gtec.lo sccstack.lo status.lo
+libtool: link: ar cr .libs/libgtec.a .libs/ce.o .libs/gtec.o .libs/sccstack.o .libs/status.o
 libtool: link: ranlib .libs/libgtec.a
 libtool: link: ( cd ".libs" && rm -f "libgtec.la" && ln -s "../libgtec.la" "libgtec.la" )
 make[3]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/spot/twaalgos/gtec'
@@ -2624,9 +2624,9 @@ mv -f .deps/word.Tpo .deps/word.Plo
 libtool: compile:  g++ -DHAVE_CONFIG_H -I. -I../.. -I../.. -I../.. -I../../buddy/src -I../../lib -I../../lib -DNDEBUG -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT zlktree.lo -MD -MP -MF .deps/zlktree.Tpo -c zlktree.cc  -fPIC -DPIC -o .libs/zlktree.o
 libtool: compile:  g++ -DHAVE_CONFIG_H -I. -I../.. -I../.. -I../.. -I../../buddy/src -I../../lib -I../../lib -DNDEBUG -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT zlktree.lo -MD -MP -MF .deps/zlktree.Tpo -c zlktree.cc -o zlktree.o >/dev/null 2>&1
 mv -f .deps/zlktree.Tpo .deps/zlktree.Plo
-/bin/bash ../../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o libtwaalgos.la  aiger.lo alternation.lo are_isomorphic.lo backprop.lo bfssteps.lo canonicalize.lo cleanacc.lo cobuchi.lo complete.lo complement.lo compsusp.lo contains.lo couvreurnew.lo cycles.lo dbranch.lo deadends.lo degen.lo determinize.lo dot.lo dtbasat.lo dtwasat.lo dualize.lo emptiness.lo forq_contains.lo genem.lo gfguarantee.lo gv04.lo hoa.lo iscolored.lo isdet.lo isunamb.lo isweakscc.lo game.lo given.lo langmap.lo lbtt.lo ltl2taa.lo ltl2tgba_fm.lo ltlf2dfa.lo magic.lo mask.lo matchstates.lo mcs.lo minimize.lo mealy_machine.lo mtdtwa.lo neverclaim.lo parity.lo postproc.lo powerset.lo product.lo randomgraph.lo randomize.lo reachiter.lo remfin.lo remprop.lo relabel.lo split.lo strength.lo sbacc.lo sccinfo.lo sccfilter.lo se05.lo sepsets.lo simulation.lo stats.lo stripacc.lo stutter.lo synthesis.lo sum.lo tau03.lo tau03opt.lo toparity.lo totgba.lo toweak.lo translate.lo word.lo zlktree.lo gtec/libgtec.la 
+/bin/bash ../../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o libtwaalgos.la  aiger.lo alternation.lo are_isomorphic.lo backprop.lo bfssteps.lo canonicalize.lo cleanacc.lo cobuchi.lo complete.lo complement.lo compsusp.lo contains.lo couvreurnew.lo cycles.lo dbranch.lo deadends.lo degen.lo determinize.lo dot.lo dtbasat.lo dtwasat.lo dualize.lo emptiness.lo forq_contains.lo genem.lo gfguarantee.lo gv04.lo hoa.lo iscolored.lo isdet.lo isunamb.lo isweakscc.lo game.lo given.lo langmap.lo lbtt.lo ltl2taa.lo ltl2tgba_fm.lo ltlf2dfa.lo magic.lo mask.lo matchstates.lo mcs.lo minimize.lo mealy_machine.lo mtdtwa.lo neverclaim.lo parity.lo postproc.lo powerset.lo product.lo randomgraph.lo randomize.lo reachiter.lo remfin.lo remprop.lo relabel.lo split.lo strength.lo sbacc.lo sccinfo.lo sccfilter.lo se05.lo sepsets.lo simulation.lo stats.lo stripacc.lo stutter.lo synthesis.lo sum.lo tau03.lo tau03opt.lo toparity.lo totgba.lo toweak.lo translate.lo word.lo zlktree.lo gtec/libgtec.la
 libtool: link: (cd .libs/libtwaalgos.lax/libgtec.a && ar x "/home/jokkus/Downloads/spot-2.14.1/spot/twaalgos/gtec/.libs/libgtec.a")
-libtool: link: ar cr .libs/libtwaalgos.a .libs/aiger.o .libs/alternation.o .libs/are_isomorphic.o .libs/backprop.o .libs/bfssteps.o .libs/canonicalize.o .libs/cleanacc.o .libs/cobuchi.o .libs/complete.o .libs/complement.o .libs/compsusp.o .libs/contains.o .libs/couvreurnew.o .libs/cycles.o .libs/dbranch.o .libs/deadends.o .libs/degen.o .libs/determinize.o .libs/dot.o .libs/dtbasat.o .libs/dtwasat.o .libs/dualize.o .libs/emptiness.o .libs/forq_contains.o .libs/genem.o .libs/gfguarantee.o .libs/gv04.o .libs/hoa.o .libs/iscolored.o .libs/isdet.o .libs/isunamb.o .libs/isweakscc.o .libs/game.o .libs/given.o .libs/langmap.o .libs/lbtt.o .libs/ltl2taa.o .libs/ltl2tgba_fm.o .libs/ltlf2dfa.o .libs/magic.o .libs/mask.o .libs/matchstates.o .libs/mcs.o .libs/minimize.o .libs/mealy_machine.o .libs/mtdtwa.o .libs/neverclaim.o .libs/parity.o .libs/postproc.o .libs/powerset.o .libs/product.o .libs/randomgraph.o .libs/randomize.o .libs/reachiter.o .libs/remfin.o .libs/remprop.o .libs/relabel.o .libs/split.o .libs/strength.o .libs/sbacc.o .libs/sccinfo.o .libs/sccfilter.o .libs/se05.o .libs/sepsets.o .libs/simulation.o .libs/stats.o .libs/stripacc.o .libs/stutter.o .libs/synthesis.o .libs/sum.o .libs/tau03.o .libs/tau03opt.o .libs/toparity.o .libs/totgba.o .libs/toweak.o .libs/translate.o .libs/word.o .libs/zlktree.o   .libs/libtwaalgos.lax/libgtec.a/ce.o .libs/libtwaalgos.lax/libgtec.a/gtec.o .libs/libtwaalgos.lax/libgtec.a/sccstack.o .libs/libtwaalgos.lax/libgtec.a/status.o 
+libtool: link: ar cr .libs/libtwaalgos.a .libs/aiger.o .libs/alternation.o .libs/are_isomorphic.o .libs/backprop.o .libs/bfssteps.o .libs/canonicalize.o .libs/cleanacc.o .libs/cobuchi.o .libs/complete.o .libs/complement.o .libs/compsusp.o .libs/contains.o .libs/couvreurnew.o .libs/cycles.o .libs/dbranch.o .libs/deadends.o .libs/degen.o .libs/determinize.o .libs/dot.o .libs/dtbasat.o .libs/dtwasat.o .libs/dualize.o .libs/emptiness.o .libs/forq_contains.o .libs/genem.o .libs/gfguarantee.o .libs/gv04.o .libs/hoa.o .libs/iscolored.o .libs/isdet.o .libs/isunamb.o .libs/isweakscc.o .libs/game.o .libs/given.o .libs/langmap.o .libs/lbtt.o .libs/ltl2taa.o .libs/ltl2tgba_fm.o .libs/ltlf2dfa.o .libs/magic.o .libs/mask.o .libs/matchstates.o .libs/mcs.o .libs/minimize.o .libs/mealy_machine.o .libs/mtdtwa.o .libs/neverclaim.o .libs/parity.o .libs/postproc.o .libs/powerset.o .libs/product.o .libs/randomgraph.o .libs/randomize.o .libs/reachiter.o .libs/remfin.o .libs/remprop.o .libs/relabel.o .libs/split.o .libs/strength.o .libs/sbacc.o .libs/sccinfo.o .libs/sccfilter.o .libs/se05.o .libs/sepsets.o .libs/simulation.o .libs/stats.o .libs/stripacc.o .libs/stutter.o .libs/synthesis.o .libs/sum.o .libs/tau03.o .libs/tau03opt.o .libs/toparity.o .libs/totgba.o .libs/toweak.o .libs/translate.o .libs/word.o .libs/zlktree.o   .libs/libtwaalgos.lax/libgtec.a/ce.o .libs/libtwaalgos.lax/libgtec.a/gtec.o .libs/libtwaalgos.lax/libgtec.a/sccstack.o .libs/libtwaalgos.lax/libgtec.a/status.o
 libtool: link: ranlib .libs/libtwaalgos.a
 libtool: link: rm -fr .libs/libtwaalgos.lax
 libtool: link: ( cd ".libs" && rm -f "libtwaalgos.la" && ln -s "../libtwaalgos.la" "libtwaalgos.la" )
@@ -2654,8 +2654,8 @@ mv -f .deps/taexplicit.Tpo .deps/taexplicit.Plo
 libtool: compile:  g++ -DHAVE_CONFIG_H -I. -I../.. -I../.. -I../.. -I../../buddy/src -I../../lib -I../../lib -DNDEBUG -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT tgtaproduct.lo -MD -MP -MF .deps/tgtaproduct.Tpo -c tgtaproduct.cc  -fPIC -DPIC -o .libs/tgtaproduct.o
 libtool: compile:  g++ -DHAVE_CONFIG_H -I. -I../.. -I../.. -I../.. -I../../buddy/src -I../../lib -I../../lib -DNDEBUG -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT tgtaproduct.lo -MD -MP -MF .deps/tgtaproduct.Tpo -c tgtaproduct.cc -o tgtaproduct.o >/dev/null 2>&1
 mv -f .deps/tgtaproduct.Tpo .deps/tgtaproduct.Plo
-/bin/bash ../../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o libta.la  ta.lo taproduct.lo tgtaexplicit.lo taexplicit.lo tgtaproduct.lo  
-libtool: link: ar cr .libs/libta.a .libs/ta.o .libs/taproduct.o .libs/tgtaexplicit.o .libs/taexplicit.o .libs/tgtaproduct.o 
+/bin/bash ../../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o libta.la  ta.lo taproduct.lo tgtaexplicit.lo taexplicit.lo tgtaproduct.lo
+libtool: link: ar cr .libs/libta.a .libs/ta.o .libs/taproduct.o .libs/tgtaexplicit.o .libs/taexplicit.o .libs/tgtaproduct.o
 libtool: link: ranlib .libs/libta.a
 libtool: link: ( cd ".libs" && rm -f "libta.la" && ln -s "../libta.la" "libta.la" )
 make[2]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/spot/ta'
@@ -2689,8 +2689,8 @@ mv -f .deps/minimize.Tpo .deps/minimize.Plo
 libtool: compile:  g++ -DHAVE_CONFIG_H -I. -I../.. -I../.. -I../.. -I.. -I../../buddy/src -I../../lib -I../../lib -DNDEBUG -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT emptinessta.lo -MD -MP -MF .deps/emptinessta.Tpo -c emptinessta.cc  -fPIC -DPIC -o .libs/emptinessta.o
 libtool: compile:  g++ -DHAVE_CONFIG_H -I. -I../.. -I../.. -I../.. -I.. -I../../buddy/src -I../../lib -I../../lib -DNDEBUG -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT emptinessta.lo -MD -MP -MF .deps/emptinessta.Tpo -c emptinessta.cc -o emptinessta.o >/dev/null 2>&1
 mv -f .deps/emptinessta.Tpo .deps/emptinessta.Plo
-/bin/bash ../../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o libtaalgos.la  tgba2ta.lo dot.lo reachiter.lo stats.lo statessetbuilder.lo minimize.lo emptinessta.lo  
-libtool: link: ar cr .libs/libtaalgos.a .libs/tgba2ta.o .libs/dot.o .libs/reachiter.o .libs/stats.o .libs/statessetbuilder.o .libs/minimize.o .libs/emptinessta.o 
+/bin/bash ../../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o libtaalgos.la  tgba2ta.lo dot.lo reachiter.lo stats.lo statessetbuilder.lo minimize.lo emptinessta.lo
+libtool: link: ar cr .libs/libtaalgos.a .libs/tgba2ta.o .libs/dot.o .libs/reachiter.o .libs/stats.o .libs/statessetbuilder.o .libs/minimize.o .libs/emptinessta.o
 libtool: link: ranlib .libs/libtaalgos.a
 libtool: link: ( cd ".libs" && rm -f "libtaalgos.la" && ln -s "../libtaalgos.la" "libtaalgos.la" )
 make[2]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/spot/taalgos'
@@ -2704,8 +2704,8 @@ mv -f .deps/fairkripke.Tpo .deps/fairkripke.Plo
 libtool: compile:  g++ -DHAVE_CONFIG_H -I. -I../.. -I../.. -I../.. -I../../buddy/src -I../../lib -I../../lib -DNDEBUG -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT kripke.lo -MD -MP -MF .deps/kripke.Tpo -c kripke.cc  -fPIC -DPIC -o .libs/kripke.o
 libtool: compile:  g++ -DHAVE_CONFIG_H -I. -I../.. -I../.. -I../.. -I../../buddy/src -I../../lib -I../../lib -DNDEBUG -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT kripke.lo -MD -MP -MF .deps/kripke.Tpo -c kripke.cc -o kripke.o >/dev/null 2>&1
 mv -f .deps/kripke.Tpo .deps/kripke.Plo
-/bin/bash ../../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o libkripke.la  fairkripke.lo kripke.lo  
-libtool: link: ar cr .libs/libkripke.a .libs/fairkripke.o .libs/kripke.o 
+/bin/bash ../../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o libkripke.la  fairkripke.lo kripke.lo
+libtool: link: ar cr .libs/libkripke.a .libs/fairkripke.o .libs/kripke.o
 libtool: link: ranlib .libs/libkripke.a
 libtool: link: ( cd ".libs" && rm -f "libkripke.la" && ln -s "../libkripke.la" "libkripke.la" )
 make[2]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/spot/kripke'
@@ -2715,8 +2715,8 @@ make[2]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/spot/twacube_alg
 libtool: compile:  g++ -DHAVE_CONFIG_H -I. -I../.. -I../.. -I../.. -I../../buddy/src -DNDEBUG -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT convert.lo -MD -MP -MF .deps/convert.Tpo -c convert.cc  -fPIC -DPIC -o .libs/convert.o
 libtool: compile:  g++ -DHAVE_CONFIG_H -I. -I../.. -I../.. -I../.. -I../../buddy/src -DNDEBUG -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT convert.lo -MD -MP -MF .deps/convert.Tpo -c convert.cc -o convert.o >/dev/null 2>&1
 mv -f .deps/convert.Tpo .deps/convert.Plo
-/bin/bash ../../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o libtwacube_algos.la  convert.lo  
-libtool: link: ar cr .libs/libtwacube_algos.a .libs/convert.o 
+/bin/bash ../../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o libtwacube_algos.la  convert.lo
+libtool: link: ar cr .libs/libtwacube_algos.a .libs/convert.o
 libtool: link: ranlib .libs/libtwacube_algos.a
 libtool: link: ( cd ".libs" && rm -f "libtwacube_algos.la" && ln -s "../libtwacube_algos.la" "libtwacube_algos.la" )
 make[2]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/spot/twacube_algos'
@@ -2726,8 +2726,8 @@ make[2]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/spot/mc'
 libtool: compile:  g++ -DHAVE_CONFIG_H -I. -I../.. -I../.. -I../.. -I../../buddy/src -DNDEBUG -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT unionfind.lo -MD -MP -MF .deps/unionfind.Tpo -c unionfind.cc  -fPIC -DPIC -o .libs/unionfind.o
 libtool: compile:  g++ -DHAVE_CONFIG_H -I. -I../.. -I../.. -I../.. -I../../buddy/src -DNDEBUG -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT unionfind.lo -MD -MP -MF .deps/unionfind.Tpo -c unionfind.cc -o unionfind.o >/dev/null 2>&1
 mv -f .deps/unionfind.Tpo .deps/unionfind.Plo
-/bin/bash ../../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o libmc.la  unionfind.lo  
-libtool: link: ar cr .libs/libmc.a .libs/unionfind.o 
+/bin/bash ../../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o libmc.la  unionfind.lo
+libtool: link: ar cr .libs/libmc.a .libs/unionfind.o
 libtool: link: ranlib .libs/libmc.a
 libtool: link: ( cd ".libs" && rm -f "libmc.la" && ln -s "../libmc.la" "libmc.la" )
 make[2]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/spot/mc'
@@ -2747,8 +2747,8 @@ mv -f .deps/parseaut.Tpo .deps/parseaut.Plo
 libtool: compile:  g++ -DHAVE_CONFIG_H -I. -I../.. -I../.. -I../.. -I../../buddy/src -DYY_NO_INPUT -I../../lib -I../../lib -DNDEBUG -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT scanaut.lo -MD -MP -MF .deps/scanaut.Tpo -c scanaut.cc  -fPIC -DPIC -o .libs/scanaut.o
 libtool: compile:  g++ -DHAVE_CONFIG_H -I. -I../.. -I../.. -I../.. -I../../buddy/src -DYY_NO_INPUT -I../../lib -I../../lib -DNDEBUG -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT scanaut.lo -MD -MP -MF .deps/scanaut.Tpo -c scanaut.cc -o scanaut.o >/dev/null 2>&1
 mv -f .deps/scanaut.Tpo .deps/scanaut.Plo
-/bin/bash ../../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o libparseaut.la  fmterror.lo parseaut.lo  scanaut.lo  
-libtool: link: ar cr .libs/libparseaut.a .libs/fmterror.o .libs/parseaut.o .libs/scanaut.o 
+/bin/bash ../../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o libparseaut.la  fmterror.lo parseaut.lo  scanaut.lo
+libtool: link: ar cr .libs/libparseaut.a .libs/fmterror.o .libs/parseaut.o .libs/scanaut.o
 libtool: link: ranlib .libs/libparseaut.a
 libtool: link: ( cd ".libs" && rm -f "libparseaut.la" && ln -s "../libparseaut.la" "libparseaut.la" )
 make[3]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/spot/parseaut'
@@ -2769,15 +2769,15 @@ mv -f .deps/parsetl.Tpo .deps/parsetl.Plo
 libtool: compile:  g++ -DHAVE_CONFIG_H -I. -I../.. -I../.. -I../.. -DYY_NO_INPUT -I../../lib -I../../lib -DNDEBUG -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT scantl.lo -MD -MP -MF .deps/scantl.Tpo -c scantl.cc  -fPIC -DPIC -o .libs/scantl.o
 libtool: compile:  g++ -DHAVE_CONFIG_H -I. -I../.. -I../.. -I../.. -DYY_NO_INPUT -I../../lib -I../../lib -DNDEBUG -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT scantl.lo -MD -MP -MF .deps/scantl.Tpo -c scantl.cc -o scantl.o >/dev/null 2>&1
 mv -f .deps/scantl.Tpo .deps/scantl.Plo
-/bin/bash ../../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o libparsetl.la  fmterror.lo parsetl.lo  scantl.lo  
-libtool: link: ar cr .libs/libparsetl.a .libs/fmterror.o .libs/parsetl.o .libs/scantl.o 
+/bin/bash ../../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o libparsetl.la  fmterror.lo parsetl.lo  scantl.lo
+libtool: link: ar cr .libs/libparsetl.a .libs/fmterror.o .libs/parsetl.o .libs/scantl.o
 libtool: link: ranlib .libs/libparsetl.a
 libtool: link: ( cd ".libs" && rm -f "libparsetl.la" && ln -s "../libparsetl.la" "libparsetl.la" )
 make[3]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/spot/parsetl'
 make[2]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/spot/parsetl'
 Making check in .
 make[2]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/spot'
-/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer ../buddy/src/libbddx.la -no-undefined  -Wl,-Bsymbolic-functions  -o libspot.la -rpath /usr/local/lib  kripke/libkripke.la misc/libmisc.la parseaut/libparseaut.la parsetl/libparsetl.la priv/libpriv.la taalgos/libtaalgos.la ta/libta.la tl/libtl.la twaalgos/libtwaalgos.la twa/libtwa.la twacube_algos/libtwacube_algos.la twacube/libtwacube.la mc/libmc.la ../lib/libgnu.la ../picosat/libpico.la 
+/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer ../buddy/src/libbddx.la -no-undefined  -Wl,-Bsymbolic-functions  -o libspot.la -rpath /usr/local/lib  kripke/libkripke.la misc/libmisc.la parseaut/libparseaut.la parsetl/libparsetl.la priv/libpriv.la taalgos/libtaalgos.la ta/libta.la tl/libtl.la twaalgos/libtwaalgos.la twa/libtwa.la twacube_algos/libtwacube_algos.la twacube/libtwacube.la mc/libmc.la ../lib/libgnu.la ../picosat/libpico.la
 libtool: link: g++  -fPIC -DPIC -shared -nostdlib /usr/lib/gcc/x86_64-linux-gnu/11/../../../x86_64-linux-gnu/crti.o /usr/lib/gcc/x86_64-linux-gnu/11/crtbeginS.o  -Wl,--whole-archive kripke/.libs/libkripke.a misc/.libs/libmisc.a parseaut/.libs/libparseaut.a parsetl/.libs/libparsetl.a priv/.libs/libpriv.a taalgos/.libs/libtaalgos.a ta/.libs/libta.a tl/.libs/libtl.a twaalgos/.libs/libtwaalgos.a twa/.libs/libtwa.a twacube_algos/.libs/libtwacube_algos.a twacube/.libs/libtwacube.a mc/.libs/libmc.a ../lib/.libs/libgnu.a ../picosat/.libs/libpico.a -Wl,--no-whole-archive  -Wl,-rpath -Wl,/home/jokkus/Downloads/spot-2.14.1/buddy/src/.libs ../buddy/src/.libs/libbddx.so -L/usr/lib/gcc/x86_64-linux-gnu/11 -L/usr/lib/gcc/x86_64-linux-gnu/11/../../../x86_64-linux-gnu -L/usr/lib/gcc/x86_64-linux-gnu/11/../../../../lib -L/lib/x86_64-linux-gnu -L/lib/../lib -L/usr/lib/x86_64-linux-gnu -L/usr/lib/../lib -L/usr/lib/gcc/x86_64-linux-gnu/11/../../.. -lstdc++ -lm -lc -lgcc_s /usr/lib/gcc/x86_64-linux-gnu/11/crtendS.o /usr/lib/gcc/x86_64-linux-gnu/11/../../../x86_64-linux-gnu/crtn.o  -g -O3 -Wl,-Bsymbolic-functions   -Wl,-soname -Wl,libspot.so.0 -o .libs/libspot.so.0.0.0
 libtool: link: (cd ".libs" && rm -f "libspot.so.0" && ln -s "libspot.so.0.0.0" "libspot.so.0")
 libtool: link: (cd ".libs" && rm -f "libspot.so" && ln -s "libspot.so.0.0.0" "libspot.so")
@@ -2826,12 +2826,12 @@ mv -f .deps/spins_interface.Tpo .deps/spins_interface.Plo
 libtool: compile:  g++ -DHAVE_CONFIG_H -I. -I../.. -I../.. -I../.. -I../../buddy/src -I../../lib -I../../lib -DNDEBUG -pthread -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT ltsmin.lo -MD -MP -MF .deps/ltsmin.Tpo -c ltsmin.cc  -fPIC -DPIC -o .libs/ltsmin.o
 libtool: compile:  g++ -DHAVE_CONFIG_H -I. -I../.. -I../.. -I../.. -I../../buddy/src -I../../lib -I../../lib -DNDEBUG -pthread -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT ltsmin.lo -MD -MP -MF .deps/ltsmin.Tpo -c ltsmin.cc -o ltsmin.o >/dev/null 2>&1
 mv -f .deps/ltsmin.Tpo .deps/ltsmin.Plo
-/bin/bash ../../libtool  --tag=CXX   --mode=link g++  -pthread -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -no-undefined -Wl,-Bsymbolic-functions  -o libspotltsmin.la -rpath /usr/local/lib spins_interface.lo ltsmin.lo ../../spot/libspot.la ../../buddy/src/libbddx.la ../../lib/libgnu.la -lltdl -lpthread 
+/bin/bash ../../libtool  --tag=CXX   --mode=link g++  -pthread -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -no-undefined -Wl,-Bsymbolic-functions  -o libspotltsmin.la -rpath /usr/local/lib spins_interface.lo ltsmin.lo ../../spot/libspot.la ../../buddy/src/libbddx.la ../../lib/libgnu.la -lltdl -lpthread
 libtool: link: g++  -fPIC -DPIC -shared -nostdlib /usr/lib/gcc/x86_64-linux-gnu/11/../../../x86_64-linux-gnu/crti.o /usr/lib/gcc/x86_64-linux-gnu/11/crtbeginS.o  .libs/spins_interface.o .libs/ltsmin.o  -Wl,--whole-archive ../../lib/.libs/libgnu.a -Wl,--no-whole-archive  -Wl,-rpath -Wl,/home/jokkus/Downloads/spot-2.14.1/spot/.libs -Wl,-rpath -Wl,/home/jokkus/Downloads/spot-2.14.1/buddy/src/.libs ../../spot/.libs/libspot.so ../../buddy/src/.libs/libbddx.so -lltdl -lpthread -L/usr/lib/gcc/x86_64-linux-gnu/11 -L/usr/lib/gcc/x86_64-linux-gnu/11/../../../x86_64-linux-gnu -L/usr/lib/gcc/x86_64-linux-gnu/11/../../../../lib -L/lib/x86_64-linux-gnu -L/lib/../lib -L/usr/lib/x86_64-linux-gnu -L/usr/lib/../lib -L/usr/lib/gcc/x86_64-linux-gnu/11/../../.. -lstdc++ -lm -lc -lgcc_s /usr/lib/gcc/x86_64-linux-gnu/11/crtendS.o /usr/lib/gcc/x86_64-linux-gnu/11/../../../x86_64-linux-gnu/crtn.o  -g -O3 -Wl,-Bsymbolic-functions   -pthread -Wl,-soname -Wl,libspotltsmin.so.0 -o .libs/libspotltsmin.so.0.0.0
 libtool: link: (cd ".libs" && rm -f "libspotltsmin.so.0" && ln -s "libspotltsmin.so.0.0.0" "libspotltsmin.so.0")
 libtool: link: (cd ".libs" && rm -f "libspotltsmin.so" && ln -s "libspotltsmin.so.0.0.0" "libspotltsmin.so")
 libtool: link: (cd .libs/libspotltsmin.lax/libgnu.a && ar x "/home/jokkus/Downloads/spot-2.14.1/spot/ltsmin/../../lib/.libs/libgnu.a")
-libtool: link: ar cr .libs/libspotltsmin.a  spins_interface.o ltsmin.o  .libs/libspotltsmin.lax/libgnu.a/argmatch.o .libs/libspotltsmin.lax/libgnu.a/argp-ba.o .libs/libspotltsmin.lax/libgnu.a/argp-eexst.o .libs/libspotltsmin.lax/libgnu.a/argp-fmtstream.o .libs/libspotltsmin.lax/libgnu.a/argp-fs-xinl.o .libs/libspotltsmin.lax/libgnu.a/argp-help.o .libs/libspotltsmin.lax/libgnu.a/argp-parse.o .libs/libspotltsmin.lax/libgnu.a/argp-pin.o .libs/libspotltsmin.lax/libgnu.a/argp-pv.o .libs/libspotltsmin.lax/libgnu.a/argp-pvh.o .libs/libspotltsmin.lax/libgnu.a/argp-xinl.o .libs/libspotltsmin.lax/libgnu.a/asnprintf.o .libs/libspotltsmin.lax/libgnu.a/basename-lgpl.o .libs/libspotltsmin.lax/libgnu.a/c-ctype.o .libs/libspotltsmin.lax/libgnu.a/c-strcasecmp.o .libs/libspotltsmin.lax/libgnu.a/c-strncasecmp.o .libs/libspotltsmin.lax/libgnu.a/close-stream.o .libs/libspotltsmin.lax/libgnu.a/closeout.o .libs/libspotltsmin.lax/libgnu.a/dirname-lgpl.o .libs/libspotltsmin.lax/libgnu.a/exitfail.o .libs/libspotltsmin.lax/libgnu.a/getopt.o .libs/libspotltsmin.lax/libgnu.a/getopt1.o .libs/libspotltsmin.lax/libgnu.a/getprogname.o .libs/libspotltsmin.lax/libgnu.a/hard-locale.o .libs/libspotltsmin.lax/libgnu.a/localcharset.o .libs/libspotltsmin.lax/libgnu.a/localtime-buffer.o .libs/libspotltsmin.lax/libgnu.a/malloca.o .libs/libspotltsmin.lax/libgnu.a/mbrtowc.o .libs/libspotltsmin.lax/libgnu.a/printf-args.o .libs/libspotltsmin.lax/libgnu.a/printf-parse.o .libs/libspotltsmin.lax/libgnu.a/progname.o .libs/libspotltsmin.lax/libgnu.a/quotearg.o .libs/libspotltsmin.lax/libgnu.a/setlocale_null.o .libs/libspotltsmin.lax/libgnu.a/stat-time.o .libs/libspotltsmin.lax/libgnu.a/stripslash.o .libs/libspotltsmin.lax/libgnu.a/tempname.o .libs/libspotltsmin.lax/libgnu.a/unistd.o .libs/libspotltsmin.lax/libgnu.a/vasnprintf.o .libs/libspotltsmin.lax/libgnu.a/wctype-h.o .libs/libspotltsmin.lax/libgnu.a/xalloc-die.o .libs/libspotltsmin.lax/libgnu.a/xmalloc.o .libs/libspotltsmin.lax/libgnu.a/xsize.o 
+libtool: link: ar cr .libs/libspotltsmin.a  spins_interface.o ltsmin.o  .libs/libspotltsmin.lax/libgnu.a/argmatch.o .libs/libspotltsmin.lax/libgnu.a/argp-ba.o .libs/libspotltsmin.lax/libgnu.a/argp-eexst.o .libs/libspotltsmin.lax/libgnu.a/argp-fmtstream.o .libs/libspotltsmin.lax/libgnu.a/argp-fs-xinl.o .libs/libspotltsmin.lax/libgnu.a/argp-help.o .libs/libspotltsmin.lax/libgnu.a/argp-parse.o .libs/libspotltsmin.lax/libgnu.a/argp-pin.o .libs/libspotltsmin.lax/libgnu.a/argp-pv.o .libs/libspotltsmin.lax/libgnu.a/argp-pvh.o .libs/libspotltsmin.lax/libgnu.a/argp-xinl.o .libs/libspotltsmin.lax/libgnu.a/asnprintf.o .libs/libspotltsmin.lax/libgnu.a/basename-lgpl.o .libs/libspotltsmin.lax/libgnu.a/c-ctype.o .libs/libspotltsmin.lax/libgnu.a/c-strcasecmp.o .libs/libspotltsmin.lax/libgnu.a/c-strncasecmp.o .libs/libspotltsmin.lax/libgnu.a/close-stream.o .libs/libspotltsmin.lax/libgnu.a/closeout.o .libs/libspotltsmin.lax/libgnu.a/dirname-lgpl.o .libs/libspotltsmin.lax/libgnu.a/exitfail.o .libs/libspotltsmin.lax/libgnu.a/getopt.o .libs/libspotltsmin.lax/libgnu.a/getopt1.o .libs/libspotltsmin.lax/libgnu.a/getprogname.o .libs/libspotltsmin.lax/libgnu.a/hard-locale.o .libs/libspotltsmin.lax/libgnu.a/localcharset.o .libs/libspotltsmin.lax/libgnu.a/localtime-buffer.o .libs/libspotltsmin.lax/libgnu.a/malloca.o .libs/libspotltsmin.lax/libgnu.a/mbrtowc.o .libs/libspotltsmin.lax/libgnu.a/printf-args.o .libs/libspotltsmin.lax/libgnu.a/printf-parse.o .libs/libspotltsmin.lax/libgnu.a/progname.o .libs/libspotltsmin.lax/libgnu.a/quotearg.o .libs/libspotltsmin.lax/libgnu.a/setlocale_null.o .libs/libspotltsmin.lax/libgnu.a/stat-time.o .libs/libspotltsmin.lax/libgnu.a/stripslash.o .libs/libspotltsmin.lax/libgnu.a/tempname.o .libs/libspotltsmin.lax/libgnu.a/unistd.o .libs/libspotltsmin.lax/libgnu.a/vasnprintf.o .libs/libspotltsmin.lax/libgnu.a/wctype-h.o .libs/libspotltsmin.lax/libgnu.a/xalloc-die.o .libs/libspotltsmin.lax/libgnu.a/xmalloc.o .libs/libspotltsmin.lax/libgnu.a/xsize.o
 libtool: link: ranlib .libs/libspotltsmin.a
 libtool: link: rm -fr .libs/libspotltsmin.lax
 libtool: link: ( cd ".libs" && rm -f "libspotltsmin.la" && ln -s "../libspotltsmin.la" "libspotltsmin.la" )
@@ -2852,7 +2852,7 @@ mv -f .deps/automata.Tpo .deps/automata.Plo
 libtool: compile:  g++ -DHAVE_CONFIG_H -I. -I../.. -I../.. -I../.. -I../../buddy/src -I../../lib -I../../lib -DNDEBUG -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT formulas.lo -MD -MP -MF .deps/formulas.Tpo -c formulas.cc  -fPIC -DPIC -o .libs/formulas.o
 libtool: compile:  g++ -DHAVE_CONFIG_H -I. -I../.. -I../.. -I../.. -I../../buddy/src -I../../lib -I../../lib -DNDEBUG -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT formulas.lo -MD -MP -MF .deps/formulas.Tpo -c formulas.cc -o formulas.o >/dev/null 2>&1
 mv -f .deps/formulas.Tpo .deps/formulas.Plo
-/bin/bash ../../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -no-undefined -Wl,-Bsymbolic-functions  -o libspotgen.la -rpath /usr/local/lib automata.lo formulas.lo ../../spot/libspot.la ../../buddy/src/libbddx.la 
+/bin/bash ../../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -no-undefined -Wl,-Bsymbolic-functions  -o libspotgen.la -rpath /usr/local/lib automata.lo formulas.lo ../../spot/libspot.la ../../buddy/src/libbddx.la
 libtool: link: g++  -fPIC -DPIC -shared -nostdlib /usr/lib/gcc/x86_64-linux-gnu/11/../../../x86_64-linux-gnu/crti.o /usr/lib/gcc/x86_64-linux-gnu/11/crtbeginS.o  .libs/automata.o .libs/formulas.o   -Wl,-rpath -Wl,/home/jokkus/Downloads/spot-2.14.1/spot/.libs -Wl,-rpath -Wl,/home/jokkus/Downloads/spot-2.14.1/buddy/src/.libs ../../spot/.libs/libspot.so ../../buddy/src/.libs/libbddx.so -L/usr/lib/gcc/x86_64-linux-gnu/11 -L/usr/lib/gcc/x86_64-linux-gnu/11/../../../x86_64-linux-gnu -L/usr/lib/gcc/x86_64-linux-gnu/11/../../../../lib -L/lib/x86_64-linux-gnu -L/lib/../lib -L/usr/lib/x86_64-linux-gnu -L/usr/lib/../lib -L/usr/lib/gcc/x86_64-linux-gnu/11/../../.. -lstdc++ -lm -lc -lgcc_s /usr/lib/gcc/x86_64-linux-gnu/11/crtendS.o /usr/lib/gcc/x86_64-linux-gnu/11/../../../x86_64-linux-gnu/crtn.o  -g -O3 -Wl,-Bsymbolic-functions   -Wl,-soname -Wl,libspotgen.so.0 -o .libs/libspotgen.so.0.0.0
 libtool: link: (cd ".libs" && rm -f "libspotgen.so.0" && ln -s "libspotgen.so.0.0.0" "libspotgen.so.0")
 libtool: link: (cd ".libs" && rm -f "libspotgen.so" && ln -s "libspotgen.so.0.0.0" "libspotgen.so")
@@ -2902,81 +2902,81 @@ mv -f .deps/common_setup.Tpo .deps/common_setup.Po
 g++ -DHAVE_CONFIG_H -I. -I..  -I.. -I.. -I../buddy/src -I../lib -I../lib -DNDEBUG  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT common_trans.o -MD -MP -MF .deps/common_trans.Tpo -c -o common_trans.o common_trans.cc
 mv -f .deps/common_trans.Tpo .deps/common_trans.Po
 rm -f libcommon.a
-ar cr libcommon.a common_aoutput.o common_color.o common_conv.o common_cout.o common_file.o common_finput.o common_hoaread.o common_ioap.o common_output.o common_post.o common_range.o common_r.o common_setup.o common_trans.o 
+ar cr libcommon.a common_aoutput.o common_color.o common_conv.o common_cout.o common_file.o common_finput.o common_hoaread.o common_ioap.o common_output.o common_post.o common_range.o common_r.o common_setup.o common_trans.o
 ranlib libcommon.a
-/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o autcross autcross.o libcommon.a ../lib/libgnu.la ../spot/libspot.la ../buddy/src/libbddx.la 
+/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o autcross autcross.o libcommon.a ../lib/libgnu.la ../spot/libspot.la ../buddy/src/libbddx.la
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -o .libs/autcross autcross.o  libcommon.a ../lib/.libs/libgnu.a ../spot/.libs/libspot.so ../buddy/src/.libs/libbddx.so
 g++ -DHAVE_CONFIG_H -I. -I..  -I.. -I.. -I../buddy/src -I../lib -I../lib -DNDEBUG  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT autfilt.o -MD -MP -MF .deps/autfilt.Tpo -c -o autfilt.o autfilt.cc
 mv -f .deps/autfilt.Tpo .deps/autfilt.Po
-/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o autfilt autfilt.o libcommon.a ../lib/libgnu.la ../spot/libspot.la ../buddy/src/libbddx.la 
+/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o autfilt autfilt.o libcommon.a ../lib/libgnu.la ../spot/libspot.la ../buddy/src/libbddx.la
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -o .libs/autfilt autfilt.o  libcommon.a ../lib/.libs/libgnu.a ../spot/.libs/libspot.so ../buddy/src/.libs/libbddx.so
 g++ -DHAVE_CONFIG_H -I. -I..  -I.. -I.. -I../buddy/src -I../lib -I../lib -DNDEBUG  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT dstar2tgba.o -MD -MP -MF .deps/dstar2tgba.Tpo -c -o dstar2tgba.o dstar2tgba.cc
 mv -f .deps/dstar2tgba.Tpo .deps/dstar2tgba.Po
-/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o dstar2tgba dstar2tgba.o libcommon.a ../lib/libgnu.la ../spot/libspot.la ../buddy/src/libbddx.la 
+/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o dstar2tgba dstar2tgba.o libcommon.a ../lib/libgnu.la ../spot/libspot.la ../buddy/src/libbddx.la
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -o .libs/dstar2tgba dstar2tgba.o  libcommon.a ../lib/.libs/libgnu.a ../spot/.libs/libspot.so ../buddy/src/.libs/libbddx.so
 g++ -DHAVE_CONFIG_H -I. -I..  -I.. -I.. -I../buddy/src -I../lib -I../lib -DNDEBUG  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT genaut.o -MD -MP -MF .deps/genaut.Tpo -c -o genaut.o genaut.cc
 mv -f .deps/genaut.Tpo .deps/genaut.Po
-/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o genaut genaut.o ../spot/gen/libspotgen.la libcommon.a ../lib/libgnu.la ../spot/libspot.la ../buddy/src/libbddx.la 
+/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o genaut genaut.o ../spot/gen/libspotgen.la libcommon.a ../lib/libgnu.la ../spot/libspot.la ../buddy/src/libbddx.la
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -o .libs/genaut genaut.o  ../spot/gen/.libs/libspotgen.so libcommon.a ../lib/.libs/libgnu.a ../spot/.libs/libspot.so ../buddy/src/.libs/libbddx.so
 g++ -DHAVE_CONFIG_H -I. -I..  -I.. -I.. -I../buddy/src -I../lib -I../lib -DNDEBUG  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT genltl.o -MD -MP -MF .deps/genltl.Tpo -c -o genltl.o genltl.cc
 mv -f .deps/genltl.Tpo .deps/genltl.Po
-/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o genltl genltl.o ../spot/gen/libspotgen.la libcommon.a ../lib/libgnu.la ../spot/libspot.la ../buddy/src/libbddx.la 
+/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o genltl genltl.o ../spot/gen/libspotgen.la libcommon.a ../lib/libgnu.la ../spot/libspot.la ../buddy/src/libbddx.la
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -o .libs/genltl genltl.o  ../spot/gen/.libs/libspotgen.so libcommon.a ../lib/.libs/libgnu.a ../spot/.libs/libspot.so ../buddy/src/.libs/libbddx.so
 g++ -DHAVE_CONFIG_H -I. -I..  -I.. -I.. -I../buddy/src -I../lib -I../lib -DNDEBUG  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT ltl2tgba.o -MD -MP -MF .deps/ltl2tgba.Tpo -c -o ltl2tgba.o ltl2tgba.cc
 mv -f .deps/ltl2tgba.Tpo .deps/ltl2tgba.Po
-/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o ltl2tgba ltl2tgba.o libcommon.a ../lib/libgnu.la ../spot/libspot.la ../buddy/src/libbddx.la 
+/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o ltl2tgba ltl2tgba.o libcommon.a ../lib/libgnu.la ../spot/libspot.la ../buddy/src/libbddx.la
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -o .libs/ltl2tgba ltl2tgba.o  libcommon.a ../lib/.libs/libgnu.a ../spot/.libs/libspot.so ../buddy/src/.libs/libbddx.so
 g++ -DHAVE_CONFIG_H -I. -I..  -I.. -I.. -I../buddy/src -I../lib -I../lib -DNDEBUG  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT ltl2tgta.o -MD -MP -MF .deps/ltl2tgta.Tpo -c -o ltl2tgta.o ltl2tgta.cc
 mv -f .deps/ltl2tgta.Tpo .deps/ltl2tgta.Po
-/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o ltl2tgta ltl2tgta.o libcommon.a ../lib/libgnu.la ../spot/libspot.la ../buddy/src/libbddx.la 
+/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o ltl2tgta ltl2tgta.o libcommon.a ../lib/libgnu.la ../spot/libspot.la ../buddy/src/libbddx.la
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -o .libs/ltl2tgta ltl2tgta.o  libcommon.a ../lib/.libs/libgnu.a ../spot/.libs/libspot.so ../buddy/src/.libs/libbddx.so
 g++ -DHAVE_CONFIG_H -I. -I..  -I.. -I.. -I../buddy/src -I../lib -I../lib -DNDEBUG  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT ltlcross.o -MD -MP -MF .deps/ltlcross.Tpo -c -o ltlcross.o ltlcross.cc
 mv -f .deps/ltlcross.Tpo .deps/ltlcross.Po
-/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o ltlcross ltlcross.o libcommon.a ../lib/libgnu.la ../spot/libspot.la ../buddy/src/libbddx.la  
+/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o ltlcross ltlcross.o libcommon.a ../lib/libgnu.la ../spot/libspot.la ../buddy/src/libbddx.la
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -o .libs/ltlcross ltlcross.o  libcommon.a ../lib/.libs/libgnu.a ../spot/.libs/libspot.so ../buddy/src/.libs/libbddx.so
 g++ -DHAVE_CONFIG_H -I. -I..  -I.. -I.. -I../buddy/src -I../lib -I../lib -DNDEBUG  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT ltldo.o -MD -MP -MF .deps/ltldo.Tpo -c -o ltldo.o ltldo.cc
 mv -f .deps/ltldo.Tpo .deps/ltldo.Po
-/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o ltldo ltldo.o libcommon.a ../lib/libgnu.la ../spot/libspot.la ../buddy/src/libbddx.la 
+/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o ltldo ltldo.o libcommon.a ../lib/libgnu.la ../spot/libspot.la ../buddy/src/libbddx.la
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -o .libs/ltldo ltldo.o  libcommon.a ../lib/.libs/libgnu.a ../spot/.libs/libspot.so ../buddy/src/.libs/libbddx.so
 g++ -DHAVE_CONFIG_H -I. -I..  -I.. -I.. -I../buddy/src -I../lib -I../lib -DNDEBUG  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT ltlfilt.o -MD -MP -MF .deps/ltlfilt.Tpo -c -o ltlfilt.o ltlfilt.cc
 mv -f .deps/ltlfilt.Tpo .deps/ltlfilt.Po
-/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o ltlfilt ltlfilt.o libcommon.a ../lib/libgnu.la ../spot/libspot.la ../buddy/src/libbddx.la 
+/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o ltlfilt ltlfilt.o libcommon.a ../lib/libgnu.la ../spot/libspot.la ../buddy/src/libbddx.la
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -o .libs/ltlfilt ltlfilt.o  libcommon.a ../lib/.libs/libgnu.a ../spot/.libs/libspot.so ../buddy/src/.libs/libbddx.so
 g++ -DHAVE_CONFIG_H -I. -I..  -I.. -I.. -I../buddy/src -I../lib -I../lib -DNDEBUG  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT ltlf2dfa.o -MD -MP -MF .deps/ltlf2dfa.Tpo -c -o ltlf2dfa.o ltlf2dfa.cc
 mv -f .deps/ltlf2dfa.Tpo .deps/ltlf2dfa.Po
-/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o ltlf2dfa ltlf2dfa.o libcommon.a ../lib/libgnu.la ../spot/libspot.la ../buddy/src/libbddx.la 
+/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o ltlf2dfa ltlf2dfa.o libcommon.a ../lib/libgnu.la ../spot/libspot.la ../buddy/src/libbddx.la
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -o .libs/ltlf2dfa ltlf2dfa.o  libcommon.a ../lib/.libs/libgnu.a ../spot/.libs/libspot.so ../buddy/src/.libs/libbddx.so
 g++ -DHAVE_CONFIG_H -I. -I..  -I.. -I.. -I../buddy/src -I../lib -I../lib -DNDEBUG  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT ltlgrind.o -MD -MP -MF .deps/ltlgrind.Tpo -c -o ltlgrind.o ltlgrind.cc
 mv -f .deps/ltlgrind.Tpo .deps/ltlgrind.Po
-/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o ltlgrind ltlgrind.o libcommon.a ../lib/libgnu.la ../spot/libspot.la ../buddy/src/libbddx.la 
+/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o ltlgrind ltlgrind.o libcommon.a ../lib/libgnu.la ../spot/libspot.la ../buddy/src/libbddx.la
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -o .libs/ltlgrind ltlgrind.o  libcommon.a ../lib/.libs/libgnu.a ../spot/.libs/libspot.so ../buddy/src/.libs/libbddx.so
 g++ -DHAVE_CONFIG_H -I. -I..  -I.. -I.. -I../buddy/src -I../lib -I../lib -DNDEBUG  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT ltlmix.o -MD -MP -MF .deps/ltlmix.Tpo -c -o ltlmix.o ltlmix.cc
 mv -f .deps/ltlmix.Tpo .deps/ltlmix.Po
-/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o ltlmix ltlmix.o libcommon.a ../lib/libgnu.la ../spot/libspot.la ../buddy/src/libbddx.la 
+/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o ltlmix ltlmix.o libcommon.a ../lib/libgnu.la ../spot/libspot.la ../buddy/src/libbddx.la
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -o .libs/ltlmix ltlmix.o  libcommon.a ../lib/.libs/libgnu.a ../spot/.libs/libspot.so ../buddy/src/.libs/libbddx.so
 g++ -DHAVE_CONFIG_H -I. -I..  -I.. -I.. -I../buddy/src -I../lib -I../lib -DNDEBUG  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT ltlsynt.o -MD -MP -MF .deps/ltlsynt.Tpo -c -o ltlsynt.o ltlsynt.cc
 mv -f .deps/ltlsynt.Tpo .deps/ltlsynt.Po
-/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o ltlsynt ltlsynt.o libcommon.a ../lib/libgnu.la ../spot/libspot.la ../buddy/src/libbddx.la 
+/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o ltlsynt ltlsynt.o libcommon.a ../lib/libgnu.la ../spot/libspot.la ../buddy/src/libbddx.la
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -o .libs/ltlsynt ltlsynt.o  libcommon.a ../lib/.libs/libgnu.a ../spot/.libs/libspot.so ../buddy/src/.libs/libbddx.so
 g++ -DHAVE_CONFIG_H -I. -I..  -I.. -I.. -I../buddy/src -I../lib -I../lib -DNDEBUG  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT ltlfsynt.o -MD -MP -MF .deps/ltlfsynt.Tpo -c -o ltlfsynt.o ltlfsynt.cc
 mv -f .deps/ltlfsynt.Tpo .deps/ltlfsynt.Po
-/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o ltlfsynt ltlfsynt.o libcommon.a ../lib/libgnu.la ../spot/libspot.la ../buddy/src/libbddx.la 
+/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o ltlfsynt ltlfsynt.o libcommon.a ../lib/libgnu.la ../spot/libspot.la ../buddy/src/libbddx.la
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -o .libs/ltlfsynt ltlfsynt.o  libcommon.a ../lib/.libs/libgnu.a ../spot/.libs/libspot.so ../buddy/src/.libs/libbddx.so
 g++ -DHAVE_CONFIG_H -I. -I..  -I.. -I.. -I../buddy/src -I../lib -I../lib -DNDEBUG  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT randaut.o -MD -MP -MF .deps/randaut.Tpo -c -o randaut.o randaut.cc
 mv -f .deps/randaut.Tpo .deps/randaut.Po
-/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o randaut randaut.o libcommon.a ../lib/libgnu.la ../spot/libspot.la ../buddy/src/libbddx.la 
+/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o randaut randaut.o libcommon.a ../lib/libgnu.la ../spot/libspot.la ../buddy/src/libbddx.la
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -o .libs/randaut randaut.o  libcommon.a ../lib/.libs/libgnu.a ../spot/.libs/libspot.so ../buddy/src/.libs/libbddx.so
 g++ -DHAVE_CONFIG_H -I. -I..  -I.. -I.. -I../buddy/src -I../lib -I../lib -DNDEBUG  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT randltl.o -MD -MP -MF .deps/randltl.Tpo -c -o randltl.o randltl.cc
 mv -f .deps/randltl.Tpo .deps/randltl.Po
-/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o randltl randltl.o libcommon.a ../lib/libgnu.la ../spot/libspot.la ../buddy/src/libbddx.la 
+/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o randltl randltl.o libcommon.a ../lib/libgnu.la ../spot/libspot.la ../buddy/src/libbddx.la
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -o .libs/randltl randltl.o  libcommon.a ../lib/.libs/libgnu.a ../spot/.libs/libspot.so ../buddy/src/.libs/libbddx.so
 g++ -DHAVE_CONFIG_H -I. -I..  -I.. -I.. -I../buddy/src -I../lib -I../lib -DNDEBUG  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT spot-x.o -MD -MP -MF .deps/spot-x.Tpo -c -o spot-x.o spot-x.cc
 mv -f .deps/spot-x.Tpo .deps/spot-x.Po
-/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o spot-x spot-x.o libcommon.a ../lib/libgnu.la ../spot/libspot.la ../buddy/src/libbddx.la 
+/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o spot-x spot-x.o libcommon.a ../lib/libgnu.la ../spot/libspot.la ../buddy/src/libbddx.la
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -o .libs/spot-x spot-x.o  libcommon.a ../lib/.libs/libgnu.a ../spot/.libs/libspot.so ../buddy/src/.libs/libbddx.so
 g++ -DHAVE_CONFIG_H -I. -I..  -I.. -I.. -I../buddy/src -I../lib -I../lib -DNDEBUG  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT spot.o -MD -MP -MF .deps/spot.Tpo -c -o spot.o spot.cc
 mv -f .deps/spot.Tpo .deps/spot.Po
-/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o spot spot.o libcommon.a ../lib/libgnu.la ../spot/libspot.la ../buddy/src/libbddx.la 
+/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o spot spot.o libcommon.a ../lib/libgnu.la ../spot/libspot.la ../buddy/src/libbddx.la
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -o .libs/spot spot.o  libcommon.a ../lib/.libs/libgnu.a ../spot/.libs/libspot.so ../buddy/src/.libs/libbddx.so
 make[2]: Leaving directory '/home/jokkus/Downloads/spot-2.14.1/bin'
 Making check in man
@@ -2991,211 +2991,211 @@ make[2]: Entering directory '/home/jokkus/Downloads/spot-2.14.1/tests'
 depbase=`echo core/acc.o | sed 's|[^/]*$|.deps/&|;s|\.o$||'`;\
 g++ -DHAVE_CONFIG_H -I. -I..  -I.. -I.. -I../buddy/src -I../lib -I../lib -DNDEBUG  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT core/acc.o -MD -MP -MF $depbase.Tpo -c -o core/acc.o core/acc.cc &&\
 mv -f $depbase.Tpo $depbase.Po
-/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/acc core/acc.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread 
+/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/acc core/acc.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -o core/.libs/acc core/acc.o  ../spot/.libs/libspot.so ../buddy/src/.libs/libbddx.so -lltdl -lpthread
 depbase=`echo core/bdddict.o | sed 's|[^/]*$|.deps/&|;s|\.o$||'`;\
 g++ -DHAVE_CONFIG_H -I. -I..  -I.. -I.. -I../buddy/src -I../lib -I../lib -DNDEBUG  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT core/bdddict.o -MD -MP -MF $depbase.Tpo -c -o core/bdddict.o core/bdddict.cc &&\
 mv -f $depbase.Tpo $depbase.Po
-/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/bdddict core/bdddict.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread 
+/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/bdddict core/bdddict.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -o core/.libs/bdddict core/bdddict.o  ../spot/.libs/libspot.so ../buddy/src/.libs/libbddx.so -lltdl -lpthread
 depbase=`echo core/bitvect.o | sed 's|[^/]*$|.deps/&|;s|\.o$||'`;\
 g++ -DHAVE_CONFIG_H -I. -I..  -I.. -I.. -I../buddy/src -I../lib -I../lib -DNDEBUG  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT core/bitvect.o -MD -MP -MF $depbase.Tpo -c -o core/bitvect.o core/bitvect.cc &&\
 mv -f $depbase.Tpo $depbase.Po
-/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/bitvect core/bitvect.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread 
+/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/bitvect core/bitvect.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -o core/.libs/bitvect core/bitvect.o  ../spot/.libs/libspot.so ../buddy/src/.libs/libbddx.so -lltdl -lpthread
 depbase=`echo core/bricks.o | sed 's|[^/]*$|.deps/&|;s|\.o$||'`;\
 g++ -DHAVE_CONFIG_H -I. -I..  -I.. -I.. -I../buddy/src -I../lib -I../lib -DNDEBUG  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT core/bricks.o -MD -MP -MF $depbase.Tpo -c -o core/bricks.o core/bricks.cc &&\
 mv -f $depbase.Tpo $depbase.Po
-/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/bricks core/bricks.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread 
+/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/bricks core/bricks.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -o core/.libs/bricks core/bricks.o  ../spot/.libs/libspot.so ../buddy/src/.libs/libbddx.so -lltdl -lpthread
 depbase=`echo core/checkpsl.o | sed 's|[^/]*$|.deps/&|;s|\.o$||'`;\
 g++ -DHAVE_CONFIG_H -I. -I..  -I.. -I.. -I../buddy/src -I../lib -I../lib -DNDEBUG  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT core/checkpsl.o -MD -MP -MF $depbase.Tpo -c -o core/checkpsl.o core/checkpsl.cc &&\
 mv -f $depbase.Tpo $depbase.Po
-/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/checkpsl core/checkpsl.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread 
+/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/checkpsl core/checkpsl.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -o core/.libs/checkpsl core/checkpsl.o  ../spot/.libs/libspot.so ../buddy/src/.libs/libbddx.so -lltdl -lpthread
 depbase=`echo core/checkta.o | sed 's|[^/]*$|.deps/&|;s|\.o$||'`;\
 g++ -DHAVE_CONFIG_H -I. -I..  -I.. -I.. -I../buddy/src -I../lib -I../lib -DNDEBUG  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT core/checkta.o -MD -MP -MF $depbase.Tpo -c -o core/checkta.o core/checkta.cc &&\
 mv -f $depbase.Tpo $depbase.Po
-/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/checkta core/checkta.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread 
+/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/checkta core/checkta.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -o core/.libs/checkta core/checkta.o  ../spot/.libs/libspot.so ../buddy/src/.libs/libbddx.so -lltdl -lpthread
 depbase=`echo core/consterm.o | sed 's|[^/]*$|.deps/&|;s|\.o$||'`;\
 g++ -DHAVE_CONFIG_H -I. -I..  -I.. -I.. -I../buddy/src -I../lib -I../lib -DNDEBUG  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT core/consterm.o -MD -MP -MF $depbase.Tpo -c -o core/consterm.o core/consterm.cc &&\
 mv -f $depbase.Tpo $depbase.Po
-/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/consterm core/consterm.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread 
+/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/consterm core/consterm.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -o core/.libs/consterm core/consterm.o  ../spot/.libs/libspot.so ../buddy/src/.libs/libbddx.so -lltdl -lpthread
 depbase=`echo core/cube.o | sed 's|[^/]*$|.deps/&|;s|\.o$||'`;\
 g++ -DHAVE_CONFIG_H -I. -I..  -I.. -I.. -I../buddy/src -I../lib -I../lib -DNDEBUG  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT core/cube.o -MD -MP -MF $depbase.Tpo -c -o core/cube.o core/cube.cc &&\
 mv -f $depbase.Tpo $depbase.Po
-/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/cube core/cube.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread 
+/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/cube core/cube.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -o core/.libs/cube core/cube.o  ../spot/.libs/libspot.so ../buddy/src/.libs/libbddx.so -lltdl -lpthread
 depbase=`echo core/emptchk.o | sed 's|[^/]*$|.deps/&|;s|\.o$||'`;\
 g++ -DHAVE_CONFIG_H -I. -I..  -I.. -I.. -I../buddy/src -I../lib -I../lib -DNDEBUG  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT core/emptchk.o -MD -MP -MF $depbase.Tpo -c -o core/emptchk.o core/emptchk.cc &&\
 mv -f $depbase.Tpo $depbase.Po
-/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/emptchk core/emptchk.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread 
+/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/emptchk core/emptchk.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -o core/.libs/emptchk core/emptchk.o  ../spot/.libs/libspot.so ../buddy/src/.libs/libbddx.so -lltdl -lpthread
 depbase=`echo core/equalsf.o | sed 's|[^/]*$|.deps/&|;s|\.o$||'`;\
 g++ -DHAVE_CONFIG_H -I. -I..  -I.. -I.. -I../buddy/src -I../lib -I../lib -DNDEBUG  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT core/equalsf.o -MD -MP -MF $depbase.Tpo -c -o core/equalsf.o core/equalsf.cc &&\
 mv -f $depbase.Tpo $depbase.Po
-/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/equals core/equalsf.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread 
+/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/equals core/equalsf.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -o core/.libs/equals core/equalsf.o  ../spot/.libs/libspot.so ../buddy/src/.libs/libbddx.so -lltdl -lpthread
 depbase=`echo core/graph.o | sed 's|[^/]*$|.deps/&|;s|\.o$||'`;\
 g++ -DHAVE_CONFIG_H -I. -I..  -I.. -I.. -I../buddy/src -I../lib -I../lib -DNDEBUG  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT core/graph.o -MD -MP -MF $depbase.Tpo -c -o core/graph.o core/graph.cc &&\
 mv -f $depbase.Tpo $depbase.Po
-/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/graph core/graph.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread 
+/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/graph core/graph.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -o core/.libs/graph core/graph.o  ../spot/.libs/libspot.so ../buddy/src/.libs/libbddx.so -lltdl -lpthread
 depbase=`echo core/kind.o | sed 's|[^/]*$|.deps/&|;s|\.o$||'`;\
 g++ -DHAVE_CONFIG_H -I. -I..  -I.. -I.. -I../buddy/src -I../lib -I../lib -DNDEBUG  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT core/kind.o -MD -MP -MF $depbase.Tpo -c -o core/kind.o core/kind.cc &&\
 mv -f $depbase.Tpo $depbase.Po
-/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/kind core/kind.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread 
+/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/kind core/kind.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -o core/.libs/kind core/kind.o  ../spot/.libs/libspot.so ../buddy/src/.libs/libbddx.so -lltdl -lpthread
 depbase=`echo core/length.o | sed 's|[^/]*$|.deps/&|;s|\.o$||'`;\
 g++ -DHAVE_CONFIG_H -I. -I..  -I.. -I.. -I../buddy/src -I../lib -I../lib -DNDEBUG  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT core/length.o -MD -MP -MF $depbase.Tpo -c -o core/length.o core/length.cc &&\
 mv -f $depbase.Tpo $depbase.Po
-/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/length core/length.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread 
+/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/length core/length.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -o core/.libs/length core/length.o  ../spot/.libs/libspot.so ../buddy/src/.libs/libbddx.so -lltdl -lpthread
 depbase=`echo core/ikwiad.o | sed 's|[^/]*$|.deps/&|;s|\.o$||'`;\
 g++ -DHAVE_CONFIG_H -I. -I..  -I.. -I.. -I../buddy/src -I../lib -I../lib -DNDEBUG  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT core/ikwiad.o -MD -MP -MF $depbase.Tpo -c -o core/ikwiad.o core/ikwiad.cc &&\
 mv -f $depbase.Tpo $depbase.Po
-/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/ikwiad core/ikwiad.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread 
+/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/ikwiad core/ikwiad.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -o core/.libs/ikwiad core/ikwiad.o  ../spot/.libs/libspot.so ../buddy/src/.libs/libbddx.so -lltdl -lpthread
 depbase=`echo core/intvcomp.o | sed 's|[^/]*$|.deps/&|;s|\.o$||'`;\
 g++ -DHAVE_CONFIG_H -I. -I..  -I.. -I.. -I../buddy/src -I../lib -I../lib -DNDEBUG  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT core/intvcomp.o -MD -MP -MF $depbase.Tpo -c -o core/intvcomp.o core/intvcomp.cc &&\
 mv -f $depbase.Tpo $depbase.Po
-/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/intvcomp core/intvcomp.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread 
+/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/intvcomp core/intvcomp.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -o core/.libs/intvcomp core/intvcomp.o  ../spot/.libs/libspot.so ../buddy/src/.libs/libbddx.so -lltdl -lpthread
 depbase=`echo core/intvcmp2.o | sed 's|[^/]*$|.deps/&|;s|\.o$||'`;\
 g++ -DHAVE_CONFIG_H -I. -I..  -I.. -I.. -I../buddy/src -I../lib -I../lib -DNDEBUG  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT core/intvcmp2.o -MD -MP -MF $depbase.Tpo -c -o core/intvcmp2.o core/intvcmp2.cc &&\
 mv -f $depbase.Tpo $depbase.Po
-/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/intvcmp2 core/intvcmp2.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread 
+/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/intvcmp2 core/intvcmp2.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -o core/.libs/intvcmp2 core/intvcmp2.o  ../spot/.libs/libspot.so ../buddy/src/.libs/libbddx.so -lltdl -lpthread
 depbase=`echo core/kripkecat.o | sed 's|[^/]*$|.deps/&|;s|\.o$||'`;\
 g++ -DHAVE_CONFIG_H -I. -I..  -I.. -I.. -I../buddy/src -I../lib -I../lib -DNDEBUG  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT core/kripkecat.o -MD -MP -MF $depbase.Tpo -c -o core/kripkecat.o core/kripkecat.cc &&\
 mv -f $depbase.Tpo $depbase.Po
-/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/kripkecat core/kripkecat.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread 
+/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/kripkecat core/kripkecat.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -o core/.libs/kripkecat core/kripkecat.o  ../spot/.libs/libspot.so ../buddy/src/.libs/libbddx.so -lltdl -lpthread
 g++ -DHAVE_CONFIG_H -I. -I..  -I.. -I.. -I../buddy/src -I../lib -I../lib -DDOTTY -DNDEBUG  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT core/ltl2dot-readltl.o -MD -MP -MF core/.deps/ltl2dot-readltl.Tpo -c -o core/ltl2dot-readltl.o `test -f 'core/readltl.cc' || echo './'`core/readltl.cc
 mv -f core/.deps/ltl2dot-readltl.Tpo core/.deps/ltl2dot-readltl.Po
-/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/ltl2dot core/ltl2dot-readltl.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread 
+/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/ltl2dot core/ltl2dot-readltl.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -o core/.libs/ltl2dot core/ltl2dot-readltl.o  ../spot/.libs/libspot.so ../buddy/src/.libs/libbddx.so -lltdl -lpthread
 depbase=`echo core/readltl.o | sed 's|[^/]*$|.deps/&|;s|\.o$||'`;\
 g++ -DHAVE_CONFIG_H -I. -I..  -I.. -I.. -I../buddy/src -I../lib -I../lib -DNDEBUG  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT core/readltl.o -MD -MP -MF $depbase.Tpo -c -o core/readltl.o core/readltl.cc &&\
 mv -f $depbase.Tpo $depbase.Po
-/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/ltl2text core/readltl.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread 
+/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/ltl2text core/readltl.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -o core/.libs/ltl2text core/readltl.o  ../spot/.libs/libspot.so ../buddy/src/.libs/libbddx.so -lltdl -lpthread
 depbase=`echo core/ltlrel.o | sed 's|[^/]*$|.deps/&|;s|\.o$||'`;\
 g++ -DHAVE_CONFIG_H -I. -I..  -I.. -I.. -I../buddy/src -I../lib -I../lib -DNDEBUG  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT core/ltlrel.o -MD -MP -MF $depbase.Tpo -c -o core/ltlrel.o core/ltlrel.cc &&\
 mv -f $depbase.Tpo $depbase.Po
-/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/ltlrel core/ltlrel.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread 
+/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/ltlrel core/ltlrel.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -o core/.libs/ltlrel core/ltlrel.o  ../spot/.libs/libspot.so ../buddy/src/.libs/libbddx.so -lltdl -lpthread
 g++ -DHAVE_CONFIG_H -I. -I..  -I.. -I.. -I../buddy/src -I../lib -I../lib -DUNABBREV='"^ie"' -DNDEBUG  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT core/lunabbrev-equalsf.o -MD -MP -MF core/.deps/lunabbrev-equalsf.Tpo -c -o core/lunabbrev-equalsf.o `test -f 'core/equalsf.cc' || echo './'`core/equalsf.cc
 mv -f core/.deps/lunabbrev-equalsf.Tpo core/.deps/lunabbrev-equalsf.Po
-/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/lunabbrev core/lunabbrev-equalsf.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread 
+/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/lunabbrev core/lunabbrev-equalsf.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -o core/.libs/lunabbrev core/lunabbrev-equalsf.o  ../spot/.libs/libspot.so ../buddy/src/.libs/libbddx.so -lltdl -lpthread
 depbase=`echo core/mempool.o | sed 's|[^/]*$|.deps/&|;s|\.o$||'`;\
 g++ -DHAVE_CONFIG_H -I. -I..  -I.. -I.. -I../buddy/src -I../lib -I../lib -DNDEBUG  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT core/mempool.o -MD -MP -MF $depbase.Tpo -c -o core/mempool.o core/mempool.cc &&\
 mv -f $depbase.Tpo $depbase.Po
-/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/mempool core/mempool.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread 
+/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/mempool core/mempool.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -o core/.libs/mempool core/mempool.o  ../spot/.libs/libspot.so ../buddy/src/.libs/libbddx.so -lltdl -lpthread
 depbase=`echo core/minterm.o | sed 's|[^/]*$|.deps/&|;s|\.o$||'`;\
 g++ -DHAVE_CONFIG_H -I. -I..  -I.. -I.. -I../buddy/src -I../lib -I../lib -DNDEBUG  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT core/minterm.o -MD -MP -MF $depbase.Tpo -c -o core/minterm.o core/minterm.cc &&\
 mv -f $depbase.Tpo $depbase.Po
-/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/minterm core/minterm.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread 
+/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/minterm core/minterm.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -o core/.libs/minterm core/minterm.o  ../spot/.libs/libspot.so ../buddy/src/.libs/libbddx.so -lltdl -lpthread
 g++ -DHAVE_CONFIG_H -I. -I..  -I.. -I.. -I../buddy/src -I../lib -I../lib -DNEGATE -DNDEBUG  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT core/nequals-equalsf.o -MD -MP -MF core/.deps/nequals-equalsf.Tpo -c -o core/nequals-equalsf.o `test -f 'core/equalsf.cc' || echo './'`core/equalsf.cc
 mv -f core/.deps/nequals-equalsf.Tpo core/.deps/nequals-equalsf.Po
-/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/nequals core/nequals-equalsf.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread 
+/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/nequals core/nequals-equalsf.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -o core/.libs/nequals core/nequals-equalsf.o  ../spot/.libs/libspot.so ../buddy/src/.libs/libbddx.so -lltdl -lpthread
 g++ -DHAVE_CONFIG_H -I. -I..  -I.. -I.. -I../buddy/src -I../lib -I../lib -DNENOFORM -DNDEBUG  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT core/nenoform-equalsf.o -MD -MP -MF core/.deps/nenoform-equalsf.Tpo -c -o core/nenoform-equalsf.o `test -f 'core/equalsf.cc' || echo './'`core/equalsf.cc
 mv -f core/.deps/nenoform-equalsf.Tpo core/.deps/nenoform-equalsf.Po
-/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/nenoform core/nenoform-equalsf.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread 
+/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/nenoform core/nenoform-equalsf.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -o core/.libs/nenoform core/nenoform-equalsf.o  ../spot/.libs/libspot.so ../buddy/src/.libs/libbddx.so -lltdl -lpthread
 depbase=`echo core/ngraph.o | sed 's|[^/]*$|.deps/&|;s|\.o$||'`;\
 g++ -DHAVE_CONFIG_H -I. -I..  -I.. -I.. -I../buddy/src -I../lib -I../lib -DNDEBUG  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT core/ngraph.o -MD -MP -MF $depbase.Tpo -c -o core/ngraph.o core/ngraph.cc &&\
 mv -f $depbase.Tpo $depbase.Po
-/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/ngraph core/ngraph.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread 
+/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/ngraph core/ngraph.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -o core/.libs/ngraph core/ngraph.o  ../spot/.libs/libspot.so ../buddy/src/.libs/libbddx.so -lltdl -lpthread
 depbase=`echo core/parity.o | sed 's|[^/]*$|.deps/&|;s|\.o$||'`;\
 g++ -DHAVE_CONFIG_H -I. -I..  -I.. -I.. -I../buddy/src -I../lib -I../lib -DNDEBUG  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT core/parity.o -MD -MP -MF $depbase.Tpo -c -o core/parity.o core/parity.cc &&\
 mv -f $depbase.Tpo $depbase.Po
-/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/parity core/parity.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread 
+/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/parity core/parity.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -o core/.libs/parity core/parity.o  ../spot/.libs/libspot.so ../buddy/src/.libs/libbddx.so -lltdl -lpthread
 depbase=`echo core/randtgba.o | sed 's|[^/]*$|.deps/&|;s|\.o$||'`;\
 g++ -DHAVE_CONFIG_H -I. -I..  -I.. -I.. -I../buddy/src -I../lib -I../lib -DNDEBUG  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT core/randtgba.o -MD -MP -MF $depbase.Tpo -c -o core/randtgba.o core/randtgba.cc &&\
 mv -f $depbase.Tpo $depbase.Po
-/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/randtgba core/randtgba.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread 
+/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/randtgba core/randtgba.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -o core/.libs/randtgba core/randtgba.o  ../spot/.libs/libspot.so ../buddy/src/.libs/libbddx.so -lltdl -lpthread
 depbase=`echo core/reduc.o | sed 's|[^/]*$|.deps/&|;s|\.o$||'`;\
 g++ -DHAVE_CONFIG_H -I. -I..  -I.. -I.. -I../buddy/src -I../lib -I../lib -DNDEBUG  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT core/reduc.o -MD -MP -MF $depbase.Tpo -c -o core/reduc.o core/reduc.cc &&\
 mv -f $depbase.Tpo $depbase.Po
-/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/reduc core/reduc.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread 
+/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/reduc core/reduc.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -o core/.libs/reduc core/reduc.o  ../spot/.libs/libspot.so ../buddy/src/.libs/libbddx.so -lltdl -lpthread
 g++ -DHAVE_CONFIG_H -I. -I..  -I.. -I.. -I../buddy/src -I../lib -I../lib -DREDUC -DNDEBUG  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT core/reduccmp-equalsf.o -MD -MP -MF core/.deps/reduccmp-equalsf.Tpo -c -o core/reduccmp-equalsf.o `test -f 'core/equalsf.cc' || echo './'`core/equalsf.cc
 mv -f core/.deps/reduccmp-equalsf.Tpo core/.deps/reduccmp-equalsf.Po
-/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/reduccmp core/reduccmp-equalsf.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread 
+/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/reduccmp core/reduccmp-equalsf.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -o core/.libs/reduccmp core/reduccmp-equalsf.o  ../spot/.libs/libspot.so ../buddy/src/.libs/libbddx.so -lltdl -lpthread
 g++ -DHAVE_CONFIG_H -I. -I..  -I.. -I.. -I../buddy/src -I../lib -I../lib -DREDUC -DEVENT_UNIV -DNDEBUG  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT core/reduceu-equalsf.o -MD -MP -MF core/.deps/reduceu-equalsf.Tpo -c -o core/reduceu-equalsf.o `test -f 'core/equalsf.cc' || echo './'`core/equalsf.cc
 mv -f core/.deps/reduceu-equalsf.Tpo core/.deps/reduceu-equalsf.Po
-/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/reduceu core/reduceu-equalsf.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread 
+/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/reduceu core/reduceu-equalsf.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -o core/.libs/reduceu core/reduceu-equalsf.o  ../spot/.libs/libspot.so ../buddy/src/.libs/libbddx.so -lltdl -lpthread
 g++ -DHAVE_CONFIG_H -I. -I..  -I.. -I.. -I../buddy/src -I../lib -I../lib -DREDUC_TAUSTR -DNDEBUG  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT core/reductaustr-equalsf.o -MD -MP -MF core/.deps/reductaustr-equalsf.Tpo -c -o core/reductaustr-equalsf.o `test -f 'core/equalsf.cc' || echo './'`core/equalsf.cc
 mv -f core/.deps/reductaustr-equalsf.Tpo core/.deps/reductaustr-equalsf.Po
-/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/reductaustr core/reductaustr-equalsf.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread 
+/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/reductaustr core/reductaustr-equalsf.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -o core/.libs/reductaustr core/reductaustr-equalsf.o  ../spot/.libs/libspot.so ../buddy/src/.libs/libbddx.so -lltdl -lpthread
 depbase=`echo core/safra.o | sed 's|[^/]*$|.deps/&|;s|\.o$||'`;\
 g++ -DHAVE_CONFIG_H -I. -I..  -I.. -I.. -I../buddy/src -I../lib -I../lib -DNDEBUG  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT core/safra.o -MD -MP -MF $depbase.Tpo -c -o core/safra.o core/safra.cc &&\
 mv -f $depbase.Tpo $depbase.Po
-/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/safra core/safra.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread 
+/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/safra core/safra.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -o core/.libs/safra core/safra.o  ../spot/.libs/libspot.so ../buddy/src/.libs/libbddx.so -lltdl -lpthread
 depbase=`echo core/sccif.o | sed 's|[^/]*$|.deps/&|;s|\.o$||'`;\
 g++ -DHAVE_CONFIG_H -I. -I..  -I.. -I.. -I../buddy/src -I../lib -I../lib -DNDEBUG  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT core/sccif.o -MD -MP -MF $depbase.Tpo -c -o core/sccif.o core/sccif.cc &&\
 mv -f $depbase.Tpo $depbase.Po
-/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/sccif core/sccif.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread 
+/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/sccif core/sccif.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -o core/.libs/sccif core/sccif.o  ../spot/.libs/libspot.so ../buddy/src/.libs/libbddx.so -lltdl -lpthread
 depbase=`echo core/syntimpl.o | sed 's|[^/]*$|.deps/&|;s|\.o$||'`;\
 g++ -DHAVE_CONFIG_H -I. -I..  -I.. -I.. -I../buddy/src -I../lib -I../lib -DNDEBUG  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT core/syntimpl.o -MD -MP -MF $depbase.Tpo -c -o core/syntimpl.o core/syntimpl.cc &&\
 mv -f $depbase.Tpo $depbase.Po
-/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/syntimpl core/syntimpl.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread 
+/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/syntimpl core/syntimpl.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -o core/.libs/syntimpl core/syntimpl.o  ../spot/.libs/libspot.so ../buddy/src/.libs/libbddx.so -lltdl -lpthread
 depbase=`echo core/taatgba.o | sed 's|[^/]*$|.deps/&|;s|\.o$||'`;\
 g++ -DHAVE_CONFIG_H -I. -I..  -I.. -I.. -I../buddy/src -I../lib -I../lib -DNDEBUG  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT core/taatgba.o -MD -MP -MF $depbase.Tpo -c -o core/taatgba.o core/taatgba.cc &&\
 mv -f $depbase.Tpo $depbase.Po
-/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/taatgba core/taatgba.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread 
+/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/taatgba core/taatgba.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -o core/.libs/taatgba core/taatgba.o  ../spot/.libs/libspot.so ../buddy/src/.libs/libbddx.so -lltdl -lpthread
 depbase=`echo core/trival.o | sed 's|[^/]*$|.deps/&|;s|\.o$||'`;\
 g++ -DHAVE_CONFIG_H -I. -I..  -I.. -I.. -I../buddy/src -I../lib -I../lib -DNDEBUG  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT core/trival.o -MD -MP -MF $depbase.Tpo -c -o core/trival.o core/trival.cc &&\
 mv -f $depbase.Tpo $depbase.Po
-/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/trival core/trival.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread 
+/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/trival core/trival.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -o core/.libs/trival core/trival.o  ../spot/.libs/libspot.so ../buddy/src/.libs/libbddx.so -lltdl -lpthread
 depbase=`echo core/twagraph.o | sed 's|[^/]*$|.deps/&|;s|\.o$||'`;\
 g++ -DHAVE_CONFIG_H -I. -I..  -I.. -I.. -I../buddy/src -I../lib -I../lib -DNDEBUG  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT core/twagraph.o -MD -MP -MF $depbase.Tpo -c -o core/twagraph.o core/twagraph.cc &&\
 mv -f $depbase.Tpo $depbase.Po
-/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/tgbagraph core/twagraph.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread 
+/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/tgbagraph core/twagraph.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -o core/.libs/tgbagraph core/twagraph.o  ../spot/.libs/libspot.so ../buddy/src/.libs/libbddx.so -lltdl -lpthread
 depbase=`echo core/tostring.o | sed 's|[^/]*$|.deps/&|;s|\.o$||'`;\
 g++ -DHAVE_CONFIG_H -I. -I..  -I.. -I.. -I../buddy/src -I../lib -I../lib -DNDEBUG  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT core/tostring.o -MD -MP -MF $depbase.Tpo -c -o core/tostring.o core/tostring.cc &&\
 mv -f $depbase.Tpo $depbase.Po
-/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/tostring core/tostring.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread 
+/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/tostring core/tostring.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -o core/.libs/tostring core/tostring.o  ../spot/.libs/libspot.so ../buddy/src/.libs/libbddx.so -lltdl -lpthread
 g++ -DHAVE_CONFIG_H -I. -I..  -I.. -I.. -I../buddy/src -I../lib -I../lib -DUNABBREV='"^ieFG"' -DNDEBUG  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT core/tunabbrev-equalsf.o -MD -MP -MF core/.deps/tunabbrev-equalsf.Tpo -c -o core/tunabbrev-equalsf.o `test -f 'core/equalsf.cc' || echo './'`core/equalsf.cc
 mv -f core/.deps/tunabbrev-equalsf.Tpo core/.deps/tunabbrev-equalsf.Po
-/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/tunabbrev core/tunabbrev-equalsf.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread 
+/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/tunabbrev core/tunabbrev-equalsf.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -o core/.libs/tunabbrev core/tunabbrev-equalsf.o  ../spot/.libs/libspot.so ../buddy/src/.libs/libbddx.so -lltdl -lpthread
 g++ -DHAVE_CONFIG_H -I. -I..  -I.. -I.. -I../buddy/src -I../lib -I../lib -DNENOFORM -DUNABBREV='"^ieFG"' -DNDEBUG  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT core/tunenoform-equalsf.o -MD -MP -MF core/.deps/tunenoform-equalsf.Tpo -c -o core/tunenoform-equalsf.o `test -f 'core/equalsf.cc' || echo './'`core/equalsf.cc
 mv -f core/.deps/tunenoform-equalsf.Tpo core/.deps/tunenoform-equalsf.Po
-/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/tunenoform core/tunenoform-equalsf.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread 
+/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/tunenoform core/tunenoform-equalsf.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -o core/.libs/tunenoform core/tunenoform-equalsf.o  ../spot/.libs/libspot.so ../buddy/src/.libs/libbddx.so -lltdl -lpthread
 depbase=`echo core/twacube.o | sed 's|[^/]*$|.deps/&|;s|\.o$||'`;\
 g++ -DHAVE_CONFIG_H -I. -I..  -I.. -I.. -I../buddy/src -I../lib -I../lib -DNDEBUG  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT core/twacube.o -MD -MP -MF $depbase.Tpo -c -o core/twacube.o core/twacube.cc &&\
 mv -f $depbase.Tpo $depbase.Po
-/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/twacube core/twacube.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread 
+/bin/bash ../libtool  --tag=CXX   --mode=link g++  -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o core/twacube core/twacube.o ../spot/libspot.la ../buddy/src/libbddx.la -lltdl -lpthread
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -o core/.libs/twacube core/twacube.o  ../spot/.libs/libspot.so ../buddy/src/.libs/libbddx.so -lltdl -lpthread
 g++ -DHAVE_CONFIG_H -I. -I..  -I.. -I.. -I../buddy/src -I../lib -I../lib -DNDEBUG -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -pthread -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT ltsmin/modelcheck-modelcheck.o -MD -MP -MF ltsmin/.deps/modelcheck-modelcheck.Tpo -c -o ltsmin/modelcheck-modelcheck.o `test -f 'ltsmin/modelcheck.cc' || echo './'`ltsmin/modelcheck.cc
 mv -f ltsmin/.deps/modelcheck-modelcheck.Tpo ltsmin/.deps/modelcheck-modelcheck.Po
-/bin/bash ../libtool  --tag=CXX   --mode=link g++ -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -pthread -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o ltsmin/modelcheck ltsmin/modelcheck-modelcheck.o ../bin/libcommon.a ../lib/libgnu.la ../spot/libspot.la ../spot/ltsmin/libspotltsmin.la ../buddy/src/libbddx.la 
+/bin/bash ../libtool  --tag=CXX   --mode=link g++ -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -pthread -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o ltsmin/modelcheck ltsmin/modelcheck-modelcheck.o ../bin/libcommon.a ../lib/libgnu.la ../spot/libspot.la ../spot/ltsmin/libspotltsmin.la ../buddy/src/libbddx.la
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -o ltsmin/.libs/modelcheck ltsmin/modelcheck-modelcheck.o  ../bin/libcommon.a ../lib/.libs/libgnu.a ../spot/.libs/libspot.so ../spot/ltsmin/.libs/libspotltsmin.so ../buddy/src/.libs/libbddx.so -pthread
 g++ -DHAVE_CONFIG_H -I. -I..  -I.. -I.. -I../buddy/src -I../lib -I../lib -DNDEBUG -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -pthread -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -MT ltsmin/testconvert-testconvert.o -MD -MP -MF ltsmin/.deps/testconvert-testconvert.Tpo -c -o ltsmin/testconvert-testconvert.o `test -f 'ltsmin/testconvert.cc' || echo './'`ltsmin/testconvert.cc
 mv -f ltsmin/.deps/testconvert-testconvert.Tpo ltsmin/.deps/testconvert-testconvert.Po
-/bin/bash ../libtool  --tag=CXX   --mode=link g++ -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -pthread -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o ltsmin/testconvert ltsmin/testconvert-testconvert.o ../bin/libcommon.a ../lib/libgnu.la ../spot/libspot.la ../spot/ltsmin/libspotltsmin.la ../buddy/src/libbddx.la 
+/bin/bash ../libtool  --tag=CXX   --mode=link g++ -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -pthread -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer   -o ltsmin/testconvert ltsmin/testconvert-testconvert.o ../bin/libcommon.a ../lib/libgnu.la ../spot/libspot.la ../spot/ltsmin/libspotltsmin.la ../buddy/src/libbddx.la
 libtool: link: g++ -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -fvisibility=hidden -fvisibility-inlines-hidden -DSPOT_BUILD -std=c++17 -g -O3 -ffast-math -fstrict-aliasing -fomit-frame-pointer -o ltsmin/.libs/testconvert ltsmin/testconvert-testconvert.o  ../bin/libcommon.a ../lib/.libs/libgnu.a ../spot/.libs/libspot.so ../spot/ltsmin/.libs/libspotltsmin.so ../buddy/src/.libs/libbddx.so -pthread
 make[2]: 'run' is up to date.
 make[2]: 'core/defs' is up to date.

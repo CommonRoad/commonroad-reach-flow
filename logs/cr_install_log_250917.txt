@@ -459,11 +459,11 @@ Collecting commonroad_cpp@ git+ssh://****@gitlab.lrz.de/cps/commonroad/environme
       from setuptools_scm import Configuration, _get_version
   ModuleNotFoundError: No module named 'setuptools_scm'
   error: subprocess-exited-with-error
-  
+
   × Preparing metadata (pyproject.toml) did not run successfully.
   │ exit code: 1
   ╰─> See above for output.
-  
+
   note: This error originates from a subprocess, and is likely not a problem with pip.
   full command: /home/jokkus/anaconda3/envs/thesisenv/bin/python3.10 /home/jokkus/anaconda3/envs/thesisenv/lib/python3.10/site-packages/pip/_vendor/pyproject_hooks/_in_process/_in_process.py prepare_metadata_for_build_wheel /tmp/tmpfod54u2e
   cwd: /tmp/pip-install-ic9lofu6/commonroad-cpp_40898312967e4fe7ad11cf4eb7b15ef3
@@ -2319,11 +2319,11 @@ Building wheels for collected packages: cr_reach_flow, commonroad_cpp
 
   *** CMake configuration failed
   error: subprocess-exited-with-error
-  
+
   × Building wheel for commonroad_cpp (pyproject.toml) did not run successfully.
   │ exit code: 1
   ╰─> See above for output.
-  
+
   note: This error originates from a subprocess, and is likely not a problem with pip.
   full command: /home/jokkus/anaconda3/envs/thesisenv/bin/python3.10 /home/jokkus/anaconda3/envs/thesisenv/lib/python3.10/site-packages/pip/_vendor/pyproject_hooks/_in_process/_in_process.py build_wheel /tmp/tmpc88m3dd_
   cwd: /tmp/pip-install-oxvtgucp/commonroad-cpp_ea1f701741f249809413f0f8dfc292db
@@ -2332,4 +2332,3 @@ Building wheels for collected packages: cr_reach_flow, commonroad_cpp
 Successfully built cr_reach_flow
 Failed to build commonroad_cpp
 ERROR: Failed to build installable wheels for some pyproject.toml based projects (commonroad_cpp)
-
