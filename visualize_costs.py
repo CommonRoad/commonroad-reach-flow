@@ -1,3 +1,5 @@
+import time
+
 import matplotlib.pyplot as plt
 import networkx as nx
 
@@ -12,6 +14,8 @@ class visualizer:
         self.prev_step = 0
         self.list_nodes = [self.prev_node]  # init with first node
         self.dict_nodes = {}
+        self.num_created = 0  # To numerate all graphs generated each run
+        self.current_time = time.strftime("%Y.%m.%d:%H:%M:%S", time.localtime())
 
         self.graph.add_node(self.prev_node)  # might be unecessary
         self.pos = nx.bfs_layout(self.graph, "0")  # layout determinator
@@ -50,13 +54,15 @@ class visualizer:
         self.prev_step = step
         self.count_calculations += 1
 
-    def save_graph(self, save_path="data/test.png", show_graph=True):
+    def save_graph(self, save_path="data/", show_graph=True):
         """
         Draws nodes, edges, and labels belonging to self.graph
         :param save_path: (String): path to where the drawn graph will be saved
         :param show_graph: (bool): Selector if a matplotlib graph should be created/shown
         :return:
         """
+        save_path = save_path + "costGraph" + self.current_time + "_" + str(self.num_created) + ".png"
+
         self.pos = nx.bfs_layout(self.graph, "0")  # layout determinator
         nx.draw_networkx_nodes(self.graph, self.pos, self.list_nodes, node_color="teal")
 
