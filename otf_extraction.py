@@ -36,10 +36,12 @@ class SizeCost(core.driving_corridor.cost_functions.DynamicDrivabilityCost):
             lon_range = abs(node.set.position_rectangle.bounds[2] - node.set.position_rectangle.bounds[3])
             size_cost += lat_range * lon_range  # Compute area of a reachable set / rectangle
 
-        cost = np.exp(size_cost)  # compute e^(sum(area reachnodes)
+        cost = cost * size_cost
+        # cost = np.exp(size_cost)  # compute e^(sum(area reachnodes)
         self.jviz.add_node(time_step, cost)
 
         # self._print_cost_info(conn_comp, time_step, cost)
+        # print("\t Cost: ", cost)
         return cost
 
     def _print_cost_info(self, conn_comp, time_step, cost):
@@ -191,7 +193,7 @@ class Runner:
 
         print("Running on-the-fly driving corridor extraction")
         # create predictive cost function
-        drivability_cost = self._create_drivability_cost(overlap_free=True)
+        drivability_cost = self._create_drivability_cost(overlap_free=True)  # JVH: CostFunc initialized here
         cost_factory = core.driving_corridor.cost_functions.DynamicCostFactory
         # time offset is always 0, because we do not reset the initial time step to 0 for the second cycle
         heuristic = cost_factory.make_predictive_cost(drivability_cost, comp_graph_prev_cycle, 0)
@@ -216,7 +218,9 @@ class Runner:
         # create driving corridor extractor
         # We need to store the cost in a variable to extend its lifetime, in case we override it from Python
         # see https://github.com/pybind/pybind11/issues/1145, https://github.com/pybind/pybind11/issues/1333
-        drivability_cost_dc_extractor = self._create_drivability_cost(overlap_free=False)
+        drivability_cost_dc_extractor = self._create_drivability_cost(
+            overlap_free=False
+        )  # JVH: CostFunc initialized here
         dc_extractor = core.driving_corridor.DynamicFilteringDrivingCorridorExtractor(drivability_cost_dc_extractor)
 
         # initialize executor
@@ -225,10 +229,14 @@ class Runner:
         toc = time.perf_counter()
         print(f"Initialization took {toc - tic:3f} seconds")
 
-        while True:
+        while True:  # JVH: This iterates over all driving corridors until all are found
             # compute reachable sets
             tic = time.perf_counter()
-            goal_reached = rs.run_to_next_goal()
+            goal_reached = rs.run_to_next_goal()  # JVH: Cost calculated here (small graph)S
+            test_graph = rs.get_post_processed_reach_graph()
+            vertices = test_graph.get_vertices()
+            print(vertices)
+
             toc = time.perf_counter()
             print(f"Reachable set computation took {toc - tic:3f} seconds")
 
@@ -240,7 +248,7 @@ class Runner:
             tic = time.perf_counter()
             graph = rs.get_post_processed_reach_graph()
             component_graph = core.graphs.DynamicComponentGraph(graph)
-            driving_corridors = dc_extractor.extract(component_graph)
+            driving_corridors = dc_extractor.extract(component_graph)  # JVH: Cost calculated here (3times)
             toc = time.perf_counter()
             print(f"Driving corridor extraction took {toc - tic:3f} seconds")
 
@@ -321,7 +329,7 @@ def main() -> None:
 
     print("\n=====On-the-Fly Driving Corridor Extraction=====\n")
     runner_otf = Runner()
-    driving_corridors = list(runner_otf.run_otf_dc(min_violation=False))
+    driving_corridors = list(runner_otf.run_otf_dc(min_violation=False))  # JVH: Cost calculated here
     print(f"Found {len(driving_corridors)} driving corridors")
     for corridor in driving_corridors:
         # runner_otf._get_corridor_info(corridor)
