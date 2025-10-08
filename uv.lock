@@ -159,8 +159,8 @@ wheels = [
 
 [[package]]
 name = "commonroad-cpp"
-version = "2023.0rc6.dev359+g884a3738"
-source = { git = "ssh://git@gitlab.lrz.de/cps/commonroad/environment-model?rev=develop#884a37381fda8b1c1bf546e351632e33851e1351" }
+version = "2023.0rc6.dev355+g6786c281"
+source = { git = "https://github.com/CommonRoad/environment-model.git?rev=develop#6786c281989da494952d2b24b463f19dd42a1a67" }
 dependencies = [
     { name = "commonroad-io" },
 ]
@@ -365,7 +365,7 @@ test = [
 [package.metadata]
 requires-dist = [
     { name = "commonroad-clcs", specifier = "~=2025.2.0" },
-    { name = "commonroad-cpp", git = "ssh://git@gitlab.lrz.de/cps/commonroad/environment-model?rev=develop" },
+    { name = "commonroad-cpp", git = "https://github.com/CommonRoad/environment-model.git?rev=develop" },
     { name = "commonroad-drivability-checker", specifier = "~=2025.4.0" },
     { name = "commonroad-io", git = "https://github.com/commonroad/commonroad-io?rev=feature%2Fnew-format" },
     { name = "commonroad-route-planner", specifier = ">=2025.1.0,<2026.0.0" },

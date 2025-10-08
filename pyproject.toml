@@ -18,7 +18,7 @@ keywords = [
 ]
 dependencies = [
     "commonroad-io @ git+https://github.com/commonroad/commonroad-io@feature/new-format",
-    "commonroad_cpp @ git+ssh://git@gitlab.lrz.de/cps/commonroad/environment-model@develop", # if you change the commit here also update the CMake dependency
+    "commonroad_cpp @ git+https://github.com/CommonRoad/environment-model.git@develop", # if you change the commit here also update the CMake dependency
     "commonroad-route-planner(>=2025.1.0, <2026.0.0)",
     "commonroad-drivability-checker~=2025.4.0",
     "commonroad-clcs~=2025.2.0",
