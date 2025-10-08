@@ -67,6 +67,7 @@ build = [
     "scikit-build-core>=0.11.0",
     "nanobind~=2.2.0",
     "cmake (>=3.24, <4.0)",
+    "ninja>=1.10.0",
 ]
 
 [build-system]
