@@ -79,6 +79,12 @@ Flags:
 1. Install the package in editable mode using a Debug build:
 
 ```bash
+uv sync -v --no-build-isolation-package cr_reach_flow --config-settings-package cr_reach_flow:cmake.build-type="Debug"
+```
+
+Or, without `uv`:
+
+```bash
 pip install -v --no-build-isolation --config-settings=editable.rebuild=true --config-settings=cmake.build-type="Debug" -e .
 ```
 
