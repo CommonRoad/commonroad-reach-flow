@@ -13,7 +13,8 @@ from cr_reach_flow.collision_checker.collision_checker_factory import CollisionC
 from cr_reach_flow.scenario.resampling import resample_scenario
 from cr_reach_flow.visualization.scenario import draw_with_slider
 
-import visualize_costs as jokke
+# JVH imports:
+from utils import visualize_costs
 
 
 class SizeCost(core.driving_corridor.cost_functions.DynamicDrivabilityCost):
@@ -25,15 +26,15 @@ class SizeCost(core.driving_corridor.cost_functions.DynamicDrivabilityCost):
         # see https://pybind11.readthedocs.io/en/stable/advanced/classes.html#overriding-virtual-functions-in-python
         core.driving_corridor.cost_functions.DynamicDrivabilityCost.__init__(self)
         self._scaling = scaling
-        self.jviz = jokke.visualizer()
+        self.jviz = visualize_costs.visualizer()
 
     def compute_cost(self, conn_comp: Set[core.nodes.DynamicReachNode], time_step: int) -> float:
         """
         Method to compute cost
         JVH: This method is crucial, the cost computations by the IRL agent will be called from here
 
-        :param conn_comp:
-        :param time_step:
+        :param conn_comp: Set of ReachNodes, totalling one Connected Component
+        :param time_step: The time step from which the ConnComp was computed
         :return:
         """
         cost = self._scaling * len(conn_comp)

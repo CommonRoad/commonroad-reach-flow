@@ -3,6 +3,8 @@ import time
 import matplotlib.pyplot as plt
 import networkx as nx
 
+from utils import config
+
 
 class visualizer:
     graph: nx.Graph
@@ -54,7 +56,7 @@ class visualizer:
         self.prev_step = step
         self.count_calculations += 1
 
-    def save_graph(self, save_path="data/cost_graphs/", show_graph=True):
+    def save_graph(self, save_path=config.ConnCompGraph_SavePath, show_graph=True):
         """
         Draws nodes, edges, and labels belonging to self.graph
         :param save_path: (String): path to where the drawn graph will be saved
@@ -76,7 +78,7 @@ class visualizer:
         self.add_weight_labels()
         self.add_node_labels()
 
-        plt.suptitle("e**area cost")
+        plt.suptitle(config.ConnCompGraph_GraphTitle)
 
         plt.tight_layout()
         plt.draw()
