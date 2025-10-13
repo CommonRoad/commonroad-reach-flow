@@ -4,7 +4,11 @@ Created on 13.10.25
 by: jokkus
 """
 
+# IRL_agent settings
+agentTrainingEpochs = 20  # JVH 251013 random number
+agentTrainingSteps = 100  # JVH 251013 random number # This is steps per epoch, not total steps
+
+
 # Visualize_cost settings
 ConnCompGraph_SavePath = "data/cost_graphs/"
-
 ConnCompGraph_GraphTitle = "Size Cost"
