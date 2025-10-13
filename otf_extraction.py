@@ -28,6 +28,14 @@ class SizeCost(core.driving_corridor.cost_functions.DynamicDrivabilityCost):
         self.jviz = jokke.visualizer()
 
     def compute_cost(self, conn_comp: Set[core.nodes.DynamicReachNode], time_step: int) -> float:
+        """
+        Method to compute cost
+        JVH: This method is crucial, the cost computations by the IRL agent will be called from here
+
+        :param conn_comp:
+        :param time_step:
+        :return:
+        """
         cost = self._scaling * len(conn_comp)
 
         size_cost = 0  # currently area
@@ -234,8 +242,7 @@ class Runner:
             tic = time.perf_counter()
             goal_reached = rs.run_to_next_goal()  # JVH: Cost calculated here (small graph)S
             test_graph = rs.get_post_processed_reach_graph()
-            vertices = test_graph.get_vertices()
-            print(vertices)
+            print(test_graph, type(test_graph))
 
             toc = time.perf_counter()
             print(f"Reachable set computation took {toc - tic:3f} seconds")
@@ -333,7 +340,7 @@ def main() -> None:
     print(f"Found {len(driving_corridors)} driving corridors")
     for corridor in driving_corridors:
         # runner_otf._get_corridor_info(corridor)
-        # runner_otf.draw_with_slider(corridor.reach_graph)
+        # runner_otf.draw_with_slider(corridor.reach_graph)     # JVH: uncomment to draw the scenario
         pass
 
     # print("\n=====On-the-Fly Driving Corridor Extraction with Minimum Violation=====\n")

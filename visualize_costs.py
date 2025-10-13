@@ -54,7 +54,7 @@ class visualizer:
         self.prev_step = step
         self.count_calculations += 1
 
-    def save_graph(self, save_path="data/", show_graph=True):
+    def save_graph(self, save_path="data/cost_graphs/", show_graph=True):
         """
         Draws nodes, edges, and labels belonging to self.graph
         :param save_path: (String): path to where the drawn graph will be saved
@@ -62,6 +62,7 @@ class visualizer:
         :return:
         """
         save_path = save_path + "costGraph" + self.current_time + "_" + str(self.num_created) + ".png"
+        self.num_created += 1  # increase iterator
 
         self.pos = nx.bfs_layout(self.graph, "0")  # layout determinator
         nx.draw_networkx_nodes(self.graph, self.pos, self.list_nodes, node_color="teal")
