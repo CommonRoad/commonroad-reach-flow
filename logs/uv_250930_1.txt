@@ -463,12 +463,12 @@ DEBUG -- Boost.Fiber: NUMA target OS is linux
 DEBUG CMake Deprecation Warning at build/Release_cp310-cp310-linux_x86_64/_deps/boost-src/libs/filesystem/CMakeLists.txt:10 (cmake_minimum_required):
 DEBUG   Compatibility with CMake < 3.10 will be removed from a future version of
 DEBUG   CMake.
-DEBUG 
+DEBUG
 DEBUG   Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
 DEBUG   to tell CMake that the project requires at least <min> but has been updated
 DEBUG   to work with policies introduced by <max> or earlier.
-DEBUG 
-DEBUG 
+DEBUG
+DEBUG
 DEBUG -- Performing Test BOOST_FILESYSTEM_HAS_INIT_PRIORITY
 DEBUG -- Performing Test BOOST_FILESYSTEM_HAS_INIT_PRIORITY - Success
 DEBUG -- Performing Test BOOST_FILESYSTEM_HAS_CXX20_ATOMIC_REF
@@ -505,12 +505,12 @@ DEBUG -- Boost.Locale: iconv ON, ICU ON, POSIX ON, std ON, winapi OFF
 DEBUG CMake Deprecation Warning at build/Release_cp310-cp310-linux_x86_64/_deps/boost-src/libs/log/CMakeLists.txt:6 (cmake_minimum_required):
 DEBUG   Compatibility with CMake < 3.10 will be removed from a future version of
 DEBUG   CMake.
-DEBUG 
+DEBUG
 DEBUG   Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
 DEBUG   to tell CMake that the project requires at least <min> but has been updated
 DEBUG   to work with policies introduced by <max> or earlier.
-DEBUG 
-DEBUG 
+DEBUG
+DEBUG
 DEBUG -- Performing Test BOOST_LOG_TARGET_X86
 DEBUG -- Performing Test BOOST_LOG_TARGET_X86 - Success
 DEBUG -- Performing Test BOOST_LOG_HAS_LOCK_FREE_ATOMIC_INT32
@@ -523,22 +523,22 @@ DEBUG -- Performing Test BOOST_LOG_HAS_NATIVE_SYSLOG
 DEBUG -- Performing Test BOOST_LOG_HAS_NATIVE_SYSLOG - Success
 DEBUG -- Boost.Math: standalone mode OFF
 DEBUG -- Boost.Multiprecision: standalone mode OFF
-DEBUG -- Could NOT find OpenSSL, try to set the path to OpenSSL root folder in the system variable OPENSSL_ROOT_DIR (missing: OPENSSL_CRYPTO_LIBRARY OPENSSL_INCLUDE_DIR) 
+DEBUG -- Could NOT find OpenSSL, try to set the path to OpenSSL root folder in the system variable OPENSSL_ROOT_DIR (missing: OPENSSL_CRYPTO_LIBRARY OPENSSL_INCLUDE_DIR)
 DEBUG -- Boost.MySQL has been disabled, because the required package OpenSSL hasn't been found
 DEBUG CMake Deprecation Warning at build/Release_cp310-cp310-linux_x86_64/_deps/boost-src/libs/nowide/CMakeLists.txt:16 (cmake_minimum_required):
 DEBUG   Compatibility with CMake < 3.10 will be removed from a future version of
 DEBUG   CMake.
-DEBUG 
+DEBUG
 DEBUG   Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
 DEBUG   to tell CMake that the project requires at least <min> but has been updated
 DEBUG   to work with policies introduced by <max> or earlier.
-DEBUG 
-DEBUG 
+DEBUG
+DEBUG
 DEBUG -- Performing Test BOOST_NOWIDE_HAS_LFS
 DEBUG -- Performing Test BOOST_NOWIDE_HAS_LFS - Success
 DEBUG -- Performing Test BOOST_NOWIDE_HAS_INIT_PRIORITY
 DEBUG -- Performing Test BOOST_NOWIDE_HAS_INIT_PRIORITY - Success
-DEBUG -- Could NOT find OpenSSL, try to set the path to OpenSSL root folder in the system variable OPENSSL_ROOT_DIR (missing: OPENSSL_CRYPTO_LIBRARY OPENSSL_INCLUDE_DIR) 
+DEBUG -- Could NOT find OpenSSL, try to set the path to OpenSSL root folder in the system variable OPENSSL_ROOT_DIR (missing: OPENSSL_CRYPTO_LIBRARY OPENSSL_INCLUDE_DIR)
 DEBUG -- Boost.Redis has been disabled, because the required package OpenSSL hasn't been found
 DEBUG -- Performing Test BOOST_STACKTRACE_HAS_BACKTRACE
 DEBUG -- Performing Test BOOST_STACKTRACE_HAS_BACKTRACE - Success
@@ -551,12 +551,12 @@ DEBUG -- Boost.Thread: threading API is pthread
 DEBUG CMake Deprecation Warning at build/Release_cp310-cp310-linux_x86_64/_deps/boost-src/libs/url/CMakeLists.txt:17 (cmake_minimum_required):
 DEBUG   Compatibility with CMake < 3.10 will be removed from a future version of
 DEBUG   CMake.
-DEBUG 
+DEBUG
 DEBUG   Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
 DEBUG   to tell CMake that the project requires at least <min> but has been updated
 DEBUG   to work with policies introduced by <max> or earlier.
-DEBUG 
-DEBUG 
+DEBUG
+DEBUG
 DEBUG -- Found PkgConfig: /usr/bin/pkg-config (found version "1.8.1")
 DEBUG -- Checking for module 'libspot'
 DEBUG --   Found libspot, version 2.14.1
@@ -573,33 +573,33 @@ DEBUG -- Found OpenMP: TRUE (found version "4.5")
 DEBUG CMake Deprecation Warning at build/Release_cp310-cp310-linux_x86_64/_deps/box2d-src/CMakeLists.txt:1 (cmake_minimum_required):
 DEBUG   Compatibility with CMake < 3.10 will be removed from a future version of
 DEBUG   CMake.
-DEBUG 
+DEBUG
 DEBUG   Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
 DEBUG   to tell CMake that the project requires at least <min> but has been updated
 DEBUG   to work with policies introduced by <max> or earlier.
-DEBUG 
-DEBUG 
+DEBUG
+DEBUG
 DEBUG -- Found Git: /usr/bin/git (found version "2.43.0")
 DEBUG CMake Deprecation Warning at build/Release_cp310-cp310-linux_x86_64/_deps/ccd-src/CMakeLists.txt:1 (cmake_minimum_required):
 DEBUG   Compatibility with CMake < 3.10 will be removed from a future version of
 DEBUG   CMake.
-DEBUG 
+DEBUG
 DEBUG   Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
 DEBUG   to tell CMake that the project requires at least <min> but has been updated
 DEBUG   to work with policies introduced by <max> or earlier.
-DEBUG 
-DEBUG 
+DEBUG
+DEBUG
 DEBUG -- Performing Test COMPILER_SUPPORTS_VISIBILITY
 DEBUG -- Performing Test COMPILER_SUPPORTS_VISIBILITY - Success
 DEBUG CMake Deprecation Warning at build/Release_cp310-cp310-linux_x86_64/_deps/fcl-src/CMakeLists.txt:39 (cmake_minimum_required):
 DEBUG   Compatibility with CMake < 3.10 will be removed from a future version of
 DEBUG   CMake.
-DEBUG 
+DEBUG
 DEBUG   Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
 DEBUG   to tell CMake that the project requires at least <min> but has been updated
 DEBUG   to work with policies introduced by <max> or earlier.
-DEBUG 
-DEBUG 
+DEBUG
+DEBUG
 DEBUG -- Set RPATH explicitly to '/tmp/tmp7kmisw2f/wheel/platlib/lib'
 DEBUG -- FCL does not use OctoMap (as requested)
 DEBUG -- Performing Test COMPILER_HAS_HIDDEN_VISIBILITY
@@ -611,12 +611,12 @@ DEBUG -- Performing Test COMPILER_HAS_DEPRECATED_ATTR - Success
 DEBUG CMake Deprecation Warning at build/Release_cp310-cp310-linux_x86_64/_deps/commonroaddc-src/third_party/libs11n/CMakeLists.txt:2 (cmake_minimum_required):
 DEBUG   Compatibility with CMake < 3.10 will be removed from a future version of
 DEBUG   CMake.
-DEBUG 
+DEBUG
 DEBUG   Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
 DEBUG   to tell CMake that the project requires at least <min> but has been updated
 DEBUG   to work with policies introduced by <max> or earlier.
-DEBUG 
-DEBUG 
+DEBUG
+DEBUG
 DEBUG -- Serialization and pickling support have been ENABLED for crcc
 DEBUG -- invalid target: /usr/lib/x86_64-linux-gnu/libm.so
 DEBUG -- Eigen3::Eigen;Boost::align;Boost::geometry;Boost::headers;Boost::polygon;gpc;box2d;fcl;ccd;Boost::assert;Boost::config;Boost::core;Boost::static_assert;Boost::throw_exception;Boost::algorithm;Boost::array;Boost::bind;Boost::concept_check;Boost::preprocessor;Boost::type_traits;Boost::exception;Boost::smart_ptr;Boost::tuple;Boost::function;Boost::iterator;Boost::detail;Boost::function_types;Boost::mpl;Boost::predef;Boost::utility;Boost::io;Boost::fusion;Boost::container_hash;Boost::describe;Boost::mp11;Boost::typeof;Boost::functional;Boost::optional;Boost::range;Boost::conversion;Boost::regex;Boost::unordered;Boost::any;Boost::type_index;Boost::crc;Boost::lexical_cast;Boost::container;Boost::intrusive;Boost::move;Boost::math;Boost::integer;Boost::random;Boost::dynamic_bitset;Boost::system;Boost::variant2;Boost::winapi;Boost::multiprecision;Boost::numeric_conversion;Boost::program_options;Boost::tokenizer;Boost::qvm;Boost::rational;Boost::variant;Boost::serialization;Boost::spirit;Boost::endian;Boost::phoenix;Boost::proto;Boost::pool;Boost::thread;Boost::atomic;Threads::Threads;Boost::chrono;Boost::ratio;Boost::date_time
@@ -634,13 +634,13 @@ DEBUG -- Trying to use binary protoc
 DEBUG CMake Deprecation Warning at build/Release_cp310-cp310-linux_x86_64/_deps/external_protobuf-src/CMakeLists.txt:2 (cmake_minimum_required):
 DEBUG   Compatibility with CMake < 3.10 will be removed from a future version of
 DEBUG   CMake.
-DEBUG 
+DEBUG
 DEBUG   Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
 DEBUG   to tell CMake that the project requires at least <min> but has been updated
 DEBUG   to work with policies introduced by <max> or earlier.
-DEBUG 
-DEBUG 
-DEBUG -- 
+DEBUG
+DEBUG
+DEBUG --
 DEBUG -- 3.21.9.0
 DEBUG -- Performing Test protobuf_HAVE_LD_VERSION_SCRIPT
 DEBUG -- Performing Test protobuf_HAVE_LD_VERSION_SCRIPT - Success
@@ -649,12 +649,12 @@ DEBUG -- Performing Test protobuf_HAVE_BUILTIN_ATOMICS - Success
 DEBUG CMake Deprecation Warning at build/Release_cp310-cp310-linux_x86_64/_deps/tsl-robin-map-src/CMakeLists.txt:1 (cmake_minimum_required):
 DEBUG   Compatibility with CMake < 3.10 will be removed from a future version of
 DEBUG   CMake.
-DEBUG 
+DEBUG
 DEBUG   Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
 DEBUG   to tell CMake that the project requires at least <min> but has been updated
 DEBUG   to work with policies introduced by <max> or earlier.
-DEBUG 
-DEBUG 
+DEBUG
+DEBUG
 DEBUG -- spdlog::spdlog;yaml-cpp::yaml-cpp;protobuf::libprotobuf;Eigen3::Eigen;boost_headers;Boost::geometry;Boost::program_options;Threads::Threads;fmt::fmt;ZLIB::ZLIB;Boost::algorithm;Boost::array;Boost::assert;Boost::config;Boost::core;Boost::static_assert;Boost::throw_exception;Boost::bind;Boost::concept_check;Boost::preprocessor;Boost::type_traits;Boost::exception;Boost::smart_ptr;Boost::tuple;Boost::function;Boost::iterator;Boost::detail;Boost::function_types;Boost::mpl;Boost::predef;Boost::utility;Boost::io;Boost::fusion;Boost::container_hash;Boost::describe;Boost::mp11;Boost::typeof;Boost::functional;Boost::optional;Boost::range;Boost::conversion;Boost::regex;Boost::unordered;Boost::any;Boost::type_index;Boost::crc;Boost::lexical_cast;Boost::container;Boost::intrusive;Boost::move;Boost::math;Boost::integer;Boost::random;Boost::dynamic_bitset;Boost::system;Boost::variant2;Boost::winapi;Boost::multiprecision;Boost::numeric_conversion;Boost::tokenizer;Boost::qvm;Boost::rational;Boost::variant;Boost::serialization;Boost::spirit;Boost::endian;Boost::phoenix;Boost::proto;Boost::pool;Boost::thread;Boost::atomic;Boost::align;Boost::chrono;Boost::ratio;Boost::date_time
 DEBUG -- invalid target: /usr/local/lib/libspot.so
 DEBUG -- invalid target: /usr/local/lib/libbddx.so
@@ -664,30 +664,30 @@ DEBUG CMake Warning (dev) at build/Release_cp310-cp310-linux_x86_64/_deps/fcl-sr
 DEBUG   Policy CMP0063 is not set: Honor visibility properties for all target
 DEBUG   types.  Run "cmake --help-policy CMP0063" for policy details.  Use the
 DEBUG   cmake_policy command to set the policy and suppress this warning.
-DEBUG 
+DEBUG
 DEBUG   Target "fcl" of type "STATIC_LIBRARY" has the following visibility
 DEBUG   properties set for CXX:
-DEBUG 
+DEBUG
 DEBUG     CXX_VISIBILITY_PRESET
 DEBUG     VISIBILITY_INLINES_HIDDEN
-DEBUG 
+DEBUG
 DEBUG   For compatibility CMake is not honoring them for this target.
 DEBUG This warning is for project developers.  Use -Wno-dev to suppress it.
-DEBUG 
+DEBUG
 DEBUG CMake Warning (dev) at build/Release_cp310-cp310-linux_x86_64/_deps/commonroaddc-src/third_party/libs11n/CMakeLists.txt:52 (add_library):
 DEBUG   Policy CMP0063 is not set: Honor visibility properties for all target
 DEBUG   types.  Run "cmake --help-policy CMP0063" for policy details.  Use the
 DEBUG   cmake_policy command to set the policy and suppress this warning.
-DEBUG 
+DEBUG
 DEBUG   Target "s11n" of type "OBJECT_LIBRARY" has the following visibility
 DEBUG   properties set for CXX:
-DEBUG 
+DEBUG
 DEBUG     CXX_VISIBILITY_PRESET
 DEBUG     VISIBILITY_INLINES_HIDDEN
-DEBUG 
+DEBUG
 DEBUG   For compatibility CMake is not honoring them for this target.
 DEBUG This warning is for project developers.  Use -Wno-dev to suppress it.
-DEBUG 
+DEBUG
 DEBUG -- Generating done (0.7s)
 DEBUG -- Build files have been written to: /home/jokkus/git/commonroad-reach-flow/build/Release_cp310-cp310-linux_x86_64
 DEBUG *** Building project with Ninja...
@@ -727,7 +727,7 @@ DEBUG /usr/include/x86_64-linux-gnu/bits/string_fortified.h:29:33: warning: ‘v
 DEBUG    29 |   return __builtin___memcpy_chk (__dest, __src, __len,
 DEBUG       |          ~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~
 DEBUG    30 |      __glibc_objsize0 (__dest));
-DEBUG       |      ~~~~~~~~~~~~~~~~~~~~~~~~~~  
+DEBUG       |      ~~~~~~~~~~~~~~~~~~~~~~~~~~
 DEBUG [23/611] Building CXX object _deps/external_protobuf-build/CMakeFiles/libprotobuf.dir/src/google/protobuf/parse_context.cc.o
 DEBUG [24/611] Building CXX object _deps/external_protobuf-build/CMakeFiles/libprotobuf.dir/src/google/protobuf/stubs/int128.cc.o
 DEBUG [25/611] Building CXX object _deps/external_protobuf-build/CMakeFiles/libprotobuf.dir/src/google/protobuf/extension_set.cc.o
@@ -1855,7 +1855,7 @@ Installed 100 packages in 477ms
  ~ wcwidth==0.2.13
 DEBUG Released lock at `/home/jokkus/git/commonroad-reach-flow/.venv/.lock`
 DEBUG Released lock at `/home/jokkus/.cache/uv/.lock`
-(commonroad-reach-flow) jokkus@jokkus-Laptop:~/git/commonroad-reach-flow$ gdb -ex r --args python otf_extraction.py 
+(commonroad-reach-flow) jokkus@jokkus-Laptop:~/git/commonroad-reach-flow$ gdb -ex r --args python otf_extraction.py
 GNU gdb (Ubuntu 15.0.50.20240403-0ubuntu1) 15.0.50.20240403-git
 Copyright (C) 2024 Free Software Foundation, Inc.
 License GPLv3+: GNU GPL version 3 or later <http://gnu.org/licenses/gpl.html>
@@ -1877,7 +1877,7 @@ Starting program: /home/jokkus/git/commonroad-reach-flow/.venv/bin/python otf_ex
 
 This GDB supports auto-downloading debuginfo from the following URLs:
   <https://debuginfod.ubuntu.com>
-Enable debuginfod for this session? (y or [n]) 
+Enable debuginfod for this session? (y or [n])
 Debuginfod has been disabled.
 To make this setting permanent, add 'set debuginfod enabled off' to .gdbinit.
 [Thread debugging using libthread_db enabled]
@@ -1930,5 +1930,5 @@ subprocess.CalledProcessError: Command '['cmake', '--build', '.']' returned non-
 [Thread 0x7fffcc1fe6c0 (LWP 73074) exited]
 [Thread 0x7fffcc9ff6c0 (LWP 73073) exited]
 [Inferior 1 (process 73054) exited with code 01]
-(gdb) 
+(gdb)
 (gdb) q

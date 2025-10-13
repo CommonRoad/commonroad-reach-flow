@@ -359,7 +359,7 @@ DEBUG -- PYTHON MODE - building static libraries
 DEBUG CMake Error: Error: generator : Unix Makefiles
 DEBUG Does not match the generator used previously: Ninja
 DEBUG Either remove the CMakeCache.txt file and CMakeFiles directory or choose a different binary directory.
-DEBUG 
+DEBUG
 DEBUG CMake Error at .venv/lib/python3.10/site-packages/cmake/data/share/cmake-3.31/Modules/FetchContent.cmake:1906 (message):
 DEBUG   CMake step for commonroad_cmake failed: 1
 DEBUG Call Stack (most recent call first):
@@ -368,10 +368,10 @@ DEBUG   .venv/lib/python3.10/site-packages/cmake/data/share/cmake-3.31/Modules/F
 DEBUG   .venv/lib/python3.10/site-packages/cmake/data/share/cmake-3.31/Modules/FetchContent.cmake:2145 (cmake_language)
 DEBUG   .venv/lib/python3.10/site-packages/cmake/data/share/cmake-3.31/Modules/FetchContent.cmake:2384 (__FetchContent_Populate)
 DEBUG   CMakeLists.txt:176 (FetchContent_MakeAvailable)
-DEBUG 
-DEBUG 
+DEBUG
+DEBUG
 DEBUG -- Configuring incomplete, errors occurred!
-DEBUG 
+DEBUG
 DEBUG *** CMake configuration failed
 DEBUG Released lock at `/home/jokkus/.cache/uv/sdists-v9/editable/66cc8cb331520148/.lock`
   × Failed to build `cr-reach-flow @ file:///home/jokkus/git/commonroad-reach-flow`
