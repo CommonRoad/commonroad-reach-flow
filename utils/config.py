@@ -11,4 +11,4 @@ agentTrainingSteps = 100  # JVH 251013 random number # This is steps per epoch, 
 
 # Visualize_cost settings
 ConnCompGraph_SavePath = "data/cost_graphs/"
-ConnCompGraph_GraphTitle = "Size Cost"
+ConnCompGraph_computationGraphTitle = "Order of computation graph"

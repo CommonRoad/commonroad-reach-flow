@@ -26,7 +26,7 @@ class SizeCost(core.driving_corridor.cost_functions.DynamicDrivabilityCost):
         # see https://pybind11.readthedocs.io/en/stable/advanced/classes.html#overriding-virtual-functions-in-python
         core.driving_corridor.cost_functions.DynamicDrivabilityCost.__init__(self)
         self._scaling = scaling
-        self.jviz = visualize_costs.visualizer()
+        self.cost_visualizer = visualize_costs.visualizer()
 
     def compute_cost(self, conn_comp: Set[core.nodes.DynamicReachNode], time_step: int) -> float:
         """
@@ -47,7 +47,7 @@ class SizeCost(core.driving_corridor.cost_functions.DynamicDrivabilityCost):
 
         cost = cost * size_cost
         # cost = np.exp(size_cost)  # compute e^(sum(area reachnodes)
-        self.jviz.add_node(time_step, cost)
+        self.cost_visualizer.add_node(time_step, cost)
 
         # self._print_cost_info(conn_comp, time_step, cost)
         # print("\t Cost: ", cost)
