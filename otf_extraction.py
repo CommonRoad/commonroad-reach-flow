@@ -37,16 +37,22 @@ class SizeCost(core.driving_corridor.cost_functions.DynamicDrivabilityCost):
         :param time_step: The time step from which the ConnComp was computed
         :return:
         """
-        cost = self._scaling * len(conn_comp)
+        cost = self._scaling  # * len(conn_comp)
 
-        size_cost = 0  # currently area
+        # print(f"==== time step {time_step} ====")
+        conn_comp_area = 0  # currently area
         for node in conn_comp:
-            lat_range = abs(node.set.position_rectangle.bounds[0] - node.set.position_rectangle.bounds[1])
-            lon_range = abs(node.set.position_rectangle.bounds[2] - node.set.position_rectangle.bounds[3])
-            size_cost += lat_range * lon_range  # Compute area of a reachable set / rectangle
-
-        cost = cost * size_cost
-        # cost = np.exp(size_cost)  # compute e^(sum(area reachnodes)
+            lat_range = abs(node.set.position_rectangle.bounds[0] - node.set.position_rectangle.bounds[2])
+            lon_range = abs(node.set.position_rectangle.bounds[1] - node.set.position_rectangle.bounds[3])
+            node_area = lat_range * lon_range  # Compute area of a reachable set / rectangle
+            conn_comp_area = conn_comp_area + node_area  # sum up area of reachable sets for full Connected Component
+        #     print(f"\tReach node at position: {node.set.position_rectangle.bounds}")
+        #     print(f"\t Node area: {node_area}")
+        #     print(f"\t \t lat: {lat_range}")
+        #     print(f"\t \t lon: {lon_range}")
+        # print(f"Component area: {conn_comp_area}")
+        # cost = cost * conn_comp_area
+        cost = np.exp(conn_comp_area) * self._scaling  # compute e^(sum(area reachnodes)
         self.cost_visualizer.add_node(time_step, cost)
 
         # self._print_cost_info(conn_comp, time_step, cost)
@@ -335,18 +341,18 @@ def main() -> None:
     # runner_sequential.draw_with_slider(corridor.reach_graph)
     # pass
 
-    graphVis = visualize_costs.GraphVisualizer
+    # graphVis = visualize_costs.GraphVisualizer
 
     print("\n=====On-the-Fly Driving Corridor Extraction=====\n")
     runner_otf = Runner()
     driving_corridors = list(runner_otf.run_otf_dc(min_violation=False))  # JVH: Cost calculated here
     print(f"Found {len(driving_corridors)} driving corridors")
     for corridor in driving_corridors:
-        # runner_otf._get_corridor_info(corridor)
+        # runner_otf._print_corridor_info(corridor)
 
-        graphVis.draw_driving_corridors(graphVis, corridor.reach_graph)
+        # graphVis.draw_driving_corridors(graphVis, corridor.reach_graph)
 
-        # runner_otf.draw_with_slider(corridor.reach_graph)     # JVH: uncomment to draw the scenario
+        # runner_otf.draw_with_slider(corridor.reach_graph)     # JVH: uncomment to draw the scenario {25.10.20 not interactive...}
         pass
 
     # print("\n=====On-the-Fly Driving Corridor Extraction with Minimum Violation=====\n")
@@ -354,7 +360,7 @@ def main() -> None:
     # driving_corridors = list(runner_otf.run_otf_dc(min_violation=True))
     # print(f"Found {len(driving_corridors)} driving corridors")
     # for corridor in driving_corridors:
-    #     runner_otf.draw_with_slider(corridor.reach_graph)
+    #      runner_otf.draw_with_slider(corridor.reach_graph)
 
 
 if __name__ == "__main__":
