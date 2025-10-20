@@ -1,5 +1,6 @@
 import time
 
+import cr_reach_flow.cr_reach_flow_core as core
 import matplotlib.pyplot as plt
 import networkx as nx
 from cr_reach_flow.types import ReachGraph
@@ -7,10 +8,10 @@ from cr_reach_flow.types import ReachGraph
 from utils import config
 
 
-class visualizer:
+class CostVisualizer:
     """
-    This class is planned to create the framework for several visualization tools
-        Currently an "order of computation"(computationGraph), and "cost per edge graphs"(costGraph) are planned
+    This class is planned to create the framework for visualization when called on each calculation of cost
+        Currently an "order of computation"(computationGraph), and "cost per edge graphs"(costGraph) are provided
     """
 
     computationGraph: nx.Graph
@@ -191,6 +192,29 @@ class visualizer:
         print(f"\tEdges: {self.computationGraph.edges}")
         print(f"\tLabels: {nx.get_edge_attributes(self.computationGraph, 'weight')}")
 
+
+class GraphVisualizer:
+    """
+    This class handles the visualization of entire graphs.
+        The created CR graphs are sent to this class for preprocessing and visualization
+        NB: unfinished!!
+    """
+
+    def __init__(self):
+        self.counter = 0
+
+    def draw_driving_corridors(self, cr_graph: core.graphs.DynamicReachGraph):
+        graph = self._reachability_graph_to_networkx(cr_graph)
+        print("\t", dir(graph))
+        print("\n====Graph info====\n")
+        print("\t", graph.nodes.keys())
+
+        # for node in graph.nodes:
+        #     print(node)
+        pos = nx.bfs_layout(graph, graph.nodes.keys())
+        nx.draw(graph, pos)
+        plt.show()
+
     @staticmethod
     def _reachability_graph_to_networkx(reach_graph: ReachGraph) -> nx.Graph:
         """
@@ -214,7 +238,7 @@ class visualizer:
 
 if __name__ == "__main__":
     # Create object
-    vis = visualizer()
+    vis = CostVisualizer()
 
     # Add nodes
     vis.add_node(11, 5.0)

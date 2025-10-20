@@ -15,7 +15,7 @@ def extract_expert_trajectories(expert_trajectories):
 
 def compute_expert_trajectories(scenario):
     """
-    Method to compute expert trajectories, which will later be stored for use when training the IRL agent
+    Method to compute/extract/collect expert trajectories, which will later be stored for use when training the IRL agent
     :param scenario:
     :return:
     """

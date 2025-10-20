@@ -26,7 +26,7 @@ class SizeCost(core.driving_corridor.cost_functions.DynamicDrivabilityCost):
         # see https://pybind11.readthedocs.io/en/stable/advanced/classes.html#overriding-virtual-functions-in-python
         core.driving_corridor.cost_functions.DynamicDrivabilityCost.__init__(self)
         self._scaling = scaling
-        self.cost_visualizer = visualize_costs.visualizer()
+        self.cost_visualizer = visualize_costs.CostVisualizer()
 
     def compute_cost(self, conn_comp: Set[core.nodes.DynamicReachNode], time_step: int) -> float:
         """
@@ -256,7 +256,7 @@ class Runner:
             tic = time.perf_counter()
             graph = rs.get_post_processed_reach_graph()
             component_graph = core.graphs.DynamicComponentGraph(graph)
-            driving_corridors = dc_extractor.extract(component_graph)  # JVH: Cost calculated here (3times)
+            driving_corridors = dc_extractor.extract(component_graph)  # JVH: Cost calculated here (once per DrivingCor)
             toc = time.perf_counter()
             print(f"Driving corridor extraction took {toc - tic:3f} seconds")
 
@@ -335,12 +335,17 @@ def main() -> None:
     # runner_sequential.draw_with_slider(corridor.reach_graph)
     # pass
 
+    graphVis = visualize_costs.GraphVisualizer
+
     print("\n=====On-the-Fly Driving Corridor Extraction=====\n")
     runner_otf = Runner()
     driving_corridors = list(runner_otf.run_otf_dc(min_violation=False))  # JVH: Cost calculated here
     print(f"Found {len(driving_corridors)} driving corridors")
     for corridor in driving_corridors:
         # runner_otf._get_corridor_info(corridor)
+
+        graphVis.draw_driving_corridors(graphVis, corridor.reach_graph)
+
         # runner_otf.draw_with_slider(corridor.reach_graph)     # JVH: uncomment to draw the scenario
         pass
 
