@@ -27,7 +27,7 @@ class CostVisualizer:
         self.computationax = self.computationFig.add_subplot(111)
         self.costax = self.costFig.add_subplot(111)
 
-        self.prev_node = "0"
+        self.prev_node = "0"  # Commonroad starts counting at timestep 1, but networkx reuquires "0"
         self.prev_step = 0
         self.list_nodes = [self.prev_node]  # init with first node
         self.dict_nodes = {}
@@ -66,7 +66,7 @@ class CostVisualizer:
         self.count_graphs += 1
 
         self.computationPos = nx.bfs_layout(self.computationGraph, "0")  # layout determinator
-        self.costPos = nx.bfs_layout(self.computationGraph, "0")  # layout determinator
+        self.costPos = nx.bfs_layout(self.costGraph, "0")  # layout determinator
         nx.draw_networkx_nodes(
             self.computationGraph, self.computationPos, self.list_nodes, node_color="teal", ax=self.computationax
         )
@@ -167,7 +167,7 @@ class CostVisualizer:
         labels = nx.get_edge_attributes(self.costGraph, "weight")
         for lab in labels:
             labels[lab] = "{:.2f}".format(labels[lab])
-        nx.draw_networkx_edge_labels(self.costGraph, self.costPos, edge_labels=labels, ax=self.costax)
+        # nx.draw_networkx_edge_labels(self.costGraph, self.costPos, edge_labels=labels, ax=self.costax)
         # Purposefully not done for computation graph
 
     def add_node_label_calc_step(self):
