@@ -37,36 +37,32 @@ class SizeCost(core.driving_corridor.cost_functions.DynamicDrivabilityCost):
         :param time_step: The time step from which the ConnComp was computed
         :return:
         """
-        cost = self._scaling  # * len(conn_comp)
-
-        # print(f"==== time step {time_step} ====")
         conn_comp_area = 0  # currently area
         for node in conn_comp:
             lat_range = abs(node.set.position_rectangle.bounds[0] - node.set.position_rectangle.bounds[2])
             lon_range = abs(node.set.position_rectangle.bounds[1] - node.set.position_rectangle.bounds[3])
             node_area = lat_range * lon_range  # Compute area of a reachable set / rectangle
             conn_comp_area = conn_comp_area + node_area  # sum up area of reachable sets for full Connected Component
-        #     print(f"\tReach node at position: {node.set.position_rectangle.bounds}")
-        #     print(f"\t Node area: {node_area}")
-        #     print(f"\t \t lat: {lat_range}")
-        #     print(f"\t \t lon: {lon_range}")
-        # print(f"Component area: {conn_comp_area}")
-        # cost = cost * conn_comp_area
+
         cost = np.exp(conn_comp_area) * self._scaling  # compute e^(sum(area reachnodes)
         self.cost_visualizer.add_node(time_step, cost)
 
-        # self._print_cost_info(conn_comp, time_step, cost)
-        # print("\t Cost: ", cost)
+        # self._print_cost_info(conn_comp, time_step, cost, node_area, lat_range, lon_range, conn_comp_area)
         return cost
 
-    def _print_cost_info(self, conn_comp, time_step, cost):
-        print(f"Computing cost for component at time step {time_step}")
+    def _print_cost_info(self, conn_comp, time_step, cost, node_area, lat_range, lon_range, conn_comp_area):
+        print(f"==== time step {time_step} ====")
         print(f"\tLength of CC:                 {len(conn_comp)}")
         print(f"\tCost                          {cost}")
         for node in conn_comp:
             print(f"\tReach node at position:   {node.set.position_rectangle.bounds}")
+            print(f"\tNode area:                {node_area}")
+            print(f"\t \t lat:                  {lat_range}")
+            print(f"\t \t lon:                  {lon_range}")
             print(f"\tNode parents:             {node.parent_ids}")
+
             print(f"\tAutomaton states:         {node.current_automaton_states}")
+        print(f"Component area: {conn_comp_area}")
 
 
 class Runner:
