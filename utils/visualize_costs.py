@@ -62,7 +62,7 @@ class CostVisualizer:
         save_path_computation = (
             save_path + self.current_time + "_" + "computationGraph" + str(self.count_graphs) + ".png"
         )
-        save_path_cost = save_path + self.current_time + "costGraph" + "_" + str(self.count_graphs) + ".png"
+        save_path_cost = save_path + self.current_time + "_" + "costGraph" + "_" + str(self.count_graphs) + ".png"
         self.count_graphs += 1
 
         self.computationPos = nx.bfs_layout(self.computationGraph, "0")  # layout determinator
