@@ -14,7 +14,7 @@ from cr_reach_flow.scenario.resampling import resample_scenario
 from cr_reach_flow.visualization.scenario import draw_with_slider
 
 # JVH imports:
-from utils import visualize_costs
+from utils import config, visualize_costs
 
 
 class SizeCost(core.driving_corridor.cost_functions.DynamicDrivabilityCost):
@@ -47,7 +47,8 @@ class SizeCost(core.driving_corridor.cost_functions.DynamicDrivabilityCost):
         cost = np.exp(conn_comp_area) * self._scaling  # compute e^(sum(area reachnodes)
         self.cost_visualizer.add_node(time_step, cost)
 
-        # self._print_cost_info(conn_comp, time_step, cost, node_area, lat_range, lon_range, conn_comp_area)
+        if config.verbose:
+            self._print_cost_info(conn_comp, time_step, cost, node_area, lat_range, lon_range, conn_comp_area)
         return cost
 
     def _print_cost_info(self, conn_comp, time_step, cost, node_area, lat_range, lon_range, conn_comp_area):
@@ -243,9 +244,10 @@ class Runner:
         while True:  # JVH: This iterates over all driving corridors until all are found
             # compute reachable sets
             tic = time.perf_counter()
-            goal_reached = rs.run_to_next_goal()  # JVH: Cost calculated here (small graph)S
-            test_graph = rs.get_post_processed_reach_graph()
-            print(test_graph, type(test_graph))
+            goal_reached = rs.run_to_next_goal()  # JVH: Cost calculated here (small graph)
+            if config.verbose:
+                test_graph = rs.get_post_processed_reach_graph()
+                print(f"\t {test_graph}, {type(test_graph)}")
 
             toc = time.perf_counter()
             print(f"Reachable set computation took {toc - tic:3f} seconds")
