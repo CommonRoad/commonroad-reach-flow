@@ -17,11 +17,11 @@ wind = 0.3
 discount = 0.9
 
 num_trajectories, len_trajectory = 500, 30
-n_epochs = 5
+n_epochs = 50
 lr = 0.005
 
-ow = Objectworld(grid_size, n_objects, n_colors, wind, discount)
-trajectories = ow.generate_trajectories(num_trajectories, len_trajectory)
+ow = Objectworld(grid_size, n_objects, n_colors, wind, discount)  # env
+trajectories = ow.generate_trajectories(num_trajectories, len_trajectory)  # expert
 features = ow.feature_matrix(discrete=False)
 
 dme = DeepMaximumEntropy(ow, trajectories, features, (16, 16), lr, discount)

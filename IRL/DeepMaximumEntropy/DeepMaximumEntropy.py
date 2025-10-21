@@ -111,6 +111,7 @@ class DeepMaximumEntropy:
             if plot:
                 plt.clf()
                 plt.pcolor(rewards.detach().reshape(self.env.grid_size, self.env.grid_size))
+                plt.suptitle(f"Epoch {i}")
                 plt.colorbar()
                 plt.draw()
                 plt.pause(0.01)

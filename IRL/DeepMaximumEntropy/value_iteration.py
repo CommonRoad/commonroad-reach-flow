@@ -28,6 +28,7 @@ def value_iteration(threshold, env, rewards, discount=0.01):
             probs = torch.from_numpy(env.dynamics[:, a, s]).float()
             policy[s, a] = torch.dot(probs, rewards + discount * V)
 
+    # JVH: normalizing to (0,1) {presumably?}
     policy = policy - policy.max(dim=1, keepdims=True)[0]
     exps = torch.exp(policy)
     policy = exps / exps.sum(dim=1, keepdims=True)
