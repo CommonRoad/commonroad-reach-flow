@@ -60,13 +60,13 @@ def main() -> None:
     # specs = ["G (!Behind_V8 -> LeftOf_V8)"]
     # specs = ["F G InFrontOf_V8"]
     # specs = ["G InLanelet_1"]
-    # specs = ["F[10,10] G (LeftOf_V8 -> (Behind_V8 | InFrontOf_V8))"]
-    specs = [
-        """
-        G (OnMainCarriageway & Behind_V8 & OnAccessRamp_V8 & F OnMainCarriageway_V8 ->
-            !(!OnMainCarriagewayRightLane & F OnMainCarriagewayRightLane))
-        """
-    ]
+    specs = ["F[10,10] G (LeftOf_V8 -> (Behind_V8 | InFrontOf_V8))"]
+    # specs = [
+    #     """
+    #     G (OnMainCarriageway & Behind_V8 & OnAccessRamp_V8 & F OnMainCarriageway_V8 ->
+    #         !(!OnMainCarriagewayRightLane & F OnMainCarriagewayRightLane))
+    #     """
+    # ]
     # specs = ["true"]
     automaton = core.model_checking.FiniteAutomaton(specs)
     init = core.initializers.base_set.CurvilinearUncertaintyInitializer(clcs, *([initial_uncertainty] * 4))
@@ -138,7 +138,42 @@ def main() -> None:
     print(f"Driving corridor extraction took {toc - tic:3f} seconds")
     print(f"Found {len(driving_corridors)} driving corridors")
 
-    for corridor in driving_corridors:
+    # map from ids in the reachability graph to vertices in the component graph
+    reach_graph_ids_to_comp_graph_vertex = {}
+    for step in range(component_graph.initial_step, component_graph.final_step + 1):
+        for vertex in component_graph.get_vertices_at_step(step):
+            _, _, conn_comp = component_graph[vertex]
+            for reach_vertex in conn_comp:
+                identifier, time_step, node = component_graph.reach_graph[reach_vertex]
+                assert time_step == step
+                reach_graph_ids_to_comp_graph_vertex[identifier] = vertex
+
+    for i, corridor in enumerate(driving_corridors):
+        print(f"Driving corridor {i}")
+        g = corridor.reach_graph
+        for step in range(g.initial_step, g.final_step + 1):
+            seen_vertices = set()
+            for vertex in g.get_vertices_at_step(step):
+                identifier, time_step, node = g[vertex]
+                assert time_step == step
+                comp_vertex = reach_graph_ids_to_comp_graph_vertex[identifier]
+                seen_vertices.add(comp_vertex)
+                assert component_graph[comp_vertex][1] == step
+                s = node.set
+                p_lon_min = s.p_lon_min  # minimal longitudinal position
+                p_lat_min = s.p_lat_min  # minimal lateral position
+                p_lon_max = s.p_lon_max  # ... (you get it)
+                p_lat_max = s.p_lat_max
+                v_lon_min = s.v_lon_min  # minimal longitudinal velocity
+                v_lat_min = s.v_lat_min  # ... (and so on)
+                v_lon_max = s.v_lon_max
+                v_lat_max = s.v_lat_max
+                print(
+                    f"Reach node {identifier} at step {time_step} belongs to component graph vertex {comp_vertex} (position interval: [{p_lon_min=:.2f}, {p_lat_min=:.2f}] to [{p_lon_max=:.2f}, {p_lat_max=:.2f}], velocity interval: [{v_lon_min=:.2f}, {v_lat_min=:.2f}] to [{v_lon_max=:.2f}, {v_lat_max=:.2f}])"
+                )
+            assert (
+                len(seen_vertices) == 1
+            ), "All reach graph nodes at a step in a driving corridor belong to the same connected component"
         draw_with_slider(step_start, step_end, scenario, planning_problem, corridor.reach_graph, clcs)
 
 
