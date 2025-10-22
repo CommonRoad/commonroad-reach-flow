@@ -15,10 +15,6 @@ The software is written in Python 3.10 and C++-20, and was tested on Ubuntu 22.0
 > [commonroad-drivability-checker](https://github.com/CommonRoad/commonroad-drivability-checker).
 > Make sure to use the correct versions of these packages as specified in the `pyproject.toml` file.
 
-> **Note:** The build process automatically includes other internal repositories via Git.
-> Thus, an SSH key in your LRZ GitLab account is required.
-> See [here](https://docs.gitlab.com/ee/ssh/) for instructions on how to add an SSH key.
-
 ### Third-Party Dependencies
 
 While most of these dependencies are added automatically during the build process, you can install them manually via
