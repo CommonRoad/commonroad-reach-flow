@@ -13,8 +13,10 @@ from cr_reach_flow.collision_checker.collision_checker_factory import CollisionC
 from cr_reach_flow.scenario.resampling import resample_scenario
 from cr_reach_flow.visualization.scenario import draw_with_slider
 
+from IRL.expert_trajectories import save_conncomp_graph
+
 # JVH imports:
-from utils import config, visualize_costs
+from utils import config, verbose_info, visualize_costs
 
 
 class SizeCost(core.driving_corridor.cost_functions.DynamicDrivabilityCost):
@@ -45,25 +47,11 @@ class SizeCost(core.driving_corridor.cost_functions.DynamicDrivabilityCost):
             conn_comp_area = conn_comp_area + node_area  # sum up area of reachable sets for full Connected Component
 
         cost = np.exp(conn_comp_area) * self._scaling  # compute e^(sum(area reachnodes)
-        self.cost_visualizer.add_node(time_step, cost)
+        # self.cost_visualizer.add_node(time_step, cost)
 
-        if config.verbose:
-            self._print_cost_info(conn_comp, time_step, cost, node_area, lat_range, lon_range, conn_comp_area)
+        if config.verbose or False:
+            verbose_info.print_cost_info(conn_comp, time_step, cost, node_area, lat_range, lon_range, conn_comp_area)
         return cost
-
-    def _print_cost_info(self, conn_comp, time_step, cost, node_area, lat_range, lon_range, conn_comp_area):
-        print(f"==== time step {time_step} ====")
-        print(f"\tLength of CC:                 {len(conn_comp)}")
-        print(f"\tCost                          {cost}")
-        for node in conn_comp:
-            print(f"\tReach node at position:   {node.set.position_rectangle.bounds}")
-            print(f"\tNode area:                {node_area}")
-            print(f"\t \t lat:                  {lat_range}")
-            print(f"\t \t lon:                  {lon_range}")
-            print(f"\tNode parents:             {node.parent_ids}")
-
-            print(f"\tAutomaton states:         {node.current_automaton_states}")
-        print(f"Component area: {conn_comp_area}")
 
 
 class Runner:
@@ -264,6 +252,8 @@ class Runner:
             toc = time.perf_counter()
             print(f"Driving corridor extraction took {toc - tic:3f} seconds")
 
+            if config.verbose or True:
+                verbose_info.print_graph_info(component_graph)
             yield from driving_corridors
 
     def draw_with_slider(
@@ -318,7 +308,7 @@ class Runner:
     ) -> core.driving_corridor.cost_functions.DynamicDrivabilityCost:
         # cost_factory = core.driving_corridor.cost_functions.DynamicCostFactory
         # return cost_factory.make_area_cost(0.001, overlap_free)
-        return SizeCost(0.5)
+        return SizeCost(0.001)
 
     def _print_corridor_info(self, corridor):
         print(corridor)
@@ -350,8 +340,13 @@ def main() -> None:
 
         # graphVis.draw_driving_corridors(graphVis, corridor.reach_graph)
 
-        # runner_otf.draw_with_slider(corridor.reach_graph)     # JVH: uncomment to draw the scenario {25.10.20 not interactive...}
+        # runner_otf.draw_with_slider(corridor.reach_graph)     # JVH: uncomment to draw the scenario {25.10.20 not interactive in pycharm...}
+
+        # Save corridors
+        save_conncomp_graph(corridor)  # handled by different script to avoid making this file confusing
         pass
+    if config.verbose or True:
+        verbose_info.print_corridor_info(corridor)
 
     # print("\n=====On-the-Fly Driving Corridor Extraction with Minimum Violation=====\n")
     # runner_otf = Runner()

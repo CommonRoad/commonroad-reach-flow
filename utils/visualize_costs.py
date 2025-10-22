@@ -49,7 +49,7 @@ class CostVisualizer:
             251014: Call save_graph()
         :return:
         """
-        self.save_graph(show_graph=True)
+        # self.save_graph(show_graph=True)
         # print("=====" * 5, "TERMINATE", "=====" * 5)
 
     def save_graph(self, save_path=config.ConnCompGraph_SavePath, show_graph=True):
