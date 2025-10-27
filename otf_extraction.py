@@ -17,6 +17,7 @@ from IRL.expert_trajectories import save_conncomp_graph
 
 # JVH imports:
 from utils import config, verbose_info, visualize_costs
+from utils.verbose_info import print_map_reachgraph_componentgraph
 
 
 class SizeCost(core.driving_corridor.cost_functions.DynamicDrivabilityCost):
@@ -49,7 +50,7 @@ class SizeCost(core.driving_corridor.cost_functions.DynamicDrivabilityCost):
         cost = np.exp(conn_comp_area) * self._scaling  # compute e^(sum(area reachnodes)
         # self.cost_visualizer.add_node(time_step, cost)
 
-        if config.verbose or False:
+        if config.verbose:
             verbose_info.print_cost_info(conn_comp, time_step, cost, node_area, lat_range, lon_range, conn_comp_area)
         return cost
 
@@ -252,8 +253,9 @@ class Runner:
             toc = time.perf_counter()
             print(f"Driving corridor extraction took {toc - tic:3f} seconds")
 
-            if config.verbose or True:
+            if config.verbose or True:  # currently both verbose methods have been left, 1 will be removed later
                 verbose_info.print_graph_info(component_graph)
+                print_map_reachgraph_componentgraph(component_graph, driving_corridors)
             yield from driving_corridors
 
     def draw_with_slider(

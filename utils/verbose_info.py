@@ -25,7 +25,7 @@ def print_cost_info(conn_comp, time_step, cost, node_area, lat_range, lon_range,
 def print_graph_info(graph):
     print("====Graph Info====")
     print(graph)
-    print(dir(graph))
+    # print(dir(graph))
 
     xaxis_timesteps = []
     yaxis_nodes = []
@@ -37,43 +37,25 @@ def print_graph_info(graph):
 
         for node_set in nodes:
             print(f"\t\t set: {node_set}, {type(node_set)}")
-            print(f"{dir(node_set)}")
+            # print(f"{dir(node_set)}")
             if isinstance(node_set, set):
                 for node in node_set:
                     xaxis_timesteps.append(step)
                     yaxis_nodes.append(node)
                     print(f"\t\t Node: {node},  {type(node)}")
-                    # try:
-                    #     print(f"\t\t\t predecessor: {graph.get_predecessors(node)}")
-                    #     node_successor = graph.get_successors(node)
-                    #     print(f"\t\t\t successors: {node_successor}")
-                    #     pass
-                    # except Exception as e:
-                    #     print(f"\t\t\t not a successor: {e}")
-                    # print(f"\t {type(node)} - {dir(node)}")
+
             else:
                 print("\t\t==CR objects ==")
                 print(f"\t\t{node_set.set}, {type(node_set.set)}")
-                print(f"\t\t{dir(node_set.set)}")
-                print(f"\t\tAutomaton states: {node_set.current_automaton_states}")
+                # print(f"\t\t{dir(node_set.set)}")
+                # print(f"\t\tAutomaton states: {node_set.current_automaton_states}")   # seems not relevant {JVH}
                 try:
                     for node in node_set.set:
                         xaxis_timesteps.append(step)
                         yaxis_nodes.append(node)
                         print(f"\t\t Node: {node}")
-
-                        # print(f"\t\t\t predecessor: {graph.get_predecessors(node)}")
-                        # node_successor = graph.get_successors(node)
-                        # print(f"\t\t\t successors: {node_successor}")
-                        pass
                 except Exception as e:
                     print(f"{e}")
-                    # print(f"\t {type(node)} - {dir(node)}")
-    if False:
-        print("====Additional Info====")
-        print(f"\t Nodes   -  {type(nodes)}  -  {dir(nodes)}")
-        print(f"\t Nodeset -  {type(node_set)}  -  {dir(node_set)}")
-        print(f"\t Node    -  {type(node)}  -  {dir(node)}")
 
     # ***** Plotting the nodes per timestep *****
     # plt.scatter(xaxis_timesteps, yaxis_nodes)
@@ -90,9 +72,13 @@ def print_corridor_info(corridor):
     pass
 
 
-def map_reachgraph_componentgraph(component_graph, driving_corridors):
+def print_map_reachgraph_componentgraph(component_graph, driving_corridors):
     """
+    Prints important information about the mapping of individual driving corridor nodes to the reachgraph in the terminal
+
     Written by Florian Lercher on 22.10.25, copied here on 27.10.25 by Joakim Vik Haukedal
+    :param component_graph
+    :param driving_corridors: composed of a subset of the nodes in the component graph
     :return:
     """
     # map from ids in the reachability graph to vertices in the component graph
