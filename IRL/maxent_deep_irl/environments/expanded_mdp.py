@@ -23,9 +23,13 @@ class ExpandedMDP(gymnasium.Env, BaseMDP):
     ):
         self.gamma = 0.5
 
-        self.optimal_value_function = torch.tensor([4.4, 1.2])
+        # State 0, State 1 {what is the expected return when being in a state
+        self.optimal_value_function = torch.tensor([4.4, 1.2, 6])  # {JVH: using random values}
 
-        self.optimal_policy = torch.tensor([[1.0, 0.0], [0.0, 1.0]])
+        # State 0 (wants to pass to S2 through S1), State 1 (action is mainly to change to S2), State 2 (stay
+        self.optimal_policy = torch.tensor(
+            [[0.3, 0.7, 0.0], [0.0, 0.1, 0.9], [1.0, 0.0, 0.0]]
+        )  # {JVH: using self selected values(not necessarily correct)}
 
         if initial_state_distribution is None:
             self._initial_state_distribution = torch.distributions.Categorical(
@@ -62,29 +66,37 @@ class ExpandedMDP(gymnasium.Env, BaseMDP):
 
     @property
     def n_states(self) -> int:
-        return 2
+        return 3
 
     @property
     def n_actions(self) -> int:
-        return 2
+        return 3
 
     @property
     def reward(self) -> torch.Tensor:
-        return torch.tensor([3.0, -1.0])
+        return torch.tensor([3.0, -1.0, 5.0])
 
     @property
     def transition_probabilities(self) -> torch.Tensor:
         return torch.tensor(
             [
                 [  # State 0 (s')
-                    # State 0, State 1 (s)
-                    [0.5, 0.0],  # Action 0
-                    [0.0, 1.0],  # Action 1
+                    # State 0, State 1, State 2 (s)
+                    [0.5, 0.0, 0.0],  # Action 0
+                    [0.0, 1.0, 0.5],  # Action 1
+                    [0.0, 0.0, 0.0],  # Action 2
                 ],
                 [  # State 1 (from)
                     # State 0, State 1 (to)
-                    [0.5, 1.0],  # Action 0
-                    [1.0, 0.0],  # Action 1
+                    [0.5, 1.0, 0.0],  # Action 0
+                    [1.0, 0.0, 0.5],  # Action 1
+                    [0.0, 0.0, 1.0],  # Action 2
+                ],
+                [  # State 25 (s')
+                    # State 0, State 1, State 2 (s)
+                    [0.0, 0.0, 1.0],  # Action 0
+                    [0.0, 0.0, 0.0],  # Action 1
+                    [0.0, 1.0, 0.0],  # Action 2
                 ],
             ]
         )

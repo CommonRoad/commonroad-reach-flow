@@ -16,3 +16,12 @@ agentTrainingSteps = 100  # JVH 251013 random number # This is steps per epoch, 
 ConnCompGraph_SavePath = "data/cost_graphs/"
 ConnCompGraph_computationGraphTitle = "Order of computation graph"
 ConnCompGraph_costGraphTitle = "Cost graph"
+
+
+# IRL settings
+## NN settings
+SEED = 0
+## Training settings
+EPOCHS = 10
+## Plotting settings
+CMAP = "viridis"
