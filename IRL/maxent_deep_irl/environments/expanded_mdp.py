@@ -13,6 +13,7 @@ import pygame
 import torch
 
 from IRL.maxent_deep_irl.environments.base_mdp import BaseMDP
+from utils import config
 
 
 class ExpandedMDP(gymnasium.Env, BaseMDP):
@@ -45,7 +46,7 @@ class ExpandedMDP(gymnasium.Env, BaseMDP):
         self.current_state = None
         self.next_state = None
 
-        self.verbose = verbose
+        self.verbose = config.verbose
 
         # Gymnasium setup
         self.window_size = 512

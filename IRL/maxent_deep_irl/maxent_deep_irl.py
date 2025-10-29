@@ -127,10 +127,14 @@ class MaximumEntropyDeepIRL:
             self.env.transition_probabilities, self.env.reward, self.gamma, epsilon=1e-5
         )
 
+        # Visitation and expert visitation Freqs?
         state_action_freq = self.state_action_frequency()
         feature_expectation = state_action_freq.sum(dim=1)
 
         features = torch.eye(self.env.n_states)
+        # TODOimp change to 8D to be the 4 corners of pos + 4 velocity
+        #   Currently a 3x3 matrix [[1,0,0],[0,1,0],[0,0,1]] us used to achieve a 3x1 vector of rewards
+        #   Is the cost per state calculated "in paralell" for the entire graph? {seems like it}
 
         expected_value_differences = []
         losses = []
@@ -139,7 +143,8 @@ class MaximumEntropyDeepIRL:
         learned_value_function = None
 
         for epoch in tqdm.tqdm(range(self.epochs), disable=not self.verbose):
-            reward_estimation = self.reward_net(features).flatten()
+            temp = self.reward_net(features)
+            reward_estimation = temp.flatten()
 
             policy, learned_value_function = self.approximate_value_iteration(reward_estimation.detach())
             state_visitation_frequency = self.propagate_policy(policy)
