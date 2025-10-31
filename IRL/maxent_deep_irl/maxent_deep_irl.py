@@ -1,4 +1,5 @@
 """
+Cloned from https://github.com/G-Lauz/maxent_deep_irl/tree/99d84511314024732d47cf288d49a0b88627eee9 on 17.10.25
 Maximum Entropy Deep Inverse Reinforcement Learning (MaxEnt Deep IRL) implementation.
 
 Based on the paper:
@@ -132,9 +133,6 @@ class MaximumEntropyDeepIRL:
         feature_expectation = state_action_freq.sum(dim=1)
 
         features = torch.eye(self.env.n_states)
-        # TODOimp change to 8D to be the 4 corners of pos + 4 velocity
-        #   Currently a 3x3 matrix [[1,0,0],[0,1,0],[0,0,1]] us used to achieve a 3x1 vector of rewards
-        #   Is the cost per state calculated "in paralell" for the entire graph? {seems like it}
 
         expected_value_differences = []
         losses = []

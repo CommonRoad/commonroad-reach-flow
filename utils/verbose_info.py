@@ -4,7 +4,7 @@ Created on 22.10.25
 by: jokkus
 """
 
-# import matplotlib.pyplot as plt
+import matplotlib.pyplot as plt
 
 
 def print_cost_info(conn_comp, time_step, cost, node_area, lat_range, lon_range, conn_comp_area):
@@ -22,7 +22,7 @@ def print_cost_info(conn_comp, time_step, cost, node_area, lat_range, lon_range,
     print(f"Component area: {conn_comp_area}")
 
 
-def print_graph_info(graph):
+def print_graph_info(graph, plotGraph=True):
     print("====Graph Info====")
     print(graph)
     # print(dir(graph))
@@ -58,10 +58,11 @@ def print_graph_info(graph):
                     print(f"{e}")
 
     # ***** Plotting the nodes per timestep *****
-    # plt.scatter(xaxis_timesteps, yaxis_nodes)
-    # plt.title(f"{graph}", fontsize=8)
-    # plt.tight_layout()
-    # plt.show()
+    if plotGraph:
+        plt.scatter(xaxis_timesteps, yaxis_nodes)
+        plt.title(f"{graph}", fontsize=8)
+        plt.tight_layout()
+        plt.show()
 
 
 def print_corridor_info(corridor):

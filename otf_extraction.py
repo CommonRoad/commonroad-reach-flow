@@ -13,11 +13,8 @@ from cr_reach_flow.collision_checker.collision_checker_factory import CollisionC
 from cr_reach_flow.scenario.resampling import resample_scenario
 from cr_reach_flow.visualization.scenario import draw_with_slider
 
-from IRL.expert_trajectories import save_conncomp_graph
-
 # JVH imports:
 from utils import config, verbose_info, visualize_costs
-from utils.verbose_info import print_map_reachgraph_componentgraph
 
 
 class SizeCost(core.driving_corridor.cost_functions.DynamicDrivabilityCost):
@@ -255,7 +252,9 @@ class Runner:
 
             if config.verbose or True:  # currently both verbose methods have been left, 1 will be removed later
                 verbose_info.print_graph_info(component_graph)
-                print_map_reachgraph_componentgraph(component_graph, driving_corridors)
+                # print_map_reachgraph_componentgraph(component_graph, driving_corridors)
+                # save_conncomp_graph(component_graph, driving_corridors)
+                pass  # JVH: attempting to fix the pipline, by removing invoking my scripts with different dependencies
             yield from driving_corridors
 
     def draw_with_slider(
@@ -345,7 +344,6 @@ def main() -> None:
         # runner_otf.draw_with_slider(corridor.reach_graph)     # JVH: uncomment to draw the scenario {25.10.20 not interactive in pycharm...}
 
         # Save corridors
-        save_conncomp_graph(corridor)  # handled by different script to avoid making this file confusing
         pass
     if config.verbose or True:
         verbose_info.print_corridor_info(corridor)

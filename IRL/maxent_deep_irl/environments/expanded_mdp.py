@@ -2,7 +2,6 @@
 Attempting to integrate a larger MDP into the workflow provided by:
     https://github.com/G-Lauz/maxent_deep_irl/tree/99d84511314024732d47cf288d49a0b88627eee9
 Expanded from maxent_deep_irl.environments.toy_mdp.py
-Created on 28.10.25
 by: Joakim Vik Haukedal
 """
 
