@@ -1,16 +1,33 @@
 """
 Created on 13.10.25
-by: jokkus
+by: Joakim Vik Haukedal
 """
 
+import matplotlib.pyplot as plt
+import pandas as pd
+import seaborn as sns
 
-def extract_expert_trajectories(expert_trajectories):
+import utils.config
+
+
+def extract_expert_trajectories(num, lenght, policy=None):
     """
     Method which recieves computed driving corridors, which are the processed and stored in "data/expert_trajectories"
     JVH: probably pickle the ETs
-    :param expert_trajectories:
+    :num int: number of expert trajectories
+    :lenght int: length of expert trajectories
+    :policy ?: eitre pretraine policy or empty {this could simply be empty, then random action could be used}
     :return:
     """
+    # The current expert trajectories are a collection of (state, action, rewards) * num_traj * len_traj (due to deepmaxent from git)
+    # trajectories = []
+    # for n in range(num):
+    #     trajectory = []
+    #     state = 1  # PROBLEM
+    #     for i in range(lenght):
+    #         pass
+
+    pass
 
 
 def compute_expert_trajectories(scenario):
@@ -21,11 +38,113 @@ def compute_expert_trajectories(scenario):
     """
 
 
-def provide_expert_trajectories(num_trajectories):
+def save_conncomp_graph(component_graph, driving_corridors):
     """
-    Mehtod to provide expert trajectories (e.g. for the IRL agent training loop)
+    Method to save/pickle connectedComponents graphs
+        method is to be called after the complete connected component graph has been calculated by otf_extraction
+    :param graph:
+    :return: None
+    """
+    print("=====Saving the Connected Component Graph=====")
+    # TODO: pickle graph
+    #   naming schema
+    #   save under data/conncomp_graphs
+    # map from ids in the reachability graph to vertices in the component graph
+    reach_graph_ids_to_comp_graph_vertex = {}
+    for step in range(component_graph.initial_step, component_graph.final_step + 1):
+        for vertex in component_graph.get_vertices_at_step(step):
+            _, _, conn_comp = component_graph[vertex]
+            for reach_vertex in conn_comp:
+                node_identifier, time_step, node = component_graph.reach_graph[reach_vertex]
+                assert time_step == step
+                reach_graph_ids_to_comp_graph_vertex[node_identifier] = vertex
 
-    JVH: iteratively providing the traj is probably best. {train once on a traj, then train on next}
-    :param num_trajectories:
-    :return:
-    """
+    # Dataframe setup
+    ## TODO: find better names (node_info_used_in_training, info_column)
+    reach_graph_dataframe = pd.DataFrame(
+        reach_graph_ids_to_comp_graph_vertex.items(), columns=["ReachNode_id", "ConnComp_id"]
+    )
+    node_info_used_in_training = [
+        "p_lon_min",
+        "p_lat_min",
+        "p_lon_max",
+        "p_lat_max",
+        "v_lon_min",
+        "v_lat_min",
+        "v_lon_max",
+        "v_lat_max",
+    ]
+    for info_column in node_info_used_in_training:
+        reach_graph_dataframe[info_column] = None
+    reach_graph_dataframe["Corridor_id"] = None
+    reach_graph_dataframe["Timestep"] = None
+
+    if utils.config.verbose:
+        print(reach_graph_dataframe)
+
+    for i, corridor in enumerate(driving_corridors):
+        print(f"Driving corridor {i}")
+        g = corridor.reach_graph
+        for step in range(g.initial_step, g.final_step + 1):
+            seen_vertices = set()
+            for vertex in g.get_vertices_at_step(step):
+                node_identifier, time_step, node = g[vertex]
+                assert time_step == step
+                comp_vertex = reach_graph_ids_to_comp_graph_vertex[node_identifier]
+                seen_vertices.add(comp_vertex)
+                assert component_graph[comp_vertex][1] == step  # checking if timestep in the vertex/conncomp is equal
+                s = node.set
+                p_lon_min = s.p_lon_min  # minimal longitudinal position
+                p_lat_min = s.p_lat_min  # minimal lateral position
+                p_lon_max = s.p_lon_max  # ... (you get it)
+                p_lat_max = s.p_lat_max
+                v_lon_min = s.v_lon_min  # minimal longitudinal velocity
+                v_lat_min = s.v_lat_min  # ... (and so on)
+                v_lon_max = s.v_lon_max
+                v_lat_max = s.v_lat_max
+
+                # Update the row where ReachNode_id matches node_identifier with node and
+                mask = (reach_graph_dataframe["ReachNode_id"] == node_identifier) & (
+                    reach_graph_dataframe["ConnComp_id"] == comp_vertex
+                )
+                reach_graph_dataframe.loc[mask, node_info_used_in_training] = [
+                    p_lon_min,
+                    p_lat_min,
+                    p_lon_max,
+                    p_lat_max,
+                    v_lon_min,
+                    v_lat_min,
+                    v_lon_max,
+                    v_lat_max,
+                ]
+                # Check if the corridor_id has already been set TODO change to one-hot encoding per corridor
+                if not reach_graph_dataframe.loc[mask, "Corridor_id"].isna().all().all():
+                    print(
+                        f"Warning: Overwriting existing data for node_identifier={node_identifier}, comp_vertex={comp_vertex}, corridor={i}"
+                    )
+                reach_graph_dataframe.loc[mask, "Corridor_id"] = i  # JVH very simple corridor identifier
+                reach_graph_dataframe.loc[mask, "Timestep"] = step
+
+                if utils.config.verbose:
+                    print(
+                        f"Reach node {node_identifier} at step {time_step} belongs to component graph vertex {comp_vertex} (position interval: [{p_lon_min=:.2f}, {p_lat_min=:.2f}] to [{p_lon_max=:.2f}, {p_lat_max=:.2f}], velocity interval: [{v_lon_min=:.2f}, {v_lat_min=:.2f}] to [{v_lon_max=:.2f}, {v_lat_max=:.2f}])"
+                    )
+            assert (
+                len(seen_vertices) == 1
+            ), "All reach graph nodes at a step in a driving corridor belong to the same connected component"
+    reach_graph_dataframe.infer_objects()
+    print("*****" * 12)
+    print(reach_graph_dataframe.info())
+    # Plotting the graphs for understanding TODO: add ConnComp_id to y-axis label, find better colours (palette="...")
+    sns.scatterplot(
+        y=reach_graph_dataframe["ReachNode_id"],
+        x=reach_graph_dataframe["Timestep"],
+        hue=reach_graph_dataframe["Corridor_id"],
+    )
+    sns.scatterplot(
+        y=reach_graph_dataframe["ConnComp_id"],
+        x=reach_graph_dataframe["Timestep"],
+        hue=reach_graph_dataframe["Corridor_id"],
+        marker="X",
+    )
+    plt.show()

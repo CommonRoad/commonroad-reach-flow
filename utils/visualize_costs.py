@@ -47,6 +47,7 @@ class CostVisualizer:
         """
         Method to handle the killing of an object
             251014: Call save_graph()
+            251024: Commented out save_graph()
         :return:
         """
         # self.save_graph(show_graph=True)

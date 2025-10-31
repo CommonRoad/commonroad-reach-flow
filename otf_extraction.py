@@ -13,6 +13,8 @@ from cr_reach_flow.collision_checker.collision_checker_factory import CollisionC
 from cr_reach_flow.scenario.resampling import resample_scenario
 from cr_reach_flow.visualization.scenario import draw_with_slider
 
+from IRL import expert_trajectories
+
 # JVH imports:
 from utils import config, verbose_info, visualize_costs
 
@@ -26,7 +28,8 @@ class SizeCost(core.driving_corridor.cost_functions.DynamicDrivabilityCost):
         # see https://pybind11.readthedocs.io/en/stable/advanced/classes.html#overriding-virtual-functions-in-python
         core.driving_corridor.cost_functions.DynamicDrivabilityCost.__init__(self)
         self._scaling = scaling
-        self.cost_visualizer = visualize_costs.CostVisualizer()
+        if config.verbose:
+            self.cost_visualizer = visualize_costs.CostVisualizer()
 
     def compute_cost(self, conn_comp: Set[core.nodes.DynamicReachNode], time_step: int) -> float:
         """
@@ -142,20 +145,20 @@ class Runner:
         tic = time.perf_counter()
         rs.initialize(*self._initialize())
         toc = time.perf_counter()
-        print(f"Initialization took {toc - tic:3f} seconds")
+        print(f"\tInitialization took               {toc - tic:3f} seconds")
 
         # compute reachable sets
         tic = time.perf_counter()
         rs.run_to_next_goal()
         # rs.compute()
         toc = time.perf_counter()
-        print(f"Reachable set computation took {toc - tic:3f} seconds")
+        print(f"\tReachable set computation took    {toc - tic:3f} seconds")
 
         # create reachability graph
         tic = time.perf_counter()
         graph = rs.get_post_processed_reach_graph()
         toc = time.perf_counter()
-        print(f"Graph creation took {toc - tic:3f} seconds")
+        print(f"\tGraph creation took               {toc - tic:3f} seconds")
 
         return graph
 
@@ -174,7 +177,7 @@ class Runner:
         dc_extractor = core.driving_corridor.DynamicDrivingCorridorExtractor(drivability_cost)
         driving_corridors = dc_extractor.extract(component_graph)
         toc = time.perf_counter()
-        print(f"Driving corridor extraction took {toc - tic:3f} seconds")
+        print(f"\tDriving corridor extraction took  {toc - tic:3f} seconds")
 
         yield from driving_corridors
 
@@ -225,7 +228,9 @@ class Runner:
         tic = time.perf_counter()
         rs.initialize(*self._initialize())
         toc = time.perf_counter()
-        print(f"Initialization took {toc - tic:3f} seconds")
+        print(f"\tInitialization took               {toc - tic:3f} seconds")
+
+        driving_corridor_list = []
 
         while True:  # JVH: This iterates over all driving corridors until all are found
             # compute reachable sets
@@ -236,7 +241,7 @@ class Runner:
                 print(f"\t {test_graph}, {type(test_graph)}")
 
             toc = time.perf_counter()
-            print(f"Reachable set computation took {toc - tic:3f} seconds")
+            print(f"\tReachable set computation took    {toc - tic:3f} seconds")
 
             # break if no more goals are reached
             if not goal_reached:
@@ -245,17 +250,23 @@ class Runner:
             # create corridors
             tic = time.perf_counter()
             graph = rs.get_post_processed_reach_graph()
-            component_graph = core.graphs.DynamicComponentGraph(graph)
+            component_graph = core.graphs.DynamicComponentGraph(
+                graph
+            )  # JVH: This combines the reachnodes into ConnComps therefore fewer nodes (objects in graph)
             driving_corridors = dc_extractor.extract(component_graph)  # JVH: Cost calculated here (once per DrivingCor)
             toc = time.perf_counter()
-            print(f"Driving corridor extraction took {toc - tic:3f} seconds")
+            print(f"\tDriving corridor extraction took  {toc - tic:3f} seconds")
 
-            if config.verbose or True:  # currently both verbose methods have been left, 1 will be removed later
-                verbose_info.print_graph_info(component_graph)
-                # print_map_reachgraph_componentgraph(component_graph, driving_corridors)
-                # save_conncomp_graph(component_graph, driving_corridors)
-                pass  # JVH: attempting to fix the pipline, by removing invoking my scripts with different dependencies
+            if config.verbose or 0:  # currently both verbose methods have been left, 1 will be removed later
+                # verbose_info.print_graph_info(graph)
+                # verbose_info.print_graph_info(component_graph)
+                verbose_info.print_map_reachgraph_componentgraph(component_graph, driving_corridors)
+
             yield from driving_corridors
+
+            for corridor in driving_corridors:  # left as an iterator in case of multiple corridor
+                driving_corridor_list.append(corridor)
+        expert_trajectories.save_conncomp_graph(component_graph, driving_corridor_list)
 
     def draw_with_slider(
         self,
@@ -312,13 +323,17 @@ class Runner:
         return SizeCost(0.001)
 
     def _print_corridor_info(self, corridor):
+        """
+        Simple reusable method used to gain insight into the driving corridor class an it's usage
+        :param corridor: Driving corridor
+        """
         print(corridor)
         print("=====" * 20)
         print("dir(corridor): ")
-        print("\t", dir(corridor))
+        print("\t\t", dir(corridor))
 
         print("\ndir(corridor.reach_graph)):")
-        print("\t", dir(corridor.reach_graph))
+        print("\t\t", dir(corridor.reach_graph))
 
 
 def main() -> None:
@@ -345,7 +360,7 @@ def main() -> None:
 
         # Save corridors
         pass
-    if config.verbose or True:
+    if config.verbose or 0:
         verbose_info.print_corridor_info(corridor)
 
     # print("\n=====On-the-Fly Driving Corridor Extraction with Minimum Violation=====\n")
