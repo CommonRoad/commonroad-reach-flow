@@ -1,48 +1,196 @@
 """
-can probably be deleted / replaced by "toy_mdp.py"
-Created on 13.10.25
-by: jokkus
+Cloned from https://github.com/G-Lauz/maxent_deep_irl/tree/99d84511314024732d47cf288d49a0b88627eee9 on 17.10.25
+Then modified by Joakim Vik Haukedal
 """
 
-from IRL import expert_trajectories
-from utils import config
+import matplotlib.pyplot as plt
+import numpy
+import torch
+import tqdm
+
+from IRL.maxent_deep_irl.environments.expanded_mdp import ExpandedMDP
+from IRL.maxent_deep_irl.maxent_deep_irl import MaximumEntropyDeepIRL
+from IRL.maxent_deep_irl.value_iteration import ValueIterationAgent
+from utils.config import EPOCHS
 
 
-def training_loop():
+def set_seed(seed):
     """
-    Method to controll the training loop, settings such as num epochs, training steps, activation func etc
-        to be called from utils/config
+    Define the seed for reproducibility
     """
+    torch.manual_seed(seed)
+    torch.backends.cudnn.deterministic = True
+    torch.backends.cudnn.benchmark = False
+
+    numpy.random.seed(seed)
 
 
-def medirl():
+def generate_demonstrations(agent, mdp, n_trajectories, n_steps, jitter=0, seed=0, full_coverage: bool = False):
     """
-    Rebuilding the MEDIRL algorithm by Scherer et al, and by Wulfmeier
-
-    With relevant modifications to fit this use case
+    TODO: exchange with my expert demontrations from file or generate them from otf_extraction
+    :param agent:
+    :param mdp:
+    :param n_trajectories:
+    :param n_steps:
+    :param jitter:
+    :param seed:
+    :param full_coverage:
+    :return:
     """
-    # get expert trajectories
-    training_epochs = config.agentTrainingEpochs
-    num_trajectories = training_epochs
-    expert_trajectory_list = expert_trajectories.provide_expert_trajectories(num_trajectories)
+    mdp.action_space.seed(seed)
+    mdp.observation_space.seed(seed)
 
-    training_steps = config.agentTrainingSteps
+    if full_coverage:
+        n_trajectories = mdp.n_states
 
-    for n in range(training_epochs):
-        current_expert_trajectory = expert_trajectory_list[n]
-        start = current_expert_trajectory[0]
-        goal = current_expert_trajectory[-1]
-        for t in range(training_steps):
-            # run forward pass, agent in scenario explore once, get cost func from agent
+    demonstrations = []
+    for i in tqdm.tqdm(range(n_trajectories)):
+        trajectory = []
 
-            # Solve MDP i.e. run RL agent in scenario????? TODO
+        overrided_state = i if full_coverage else None
+        state, _ = mdp.reset(state=overrided_state, seed=seed)
 
-            # TODOimp MAX entropy loss
+        # done = False
+        # while not done:
+        for i in range(n_steps):
+            action = agent.act(state, jitter=jitter).item()
+            trajectory.append((state, action))
+            state, reward, terminated, truncated, info = mdp.step(action)
 
-            # TODOimp Compute gradients
-            pass
+            # done = terminated or truncated
 
-            # this is done for pre_commit checks: TODO remove
-            temp = start
-            start = goal
-            goal = temp
+        # trajectory.append((state, mdp.n_actions - 1))  # Add the terminal state-action
+
+        demonstrations.append(trajectory)
+
+    return demonstrations
+
+
+def plot_value_function(value_function, prefix=""):
+    plt.figure()
+    plt.imshow(value_function.reshape(GRID_SIZE, GRID_SIZE), cmap="hot", interpolation="nearest")
+    plt.title(f"{prefix}Value function")
+    plt.xticks(range(GRID_SIZE))
+    plt.yticks(range(GRID_SIZE))
+
+
+def plot_policy(policy, prefix=""):
+    action_symbols = ["→", "←", "↑", "↓", "x"]
+    policy = policy.argmax(axis=1).reshape(GRID_SIZE, GRID_SIZE)
+
+    fig, ax = plt.subplots(1, 1, figsize=(4, 4))
+    checkerboard_pattern = numpy.indices((GRID_SIZE, GRID_SIZE)).sum(axis=0) % 2
+    ax.imshow(checkerboard_pattern)
+
+    ax.set_title(f"{prefix} - Policy")
+    ax.set_xticks(range(GRID_SIZE))
+    ax.set_yticks(range(GRID_SIZE))
+
+    for i in range(GRID_SIZE):
+        for j in range(GRID_SIZE):
+            ax.text(i, j, action_symbols[policy[j, i]], color="black", ha="center", va="center")
+
+
+def plot_reward(reward, mdp, prefix=""):
+    fig, axes = plt.subplots(1, 2)
+
+    axes[0].imshow(mdp.reward.reshape(GRID_SIZE, GRID_SIZE), cmap="hot", interpolation="nearest")
+    axes[0].set_title(f"{prefix}Real rewards")
+    axes[0].set_xticks(range(GRID_SIZE))
+    axes[0].set_yticks(range(GRID_SIZE))
+
+    axes[1].imshow(reward.reshape(GRID_SIZE, GRID_SIZE), cmap="hot", interpolation="nearest")
+    axes[1].set_title(f"{prefix}Estimated rewards")
+    axes[1].set_xticks(range(GRID_SIZE))
+    axes[1].set_yticks(range(GRID_SIZE))
+
+
+def plot_metrics(metrics, mdp, prefix=""):
+    expected_value_differences = numpy.array(metrics["expected_value_differences"])
+    losses = numpy.array(metrics["losses"])
+    policies = metrics["policies"]
+    rewards = numpy.array(metrics["rewards"])
+    value_functions = metrics["value_functions"]
+
+    plt.figure()
+    plt.plot(expected_value_differences)
+    plt.xlabel("Epoch")
+    plt.ylabel("Expected value difference")
+    plt.title(f"{prefix} - Expected value difference")
+
+    plt.figure()
+    plt.plot(losses)
+    plt.xlabel("Epoch")
+    plt.ylabel("Loss")
+    plt.title(f"{prefix} - Loss")
+
+    plt.figure()
+    for state in range(mdp.n_states):
+        plt.plot(rewards[:, state], label=f"State {state}")
+    plt.xlabel("Epoch")
+    plt.ylabel("Reward")
+    plt.title(f"{prefix} - Reward")
+    plt.legend()
+
+    plot_value_function(value_functions, prefix=prefix)
+    plot_policy(policies[-1], prefix=prefix)
+    plot_reward(rewards[-1], mdp, prefix=prefix)
+
+    plt.show()
+
+
+GRID_SIZE = 7
+SEED = 0
+
+
+def main():
+    set_seed(SEED)
+
+    discount = 0.90
+
+    n_trajectories = 20
+    n_steps = 30
+
+    perturbation = torch.zeros(2, GRID_SIZE)
+    perturbation[0, 1] = 1
+    perturbation[1, 0] = -1
+
+    perturbation[0, 2] = 1
+    perturbation[0, 3] = 2
+    perturbation[0, 4] = 1
+
+    mdp = ExpandedMDP(initial_state_distribution=0, render_mode="rgb_array")
+
+    reward_net = torch.nn.Sequential(
+        torch.nn.Linear(mdp.n_states, 8),
+        torch.nn.ReLU(),
+        torch.nn.Linear(8, 16),
+        torch.nn.ReLU(),
+        torch.nn.Linear(16, 1),
+        # torch.nn.Tanh()
+    )
+    optimizer = torch.optim.Adagrad(reward_net.parameters(), lr=0.05)
+
+    expert_agent = ValueIterationAgent(mdp, gamma=discount, epsilon=1e-5)
+
+    print("Generating demonstrations...")
+    demonstrations = generate_demonstrations(
+        expert_agent, mdp, n_trajectories, n_steps=n_steps, jitter=0, seed=SEED, full_coverage=False
+    )
+    print(f"{len(demonstrations)} demonstrations generated\n")
+
+    print("Training the reward network...")
+    maxent_deep_irl = MaximumEntropyDeepIRL(
+        mdp, demonstrations, reward_net, optimizer, epochs=EPOCHS, gamma=discount, verbose=True
+    )
+    rewards, metrics = maxent_deep_irl.train()
+
+    print("-" * 80)
+    print(f"Real reward: {mdp.reward}")
+    print(f"Estimated reward: {rewards}")
+
+    plot_metrics(metrics, mdp)
+
+
+if __name__ == "__main__":
+    main()  # pylint: disable=missing-kwoa
