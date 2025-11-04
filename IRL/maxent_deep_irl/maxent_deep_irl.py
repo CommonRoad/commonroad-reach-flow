@@ -64,6 +64,7 @@ class MaximumEntropyDeepIRL:
     def approximate_value_iteration(self, reward, epsilon=1e-5, max_iteration=1000):
         """
         Approximate the value iteration with soft-max value iteration as shown in the algorithm 2 of (Wulfmeir & al, 2016).
+        TODO: implement action masking
 
         :param reward: A tensor of shape (n_states,) representing the reward of the MDP.
         :param epsilon: A small threshold epsilon > 0 determining the accuracy of the estimation.
@@ -132,7 +133,7 @@ class MaximumEntropyDeepIRL:
         state_action_freq = self.state_action_frequency()
         feature_expectation = state_action_freq.sum(dim=1)
 
-        features = torch.eye(self.env.n_states)
+        features = torch.eye(self.env.n_states)  # TODO: make feature based implementation
 
         expected_value_differences = []
         losses = []

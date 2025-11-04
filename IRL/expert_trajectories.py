@@ -59,7 +59,7 @@ def compute_expert_trajectories(scenario):
     """
 
 
-def save_conncomp_graph(component_graph, driving_corridors, draw_plots=True):
+def save_conncomp_graph_as_dataframe(component_graph, driving_corridors, draw_plots=True):
     """
     Method to save/pickle connectedComponents graphs
         method is to be called after the complete connected component graph has been calculated by otf_extraction
@@ -100,6 +100,8 @@ def save_conncomp_graph(component_graph, driving_corridors, draw_plots=True):
     for info_column in node_info_used_in_training:
         reach_graph_dataframe[info_column] = None
     reach_graph_dataframe["Timestep"] = None
+    reach_graph_dataframe["Predecessor"] = None
+    reach_graph_dataframe["Successor"] = None
 
     if config.verbose:
         print(reach_graph_dataframe)
@@ -143,6 +145,10 @@ def save_conncomp_graph(component_graph, driving_corridors, draw_plots=True):
 
                 reach_graph_dataframe.loc[mask, f"Corridor_{i}"] = 1  # Simple one-hot encoding
                 reach_graph_dataframe.loc[mask, "Timestep"] = step
+                print(f"Predecessor:        {g.get_predecessors(vertex)}")
+                reach_graph_dataframe.loc[mask, "Predecessor"] = str(g.get_predecessors(vertex))
+                print(f"Successor:          {g.get_successors(vertex)}")
+                reach_graph_dataframe.loc[mask, "Successor"] = str(g.get_successors(vertex))
 
                 if config.verbose:
                     print(
@@ -170,7 +176,7 @@ def save_conncomp_graph(component_graph, driving_corridors, draw_plots=True):
         # )
         # plt.show()
         pass
-    if config.store_pickle:
-        reach_graph_dataframe.to_pickle(f"{config.folder_path_pickle}/{config.time_at_computation}_ConnCompGraph.pkl")
-    if config.store_csv:
-        reach_graph_dataframe.to_csv(f"{config.folder_path_csv}/{config.time_at_computation}_ConnCompGraph.csv")
+    if config.store_DF_csv:
+        reach_graph_dataframe.to_csv(
+            f"{config.folder_path_DF_csv}/{config.time_at_computation}_ConnCompGraph.csv", index=False
+        )

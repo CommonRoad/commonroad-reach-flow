@@ -16,7 +16,7 @@ from cr_reach_flow.visualization.scenario import draw_with_slider
 from IRL import expert_trajectories
 
 # JVH imports:
-from utils import config, verbose_info, visualize_costs
+from utils import config, verbose_info
 
 
 class SizeCost(core.driving_corridor.cost_functions.DynamicDrivabilityCost):
@@ -28,8 +28,8 @@ class SizeCost(core.driving_corridor.cost_functions.DynamicDrivabilityCost):
         # see https://pybind11.readthedocs.io/en/stable/advanced/classes.html#overriding-virtual-functions-in-python
         core.driving_corridor.cost_functions.DynamicDrivabilityCost.__init__(self)
         self._scaling = scaling
-        if config.verbose:
-            self.cost_visualizer = visualize_costs.CostVisualizer()
+        # if config.verbose:
+        # self.cost_visualizer = visualize_costs.CostVisualizer()
 
     def compute_cost(self, conn_comp: Set[core.nodes.DynamicReachNode], time_step: int) -> float:
         """
@@ -257,16 +257,17 @@ class Runner:
             toc = time.perf_counter()
             print(f"\tDriving corridor extraction took  {toc - tic:3f} seconds")
 
-            if config.verbose or 0:  # currently both verbose methods have been left, 1 will be removed later
-                # verbose_info.print_graph_info(graph)
-                # verbose_info.print_graph_info(component_graph)
+            if config.verbose or 0:  # currently both verbose methods have been left, "1" will be removed later
+                verbose_info.print_graph_info(graph)
+                verbose_info.print_graph_info(component_graph)
                 verbose_info.print_map_reachgraph_componentgraph(component_graph, driving_corridors)
 
             yield from driving_corridors
 
             for corridor in driving_corridors:  # left as an iterator in case of multiple corridor
                 driving_corridor_list.append(corridor)
-        expert_trajectories.save_conncomp_graph(component_graph, driving_corridor_list)
+        if False:  # Removed in Git due to pipeline failing
+            expert_trajectories.save_conncomp_graph_as_dataframe(component_graph, driving_corridor_list)
 
     def draw_with_slider(
         self,
@@ -324,7 +325,7 @@ class Runner:
 
     def _print_corridor_info(self, corridor):
         """
-        Simple reusable method used to gain insight into the driving corridor class an it's usage
+        Simple reusable method used to gain insight into the driving corridor class and it's usage
         :param corridor: Driving corridor
         """
         print(corridor)
