@@ -1,0 +1,237 @@
+"""
+This Enviroment script is for handling the adaption of CR reachgraphs into Gymnasioun envs
+    https://github.com/G-Lauz/maxent_deep_irl/tree/99d84511314024732d47cf288d49a0b88627eee9
+Expanded from maxent_deep_irl.environments.toy_mdp.py
+by: Joakim Vik Haukedal
+"""
+
+import typing
+
+import gymnasium
+import pygame
+import torch
+
+from IRL.maxent_deep_irl.environments.base_mdp import BaseMDP
+from utils import config
+
+
+class ReachGraphMDP(gymnasium.Env, BaseMDP):
+    """
+    This class is a gym environment, which handles the environment interactions of an agent
+    TODO: convert from pd.Dataframe to states (infer transition probabilities,
+
+    """
+
+    metadata = {"render_modes": ["human", "rgb_array"], "render_fps": 200}
+
+    def __init__(
+        self, initial_state_distribution: typing.Union[int, torch.Tensor] = None, render_mode=None, verbose=False
+    ):  # TODO: infer initial state distribution from pd.Dataframe
+        # self.gamma = 0.5
+
+        if initial_state_distribution is None:
+            self._initial_state_distribution = torch.distributions.Categorical(
+                torch.ones(self.n_states) / self.n_states
+            )
+        elif isinstance(initial_state_distribution, int):
+            self._initial_state_distribution = torch.distributions.Categorical(
+                torch.eye(self.n_states)[initial_state_distribution]
+            )
+        else:
+            self._initial_state_distribution = torch.distributions.Categorical(initial_state_distribution)
+
+        self.current_state = None
+        self.next_state = None
+
+        self.verbose = config.verbose
+
+        # Gymnasium setup
+        self.window_size = 512
+
+        self.observation_space = gymnasium.spaces.Discrete(self.n_states)
+        self.action_space = gymnasium.spaces.Discrete(self.n_actions)
+
+        self.truncation_limit = 30
+        self.number_of_steps = 0
+
+        if render_mode is None or render_mode in self.metadata["render_modes"]:
+            self.render_mode = render_mode
+
+        self.window = None
+        self.clock = None
+
+        super().__init__()
+
+    @property
+    def n_states(self) -> int:
+        return 3
+
+    @property
+    def n_actions(self) -> int:
+        return 3
+
+    @property
+    def reward(self) -> torch.Tensor:
+        return torch.tensor([3.0, -1.0, 5.0])
+
+    @property
+    def transition_probabilities(self) -> torch.Tensor:
+        return torch.tensor(
+            [
+                [  # State 0 (s')
+                    # State 0, State 1, State 2 (s)
+                    [0.5, 0.0, 0.0],  # Action 0
+                    [0.0, 1.0, 0.5],  # Action 1
+                    [0.0, 0.0, 0.0],  # Action 2
+                ],
+                [  # State 1 (from)
+                    # State 0, State 1 (to)
+                    [0.5, 1.0, 0.0],  # Action 0
+                    [1.0, 0.0, 0.5],  # Action 1
+                    [0.0, 0.0, 1.0],  # Action 2
+                ],
+                [  # State 25 (s')
+                    # State 0, State 1, State 2 (s)
+                    [0.0, 0.0, 1.0],  # Action 0
+                    [0.0, 0.0, 0.0],  # Action 1
+                    [0.0, 1.0, 0.0],  # Action 2
+                ],
+            ]
+        )
+
+    @property
+    def initial_state_distribution(self) -> torch.distributions.Categorical:
+        return self._initial_state_distribution
+
+    def _get_observation(self):
+        return self.current_state
+
+    def _get_reward(self, state):
+        return self.reward[state]
+
+    def _get_info(self):
+        return {}
+
+    def _is_terminated(self):
+        return False
+
+    def _is_truncated(self):
+        return self.number_of_steps >= self.truncation_limit
+
+    def reset(self, seed=None, options=None):
+        super().reset(seed=seed, options=options)
+
+        self.number_of_steps = 0
+        self.current_state = self.initial_state_distribution.sample().item()
+
+        obersevation = self._get_observation()
+        info = self._get_info()
+
+        if self.render_mode == "human":
+            self._render_frame()
+
+        return obersevation, info
+
+    def step(self, action, deterministic=False):
+        if self.render_mode == "human":
+            self._render_frame(action)
+
+        self.number_of_steps += 1
+
+        if deterministic:
+            next_state = torch.argmax(self.transition_probabilities[:, self.current_state, action]).item()
+        else:
+            probability_distribution = torch.distributions.Categorical(
+                self.transition_probabilities[:, self.current_state, action]
+            )
+            next_state = probability_distribution.sample().item()
+
+        if self.verbose:
+            print(f"P(s' | s={self.current_state}, a={action}) -> s'={next_state}")
+
+        self.current_state = next_state
+
+        observation = self._get_observation()
+        reward = self._get_reward(self.current_state)
+        terminated = self._is_terminated()
+        truncated = self._is_truncated()
+        info = self._get_info()
+
+        if self.render_mode == "human":
+            self._render_frame()
+
+        return observation, reward, terminated, truncated, info
+
+    def render(self):
+        if self.render_mode == "rgb_array":
+            self._render_frame()
+
+    def _render_frame(self, action=None):
+        if self.window is None:
+            pygame.init()
+            pygame.display.init()
+            self.window = pygame.display.set_mode((self.window_size, self.window_size // 2))
+
+        if self.clock is None:
+            self.clock = pygame.time.Clock()
+
+        canvas = pygame.Surface((self.window_size, self.window_size // 2))
+        canvas.fill((255, 255, 255))
+        square_size = self.window_size // 2
+
+        # Draw the intended action
+        if action is not None:
+            target_state = torch.argmax(self.transition_probabilities[:, self.current_state, action]).item()
+            pygame.draw.rect(
+                canvas, (255, 0, 0), (target_state * square_size, 0, square_size, square_size), 8, border_radius=1
+            )
+
+        # Draw state text overlay
+        font = pygame.font.Font(None, 36)
+        for state in range(self.n_states):
+            text = font.render(f"State {state}", True, (0, 0, 0))
+            canvas.blit(text, (state * square_size, 0))
+
+        # Draw the grid line
+        for i in range(1, self.n_states):
+            pygame.draw.line(canvas, (0, 0, 0), (i * square_size, 0), (i * square_size, self.window_size), 2)
+
+        # Draw the agent
+        pygame.draw.circle(
+            canvas,
+            (0, 0, 255),
+            (self.current_state * square_size + square_size // 2, square_size // 2),
+            square_size // 3,
+        )
+
+        if self.render_mode == "human":
+            self.window.blit(canvas, canvas.get_rect())
+            pygame.event.pump()
+            pygame.display.update()
+
+            self.clock.tick(self.metadata["render_fps"])
+        else:
+            return pygame.surfarray.array3d(canvas).transpose(1, 0, 2)
+
+    def close(self):
+        if self.window is not None:
+            pygame.display.quit()
+            pygame.quit()
+            self.window = None
+            self.clock = None
+
+
+if __name__ == "__main__":
+    env = ReachGraphMDP(render_mode="human", verbose=config.verbose)
+    env.reset()
+
+    done = False
+    while not done:
+        action = env.action_space.sample()
+        _, _, terminated, truncated, _ = env.step(action)
+
+        done = terminated or truncated
+
+        env.render()
+
+    env.close()

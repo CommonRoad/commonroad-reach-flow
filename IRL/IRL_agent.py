@@ -6,64 +6,24 @@ Then modified by Joakim Vik Haukedal
 import matplotlib.pyplot as plt
 import numpy
 import torch
-import tqdm
 
-from IRL.maxent_deep_irl.environments.expanded_mdp import ExpandedMDP
+from IRL.environmets.cr_mdp import ReachGraphMDP
+from IRL.expert_trajectories import generate_demonstrations
 from IRL.maxent_deep_irl.maxent_deep_irl import MaximumEntropyDeepIRL
 from IRL.maxent_deep_irl.value_iteration import ValueIterationAgent
-from utils.config import EPOCHS
+from utils import config
 
 
 def set_seed(seed):
     """
     Define the seed for reproducibility
+    :param seed:
     """
     torch.manual_seed(seed)
     torch.backends.cudnn.deterministic = True
     torch.backends.cudnn.benchmark = False
 
     numpy.random.seed(seed)
-
-
-def generate_demonstrations(agent, mdp, n_trajectories, n_steps, jitter=0, seed=0, full_coverage: bool = False):
-    """
-    TODO: exchange with my expert demontrations from file or generate them from otf_extraction
-    :param agent:
-    :param mdp:
-    :param n_trajectories:
-    :param n_steps:
-    :param jitter:
-    :param seed:
-    :param full_coverage:
-    :return:
-    """
-    mdp.action_space.seed(seed)
-    mdp.observation_space.seed(seed)
-
-    if full_coverage:
-        n_trajectories = mdp.n_states
-
-    demonstrations = []
-    for i in tqdm.tqdm(range(n_trajectories)):
-        trajectory = []
-
-        overrided_state = i if full_coverage else None
-        state, _ = mdp.reset(state=overrided_state, seed=seed)
-
-        # done = False
-        # while not done:
-        for i in range(n_steps):
-            action = agent.act(state, jitter=jitter).item()
-            trajectory.append((state, action))
-            state, reward, terminated, truncated, info = mdp.step(action)
-
-            # done = terminated or truncated
-
-        # trajectory.append((state, mdp.n_actions - 1))  # Add the terminal state-action
-
-        demonstrations.append(trajectory)
-
-    return demonstrations
 
 
 def plot_value_function(value_function, prefix=""):
@@ -140,26 +100,17 @@ def plot_metrics(metrics, mdp, prefix=""):
 
 
 GRID_SIZE = 7
-SEED = 0
 
 
 def main():
-    set_seed(SEED)
+    set_seed(config.SEED)
 
     discount = 0.90
 
     n_trajectories = 20
     n_steps = 30
 
-    perturbation = torch.zeros(2, GRID_SIZE)
-    perturbation[0, 1] = 1
-    perturbation[1, 0] = -1
-
-    perturbation[0, 2] = 1
-    perturbation[0, 3] = 2
-    perturbation[0, 4] = 1
-
-    mdp = ExpandedMDP(initial_state_distribution=0, render_mode="rgb_array")
+    mdp = ReachGraphMDP(initial_state_distribution=0, render_mode="rgb_array")
 
     reward_net = torch.nn.Sequential(
         torch.nn.Linear(mdp.n_states, 8),
@@ -175,13 +126,13 @@ def main():
 
     print("Generating demonstrations...")
     demonstrations = generate_demonstrations(
-        expert_agent, mdp, n_trajectories, n_steps=n_steps, jitter=0, seed=SEED, full_coverage=False
+        expert_agent, mdp, n_trajectories, n_steps=n_steps, jitter=0, seed=config.SEED, full_coverage=False
     )
     print(f"{len(demonstrations)} demonstrations generated\n")
 
     print("Training the reward network...")
     maxent_deep_irl = MaximumEntropyDeepIRL(
-        mdp, demonstrations, reward_net, optimizer, epochs=EPOCHS, gamma=discount, verbose=True
+        mdp, demonstrations, reward_net, optimizer, epochs=config.EPOCHS, gamma=discount, verbose=True
     )
     rewards, metrics = maxent_deep_irl.train()
 

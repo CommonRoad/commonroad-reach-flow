@@ -3,36 +3,57 @@ Created on 13.10.25
 by: Joakim Vik Haukedal
 """
 
-import matplotlib.pyplot as plt
 import pandas as pd
-import seaborn as sns
+import tqdm
 
 from utils import config
 
 
-def extract_expert_trajectories(num, lenght, policy=None):
+def generate_demonstrations(agent, mdp, n_trajectories, n_steps, jitter=0, seed=0, full_coverage: bool = False):
     """
-    Method which recieves computed driving corridors, which are the processed and stored in "data/expert_trajectories"
-    JVH: probably pickle the ETs
-    :num int: number of expert trajectories
-    :lenght int: length of expert trajectories
-    :policy ?: eitre pretraine policy or empty {this could simply be empty, then random action could be used}
+    TODO: exchange with my expert demontrations from file or generate them from otf_extraction
+    :param agent:
+    :param mdp:
+    :param n_trajectories:
+    :param n_steps:
+    :param jitter:
+    :param seed:
+    :param full_coverage:
     :return:
     """
-    # The current expert trajectories are a collection of (state, action, rewards) * num_traj * len_traj (due to deepmaxent from git)
-    # trajectories = []
-    # for n in range(num):
-    #     trajectory = []
-    #     state = 1  # PROBLEM
-    #     for i in range(lenght):
-    #         pass
+    mdp.action_space.seed(seed)
+    mdp.observation_space.seed(seed)
 
-    pass
+    if full_coverage:
+        n_trajectories = mdp.n_states
+
+    demonstrations = []
+    for i in tqdm.tqdm(range(n_trajectories)):
+        trajectory = []
+
+        # overrided_state = i if full_coverage else None
+        state, _ = mdp.reset(seed=seed)
+
+        # done = False
+        # while not done:
+        for i in range(n_steps):
+            action = agent.act(state, jitter=jitter).item()
+            trajectory.append((state, action))
+            state, reward, terminated, truncated, info = mdp.step(action)
+
+            # done = terminated or truncated
+
+        # trajectory.append((state, mdp.n_actions - 1))  # Add the terminal state-action
+
+        demonstrations.append(trajectory)
+
+    return demonstrations
 
 
 def compute_expert_trajectories(scenario):
     """
     Method to compute/extract/collect expert trajectories, which will later be stored for use when training the IRL agent
+    This method should theoretically call methods from otf_extraction to calculate new trajectories from the scenario
     :param scenario:
     :return:
     """
@@ -48,7 +69,7 @@ def save_conncomp_graph(component_graph, driving_corridors, draw_plots=True):
     :return: None
     """
     print("=====Saving the Connected Component Graph=====")
-    # TODO: pickle graph
+    # TODO: pickle entire graph(figure out what/which graph is needed)
     #   naming schema
     #   save under data/conncomp_graphs
     # map from ids in the reachability graph to vertices in the component graph
@@ -78,7 +99,6 @@ def save_conncomp_graph(component_graph, driving_corridors, draw_plots=True):
     ]
     for info_column in node_info_used_in_training:
         reach_graph_dataframe[info_column] = None
-    reach_graph_dataframe["Corridor_id"] = None
     reach_graph_dataframe["Timestep"] = None
 
     if config.verbose:
@@ -86,6 +106,7 @@ def save_conncomp_graph(component_graph, driving_corridors, draw_plots=True):
 
     for i, corridor in enumerate(driving_corridors):
         print(f"Driving corridor {i}")
+        reach_graph_dataframe[f"Corridor_{i}"] = 0
         g = corridor.reach_graph
         for step in range(g.initial_step, g.final_step + 1):
             seen_vertices = set()
@@ -119,12 +140,8 @@ def save_conncomp_graph(component_graph, driving_corridors, draw_plots=True):
                     v_lon_max,
                     v_lat_max,
                 ]
-                # Check if the corridor_id has already been set TODO change to one-hot encoding per corridor
-                if not reach_graph_dataframe.loc[mask, "Corridor_id"].isna().all().all():
-                    print(
-                        f"Warning: Overwriting existing data for node_identifier={node_identifier}, comp_vertex={comp_vertex}, corridor={i}"
-                    )
-                reach_graph_dataframe.loc[mask, "Corridor_id"] = i  # JVH very simple corridor identifier
+
+                reach_graph_dataframe.loc[mask, f"Corridor_{i}"] = 1  # Simple one-hot encoding
                 reach_graph_dataframe.loc[mask, "Timestep"] = step
 
                 if config.verbose:
@@ -138,21 +155,21 @@ def save_conncomp_graph(component_graph, driving_corridors, draw_plots=True):
     print("*****" * 12)
     print(reach_graph_dataframe.info())
 
-    if draw_plots or config.draw_plots:
-        # Plotting the graphs for understanding TODO: find better colours (palette="..."), add better legend
-        sns.scatterplot(
-            y=reach_graph_dataframe["ReachNode_id"],
-            x=reach_graph_dataframe["Timestep"],
-            hue=reach_graph_dataframe["Corridor_id"],
-        )
-        sns.scatterplot(
-            y=reach_graph_dataframe["ConnComp_id"],
-            x=reach_graph_dataframe["Timestep"],
-            hue=reach_graph_dataframe["Corridor_id"],
-            marker="X",
-        )
-        plt.show()
-
+    if draw_plots or config.draw_plots and 0:
+        # # Plotting the graphs for understanding TODO: find better colours (palette="..."), add better legend
+        # sns.scatterplot(
+        #     y=reach_graph_dataframe["ReachNode_id"],
+        #     x=reach_graph_dataframe["Timestep"],
+        #     hue=reach_graph_dataframe["Corridor_id"],
+        # )
+        # sns.scatterplot(
+        #     y=reach_graph_dataframe["ConnComp_id"],
+        #     x=reach_graph_dataframe["Timestep"],
+        #     hue=reach_graph_dataframe["Corridor_id"],
+        #     marker="X",
+        # )
+        # plt.show()
+        pass
     if config.store_pickle:
         reach_graph_dataframe.to_pickle(f"{config.folder_path_pickle}/{config.time_at_computation}_ConnCompGraph.pkl")
     if config.store_csv:
