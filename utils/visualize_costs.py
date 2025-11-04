@@ -1,5 +1,3 @@
-import time
-
 import cr_reach_flow.cr_reach_flow_core as core
 import matplotlib.pyplot as plt
 import networkx as nx
@@ -31,7 +29,7 @@ class CostVisualizer:
         self.prev_step = 0
         self.list_nodes = [self.prev_node]  # init with first node
         self.dict_nodes = {}
-        self.current_time = time.strftime("%Y.%m.%d:%H:%M:%S", time.localtime())
+        self.current_time = config.time_at_computation
 
         self.computationGraph.add_node(self.prev_node)  # might be unnecessary
         self.costGraph.add_node(self.prev_node)  # might be unnecessary

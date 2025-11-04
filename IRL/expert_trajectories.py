@@ -7,7 +7,7 @@ import matplotlib.pyplot as plt
 import pandas as pd
 import seaborn as sns
 
-import utils.config
+from utils import config
 
 
 def extract_expert_trajectories(num, lenght, policy=None):
@@ -38,11 +38,13 @@ def compute_expert_trajectories(scenario):
     """
 
 
-def save_conncomp_graph(component_graph, driving_corridors):
+def save_conncomp_graph(component_graph, driving_corridors, draw_plots=True):
     """
     Method to save/pickle connectedComponents graphs
         method is to be called after the complete connected component graph has been calculated by otf_extraction
-    :param graph:
+    :param component_graph:
+    :param driving_corridors:
+    :param draw_plots:
     :return: None
     """
     print("=====Saving the Connected Component Graph=====")
@@ -79,7 +81,7 @@ def save_conncomp_graph(component_graph, driving_corridors):
     reach_graph_dataframe["Corridor_id"] = None
     reach_graph_dataframe["Timestep"] = None
 
-    if utils.config.verbose:
+    if config.verbose:
         print(reach_graph_dataframe)
 
     for i, corridor in enumerate(driving_corridors):
@@ -125,7 +127,7 @@ def save_conncomp_graph(component_graph, driving_corridors):
                 reach_graph_dataframe.loc[mask, "Corridor_id"] = i  # JVH very simple corridor identifier
                 reach_graph_dataframe.loc[mask, "Timestep"] = step
 
-                if utils.config.verbose:
+                if config.verbose:
                     print(
                         f"Reach node {node_identifier} at step {time_step} belongs to component graph vertex {comp_vertex} (position interval: [{p_lon_min=:.2f}, {p_lat_min=:.2f}] to [{p_lon_max=:.2f}, {p_lat_max=:.2f}], velocity interval: [{v_lon_min=:.2f}, {v_lat_min=:.2f}] to [{v_lon_max=:.2f}, {v_lat_max=:.2f}])"
                     )
@@ -135,16 +137,23 @@ def save_conncomp_graph(component_graph, driving_corridors):
     reach_graph_dataframe.infer_objects()
     print("*****" * 12)
     print(reach_graph_dataframe.info())
-    # Plotting the graphs for understanding TODO: add ConnComp_id to y-axis label, find better colours (palette="...")
-    sns.scatterplot(
-        y=reach_graph_dataframe["ReachNode_id"],
-        x=reach_graph_dataframe["Timestep"],
-        hue=reach_graph_dataframe["Corridor_id"],
-    )
-    sns.scatterplot(
-        y=reach_graph_dataframe["ConnComp_id"],
-        x=reach_graph_dataframe["Timestep"],
-        hue=reach_graph_dataframe["Corridor_id"],
-        marker="X",
-    )
-    plt.show()
+
+    if draw_plots or config.draw_plots:
+        # Plotting the graphs for understanding TODO: find better colours (palette="..."), add better legend
+        sns.scatterplot(
+            y=reach_graph_dataframe["ReachNode_id"],
+            x=reach_graph_dataframe["Timestep"],
+            hue=reach_graph_dataframe["Corridor_id"],
+        )
+        sns.scatterplot(
+            y=reach_graph_dataframe["ConnComp_id"],
+            x=reach_graph_dataframe["Timestep"],
+            hue=reach_graph_dataframe["Corridor_id"],
+            marker="X",
+        )
+        plt.show()
+
+    if config.store_pickle:
+        reach_graph_dataframe.to_pickle(f"{config.folder_path_pickle}/{config.time_at_computation}_ConnCompGraph.pkl")
+    if config.store_csv:
+        reach_graph_dataframe.to_csv(f"{config.folder_path_csv}/{config.time_at_computation}_ConnCompGraph.csv")

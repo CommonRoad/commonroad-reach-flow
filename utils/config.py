@@ -4,8 +4,13 @@ Created on 13.10.25
 by: jokkus
 """
 
+import time
+
 # Systemwide settings
 verbose = False
+draw_plots = True
+
+time_at_computation = time.strftime("%Y.%m.%d:%H:%M:%S", time.localtime())
 
 # IRL_agent settings
 agentTrainingEpochs = 20  # JVH 251013 random number
@@ -25,3 +30,11 @@ SEED = 0
 EPOCHS = 10
 ## Plotting settings
 CMAP = "viridis"
+
+
+# Expert trajectories settings
+folder_path = "./data/trajectories/"
+folder_path_csv = f"{folder_path}/csv/"
+folder_path_pickle = f"{folder_path}/pickle/"
+store_csv = True
+store_pickle = True
