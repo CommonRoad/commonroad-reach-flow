@@ -33,6 +33,7 @@ CMAP = "viridis"
 
 
 # Expert trajectories settings
-folder_path = "./data/trajectories"
-folder_path_DF_csv = f"{folder_path}/dataframes/csv"
+folder_path = "./data/trajectories/"
+folder_path_pickle_ConnCompGraph = f"{folder_path}pickled_componentGraphs/"
+folder_path_DF_csv = f"{folder_path}dataframes/csv/"
 store_DF_csv = True

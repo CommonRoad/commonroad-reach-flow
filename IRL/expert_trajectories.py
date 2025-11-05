@@ -3,6 +3,8 @@ Created on 13.10.25
 by: Joakim Vik Haukedal
 """
 
+import pickle
+
 import pandas as pd
 import tqdm
 
@@ -57,6 +59,16 @@ def compute_expert_trajectories(scenario):
     :param scenario:
     :return:
     """
+
+
+def save_conncomp_graph_as_pickle(connCompGraph, filename=None):
+    if filename is None:
+        filename = f"{config.time_at_computation}_ConnCompGraph.pkl"
+
+    folderpath = config.folder_path_pickle_ConnCompGraph
+
+    with open(f"{folderpath}{filename}", "wb") as file:
+        pickle.dump(connCompGraph, file)
 
 
 def save_conncomp_graph_as_dataframe(component_graph, driving_corridors, draw_plots=True):
@@ -191,5 +203,5 @@ def save_conncomp_graph_as_dataframe(component_graph, driving_corridors, draw_pl
         pass
     if config.store_DF_csv:
         reach_graph_dataframe.to_csv(
-            f"{config.folder_path_DF_csv}/{config.time_at_computation}_ConnCompGraph.csv", index=False
+            f"{config.folder_path_DF_csv}{config.time_at_computation}_ConnCompGraph.csv", index=False
         )
