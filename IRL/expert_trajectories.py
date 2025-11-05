@@ -74,19 +74,34 @@ def save_conncomp_graph_as_dataframe(component_graph, driving_corridors, draw_pl
     #   save under data/conncomp_graphs
     # map from ids in the reachability graph to vertices in the component graph
     reach_graph_ids_to_comp_graph_vertex = {}
+    comp_graph_vertex_and_successors = {}
+    comp_graph_vertex_and_predecessor = {}
     for step in range(component_graph.initial_step, component_graph.final_step + 1):
         for vertex in component_graph.get_vertices_at_step(step):
             _, _, conn_comp = component_graph[vertex]
+            comp_graph_vertex_and_successors[vertex] = component_graph.get_successors(vertex)
+            comp_graph_vertex_and_predecessor[vertex] = component_graph.get_predecessors(vertex)
             for reach_vertex in conn_comp:
                 node_identifier, time_step, node = component_graph.reach_graph[reach_vertex]
                 assert time_step == step
                 reach_graph_ids_to_comp_graph_vertex[node_identifier] = vertex
 
     # Dataframe setup
-    ## TODO: find better names (node_info_used_in_training, info_column)
     reach_graph_dataframe = pd.DataFrame(
         reach_graph_ids_to_comp_graph_vertex.items(), columns=["ReachNode_id", "ConnComp_id"]
     )
+    # reach_graph_dataframe["Successor"] = None
+    # reach_graph_dataframe["Predecessor"] = None
+    for (
+        vertex
+    ) in comp_graph_vertex_and_successors.keys():  # Has the same vertices as "comp_graph_vertex_and_predecessor"
+        reach_graph_dataframe.loc[reach_graph_dataframe["ConnComp_id"] == vertex, "Successor"] = str(
+            comp_graph_vertex_and_successors[vertex]
+        )
+        reach_graph_dataframe.loc[reach_graph_dataframe["ConnComp_id"] == vertex, "Predecessor"] = str(
+            comp_graph_vertex_and_predecessor[vertex]
+        )
+
     node_info_used_in_training = [
         "p_lon_min",
         "p_lat_min",
@@ -100,8 +115,6 @@ def save_conncomp_graph_as_dataframe(component_graph, driving_corridors, draw_pl
     for info_column in node_info_used_in_training:
         reach_graph_dataframe[info_column] = None
     reach_graph_dataframe["Timestep"] = None
-    reach_graph_dataframe["Predecessor"] = None
-    reach_graph_dataframe["Successor"] = None
 
     if config.verbose:
         print(reach_graph_dataframe)
@@ -145,10 +158,10 @@ def save_conncomp_graph_as_dataframe(component_graph, driving_corridors, draw_pl
 
                 reach_graph_dataframe.loc[mask, f"Corridor_{i}"] = 1  # Simple one-hot encoding
                 reach_graph_dataframe.loc[mask, "Timestep"] = step
-                print(f"Predecessor:        {g.get_predecessors(vertex)}")
-                reach_graph_dataframe.loc[mask, "Predecessor"] = str(g.get_predecessors(vertex))
-                print(f"Successor:          {g.get_successors(vertex)}")
-                reach_graph_dataframe.loc[mask, "Successor"] = str(g.get_successors(vertex))
+                # print(f"Predecessor:        {g.get_predecessors(vertex)}")
+                # reach_graph_dataframe.loc[mask, "Predecessor"] = str(g.get_predecessors(vertex))
+                # print(f"Successor:          {g.get_successors(vertex)}")
+                # reach_graph_dataframe.loc[mask, "Successor"] = str(g.get_successors(vertex))
 
                 if config.verbose:
                     print(
