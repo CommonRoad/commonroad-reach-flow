@@ -266,8 +266,9 @@ class Runner:
 
             for corridor in driving_corridors:  # left as an iterator in case of multiple corridor
                 driving_corridor_list.append(corridor)
-        if False:  # Removed in Git due to pipeline failing
-            expert_trajectories.save_conncomp_graph_as_dataframe(component_graph, driving_corridor_list)
+        if True:  # Removed in Git due to pipeline failing {25.11.04 still failing}
+            # expert_trajectories.save_conncomp_graph_as_dataframe(component_graph, driving_corridor_list)
+            expert_trajectories.save_conncomp_graph_as_pickle(component_graph, driving_corridor_list)
 
     def draw_with_slider(
         self,

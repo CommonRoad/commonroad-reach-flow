@@ -61,14 +61,29 @@ def compute_expert_trajectories(scenario):
     """
 
 
-def save_conncomp_graph_as_pickle(connCompGraph, filename=None):
-    if filename is None:
-        filename = f"{config.time_at_computation}_ConnCompGraph.pkl"
+def save_conncomp_graph_as_pickle(connCompGraph, corridors, filename_Graph=None, filename_Corridors=None):
+    """
+    Method to picke Connected Components Graph and driving corridors
+    NB: currenlty unable to pickle...
+        TypeError: cannot pickle 'cr_reach_flow.cr_reach_flow_core.graphs.DynamicComponentGraph' object
+    :param connCompGraph:
+    :param corridors:
+    :param filename_Graph:
+    :param filename_Corridors:
+    :return:
+    """
+    if filename_Graph is None:
+        filename_Graph = f"{config.time_at_computation}_ConnCompGraph.pkl"
+    if filename_Corridors is None:
+        filename_Corridors = f"{config.time_at_computation}_DrivingCorridorsList.pkl"
 
     folderpath = config.folder_path_pickle_ConnCompGraph
 
-    with open(f"{folderpath}{filename}", "wb") as file:
+    with open(f"{folderpath}{filename_Graph}", "wb") as file:
         pickle.dump(connCompGraph, file)
+
+    with open(f"{folderpath}{filename_Corridors}", "wb") as file:
+        pickle.dump(corridors, file)
 
 
 def save_conncomp_graph_as_dataframe(component_graph, driving_corridors, draw_plots=True):
