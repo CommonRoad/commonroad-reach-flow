@@ -154,6 +154,8 @@ set(CR_REACH_FLOW_PREDICATES_SRC_FILES
         src/model_checking/predicates/velocity/drives_faster_predicate.cpp
         src/model_checking/predicates/velocity/slightly_higher_speed_predicate.cpp
         src/model_checking/predicates/velocity/reverses_predicate.cpp
+
+        src/model_checking/predicates/intersection/causes_braking_intersection_predicate.cpp
 )
 
 set(CR_REACH_FLOW_PREDICATES_HDR_FILES
@@ -183,6 +185,8 @@ set(CR_REACH_FLOW_PREDICATES_HDR_FILES
         include/cr_reach_flow/model_checking/predicates/velocity/drives_faster_predicate.hpp
         include/cr_reach_flow/model_checking/predicates/velocity/slightly_higher_speed_predicate.hpp
         include/cr_reach_flow/model_checking/predicates/velocity/reverses_predicate.hpp
+
+        include/cr_reach_flow/model_checking/predicates/intersection/causes_braking_intersection_predicate.hpp
 )
 
 add_library(cr_reach_flow ${CR_REACH_FLOW_SRC_FILES} ${CR_REACH_FLOW_PREDICATES_SRC_FILES})

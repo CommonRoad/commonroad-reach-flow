@@ -38,6 +38,14 @@ struct PredicateConfiguration {
     double v_err{0.01};
 
     /**
+     * Ego is considered to have caused a braking of the vehicle behind,
+     * iff the distance between them is lower than this distance threshold,
+     * and the acceleration of the vehicle behind is lower than this acceleration threshold.
+     */
+    double causes_braking_distance_threshold{15.0};
+    double causes_braking_acceleration_threshold{-1.0};
+
+    /**
      * Construct predicate configuration with all default values.
      */
     PredicateConfiguration() = default;

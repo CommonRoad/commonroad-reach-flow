@@ -3,6 +3,7 @@
 #include "cr_reach_flow/model_checking/predicates/braking/keeps_safe_distance_prec_predicate.hpp"
 #include "cr_reach_flow/model_checking/predicates/ego_independent/ego_independent_predicate.hpp"
 #include "cr_reach_flow/model_checking/predicates/general/cut_in_predicate.hpp"
+#include "cr_reach_flow/model_checking/predicates/intersection/causes_braking_intersection_predicate.hpp"
 #include "cr_reach_flow/model_checking/predicates/position/behind_obstacle_predicate.hpp"
 #include "cr_reach_flow/model_checking/predicates/position/in_front_of_obstacle_predicate.hpp"
 #include "cr_reach_flow/model_checking/predicates/position/in_intersection_conflict_area_predicate.hpp"
@@ -206,5 +207,14 @@ class PredicateFactory {
      * @return The created predicate.
      */
     [[nodiscard]] std::unique_ptr<velocity::ReversesPredicate> make_reverses_predicate(bool negated) const;
+
+    /**
+     * Create a causes_braking_intersection predicate using the factory's configuration.
+     *
+     * @param negated Whether the predicate is negated.
+     * @return The created predicate.
+     */
+    [[nodiscard]] std::unique_ptr<intersection::CausesBrakingIntersectionPredicate>
+    make_causes_braking_intersection_predicate(bool negated, size_t obstacle_id) const;
 };
 } // namespace reach_flow::model_checking::predicates

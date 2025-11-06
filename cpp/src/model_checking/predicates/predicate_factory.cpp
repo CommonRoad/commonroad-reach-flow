@@ -25,6 +25,7 @@ constexpr std::string_view cut_in = "CutIn_V";
 constexpr std::string_view drives_faster = "DrivesFaster_V";
 constexpr std::string_view slightly_higher_speed = "SlightlyHigherSpeed_V";
 constexpr std::string_view reverses = "Reverses";
+constexpr std::string_view causes_braking_intersection = "CausesBrakingIntersection_V";
 
 std::unique_ptr<Predicate> PredicateFactory::predicate_from_proposition(const std::string &proposition,
                                                                         bool negated) const {
@@ -128,7 +129,13 @@ std::unique_ptr<Predicate> PredicateFactory::predicate_from_proposition(const st
         return make_reverses_predicate(negated);
     }
 
-    throw std::invalid_argument("Unknown proposition: " + proposition);
+    // causes braking intersection predicate
+    if (proposition.starts_with(causes_braking_intersection)) {
+        const auto obstacle_id{static_cast<size_t>(std::stoi(proposition.substr(causes_braking_intersection.size())))};
+        return make_causes_braking_intersection_predicate(negated, obstacle_id);
+    }
+
+    throw std::invalid_argument("ASDUnknown proposition: " + proposition);
 }
 
 std::unique_ptr<position::InLaneletPredicate> PredicateFactory::make_in_lanelet_predicate(bool negated,
@@ -217,4 +224,11 @@ PredicateFactory::make_slightly_higher_speed_predicate(bool negated, size_t obst
 
 std::unique_ptr<velocity::ReversesPredicate> PredicateFactory::make_reverses_predicate(bool negated) const {
     return std::make_unique<velocity::ReversesPredicate>(negated, config.v_err);
+}
+
+std::unique_ptr<intersection::CausesBrakingIntersectionPredicate>
+PredicateFactory::make_causes_braking_intersection_predicate(bool negated, size_t obstacle_id) const {
+    return std::make_unique<intersection::CausesBrakingIntersectionPredicate>(
+        negated, obstacle_id, config.ego_length, config.causes_braking_distance_threshold,
+        config.causes_braking_acceleration_threshold);
 }
