@@ -103,11 +103,13 @@ def save_conncomp_graph_as_dataframe(component_graph, driving_corridors, draw_pl
     reach_graph_ids_to_comp_graph_vertex = {}
     comp_graph_vertex_and_successors = {}
     comp_graph_vertex_and_predecessor = {}
+    comp_graph_Vertex_and_timestep = {}
     for step in range(component_graph.initial_step, component_graph.final_step + 1):
         for vertex in component_graph.get_vertices_at_step(step):
             _, _, conn_comp = component_graph[vertex]
             comp_graph_vertex_and_successors[vertex] = component_graph.get_successors(vertex)
             comp_graph_vertex_and_predecessor[vertex] = component_graph.get_predecessors(vertex)
+            comp_graph_Vertex_and_timestep[vertex] = step
             for reach_vertex in conn_comp:
                 node_identifier, time_step, node = component_graph.reach_graph[reach_vertex]
                 assert time_step == step
@@ -117,8 +119,7 @@ def save_conncomp_graph_as_dataframe(component_graph, driving_corridors, draw_pl
     reach_graph_dataframe = pd.DataFrame(
         reach_graph_ids_to_comp_graph_vertex.items(), columns=["ReachNode_id", "ConnComp_id"]
     )
-    # reach_graph_dataframe["Successor"] = None
-    # reach_graph_dataframe["Predecessor"] = None
+    comp_graph_dataframe = pd.DataFrame(comp_graph_Vertex_and_timestep.items(), columns=["ConnComp_id", "Timestep"])
     for (
         vertex
     ) in comp_graph_vertex_and_successors.keys():  # Has the same vertices as "comp_graph_vertex_and_predecessor"
@@ -126,6 +127,12 @@ def save_conncomp_graph_as_dataframe(component_graph, driving_corridors, draw_pl
             comp_graph_vertex_and_successors[vertex]
         )
         reach_graph_dataframe.loc[reach_graph_dataframe["ConnComp_id"] == vertex, "Predecessor"] = str(
+            comp_graph_vertex_and_predecessor[vertex]
+        )
+        comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == vertex, "Successor"] = str(
+            comp_graph_vertex_and_successors[vertex]
+        )
+        comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == vertex, "Predecessor"] = str(
             comp_graph_vertex_and_predecessor[vertex]
         )
 
@@ -149,9 +156,12 @@ def save_conncomp_graph_as_dataframe(component_graph, driving_corridors, draw_pl
     for i, corridor in enumerate(driving_corridors):
         print(f"Driving corridor {i}")
         reach_graph_dataframe[f"Corridor_{i}"] = 0
+        comp_graph_dataframe[f"Corridor_{i}"] = 0
         g = corridor.reach_graph
         for step in range(g.initial_step, g.final_step + 1):
             seen_vertices = set()
+            p_TotalArea_ConnComp = 0
+            v_TotalArea_ConnComp = 0
             for vertex in g.get_vertices_at_step(step):
                 node_identifier, time_step, node = g[vertex]
                 assert time_step == step
@@ -168,7 +178,17 @@ def save_conncomp_graph_as_dataframe(component_graph, driving_corridors, draw_pl
                 v_lon_max = s.v_lon_max
                 v_lat_max = s.v_lat_max
 
-                # Update the row where ReachNode_id matches node_identifier with node and
+                # Calculate area of Reachnode, position and velocity
+                p_lon = p_lon_max - p_lon_min
+                p_lat = p_lat_max - p_lat_min
+                v_lon = v_lon_max - v_lon_min
+                v_lat = v_lat_max - v_lat_min
+                p = p_lon * p_lat
+                v = v_lon * v_lat
+                p_TotalArea_ConnComp = p_TotalArea_ConnComp + p
+                v_TotalArea_ConnComp = v_TotalArea_ConnComp + v
+
+                # Update the row where ReachNode_id matches node_identifier with node info (position and velocity)
                 mask = (reach_graph_dataframe["ReachNode_id"] == node_identifier) & (
                     reach_graph_dataframe["ConnComp_id"] == comp_vertex
                 )
@@ -183,12 +203,9 @@ def save_conncomp_graph_as_dataframe(component_graph, driving_corridors, draw_pl
                     v_lat_max,
                 ]
 
+                # Update Corridor and timestep information
                 reach_graph_dataframe.loc[mask, f"Corridor_{i}"] = 1  # Simple one-hot encoding
                 reach_graph_dataframe.loc[mask, "Timestep"] = step
-                # print(f"Predecessor:        {g.get_predecessors(vertex)}")
-                # reach_graph_dataframe.loc[mask, "Predecessor"] = str(g.get_predecessors(vertex))
-                # print(f"Successor:          {g.get_successors(vertex)}")
-                # reach_graph_dataframe.loc[mask, "Successor"] = str(g.get_successors(vertex))
 
                 if config.verbose:
                     print(
@@ -197,12 +214,30 @@ def save_conncomp_graph_as_dataframe(component_graph, driving_corridors, draw_pl
             assert (
                 len(seen_vertices) == 1
             ), "All reach graph nodes at a step in a driving corridor belong to the same connected component"
-    reach_graph_dataframe.infer_objects()
-    print("*****" * 12)
-    print(reach_graph_dataframe.info())
+
+            # Add corridor, position and velocity information
+            comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, f"Corridor_{i}"] = 1
+            comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, "Postion_area"] = (
+                p_TotalArea_ConnComp
+            )
+            comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, "Velocity_area"] = (
+                v_TotalArea_ConnComp
+            )
+            comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, "Num_nodes"] = len(
+                seen_vertices
+            )
+
+            reach_graph_dataframe.infer_objects()
+    comp_graph_dataframe.infer_objects()
+    if config.verbose:
+        print("*****" * 6, "Reach Graph", "*****" * 6)
+        print(reach_graph_dataframe.info())
+        print("*****" * 6, "Component Graph", "*****" * 6)
+        print(comp_graph_dataframe.info())
 
     if draw_plots or config.draw_plots and 0:
-        # # Plotting the graphs for understanding TODO: find better colours (palette="..."), add better legend
+        # NB: Not working, not prioritized
+        # # Plotting the graphs for understanding
         # sns.scatterplot(
         #     y=reach_graph_dataframe["ReachNode_id"],
         #     x=reach_graph_dataframe["Timestep"],
@@ -218,5 +253,8 @@ def save_conncomp_graph_as_dataframe(component_graph, driving_corridors, draw_pl
         pass
     if config.store_DF_csv:
         reach_graph_dataframe.to_csv(
+            f"{config.folder_path_DF_csv}{config.time_at_computation}_ReachGraph.csv", index=False
+        )
+        comp_graph_dataframe.to_csv(
             f"{config.folder_path_DF_csv}{config.time_at_computation}_ConnCompGraph.csv", index=False
         )
