@@ -8,6 +8,7 @@ by: Joakim Vik Haukedal
 import typing
 
 import gymnasium
+import pandas as pd
 import pygame
 import torch
 
@@ -25,11 +26,18 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
     metadata = {"render_modes": ["human", "rgb_array"], "render_fps": 200}
 
     def __init__(
-        self, initial_state_distribution: typing.Union[int, torch.Tensor] = None, render_mode=None, verbose=False
-    ):  # TODO: infer initial state distribution from pd.Dataframe
-        # self.gamma = 0.5
+        self,
+        initial_state_distribution: typing.Union[int, torch.Tensor] = None,
+        render_mode=None,
+        csv_filepath=None,
+    ):
+        if csv_filepath is None:
+            csv_filename = "2025.11.07:17:07:57_ConnCompGraph.csv"
+            self.reachgraph_as_dataframe = pd.read_csv(f"../.{config.folder_path_DF_csv}{csv_filename}")
+        else:
+            self.reachgraph_as_dataframe = pd.read_csv(csv_filepath)
 
-        if initial_state_distribution is None:
+        if initial_state_distribution is None:  # TODO: infer initial state distribution from pd.Dataframe
             self._initial_state_distribution = torch.distributions.Categorical(
                 torch.ones(self.n_states) / self.n_states
             )
@@ -48,8 +56,10 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
         # Gymnasium setup
         self.window_size = 512
 
-        self.observation_space = gymnasium.spaces.Discrete(self.n_states)
-        self.action_space = gymnasium.spaces.Discrete(self.n_actions)
+        self.observation_space = gymnasium.spaces.Discrete(self.n_states)  # TODO: feature based: change to 8. continous
+        self.action_space = gymnasium.spaces.Discrete(
+            self.n_actions
+        )  # TODO: feature based: change to 6, and implement action masking
 
         self.truncation_limit = 30
         self.number_of_steps = 0
@@ -133,6 +143,7 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
         return obersevation, info
 
     def step(self, action, deterministic=False):
+        # todo CHANGE
         if self.render_mode == "human":
             self._render_frame(action)
 
@@ -167,6 +178,7 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
             self._render_frame()
 
     def _render_frame(self, action=None):
+        # TODO: will probably not work anymore
         if self.window is None:
             pygame.init()
             pygame.display.init()
@@ -220,9 +232,84 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
             self.window = None
             self.clock = None
 
+    @staticmethod
+    def _create_transitionmatrix_from_csv(self):
+        """
+        NB: discontinued in favor of easier implementation
+        Converts from csv file representation of a reachgraph to a transition matrix
+            Requires the columns "ConnComp_id", "Successor",
+        :return:
+        """
+        if self.verbose:
+            print(self.reachgraph_as_dataframe)
+
+        n_actions = 1
+        transition_probabilities = [[0, 1], [1, 0]]
+
+        return n_actions, transition_probabilities
+
+    def _transition_probabilities_at_step(self, step):
+        """
+        Requires the columns "ConnComp_id", "Successor",
+        :param step:
+        :return:
+        """
+        # successor = self.reachgraph_as_dataframe.loc[
+        #     self.reachgraph_as_dataframe["ConnComp_id"] == self.current_state, "Successor"
+        # ]
+        return
+
+    def _decide_expert_trajectory(self):
+        """
+        Check for column "expert_trajectory" in the csv representation of the reachgraph
+            of not found determine based on area
+        Expects driving corridor columns to be of the form: f"Corridor_{i}"
+        self.reachgraph_as_csv has added the collumn "Expert_trajectory"
+        :return: Name of Corridor column with max area
+        """
+        if "Expert_trajectory" not in self.reachgraph_as_dataframe.columns:
+            self.reachgraph_as_dataframe["Expert_trajectory"] = 0
+
+            corridor_columns = [col for col in self.reachgraph_as_dataframe.columns if "Corridor" in col]
+            sum_tot_area_corridor = 0
+            corridor_current_max_area = None
+            for corridor in corridor_columns:
+                if self.verbose:
+                    print(f"Currently checking area of {corridor}")
+                pos_areas = [
+                    p_area
+                    for p_area in self.reachgraph_as_dataframe.loc[
+                        self.reachgraph_as_dataframe[corridor] == 1, "Postion_area"
+                    ]
+                ]
+                vel_areas = [
+                    v_area
+                    for v_area in self.reachgraph_as_dataframe.loc[
+                        self.reachgraph_as_dataframe[corridor] == 1, "Velocity_area"
+                    ]
+                ]
+                tot_areas = pos_areas + vel_areas
+
+                if sum(tot_areas) > sum_tot_area_corridor:
+                    if self.verbose:
+                        print(f"Corridor {corridor} has a larger area than {corridor_current_max_area}")
+                    sum_tot_area_corridor = sum(tot_areas)
+                    corridor_current_max_area = corridor
+                elif sum(tot_areas) == sum_tot_area_corridor:  # unlikely but possible
+                    print(
+                        f"The Corridors {corridor_current_max_area} and {corridor} have the same area, and are both currently max area, {corridor_current_max_area} is selected at the corridor with the max area used for as expert trajectory used for training"
+                    )
+
+                self.reachgraph_as_dataframe.loc[
+                    self.reachgraph_as_dataframe[corridor_current_max_area] == 1, "Expert_trajectory"
+                ] = 1
+
+        return corridor_current_max_area
+
 
 if __name__ == "__main__":
-    env = ReachGraphMDP(render_mode="human", verbose=config.verbose)
+    env = ReachGraphMDP(render_mode="human")
+    env._decide_expert_trajectory()
     env.reset()
 
     done = False
