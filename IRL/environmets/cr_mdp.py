@@ -20,8 +20,6 @@ from utils import config
 class ReachGraphMDP(gymnasium.Env, BaseMDP):
     """
     This class is a gym environment, which handles the environment interactions of an agent
-    TODO: convert from pd.Dataframe to states (infer transition probabilities,
-
     """
 
     metadata = {"render_modes": ["human", "rgb_array"], "render_fps": 200}
@@ -54,12 +52,14 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
 
         self.verbose = config.verbose
 
+        # Dataframe setup
+        ## Select expert trajectory
+        self._decide_expert_trajectory()
+
         # Gymnasium setup
         self.window_size = 512
 
-        self.observation_space = gymnasium.spaces.Box(
-            low=-10, high=100, dtype=np.float32
-        )  # TODO: feature based: change to 8. continous
+        self.observation_space = gymnasium.spaces.Box(low=-10, high=100, dtype=np.float32)
         self.action_space = gymnasium.spaces.Discrete(self.n_actions)  # TODO:  implement action masking
 
         self.truncation_limit = 30
@@ -75,15 +75,23 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
 
     @property
     def n_states(self) -> int:
-        return 3
+        return len(self.reachgraph_as_dataframe["ConnComp_id"].unique())
 
     @property
     def n_actions(self) -> int:
-        return 6  # TODO find better value / implementation
+        return 6  # Currently a random number probably larger than needed and action masking
 
     @property
     def reward(self) -> torch.Tensor:
-        return torch.tensor([3.0, -1.0, 5.0])
+        reward_vector = []
+        for state in self.reachgraph_as_dataframe["ConnComp_id"]:
+            if self.reachgraph_as_dataframe.loc[
+                self.reachgraph_as_dataframe["ConnComp_id"] == state, "Expert_trajectory"
+            ].item():
+                reward_vector.append(1)
+            else:
+                reward_vector.append(-1)
+        return torch.tensor(reward_vector)
 
     # @property
     # def transition_probabilities(self) -> torch.Tensor:
@@ -149,6 +157,9 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
             self._render_frame(action)
 
         self.number_of_steps += 1
+
+        # TODO action masking
+        # possible_next_states = self.reachgraph_as_dataframe
 
         if deterministic:
             next_state = torch.argmax(self.transition_probabilities[:, self.current_state, action]).item()
