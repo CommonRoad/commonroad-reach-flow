@@ -8,6 +8,7 @@ by: Joakim Vik Haukedal
 import typing
 
 import gymnasium
+import numpy as np
 import pandas as pd
 import pygame
 import torch
@@ -56,10 +57,10 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
         # Gymnasium setup
         self.window_size = 512
 
-        self.observation_space = gymnasium.spaces.Discrete(self.n_states)  # TODO: feature based: change to 8. continous
-        self.action_space = gymnasium.spaces.Discrete(
-            self.n_actions
-        )  # TODO: feature based: change to 6, and implement action masking
+        self.observation_space = gymnasium.spaces.Box(
+            low=-10, high=100, dtype=np.float32
+        )  # TODO: feature based: change to 8. continous
+        self.action_space = gymnasium.spaces.Discrete(self.n_actions)  # TODO:  implement action masking
 
         self.truncation_limit = 30
         self.number_of_steps = 0
@@ -78,36 +79,36 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
 
     @property
     def n_actions(self) -> int:
-        return 3
+        return 6  # TODO find better value / implementation
 
     @property
     def reward(self) -> torch.Tensor:
         return torch.tensor([3.0, -1.0, 5.0])
 
-    @property
-    def transition_probabilities(self) -> torch.Tensor:
-        return torch.tensor(
-            [
-                [  # State 0 (s')
-                    # State 0, State 1, State 2 (s)
-                    [0.5, 0.0, 0.0],  # Action 0
-                    [0.0, 1.0, 0.5],  # Action 1
-                    [0.0, 0.0, 0.0],  # Action 2
-                ],
-                [  # State 1 (from)
-                    # State 0, State 1 (to)
-                    [0.5, 1.0, 0.0],  # Action 0
-                    [1.0, 0.0, 0.5],  # Action 1
-                    [0.0, 0.0, 1.0],  # Action 2
-                ],
-                [  # State 25 (s')
-                    # State 0, State 1, State 2 (s)
-                    [0.0, 0.0, 1.0],  # Action 0
-                    [0.0, 0.0, 0.0],  # Action 1
-                    [0.0, 1.0, 0.0],  # Action 2
-                ],
-            ]
-        )
+    # @property
+    # def transition_probabilities(self) -> torch.Tensor:
+    #     return torch.tensor(
+    #         [
+    #             [  # State 0 (s')
+    #                 # State 0, State 1, State 2 (s)
+    #                 [0.5, 0.0, 0.0],  # Action 0
+    #                 [0.0, 1.0, 0.5],  # Action 1
+    #                 [0.0, 0.0, 0.0],  # Action 2
+    #             ],
+    #             [  # State 1 (from)
+    #                 # State 0, State 1 (to)
+    #                 [0.5, 1.0, 0.0],  # Action 0
+    #                 [1.0, 0.0, 0.5],  # Action 1
+    #                 [0.0, 0.0, 1.0],  # Action 2
+    #             ],
+    #             [  # State 25 (s')
+    #                 # State 0, State 1, State 2 (s)
+    #                 [0.0, 0.0, 1.0],  # Action 0
+    #                 [0.0, 0.0, 0.0],  # Action 1
+    #                 [0.0, 1.0, 0.0],  # Action 2
+    #             ],
+    #         ]
+    #     )
 
     @property
     def initial_state_distribution(self) -> torch.distributions.Categorical:
