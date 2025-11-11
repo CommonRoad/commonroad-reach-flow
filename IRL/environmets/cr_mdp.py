@@ -14,7 +14,7 @@ import pandas as pd
 import pygame
 import torch
 
-from IRL.maxent_deep_irl.environments.base_mdp import BaseMDP
+from IRL.environmets.base_mdp import BaseMDP
 from utils import config
 
 

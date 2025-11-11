@@ -12,7 +12,7 @@ draw_plots = True
 
 time_at_computation = time.strftime("%Y.%m.%d:%H:%M:%S", time.localtime())
 
-# IRL_agent settings
+# IRL_agent settings #TODOimp check with epoch / step method is used
 agentTrainingEpochs = 20  # JVH 251013 random number
 agentTrainingSteps = 100  # JVH 251013 random number # This is steps per epoch, not total steps
 
@@ -23,7 +23,7 @@ ConnCompGraph_computationGraphTitle = "Order of computation graph"
 ConnCompGraph_costGraphTitle = "Cost graph"
 
 
-# IRL settings
+# IRL settings #TODOimp check with epoch / step method is used
 ## NN settings
 SEED = 0
 ## Training settings

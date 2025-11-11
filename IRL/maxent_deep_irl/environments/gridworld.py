@@ -9,7 +9,7 @@ import gymnasium
 import pygame
 import torch
 
-from .base_mdp import BaseMDP
+from IRL.environmets.base_mdp import BaseMDP
 
 
 class WindyGridworld(gymnasium.Env, BaseMDP):

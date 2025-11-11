@@ -9,7 +9,7 @@ Based on the paper:
 import torch
 import tqdm
 
-from IRL.maxent_deep_irl.environments.base_mdp import BaseMDP
+from IRL.environmets.base_mdp import BaseMDP
 from IRL.maxent_deep_irl.value_iteration import deterministic_value_iteration
 
 

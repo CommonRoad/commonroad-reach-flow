@@ -1,4 +1,6 @@
 """
+Scipt containing methods used for extracting relevant information from cr.ReachGraph and converting into a format for learning
+    Currently the method save_conncomp_graph_as_dataframe is used
 Created on 13.10.25
 by: Joakim Vik Haukedal
 """
@@ -14,6 +16,7 @@ from utils import config
 def generate_demonstrations(agent, mdp, n_trajectories, n_steps, jitter=0, seed=0, full_coverage: bool = False):
     """
     TODO: exchange with my expert demontrations from file or generate them from otf_extraction
+        nb currenlty handled by cr_mdp._decide_expert_trajectory
     :param agent:
     :param mdp:
     :param n_trajectories:
@@ -52,15 +55,6 @@ def generate_demonstrations(agent, mdp, n_trajectories, n_steps, jitter=0, seed=
     return demonstrations
 
 
-def compute_expert_trajectories(scenario):
-    """
-    Method to compute/extract/collect expert trajectories, which will later be stored for use when training the IRL agent
-    This method should theoretically call methods from otf_extraction to calculate new trajectories from the scenario
-    :param scenario:
-    :return:
-    """
-
-
 def save_conncomp_graph_as_pickle(connCompGraph, corridors, filename_Graph=None, filename_Corridors=None):
     """
     Method to picke Connected Components Graph and driving corridors
@@ -96,9 +90,6 @@ def save_conncomp_graph_as_dataframe(component_graph, driving_corridors, draw_pl
     :return: None
     """
     print("=====Saving the Connected Component Graph=====")
-    # TODO: pickle entire graph(figure out what/which graph is needed)
-    #   naming schema
-    #   save under data/conncomp_graphs
     # map from ids in the reachability graph to vertices in the component graph
     reach_graph_ids_to_comp_graph_vertex = {}
     comp_graph_vertex_and_successors = {}

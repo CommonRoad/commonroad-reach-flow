@@ -11,7 +11,7 @@ import gymnasium
 import pygame
 import torch
 
-from IRL.maxent_deep_irl.environments.base_mdp import BaseMDP
+from IRL.environmets.base_mdp import BaseMDP
 
 
 class ToyMDP(gymnasium.Env, BaseMDP):
