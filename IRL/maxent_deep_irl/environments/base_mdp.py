@@ -18,7 +18,7 @@ class BaseMDP(abc.ABC):
         assert self.reward.shape == (self.n_states,), f"Reward shape must be (n_states,) but got {self.reward.shape}"
         assert (
             self.transition_probabilities.shape == (self.n_states, self.n_states, self.n_actions)
-        ), f"Transition probabilities P(s' | s, a) shape must be (n_states, n_states, n_actions) but got {self.transition_probabilities.shape}"
+        ), f"Transition probabilities P(s' | s, a) shape must be (n_states: {self.n_states}, n_states: {self.n_states}, n_actions: {self.n_actions}) but got {self.transition_probabilities.shape}. (successor | state, action)"
 
     @property
     @abc.abstractmethod

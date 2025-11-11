@@ -6,6 +6,7 @@ by: Joakim Vik Haukedal
 """
 
 import typing
+from ast import literal_eval
 
 import gymnasium
 import numpy as np
@@ -56,6 +57,12 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
         ## Select expert trajectory
         self._decide_expert_trajectory()
 
+        # Build transition probablilities
+        self._transition_probabilities = self.__build_transition_probabilities()
+
+        # Initilize the action mask
+        self.action_mask = None
+
         # Gymnasium setup
         self.window_size = 512
 
@@ -71,6 +78,7 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
         self.window = None
         self.clock = None
 
+        print(f"n_states: {self.n_states} n_actions: {self.n_actions}")
         super().__init__()
 
     @property
@@ -93,30 +101,9 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
                 reward_vector.append(-1)
         return torch.tensor(reward_vector)
 
-    # @property
-    # def transition_probabilities(self) -> torch.Tensor:
-    #     return torch.tensor(
-    #         [
-    #             [  # State 0 (s')
-    #                 # State 0, State 1, State 2 (s)
-    #                 [0.5, 0.0, 0.0],  # Action 0
-    #                 [0.0, 1.0, 0.5],  # Action 1
-    #                 [0.0, 0.0, 0.0],  # Action 2
-    #             ],
-    #             [  # State 1 (from)
-    #                 # State 0, State 1 (to)
-    #                 [0.5, 1.0, 0.0],  # Action 0
-    #                 [1.0, 0.0, 0.5],  # Action 1
-    #                 [0.0, 0.0, 1.0],  # Action 2
-    #             ],
-    #             [  # State 25 (s')
-    #                 # State 0, State 1, State 2 (s)
-    #                 [0.0, 0.0, 1.0],  # Action 0
-    #                 [0.0, 0.0, 0.0],  # Action 1
-    #                 [0.0, 1.0, 0.0],  # Action 2
-    #             ],
-    #         ]
-    #     )
+    @property
+    def transition_probabilities(self) -> torch.Tensor:
+        return self._transition_probabilities
 
     @property
     def initial_state_distribution(self) -> torch.distributions.Categorical:
@@ -244,32 +231,49 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
             self.window = None
             self.clock = None
 
-    @staticmethod
-    def _create_transitionmatrix_from_csv(self):
-        """
-        NB: discontinued in favor of easier implementation
-        Converts from csv file representation of a reachgraph to a transition matrix
-            Requires the columns "ConnComp_id", "Successor",
-        :return:
-        """
-        if self.verbose:
-            print(self.reachgraph_as_dataframe)
-
-        n_actions = 1
-        transition_probabilities = [[0, 1], [1, 0]]
-
-        return n_actions, transition_probabilities
-
-    def _transition_probabilities_at_step(self, step):
+    def __build_transition_probabilities(self):
         """
         Requires the columns "ConnComp_id", "Successor",
         :param step:
-        :return:
+        :return: Transition probabilities P(s' | s, a),
+                    action_masks: np.array of shape [n_states, n_actions]
+                     action_masks[s, a] = 1 if action a is valid in state s
         """
-        # successor = self.reachgraph_as_dataframe.loc[
-        #     self.reachgraph_as_dataframe["ConnComp_id"] == self.current_state, "Successor"
-        # ]
-        return
+        transition_matrix = np.zeros((self.n_states, self.n_states, self.n_actions))
+        action_masks = np.zeros((self.n_states, self.n_actions))
+
+        for state_index in range(self.n_states):
+            state_id = self.reachgraph_as_dataframe.iloc[state_index]["ConnComp_id"]
+
+            successors = literal_eval(
+                self.reachgraph_as_dataframe.iloc[state_index]["Successor"]
+            )  # todo check if .values[0] is needed at the end
+
+            if len(successors) == 0:
+                # Self-loop on action 0 # TODOimp ensure these states are marked as terminal states
+                transition_matrix[state_index, state_index, 0] = 1.0
+                action_masks[state_index, 0] = 1
+                continue
+
+            # Map successors to actions
+            n_valid = min(len(successors), self.n_actions)
+            prob = 1.0 / n_valid
+
+            for action_index, successor in enumerate(successors[: self.n_actions]):
+                successor_index = self.reachgraph_as_dataframe.index[
+                    self.reachgraph_as_dataframe["ConnComp_id"] == successor
+                ][0]
+
+                if self.verbose:
+                    print("=====Creating Transition Matrix=====")
+                    print(
+                        f"\tsuccessor: {successor} idx: {successor_index}, State: {state_id} idx: {state_index}, Action: {action_index}"
+                    )
+                transition_matrix[successor_index, state_index, action_index] = prob  # P(s' | s, a)
+                action_masks[state_index, action_index] = 1
+        self.action_mask = action_masks
+
+        return torch.tensor(transition_matrix)
 
     def _decide_expert_trajectory(self):
         """
@@ -304,7 +308,7 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
 
                 if sum(tot_areas) > sum_tot_area_corridor:
                     if self.verbose:
-                        print(f"Corridor {corridor} has a larger area than {corridor_current_max_area}")
+                        print(f"\tCorridor {corridor} has a larger area than {corridor_current_max_area}")
                     sum_tot_area_corridor = sum(tot_areas)
                     corridor_current_max_area = corridor
                 elif sum(tot_areas) == sum_tot_area_corridor:  # unlikely but possible
@@ -316,12 +320,11 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
                     self.reachgraph_as_dataframe[corridor_current_max_area] == 1, "Expert_trajectory"
                 ] = 1
 
-        return corridor_current_max_area
+            return corridor_current_max_area
 
 
 if __name__ == "__main__":
     env = ReachGraphMDP(render_mode="human")
-    env._decide_expert_trajectory()
     env.reset()
 
     done = False

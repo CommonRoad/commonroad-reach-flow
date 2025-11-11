@@ -178,7 +178,7 @@ def save_conncomp_graph_as_dataframe(component_graph, driving_corridors, draw_pl
                 v_lon_max = s.v_lon_max
                 v_lat_max = s.v_lat_max
 
-                # Calculate area of Reachnode, position and velocity
+                # Calculate area of Reachnode, position and velocity. Currently the sum of areas is used as total, TODO change to convex hull
                 p_lon = p_lon_max - p_lon_min
                 p_lat = p_lat_max - p_lat_min
                 v_lon = v_lon_max - v_lon_min
