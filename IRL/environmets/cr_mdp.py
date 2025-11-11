@@ -37,7 +37,7 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
         else:
             self.reachgraph_as_dataframe = pd.read_csv(csv_filepath)
 
-        if initial_state_distribution is None:  # TODO: infer initial state distribution from pd.Dataframe
+        if initial_state_distribution is None:  # TODO: infer initial state distribution from pd.Dataframe?
             self._initial_state_distribution = torch.distributions.Categorical(
                 torch.ones(self.n_states) / self.n_states
             )
@@ -57,11 +57,11 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
         ## Select expert trajectory
         self._decide_expert_trajectory()
 
+        # Initilize the action mask (Gets set when building transition probablilities
+        self.action_mask = None
+
         # Build transition probablilities
         self._transition_probabilities = self.__build_transition_probabilities()
-
-        # Initilize the action mask
-        self.action_mask = None
 
         # Gymnasium setup
         self.window_size = 512
@@ -78,8 +78,9 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
         self.window = None
         self.clock = None
 
-        print(f"n_states: {self.n_states} n_actions: {self.n_actions}")
         super().__init__()
+        if self.verbose:
+            print(f"Created Evnironment with n_states: {self.n_states} n_actions: {self.n_actions}")
 
     @property
     def n_states(self) -> int:
@@ -91,6 +92,10 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
 
     @property
     def reward(self) -> torch.Tensor:
+        """
+        Sets the reward to "1" if a state is part of the Expert trajectory otherwise "-1"
+        :return: Tensor with reward per state
+        """
         reward_vector = []
         for state in self.reachgraph_as_dataframe["ConnComp_id"]:
             if self.reachgraph_as_dataframe.loc[
@@ -116,7 +121,11 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
         return self.reward[state]
 
     def _get_info(self):
-        return {}
+        info = {
+            "action_mask": self.action_mask.copy(),
+            "action_mask_current": self.action_mask[self.current_state].copy,
+        }
+        return info
 
     def _is_terminated(self):
         return False
@@ -138,15 +147,25 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
 
         return obersevation, info
 
-    def step(self, action, deterministic=False):
-        # todo CHANGE
+    def step(self, action, deterministic=True, validate_action=True):
+        """
+        NB: changed to deterministic for now, might be changed later for better training
+        :param action:
+        :param deterministic:
+        :return:
+        """
         if self.render_mode == "human":
             self._render_frame(action)
 
         self.number_of_steps += 1
 
-        # TODO action masking
-        # possible_next_states = self.reachgraph_as_dataframe
+        if validate_action and self.action_mask[self.current_state, action] == 0:
+            import warnings
+
+            warnings.warn(
+                f"Action {action} is masked in state {self.current_state}. "
+                f"This may indicate a problem with your expert demonstrations."
+            )
 
         if deterministic:
             next_state = torch.argmax(self.transition_probabilities[:, self.current_state, action]).item()
@@ -156,8 +175,8 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
             )
             next_state = probability_distribution.sample().item()
 
-        if self.verbose:
-            print(f"P(s' | s={self.current_state}, a={action}) -> s'={next_state}")
+        if self.verbose or 1:
+            print(f"P(s'={next_state} | s={self.current_state}, a={action}) -> s'={next_state}")
 
         self.current_state = next_state
 
@@ -242,6 +261,9 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
         transition_matrix = np.zeros((self.n_states, self.n_states, self.n_actions))
         action_masks = np.zeros((self.n_states, self.n_actions))
 
+        if self.verbose:
+            print("=====Creating Transition Matrix=====")
+
         for state_index in range(self.n_states):
             state_id = self.reachgraph_as_dataframe.iloc[state_index]["ConnComp_id"]
 
@@ -265,7 +287,6 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
                 ][0]
 
                 if self.verbose:
-                    print("=====Creating Transition Matrix=====")
                     print(
                         f"\tsuccessor: {successor} idx: {successor_index}, State: {state_id} idx: {state_index}, Action: {action_index}"
                     )
