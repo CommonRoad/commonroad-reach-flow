@@ -9,7 +9,7 @@ import torch
 
 from IRL.environmets.cr_mdp import ReachGraphMDP
 from IRL.expert_trajectories import generate_demonstrations
-from IRL.maxent_deep_irl.maxent_deep_irl import MaximumEntropyDeepIRL
+from IRL.IRL_agent import MaximumEntropyDeepIRL
 from IRL.maxent_deep_irl.value_iteration import ValueIterationAgent
 from utils import config
 
@@ -103,7 +103,8 @@ GRID_SIZE = 7
 
 
 def main():
-    set_seed(config.SEED)
+    seed = config.SEED
+    set_seed(seed)
 
     discount = 0.90
 
@@ -129,7 +130,7 @@ def main():
 
     print("Generating demonstrations...")
     demonstrations = generate_demonstrations(
-        expert_agent, mdp, n_trajectories, n_steps=n_steps, jitter=0, seed=config.SEED, full_coverage=False
+        expert_agent, mdp, n_trajectories, n_steps=n_steps, jitter=0, seed=seed, full_coverage=False
     )
     print(f"{len(demonstrations)} demonstrations generated\n")
 

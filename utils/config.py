@@ -12,10 +12,6 @@ draw_plots = True
 
 time_at_computation = time.strftime("%Y.%m.%d:%H:%M:%S", time.localtime())
 
-# IRL_agent settings #TODOimp check with epoch / step method is used
-agentTrainingEpochs = 20  # JVH 251013 random number
-agentTrainingSteps = 100  # JVH 251013 random number # This is steps per epoch, not total steps
-
 
 # Visualize_cost settings
 ConnCompGraph_SavePath = "data/cost_graphs/"
