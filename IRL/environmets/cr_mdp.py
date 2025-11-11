@@ -175,7 +175,7 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
             )
             next_state = probability_distribution.sample().item()
 
-        if self.verbose or 1:
+        if self.verbose:
             print(f"P(s'={next_state} | s={self.current_state}, a={action}) -> s'={next_state}")
 
         self.current_state = next_state
@@ -258,7 +258,7 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
                     action_masks: np.array of shape [n_states, n_actions]
                      action_masks[s, a] = 1 if action a is valid in state s
         """
-        transition_matrix = np.zeros((self.n_states, self.n_states, self.n_actions))
+        transition_matrix = np.zeros((self.n_states, self.n_states, self.n_actions), dtype=np.float32)
         action_masks = np.zeros((self.n_states, self.n_actions))
 
         if self.verbose:
