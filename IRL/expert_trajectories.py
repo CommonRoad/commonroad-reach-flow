@@ -151,6 +151,7 @@ def save_conncomp_graph_as_dataframe(component_graph, driving_corridors, draw_pl
         g = corridor.reach_graph
         for step in range(g.initial_step, g.final_step + 1):
             seen_vertices = set()
+            nodes_in_comp = []
             p_TotalArea_ConnComp = 0
             v_TotalArea_ConnComp = 0
             for vertex in g.get_vertices_at_step(step):
@@ -158,6 +159,7 @@ def save_conncomp_graph_as_dataframe(component_graph, driving_corridors, draw_pl
                 assert time_step == step
                 comp_vertex = reach_graph_ids_to_comp_graph_vertex[node_identifier]
                 seen_vertices.add(comp_vertex)
+                nodes_in_comp.append(node_identifier)
                 assert component_graph[comp_vertex][1] == step  # checking if timestep in the vertex/conncomp is equal
                 s = node.set
                 p_lon_min = s.p_lon_min  # minimal longitudinal position
@@ -214,8 +216,12 @@ def save_conncomp_graph_as_dataframe(component_graph, driving_corridors, draw_pl
             comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, "Velocity_area"] = (
                 v_TotalArea_ConnComp
             )
+            print(f"len(set): {len(seen_vertices)}, len(list): {len(nodes_in_comp)}, list: {nodes_in_comp}")
             comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, "Num_nodes"] = len(
-                seen_vertices
+                nodes_in_comp
+            )  # TODO: bug leaving this at 1 regardless of number of reachnodes in a connected component
+            comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, "Nodes_in_comp"] = str(
+                nodes_in_comp
             )
 
             reach_graph_dataframe.infer_objects()
