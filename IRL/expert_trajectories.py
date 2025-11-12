@@ -219,7 +219,7 @@ def save_conncomp_graph_as_dataframe(component_graph, driving_corridors, draw_pl
             print(f"len(set): {len(seen_vertices)}, len(list): {len(nodes_in_comp)}, list: {nodes_in_comp}")
             comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, "Num_nodes"] = len(
                 nodes_in_comp
-            )  # TODO: bug leaving this at 1 regardless of number of reachnodes in a connected component
+            )
             comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, "Nodes_in_comp"] = str(
                 nodes_in_comp
             )
