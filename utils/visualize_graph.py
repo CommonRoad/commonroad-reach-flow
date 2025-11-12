@@ -241,7 +241,7 @@ def visualize_component_graph(G, df, component_data, figsize=(20, 12)):
     ax_total.legend(handles=legend_elements, loc="best", fontsize=14)
 
     plt.tight_layout()
-    plt.savefig("../data/plots/component_network_graph_with_area.png", dpi=300, bbox_inches="tight")
+    plt.savefig("../data/plots/component_network_graph_area.png", dpi=300, bbox_inches="tight")
 
     if you_want_more_plots:
         # ===== PLOT: Detailed view with reach node information =====
