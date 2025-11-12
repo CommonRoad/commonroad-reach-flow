@@ -28,6 +28,8 @@ def parse_list_column(value):
 def create_component_graph_from_csv(csv_file):
     """
     Create a directed graph where components are nodes and contain lists of nodes.
+    This is based on the Reachnode Graph, not the connected components graph
+    NB currently only works with exactly 3 corridors
 
     Parameters:
     csv_file: path to CSV file or CSV string
@@ -124,12 +126,12 @@ def visualize_component_graph(G, df, component_data, figsize=(20, 12)):
     component_data: Dictionary with component details
     figsize: tuple for figure size
     """
+    you_want_more_plots = True  # Bool if additional plots should be created
+
     # Create layout based on Timestep if available
     has_timestep = "Timestep" in df.columns or "timestep" in df.columns
 
     if has_timestep:
-        timestep_col = "Timestep" if "Timestep" in df.columns else "timestep"
-
         # Group components by timestep
         timestep_groups = {}
         for comp in G.nodes():
@@ -172,9 +174,8 @@ def visualize_component_graph(G, df, component_data, figsize=(20, 12)):
     fig, ax1 = plt.subplots(1, 1, figsize=figsize)
 
     # ===== Plotting ====
-    you_want_more_plots = False  # Bool if additional plots should be created
 
-    # ===== LEFT PLOT: Component graph with simple labels =====
+    # ===== First PLOT: Component graph with simple labels =====
     ax1.set_title("Component Graph - Overview", fontsize=14, fontweight="bold")
 
     nx.draw_networkx_nodes(G, pos, node_color=node_colors, node_size=1500, alpha=0.9, ax=ax1)
@@ -205,7 +206,7 @@ def visualize_component_graph(G, df, component_data, figsize=(20, 12)):
 
     if you_want_more_plots:
         fig, ax2 = plt.subplots(1, 1, figsize=figsize)
-        # ===== RIGHT PLOT: Detailed view with all node information =====
+        # ===== Second PLOT: Detailed view with all node information =====
         ax2.set_title("Component Graph - Detailed (with Nodes)", fontsize=14, fontweight="bold")
 
         nx.draw_networkx_nodes(G, pos, node_color=node_colors, node_size=2500, alpha=0.9, ax=ax2)
@@ -224,91 +225,6 @@ def visualize_component_graph(G, df, component_data, figsize=(20, 12)):
             mpatches.Patch(facecolor="#CCCCCC", label="No Corridor"),
         ]
         fig.legend(handles=legend_elements, loc="lower center", fontsize=11, ncol=4, bbox_to_anchor=(0.5, -0.02))
-
-        plt.tight_layout()
-
-        # ===== 2nd PLOT: Component-level graph =====
-        # NB this unneccessarily recreates the graph, otherwise it's the same as the 1st plot
-        fig3, ax_comp = plt.subplots(1, 1, figsize=figsize)
-        ax_comp.set_title("Component-Level Graph", fontsize=14, fontweight="bold")
-        # Create component graph
-        G_comp = nx.DiGraph()
-        component_corridors = {}
-
-        # Add component nodes
-        for component in df["ConnComp_id"].unique():
-            comp_data = df[df["ConnComp_id"] == component].iloc[0]
-            corridors = []
-            if comp_data["Corridor_0"] == 1:
-                corridors.append(1)
-            if comp_data["Corridor_1"] == 1:
-                corridors.append(2)
-            if comp_data["Corridor_2"] == 1:
-                corridors.append(3)
-            component_corridors[component] = corridors
-            G_comp.add_node(component)
-
-        # Add edges between components based on node connections
-        for _, row in df.iterrows():
-            current_component = row["ConnComp_id"]
-            # current_node = row["ReachNode_id"]
-
-            # Check successors
-            for succ in row["Successor"]:
-                succ_component = df[df["ConnComp_id"] == succ]["ConnComp_id"].values
-                if len(succ_component) > 0 and succ_component[0] != current_component:
-                    G_comp.add_edge(current_component, succ_component[0])
-
-        # Position components based on timestep if available
-        if "Timestep" in df.columns or "timestep" in df.columns:
-            timestep_col = "Timestep" if "Timestep" in df.columns else "timestep"
-            comp_timesteps = df.groupby("ConnComp_id")[timestep_col].first().to_dict()
-            comp_timestep_groups = {}
-            for comp, ts in comp_timesteps.items():
-                if ts not in comp_timestep_groups:
-                    comp_timestep_groups[ts] = []
-                comp_timestep_groups[ts].append(comp)
-
-            pos_comp = {}
-            for timestep, comps in comp_timestep_groups.items():
-                x = timestep
-                num_comps = len(comps)
-                if num_comps == 1:
-                    y_positions = [0]
-                else:
-                    y_positions = np.linspace(-num_comps / 2, num_comps / 2, num_comps)
-                for i, comp in enumerate(comps):
-                    pos_comp[comp] = (x, y_positions[i])
-        else:
-            pos_comp = nx.spring_layout(G_comp, k=2, iterations=50, seed=42)
-
-        # Color components
-        comp_colors = [get_node_color(component_corridors[comp]) for comp in G_comp.nodes()]
-
-        # Draw component graph
-        nx.draw_networkx_nodes(G_comp, pos_comp, node_color=comp_colors, node_size=1000, alpha=0.9, ax=ax_comp)
-        nx.draw_networkx_edges(
-            G_comp,
-            pos_comp,
-            edge_color="gray",
-            arrows=True,
-            arrowsize=20,
-            arrowstyle="->",
-            alpha=0.5,
-            width=2,
-            ax=ax_comp,
-        )
-
-        # Create component labels with corridor info
-        comp_labels = {}
-        for comp in G_comp.nodes():
-            corridors = component_corridors[comp]
-            corridor_str = ",".join(map(str, corridors)) if corridors else "-"
-            comp_labels[comp] = f"C:{comp}\n[{corridor_str}]"
-
-        nx.draw_networkx_labels(G_comp, pos_comp, comp_labels, font_size=9, font_weight="bold", ax=ax_comp)
-
-        ax_comp.axis("off")
 
         plt.tight_layout()
 
@@ -332,7 +248,7 @@ def print_graph_stats(G, df, component_data):
     print(f"{'Component':<12} {'Nodes':<30} {'Corridors':<15} {'Timestep':<10}")
     print("-" * 70)
 
-    for comp in sorted(G.nodes()):
+    for comp in G.nodes():
         nodes = component_data[comp]["nodes"]
         corridors = component_data[comp]["corridors"]
         timestep = component_data[comp]["timestep"]
@@ -347,7 +263,7 @@ def print_graph_stats(G, df, component_data):
 # Example usage
 if __name__ == "__main__":
     # Replace 'your_file.csv' with your actual CSV file path
-    csv_file = "data/trajectories/dataframes/csv/2025.11.05:14:40:36_ConnCompGraph.csv"
+    csv_file = "../data/trajectories/dataframes/csv/2025.11.07:17:07:57_ReachGraph.csv"
 
     # Create graph
     G, df, component_data = create_component_graph_from_csv(csv_file)
