@@ -48,9 +48,10 @@ def plot_policy(policy, prefix=""):
     :return:
     """
     # action_symbols = ["→", "←", "↑", "↓", "x"]
+    print("----- policy -----")
     print(policy)
     policy = policy.argmax(axis=1).reshape(24, 1)
-    print(policy)
+    # print(policy)
 
     # fig, ax = plt.subplots(1, 1, figsize=(4, 4))
     # checkerboard_pattern = numpy.indices((GRID_SIZE, GRID_SIZE)).sum(axis=0) % 2
@@ -92,9 +93,9 @@ def plot_reward(reward, mdp, prefix=""):
 def plot_metrics(metrics, mdp, prefix=""):
     expected_value_differences = numpy.array(metrics["expected_value_differences"])
     losses = numpy.array(metrics["losses"])
-    policies = metrics["policies"]
+    # policies = metrics["policies"]    to be fixed
     rewards = numpy.array(metrics["rewards"])
-    value_functions = metrics["value_functions"]
+    # value_functions = metrics["value_functions"]  to be fixed
 
     plt.figure()
     plt.plot(expected_value_differences)
@@ -116,8 +117,8 @@ def plot_metrics(metrics, mdp, prefix=""):
     plt.title(f"{prefix} - Reward")
     plt.legend()
 
-    plot_value_function(value_functions, prefix=prefix)  # TODO fix
-    plot_policy(policies[-1], prefix=prefix)  # TODO fix
+    # plot_value_function(value_functions, prefix=prefix)  # TODO fix
+    # plot_policy(policies[-1], prefix=prefix)  # TODO fix
     plot_reward(rewards[-1], mdp, prefix=prefix)
 
     plt.show()
@@ -143,7 +144,7 @@ def add_rewards_to_csv(mdp, rewards, filepath, csv_filename):
         print(f"Simplified reward per Connected Component:\n{component_reward_dict}")
         print(f"Reward per Connected Component with indexes:\n{info_list}")
 
-    csv_filename = csv_filename[:-4]  # Remove '.csv'
+    csv_filename = csv_filename[:-4]  # Remove '.csv' TODO fix
     csv_filename = f"{csv_filename}_after_training_{config.time_at_computation}.csv"  # add identifier, but keep old id
     mdp.reachgraph_as_dataframe.to_csv(f"{filepath}{csv_filename}", index=False)
 
@@ -188,6 +189,10 @@ def main():
         mdp, demonstrations, reward_net, optimizer, epochs=config.EPOCHS, gamma=discount, verbose=True
     )
     rewards, metrics = maxent_deep_irl.train()
+
+    # TODO use the expert agent to traverse the graph using the rewards from the reward net (give it the action mask)
+    # or use a simple graph search algorithm
+    # and get some evaluation of it, plot its path or if it fits the expeprt trajectory
 
     print("-" * 80)
     print(f"Real reward: {mdp.reward}")

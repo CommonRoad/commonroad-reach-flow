@@ -89,7 +89,7 @@ def save_conncomp_graph_as_dataframe(component_graph, driving_corridors, draw_pl
     :param draw_plots:
     :return: None
     """
-    print("=====Saving the Connected Component Graph=====")
+    print("=====Saving the Connected Component Graph as CSV file=====")
     # map from ids in the reachability graph to vertices in the component graph
     reach_graph_ids_to_comp_graph_vertex = {}
     comp_graph_vertex_and_successors = {}
@@ -145,7 +145,8 @@ def save_conncomp_graph_as_dataframe(component_graph, driving_corridors, draw_pl
         print(reach_graph_dataframe)
 
     for i, corridor in enumerate(driving_corridors):
-        print(f"Driving corridor {i}")
+        if config.verbose:
+            print(f"Driving corridor {i}")
         reach_graph_dataframe[f"Corridor_{i}"] = 0
         comp_graph_dataframe[f"Corridor_{i}"] = 0
         g = corridor.reach_graph
@@ -154,6 +155,16 @@ def save_conncomp_graph_as_dataframe(component_graph, driving_corridors, draw_pl
             nodes_in_comp = []
             p_TotalArea_ConnComp = 0
             v_TotalArea_ConnComp = 0
+
+            # Bounding boxes in lon / lat direction for p & v
+            p_lon_min_bb = float("inf")  # minimal longitudinal position of all reachnodes
+            p_lat_min_bb = float("inf")  # minimal lateral position of all reachnodes
+            p_lon_max_bb = float("-inf")  # ... (you get it)
+            p_lat_max_bb = float("-inf")
+            v_lon_min_bb = float("inf")  # minimal longitudinal velocity of all reachnodes
+            v_lat_min_bb = float("inf")  # ... (and so on)
+            v_lon_max_bb = float("-inf")
+            v_lat_max_bb = float("-inf")
             for vertex in g.get_vertices_at_step(step):
                 node_identifier, time_step, node = g[vertex]
                 assert time_step == step
@@ -170,6 +181,15 @@ def save_conncomp_graph_as_dataframe(component_graph, driving_corridors, draw_pl
                 v_lat_min = s.v_lat_min  # ... (and so on)
                 v_lon_max = s.v_lon_max
                 v_lat_max = s.v_lat_max
+
+                p_lon_min_bb = min(p_lon_min, p_lon_min_bb)
+                p_lat_min_bb = min(p_lat_min, p_lat_min_bb)
+                p_lon_max_bb = max(p_lon_max, p_lon_max_bb)
+                p_lat_max_bb = max(p_lat_max, p_lat_max_bb)
+                v_lon_min_bb = min(v_lon_min, v_lon_min_bb)
+                v_lat_min_bb = min(v_lat_min, v_lat_min_bb)
+                v_lon_max_bb = max(v_lon_max, v_lon_max_bb)
+                v_lat_max_bb = max(v_lat_max, v_lat_max_bb)
 
                 # Calculate area of Reachnode, position and velocity. Currently the sum of areas is used as total, TODO change to convex hull
                 p_lon = p_lon_max - p_lon_min
@@ -208,31 +228,57 @@ def save_conncomp_graph_as_dataframe(component_graph, driving_corridors, draw_pl
                 len(seen_vertices) == 1
             ), "All reach graph nodes at a step in a driving corridor belong to the same connected component"
 
-            # Add corridor, position and velocity information
-            comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, f"Corridor_{i}"] = 1
-            comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, "Postion_area"] = (
-                p_TotalArea_ConnComp
-            )
-            comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, "Velocity_area"] = (
-                v_TotalArea_ConnComp
-            )
-            print(f"len(set): {len(seen_vertices)}, len(list): {len(nodes_in_comp)}, list: {nodes_in_comp}")
+            # Calculate bounding box area for p & v
+            p_lon_bb = p_lon_max_bb - p_lon_min_bb
+            p_lat_bb = p_lat_max_bb - p_lat_min_bb
+            v_lon_bb = v_lon_max_bb - v_lon_min_bb
+            v_lat_bb = v_lat_max_bb - v_lat_min_bb
+            p_area_bb = p_lon_bb * p_lat_bb
+            v_area_bb = v_lon_bb * v_lat_bb
+
+            # Add Reachnode information. i.e. how many reachnodes and which are they in a Connected component
             comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, "Num_nodes"] = len(
                 nodes_in_comp
             )
             comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, "Nodes_in_comp"] = str(
                 nodes_in_comp
             )
+            # Add position and velocity summed up area information
+            comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, "p_area"] = (
+                p_TotalArea_ConnComp
+            )
+            comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, "v_area"] = (
+                v_TotalArea_ConnComp
+            )
+
+            # Add bounding box corners and total area to ConnectedComponentGraph DataFrame
+            comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, "p_lon_max_bb"] = p_lon_max_bb
+            comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, "p_lon_min_bb"] = p_lon_min_bb
+            comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, "p_lat_max_bb"] = p_lat_max_bb
+            comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, "p_lat_min_bb"] = p_lat_min_bb
+            comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, "p_area_bb"] = p_area_bb
+            comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, "v_lon_max_bb"] = v_lon_max_bb
+            comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, "v_lon_min_bb"] = v_lon_min_bb
+            comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, "v_lat_max_bb"] = v_lat_max_bb
+            comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, "v_lat_min_bb"] = v_lat_min_bb
+            comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, "v_area_bb"] = v_area_bb
+
+            # Add one-hot encoding for driving coridors
+            comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, f"Corridor_{i}"] = 1
 
             reach_graph_dataframe.infer_objects()
     comp_graph_dataframe.infer_objects()
+
+    ex_traj = decide_expert_trajectory(comp_graph_dataframe)  # Decide the expert trajectory
+
     if config.verbose:
+        print(f"*** {ex_traj} is chosen as the expert trajectory")
         print("*****" * 6, "Reach Graph", "*****" * 6)
         print(reach_graph_dataframe.info())
         print("*****" * 6, "Component Graph", "*****" * 6)
         print(comp_graph_dataframe.info())
 
-    if draw_plots or config.draw_plots and 0:
+    if draw_plots or config.draw_plots:
         # NB: Not working, not prioritized
         # # Plotting the graphs for understanding
         # sns.scatterplot(
@@ -255,3 +301,83 @@ def save_conncomp_graph_as_dataframe(component_graph, driving_corridors, draw_pl
         comp_graph_dataframe.to_csv(
             f"{config.folder_path_DF_csv}{config.time_at_computation}_ConnCompGraph.csv", index=False
         )
+
+
+def decide_expert_trajectory(df):
+    """
+    Determines the expert driving corridor as the dricing corridor with the largest total area position + velocity
+    Expects driving corridor columns to be of the form: f"Corridor_{i}"
+    Adds the column "Expert_trajectory" with one-hot encoding if the Connected Component belongs to the expert trajectory
+    NB: The area of the BoundingBox around the ReachNodes is used when determining the expert trajectory, not the sum of ReachNode Areas
+    TODO: reduce computations by not summing lists so many times
+    :param df:
+    :return:
+    """
+    print("=====Deciding the expert trajectory of the Connected Component Graph=====")
+    verbose = config.verbose
+    if "Expert_trajectory" not in df.columns:
+        df["Expert_trajectory"] = 0
+
+        corridor_columns = [col for col in df.columns if "Corridor" in col]
+        sum_total_area_corridor = 0
+        sum_total_area_bb_corridor = 0
+        corridor_current_max_area = None
+        corridor_current_max_area_bb = None
+        for corridor in corridor_columns:
+            if verbose:
+                print(f"\tCurrently checking area of {corridor}")
+            pos_areas = [p_area for p_area in df.loc[df[corridor] == 1, "p_area"]]
+            vel_areas = [v_area for v_area in df.loc[df[corridor] == 1, "v_area"]]
+            tot_areas = pos_areas + vel_areas
+
+            pos_areas_bb = [p_area_bb for p_area_bb in df.loc[df[corridor] == 1, "p_area_bb"]]
+            vel_areas_bb = [v_area_bb for v_area_bb in df.loc[df[corridor] == 1, "v_area_bb"]]
+            tot_areas_bb = pos_areas_bb + vel_areas_bb
+
+            if (sum(tot_areas) > sum_total_area_corridor) and (sum(tot_areas_bb) > sum_total_area_bb_corridor):
+                # New corridor has a larger area in both cases
+                if verbose or 1:
+                    print(f"\tCorridor {corridor} has a larger area than {corridor_current_max_area}")
+                sum_tot_area_corridor = sum(tot_areas)
+                sum_total_area_bb_corridor = sum(tot_areas_bb)
+                corridor_current_max_area = corridor
+                corridor_current_max_area_bb = corridor
+
+            elif (sum(tot_areas) > sum_total_area_corridor) and (sum(tot_areas_bb) < sum_total_area_bb_corridor):
+                # New corridor has a larger total Reachnode area, but smaller BoundingBox area
+                print(
+                    f"Discrepancy!!! The corridor {corridor} has a larger area than {corridor_current_max_area} when summing up the area of the ReachNodes, but not when building a bounding box around the ReachNodes"
+                )
+                print(
+                    "\tThe area of the BoundingBox around the ReachNodes is used when determining the expert trajectory."
+                    f"\n\tTherefore {corridor_current_max_area} remains as the expert trajectory."
+                )
+                sum_tot_area_corridor = sum(tot_areas)  # not used when deciding Expert trajectory
+                corridor_current_max_area = corridor  # not used when deciding Expert trajectory
+            elif (sum(tot_areas) < sum_total_area_corridor) and (sum(tot_areas_bb) > sum_total_area_bb_corridor):
+                # New corridor has a smaller total Reachnode area, but larger BoundingBox area. This impact the expert trajectory choise
+                print(
+                    f"Discrepancy!!! The corridor {corridor} has a larger area than {corridor_current_max_area} when building a bounding box around the ReachNodes but not when summing up the area of the ReachNodes"
+                )
+                print(
+                    "The area of the BoundingBox around the ReachNodes is used when determining the expert trajectory,"
+                )
+                sum_total_area_bb_corridor = sum(tot_areas_bb)
+                corridor_current_max_area_bb = corridor
+
+            elif sum(tot_areas) == sum_tot_area_corridor:  # unlikely but possible
+                print(
+                    f"The Corridors {corridor_current_max_area} and {corridor} have the same total ReachNode area, this does not impact the choice of expert trajectory"
+                )
+            elif sum(tot_areas_bb) == sum_total_area_bb_corridor:  # unlikely but possible
+                print(
+                    f"The Corridors {corridor_current_max_area} and {corridor} have the same total Bounding box area, {corridor_current_max_area} is chosen as the expert trajectory"
+                )
+            else:
+                if verbose:
+                    print(f"\tCorridor {corridor} has a smaller area than {corridor_current_max_area}")
+
+        # Set the corridor with the largest total bounding box area as the expert trajectory
+        df.loc[df[corridor_current_max_area_bb] == 1, "Expert_trajectory"] = 1
+
+        return corridor_current_max_area
