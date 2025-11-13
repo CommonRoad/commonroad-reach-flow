@@ -150,6 +150,7 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
     def step(self, action, deterministic=True, validate_action=True):
         """
         NB: changed to deterministic for now, might be changed later for better training
+        # NB: this is only called when generating demonstrations
         :param action:
         :param deterministic:
         :return:
@@ -336,10 +337,13 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
                     print(
                         f"The Corridors {corridor_current_max_area} and {corridor} have the same area, and are both currently max area, {corridor_current_max_area} is selected at the corridor with the max area used for as expert trajectory used for training"
                     )
+                else:
+                    if self.verbose:
+                        print(f"\tCorridor {corridor} has a smaller area than {corridor_current_max_area}")
 
-                self.reachgraph_as_dataframe.loc[
-                    self.reachgraph_as_dataframe[corridor_current_max_area] == 1, "Expert_trajectory"
-                ] = 1
+            self.reachgraph_as_dataframe.loc[
+                self.reachgraph_as_dataframe[corridor_current_max_area] == 1, "Expert_trajectory"
+            ] = 1
 
             return corridor_current_max_area
 

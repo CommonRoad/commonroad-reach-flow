@@ -19,7 +19,7 @@ ConnCompGraph_computationGraphTitle = "Order of computation graph"
 ConnCompGraph_costGraphTitle = "Cost graph"
 
 
-# IRL settings #TODOimp check with epoch / step method is used
+# IRL settings
 ## NN settings
 SEED = 0
 ## Training settings
