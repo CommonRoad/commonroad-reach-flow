@@ -144,7 +144,6 @@ def add_rewards_to_csv(mdp, rewards, filepath, csv_filename):
         print(f"Simplified reward per Connected Component:\n{component_reward_dict}")
         print(f"Reward per Connected Component with indexes:\n{info_list}")
 
-    # csv_filename = csv_filename[:-4]  # Remove '.csv' TODO fix
     csv_filename_mod = (
         f"{csv_filename[:-4]}_after_training_{config.time_at_computation}.csv"  # add identifier, but keep old id
     )
