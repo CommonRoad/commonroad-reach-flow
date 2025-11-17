@@ -218,7 +218,7 @@ class MaximumEntropyDeepIRL:
                 )
                 break
 
-            action = costs_at_step.index(min(costs_at_step))  # greedy take the action with the lowest cost
+            action = costs_at_step.index(max(costs_at_step))  # greedy take the action with the lowest cost
             # the order of successors in this method, is the same as in the environment -> order of action is equal
 
             print(
@@ -236,4 +236,4 @@ class MaximumEntropyDeepIRL:
             state = next_state
 
         print(f"State action pairs: {trajectory}")
-        print(trajectory_full_info)
+        print(f"Single inference trajectory:\n{trajectory_full_info}")
