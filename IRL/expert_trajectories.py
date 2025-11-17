@@ -13,13 +13,12 @@ import tqdm
 from utils import config
 
 
-def generate_demonstrations(agent, mdp, n_trajectories, n_steps, jitter=0, seed=0, full_coverage: bool = False):
+def generate_demonstrations(agent, mdp, n_trajectories, jitter=0, seed=0, full_coverage: bool = False):
     """
     nb: not commented
     :param agent:
     :param mdp:
     :param n_trajectories:
-    :param n_steps:
     :param jitter:
     :param seed:
     :param full_coverage:

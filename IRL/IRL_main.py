@@ -160,7 +160,6 @@ def main():
     discount = 0.90
 
     n_trajectories = 20
-    n_steps = 30
 
     csv_filename = "2025.11.13:17:05:40_ConnCompGraph.csv"
     filepath = f"./.{config.folder_path_DF_csv}"
@@ -181,7 +180,7 @@ def main():
 
     print("Generating demonstrations...")
     demonstrations = generate_demonstrations(
-        expert_agent, mdp, n_trajectories, n_steps=n_steps, jitter=0, seed=seed, full_coverage=False
+        expert_agent, mdp, n_trajectories, jitter=0, seed=seed, full_coverage=False
     )
     print(f"{len(demonstrations)} demonstrations generated\n")
 
