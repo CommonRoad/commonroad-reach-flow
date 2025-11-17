@@ -148,7 +148,14 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
         return info
 
     def _is_terminated(self):
-        return False
+        """
+        If in state with no successors, then terminate
+        :return:
+        """
+        if len(literal_eval(self.reachgraph_as_dataframe.iloc[self.current_state]["Successor"])) < 1:
+            return True
+        else:
+            return False
 
     def _is_truncated(self):
         return self.number_of_steps >= self.truncation_limit

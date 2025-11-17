@@ -15,8 +15,7 @@ from utils import config
 
 def generate_demonstrations(agent, mdp, n_trajectories, n_steps, jitter=0, seed=0, full_coverage: bool = False):
     """
-    TODO: exchange with my expert demontrations from file or generate them from otf_extraction
-        nb currenlty handled by cr_mdp._decide_expert_trajectory
+    nb: not commented
     :param agent:
     :param mdp:
     :param n_trajectories:
@@ -39,16 +38,15 @@ def generate_demonstrations(agent, mdp, n_trajectories, n_steps, jitter=0, seed=
         # overrided_state = i if full_coverage else None
         state, _ = mdp.reset(seed=seed)
 
-        # done = False
-        # while not done:
-        for i in range(n_steps):
+        done = False
+        while not done:
             action = agent.act(state, jitter=jitter).item()
             trajectory.append((state, action))
             state, reward, terminated, truncated, info = mdp.step(action)
 
-            # done = terminated or truncated
+            done = terminated or truncated
 
-        # trajectory.append((state, mdp.n_actions - 1))  # Add the terminal state-action
+        trajectory.append((state, mdp.n_actions - 1))  # Add the terminal state-action
 
         demonstrations.append(trajectory)
 
