@@ -139,7 +139,7 @@ def add_rewards_to_csv(mdp, rewards, filepath, csv_filename):
         component_reward_dict_str[f"C{component_id}"] = f"Reward:{estimated_reward:.3f}"
         info_list.append(f"idx:{i}, C:{component_id}, r:{estimated_reward:.3f}")
 
-    print(f"Reward per Connected Component:\n{component_reward_dict_str}")
+    print(f"Calculated Cost per Connected Component:\n{component_reward_dict_str}")
     if config.verbose:
         print(f"Simplified reward per Connected Component:\n{component_reward_dict}")
         print(f"Reward per Connected Component with indexes:\n{info_list}")
@@ -197,6 +197,8 @@ def main():
     print("-" * 80)
     print(f"Real reward: {mdp.reward}")
     print(f"Estimated reward: {rewards}")
+
+    maxent_deep_irl.do_single_inference()
 
     add_rewards_to_csv(mdp, rewards, filepath, csv_filename)
 

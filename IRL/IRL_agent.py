@@ -6,17 +6,20 @@ Based on the paper:
  - M. Wulfmeier, P. Ondruska, et I. Posner, "Maximum Entropy Deep Inverse Reinforcement Learning". arXiv, 11 mars 2016. doi: 10.48550/arXiv.1507.04888.
 """
 
+from ast import literal_eval
+
 import torch
 import tqdm
 
-from IRL.environmets.base_mdp import BaseMDP
+from IRL.environmets.cr_mdp import ReachGraphMDP
 from IRL.maxent_deep_irl.value_iteration import deterministic_value_iteration
+from utils import config
 
 
 class MaximumEntropyDeepIRL:
     def __init__(
         self,
-        env: BaseMDP,
+        env: ReachGraphMDP,
         trajectories,
         reward_net: torch.nn.Module,
         optimizer: torch.optim.Optimizer,
@@ -28,7 +31,7 @@ class MaximumEntropyDeepIRL:
         """
         Initialize the Maximum Entropy Deep Inverse Reinforcement Learning (MaxEnt Deep IRL) algorithm.
 
-        :param env: The environment as a subclass of BaseMDP.
+        :param env: The environment as a subclass of BaseMDP. #changed due to annoying function not implemented warnings
         :param trajectories: The trajectories of the expert of shape (n_trajectories, variable number of step, 2) where
             the last dimension is the state-action pair.
         :param reward_net: The reward network as a torch.nn.Module that return a tensor of shape (n_states,).
@@ -181,3 +184,56 @@ class MaximumEntropyDeepIRL:
 
         reward = self.reward_net(features).flatten()
         return reward, metrics
+
+    def do_single_inference(self):
+        """
+        make a single pass of the environment, using the IRL agent to predict cost, and a simple greedy algorithm deciding which action to take
+        Currently apurely print method, nothing is returned
+        :return:
+        """
+        seed = config.SEED
+        self.env.action_space.seed(seed)
+        self.env.observation_space.seed(seed)
+        state, _ = self.env.reset(seed=seed)
+
+        trajectory = []
+        trajectory_full_info = []
+        while True:
+            costs_at_step = []
+            for successor in literal_eval(self.env.reachgraph_as_dataframe.iloc[state]["Successor"]):
+                successor_state = self.env.reachgraph_as_dataframe.index[
+                    self.env.reachgraph_as_dataframe["ConnComp_id"] == successor
+                ]
+
+                features_at_step = self.env.feature_matrix[successor_state]
+                costs_at_step.append(
+                    self.reward_net(features_at_step).flatten().detach().numpy()[0]
+                )  # Convert Tensor to float
+
+            # Check if terminal state (no successors)
+            if not costs_at_step:
+                # Terminal state reached - add final state info without cost
+                trajectory_full_info.append(
+                    f"C{self.env.reachgraph_as_dataframe.iloc[state]['ConnComp_id']} (Terminal)"
+                )
+                break
+
+            action = costs_at_step.index(min(costs_at_step))  # greedy take the action with the lowest cost
+            # the order of successors in this method, is the same as in the environment -> order of action is equal
+
+            print(
+                f"Successors of {state}, C{self.env.reachgraph_as_dataframe.iloc[state]['ConnComp_id']} \n\tCost: {costs_at_step}"
+            )
+
+            trajectory.append((state, action))  # Which action was taken when leaving the state
+
+            next_state, reward, terminated, truncated, info = self.env.step(action)
+
+            trajectory_full_info.append(  # What was the cost of entering the new state
+                f"C{self.env.reachgraph_as_dataframe.iloc[next_state]['ConnComp_id']}, Cost {min(costs_at_step):.3f}, Reward {reward} ->"
+            )
+
+            state = next_state
+
+        print(f"State action pairs: {trajectory}")
+        print(trajectory_full_info)
