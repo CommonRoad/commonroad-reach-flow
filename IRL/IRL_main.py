@@ -136,8 +136,8 @@ def add_rewards_to_csv(mdp, rewards, filepath, csv_filename):
         component_id = mdp.reachgraph_as_dataframe.loc[i, "ConnComp_id"]
         estimated_reward = mdp.reachgraph_as_dataframe.loc[i, "estimated_reward"]
         component_reward_dict[component_id] = estimated_reward
-        component_reward_dict_str[f"C{component_id}"] = f"Reward:{estimated_reward:.3f}"
-        info_list.append(f"idx:{i}, C:{component_id}, r:{estimated_reward:.3f}")
+        component_reward_dict_str[f"C{component_id}"] = f"Reward:{estimated_reward:.{config.precision}f}"
+        info_list.append(f"idx:{i}, C:{component_id}, r:{estimated_reward:.{config.precision}f}")
 
     print(f"Calculated Cost per Connected Component:\n{component_reward_dict_str}")
     if config.verbose:

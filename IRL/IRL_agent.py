@@ -230,7 +230,7 @@ class MaximumEntropyDeepIRL:
             next_state, reward, terminated, truncated, info = self.env.step(action)
 
             trajectory_full_info.append(  # What was the cost of entering the new state
-                f"C{self.env.reachgraph_as_dataframe.iloc[next_state]['ConnComp_id']}, Cost {min(costs_at_step):.3f}, Reward {reward} ->"
+                f"C{self.env.reachgraph_as_dataframe.iloc[next_state]['ConnComp_id']}, Cost {max(costs_at_step):.{config.precision}f}, Reward {reward} ->"
             )
 
             state = next_state

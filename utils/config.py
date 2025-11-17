@@ -9,6 +9,7 @@ import time
 # Systemwide settings
 verbose = False
 draw_plots = True
+precision = 3  # Number of floating point numbers shown in prints, calculations are at np.float32 precision
 
 time_at_computation = time.strftime("%Y.%m.%d:%H:%M:%S", time.localtime())
 
