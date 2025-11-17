@@ -77,7 +77,7 @@ def plot_reward(reward, mdp, prefix=""):
     :return:
     """
     fig, axes = plt.subplots(1, 2)
-    num_states = len(mdp.reachgraph_as_dataframe["ConnComp_id"].unique)
+    num_states = mdp.n_states
 
     axes[0].imshow(mdp.reward.reshape(24, 1), cmap="hot", interpolation="nearest")
     axes[0].set_title(f"{prefix}Real rewards")
@@ -144,9 +144,11 @@ def add_rewards_to_csv(mdp, rewards, filepath, csv_filename):
         print(f"Simplified reward per Connected Component:\n{component_reward_dict}")
         print(f"Reward per Connected Component with indexes:\n{info_list}")
 
-    csv_filename = csv_filename[:-4]  # Remove '.csv' TODO fix
-    csv_filename = f"{csv_filename}_after_training_{config.time_at_computation}.csv"  # add identifier, but keep old id
-    mdp.reachgraph_as_dataframe.to_csv(f"{filepath}{csv_filename}", index=False)
+    # csv_filename = csv_filename[:-4]  # Remove '.csv' TODO fix
+    csv_filename_mod = (
+        f"{csv_filename[:-4]}_after_training_{config.time_at_computation}.csv"  # add identifier, but keep old id
+    )
+    mdp.reachgraph_as_dataframe.to_csv(f"{filepath}{csv_filename_mod}", index=False)
 
 
 GRID_SIZE = 7
@@ -161,13 +163,13 @@ def main():
     n_trajectories = 20
     n_steps = 30
 
-    csv_filename = "2025.11.12:13:05:55_ConnCompGraph.csv"
-    filepath = f"./.{config.folder_path_DF_csv}{csv_filename}"
+    csv_filename = "2025.11.13:17:05:40_ConnCompGraph.csv"
+    filepath = f"./.{config.folder_path_DF_csv}"
 
-    mdp = ReachGraphMDP(initial_state_distribution=0, render_mode="rgb_array", csv_filepath=filepath)
+    mdp = ReachGraphMDP(initial_state_distribution=0, render_mode="rgb_array", csv_filepath=f"{filepath}{csv_filename}")
 
     reward_net = torch.nn.Sequential(
-        torch.nn.Linear(mdp.n_states, 8),
+        torch.nn.Linear(mdp.n_features, 8),
         torch.nn.ReLU(),
         torch.nn.Linear(8, 16),
         torch.nn.ReLU(),

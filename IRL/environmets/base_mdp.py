@@ -32,10 +32,20 @@ class BaseMDP(abc.ABC):
 
     @property
     @abc.abstractmethod
+    def n_features(self) -> int:
+        raise NotImplementedError
+
+    @property
+    @abc.abstractmethod
     def reward(self) -> torch.Tensor:
         raise NotImplementedError
 
     @property
     @abc.abstractmethod
     def transition_probabilities(self) -> torch.Tensor:
+        raise NotImplementedError
+
+    @property
+    @abc.abstractmethod
+    def feature_matrix(self) -> torch.Tensor:
         raise NotImplementedError

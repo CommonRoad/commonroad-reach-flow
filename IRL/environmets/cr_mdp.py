@@ -53,9 +53,7 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
 
         self.verbose = config.verbose
 
-        # Dataframe setup
-        ## Select expert trajectory
-        self._decide_expert_trajectory()
+        self.training_features = None
 
         # Initilize the action mask (Gets set when building transition probablilities
         self.action_mask = None
@@ -88,7 +86,25 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
 
     @property
     def n_actions(self) -> int:
-        return 6  # Currently a random number probably larger than needed and action masking
+        return 6  # Currently a random number (probably larger than needed) combined with simple action masking
+
+    @property
+    def n_features(self) -> int:
+        """
+        Here the Columns in self.reachgraph_as_dataframe which contain the features is defined
+        The feature columns to use can be changed by modifying the list self.training_features
+        """
+        self.training_features = [
+            "p_lon_max_bb",
+            "p_lon_min_bb",
+            "p_lat_max_bb",
+            "p_lat_min_bb",
+            "v_lon_max_bb",
+            "v_lon_min_bb",
+            "v_lat_max_bb",
+            "v_lat_min_bb",
+        ]
+        return len(self.training_features)
 
     @property
     def reward(self) -> torch.Tensor:
@@ -109,6 +125,10 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
     @property
     def transition_probabilities(self) -> torch.Tensor:
         return self._transition_probabilities
+
+    @property
+    def feature_matrix(self) -> torch.Tensor:
+        return self._build_feature_matrix()
 
     @property
     def initial_state_distribution(self) -> torch.distributions.Categorical:
@@ -296,6 +316,27 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
         self.action_mask = action_masks
 
         return torch.tensor(transition_matrix)
+
+    def _build_feature_matrix(self):
+        """
+        Build a feature matrix of size n_features x n_states
+        :return: torch tensor of the feature matrix (n_features x n_states)
+        """
+        if self.verbose:
+            print("=====Building Feature Matrix=====")
+        feature_matrix = np.zeros((self.n_states, self.n_features), dtype=np.float32)
+        for state in range(self.n_states):
+            for feature_idx in range(self.n_features):
+                feature_matrix[state][feature_idx] = self.reachgraph_as_dataframe.iloc[state][
+                    self.training_features[feature_idx]
+                ]
+
+        feature_matrix = torch.tensor(feature_matrix)
+
+        if self.verbose:
+            print(feature_matrix)
+
+        return feature_matrix
 
 
 if __name__ == "__main__":

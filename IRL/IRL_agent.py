@@ -40,6 +40,15 @@ class MaximumEntropyDeepIRL:
         """
         self.env = env
         self.trajectories = trajectories
+        if reward_net is None:
+            self.reward_net = torch.nn.Sequential(
+                torch.nn.Linear(self.env.n_features, 8),
+                torch.nn.ReLU(),
+                torch.nn.Linear(8, 16),
+                torch.nn.ReLU(),
+                torch.nn.Linear(16, 1),
+                # torch.nn.Tanh()
+            )
         self.reward_net = reward_net
         self.optimizer = optimizer
         self.epochs = epochs
@@ -133,7 +142,7 @@ class MaximumEntropyDeepIRL:
         state_action_freq = self.state_action_frequency()
         feature_expectation = state_action_freq.sum(dim=1)
 
-        features = torch.eye(self.env.n_states)  # TODO: make feature based implementation
+        features = self.env.feature_matrix
 
         expected_value_differences = []
         losses = []
