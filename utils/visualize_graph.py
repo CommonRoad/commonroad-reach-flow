@@ -1,6 +1,6 @@
 """
 Used for visualization of ComponentGraph from csv files
-    NB: Written mostly by AI
+    NB: Initially written by AI, before modifications
 Created on 17.10.25
 by: jokkus
 """
