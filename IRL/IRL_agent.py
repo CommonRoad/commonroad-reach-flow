@@ -26,7 +26,7 @@ class MaximumEntropyDeepIRL:
         epochs: int,
         gamma: float,
         device="cpu",
-        verbose: bool = False,
+        verbose: bool = config.verbose,
     ):
         """
         Initialize the Maximum Entropy Deep Inverse Reinforcement Learning (MaxEnt Deep IRL) algorithm.
@@ -221,9 +221,10 @@ class MaximumEntropyDeepIRL:
             action = costs_at_step.index(max(costs_at_step))  # greedy take the action with the lowest cost
             # the order of successors in this method, is the same as in the environment -> order of action is equal
 
-            print(
-                f"Successors of {state}, C{self.env.reachgraph_as_dataframe.iloc[state]['ConnComp_id']} \n\tCost: {costs_at_step}"
-            )
+            if self.verbose:
+                print(
+                    f"Successors of {state}, C{self.env.reachgraph_as_dataframe.iloc[state]['ConnComp_id']} \n\tCost: {costs_at_step}"
+                )
 
             trajectory.append((state, action))  # Which action was taken when leaving the state
 
@@ -234,6 +235,7 @@ class MaximumEntropyDeepIRL:
             )
 
             state = next_state
+        if self.verbose:
+            print(f"State action pairs: {trajectory}")
 
-        print(f"State action pairs: {trajectory}")
-        print(f"Single inference trajectory:\n{trajectory_full_info}")
+        print(f"Single inference trajectory:\n\t{trajectory_full_info}")

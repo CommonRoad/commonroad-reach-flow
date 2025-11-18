@@ -38,10 +38,10 @@ def add_rewards_to_csv(mdp, rewards, filepath, csv_filename):
         component_id = mdp.reachgraph_as_dataframe.loc[i, "ConnComp_id"]
         estimated_reward = mdp.reachgraph_as_dataframe.loc[i, "estimated_reward"]
         component_reward_dict[component_id] = estimated_reward
-        component_reward_dict_str[f"C{component_id}"] = f"Reward:{estimated_reward:.{config.precision}f}"
+        component_reward_dict_str[f"C{component_id}"] = f"Cost:{estimated_reward:.{config.precision}f}"
         info_list.append(f"idx:{i}, C:{component_id}, r:{estimated_reward:.{config.precision}f}")
 
-    print(f"Calculated Cost per Connected Component:\n{component_reward_dict_str}")
+    print(f"Calculated Cost per Connected Component:\n\t{component_reward_dict_str}")
     if config.verbose:
         print(f"Simplified reward per Connected Component:\n{component_reward_dict}")
         print(f"Reward per Connected Component with indexes:\n{info_list}")
@@ -88,13 +88,14 @@ def main():
 
     print("Training the reward network...")
     maxent_deep_irl = MaximumEntropyDeepIRL(
-        mdp, demonstrations, reward_net, optimizer, epochs=config.EPOCHS, gamma=discount, verbose=True
+        mdp,
+        demonstrations,
+        reward_net,
+        optimizer,
+        epochs=config.EPOCHS,
+        gamma=discount,
     )
     rewards, metrics = maxent_deep_irl.train()
-
-    # TODO use the expert agent to traverse the graph using the rewards from the reward net (give it the action mask)
-    # or use a simple graph search algorithm
-    # and get some evaluation of it, plot its path or if it fits the expeprt trajectory
 
     print("-" * 80)
     print(f"Real reward: {mdp.reward}")
