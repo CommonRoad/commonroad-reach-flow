@@ -7,6 +7,33 @@ by: jokkus
 import matplotlib.pyplot as plt
 import numpy as np
 
+from utils import config
+
+
+def plot_expected_value_differences(expected_value_differences, mdp, prefix=""):
+    states = [f"State: {state}" for state in range(mdp.n_states)]
+    fig, ax = plt.subplots(1, 1)
+
+    ax.plot(expected_value_differences)
+    ax.set_xlabel("Epoch")
+    ax.set_ylabel("Expected value difference")
+    ax.set_xticks([config.EPOCHS])
+    ax.legend(states, loc="best", ncols=3)
+    fig.suptitle(f"{prefix} - Expected value difference")
+    fig.tight_layout()
+
+
+def plot_losses(losses, mdp, prefix=""):
+    actions = [f"Action: {action}" for action in range(mdp.n_actions)]
+    fig, ax = plt.subplots(1, 1)
+    ax.plot(losses)
+    ax.set_xlabel("Epoch")
+    ax.set_ylabel("Loss")
+    ax.set_xticks([config.EPOCHS])
+    ax.legend(actions, loc="best")
+    fig.suptitle(f"{prefix} - Loss")
+    fig.tight_layout()
+
 
 def plot_value_function(value_function, prefix=""):
     """
@@ -48,7 +75,7 @@ def plot_policy(policy, prefix=""):
     #         ax.text(i, j, action_symbols[policy[j, i]], color="black", ha="center", va="center")
 
 
-def plot_reward(reward, mdp, prefix=""):
+def plot_reward(rewards, mdp, prefix=""):
     """
     TODO update to CR schema, the reshaping should be variable not hardcoded like now
         figure out how to have it spread aover all actions
@@ -58,49 +85,59 @@ def plot_reward(reward, mdp, prefix=""):
     :param prefix:
     :return:
     """
-    fig, axes = plt.subplots(1, 2)
+    # Rewards per epoch of training
+    fig, ax = plt.subplots(1, 1)
+    states = []
     num_states = mdp.n_states
+    for state in range(num_states):
+        ax.plot(rewards[:, state], label=f"State {state}")
+        states.append(f"State: {state}")
+    ax.set_xlabel("Epoch")
+    ax.set_ylabel("Reward")
+    ax.set_xticks([config.EPOCHS])
+    ax.legend(states, loc="best", ncols=3)
+    fig.suptitle(f"{prefix} - Reward")
+    fig.tight_layout()
 
-    axes[0].imshow(mdp.reward.reshape(24, 1), cmap="hot", interpolation="nearest")
+    # Final Reward compared to true reward
+    fig, axes = plt.subplots(1, 2)
+    reward = rewards[-1]
+
+    im0 = axes[0].imshow(mdp.reward.reshape(num_states, 1), cmap="hot", interpolation="nearest", aspect="auto")
     axes[0].set_title(f"{prefix}Real rewards")
-    axes[0].set_xticks(range(num_states))
+    axes[0].set_xticks([])
     axes[0].set_yticks(range(num_states))
+    axes[0].set_ylabel("State")
 
-    axes[1].imshow(reward.reshape(24, 1), cmap="hot", interpolation="nearest")
+    im1 = axes[1].imshow(reward.reshape(num_states, 1), cmap="hot", interpolation="nearest", aspect="auto")
     axes[1].set_title(f"{prefix}Estimated rewards")
-    axes[1].set_xticks(range(num_states))
+    axes[1].set_xticks([])
     axes[1].set_yticks(range(num_states))
+    axes[1].yaxis.tick_right()
+    fig.colorbar(im0, ax=axes[0], shrink=1, location="bottom", pad=0.05)
+    fig.colorbar(im1, ax=axes[1], shrink=1, location="bottom", pad=0.05)
+    plt.tight_layout()
 
 
 def plot_metrics(metrics, mdp, prefix=""):
-    expected_value_differences = np.array(metrics["expected_value_differences"])
-    losses = np.array(metrics["losses"])
-    # policies = metrics["policies"]    to be fixed
-    rewards = np.array(metrics["rewards"])
-    # value_functions = metrics["value_functions"]  to be fixed
+    expected_value_differences = np.array(
+        metrics["expected_value_differences"]
+    )  # list of lists(per epoch) of length n_states
+    losses = np.array(metrics["losses"])  # list of lists(per epoch) of length n_actions
+    # policies = metrics["policies"] # list of matrices(per epoch) of size n_actions * n_states NB: only last is used for plotting
+    rewards = np.array(metrics["rewards"])  # list of lists(per epoch) of length n_states
+    # value_functions = np.array(metrics["value_functions"]) # list of length n_states
 
-    plt.figure()
-    plt.plot(expected_value_differences)
-    plt.xlabel("Epoch")
-    plt.ylabel("Expected value difference")
-    plt.title(f"{prefix} - Expected value difference")
+    # print(f"expected_value_differences: \n\t{expected_value_differences}")
+    # print(f"losses:\n\t{losses}")
+    # print(f"policies:\n\t{policies}")
+    # print(f"rewards:\n\t{rewards}")
+    # print(f"value_functions:\n\t{value_functions}")
 
-    plt.figure()
-    plt.plot(losses)
-    plt.xlabel("Epoch")
-    plt.ylabel("Loss")
-    plt.title(f"{prefix} - Loss")
-
-    plt.figure()
-    for state in range(mdp.n_states):
-        plt.plot(rewards[:, state], label=f"State {state}")
-    plt.xlabel("Epoch")
-    plt.ylabel("Reward")
-    plt.title(f"{prefix} - Reward")
-    plt.legend()
-
+    plot_expected_value_differences(expected_value_differences, mdp, prefix)
+    plot_losses(losses, mdp, prefix)
     # plot_value_function(value_functions, prefix=prefix)  # TODO fix
     # plot_policy(policies[-1], prefix=prefix)  # TODO fix
-    plot_reward(rewards[-1], mdp, prefix=prefix)
+    plot_reward(rewards, mdp, prefix=prefix)
 
     plt.show()
