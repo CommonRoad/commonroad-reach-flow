@@ -10,6 +10,7 @@ from IRL.environmets.cr_mdp import ReachGraphMDP
 from IRL.expert_trajectories import generate_demonstrations
 from IRL.IRL_agent import MaximumEntropyDeepIRL
 from IRL.maxent_deep_irl.value_iteration import ValueIterationAgent
+from IRL.transformer_net import TransformerRewardNetwork
 from utils import config
 from utils.visualize_training import plot_metrics
 
@@ -52,7 +53,7 @@ def add_rewards_to_csv(mdp, rewards, filepath, csv_filename):
     mdp.reachgraph_as_dataframe.to_csv(f"{filepath}{csv_filename_mod}", index=False)
 
 
-GRID_SIZE = 7
+GRID_SIZE = 7  # TODO remove
 
 
 def main():
@@ -68,15 +69,29 @@ def main():
 
     mdp = ReachGraphMDP(initial_state_distribution=0, render_mode="rgb_array", csv_filepath=f"{filepath}{csv_filename}")
 
-    reward_net = torch.nn.Sequential(
-        torch.nn.Linear(mdp.n_features, 8),
-        torch.nn.ReLU(),
-        torch.nn.Linear(8, 16),
-        torch.nn.ReLU(),
-        torch.nn.Linear(16, 1),
-        # torch.nn.Tanh()
+    # --- Fully connected network ---
+    # reward_net = torch.nn.Sequential(
+    #     torch.nn.Linear(mdp.n_features, 8),
+    #     torch.nn.ReLU(),
+    #     torch.nn.Linear(8, 16),
+    #     torch.nn.ReLU(),
+    #     torch.nn.Linear(16, 1),
+    #     # torch.nn.Tanh()
+    # )
+    # optimizer = torch.optim.Adagrad(reward_net.parameters(), lr=0.05)
+
+    # --- Transformer network ---
+    reward_net = TransformerRewardNetwork(
+        n_features=mdp.n_features,
+        d_model=64,  # Transformer hidden dimension
+        nhead=4,  # Number of attention heads
+        num_layers=2,  # Number of transformer layers
+        dim_feedforward=128,  # FFN dimension
+        dropout=0.1,
+        use_positional_encoding=False,  # Not needed for single-token
     )
-    optimizer = torch.optim.Adagrad(reward_net.parameters(), lr=0.05)
+
+    optimizer = torch.optim.Adam(reward_net.parameters(), lr=1e-3)
 
     expert_agent = ValueIterationAgent(mdp, gamma=discount, epsilon=1e-5)
 

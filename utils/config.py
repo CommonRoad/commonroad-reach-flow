@@ -23,9 +23,9 @@ ConnCompGraph_costGraphTitle = "Cost graph"
 # IRL settings
 SEED = 0
 ## Expert agent settings
-N_TRAJECTORIES = 2
+N_TRAJECTORIES = 40
 ## IRL Training settings
-EPOCHS = 1
+EPOCHS = 20
 ## Plotting settings
 CMAP = "viridis"
 
