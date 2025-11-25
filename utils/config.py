@@ -26,12 +26,13 @@ SEED = 0
 N_TRAJECTORIES = 40
 ## IRL Training settings
 EPOCHS = 20
+folder_path_net = "./data/networks/"
 ## Plotting settings
 CMAP = "viridis"
 
 
 # Expert trajectories settings
-folder_path = "./data/trajectories/"
-folder_path_pickle_ConnCompGraph = f"{folder_path}pickled_componentGraphs/"
-folder_path_DF_csv = f"{folder_path}dataframes/csv/"
+folder_path_DF = "./data/trajectories/"
+folder_path_pickle_ConnCompGraph = f"{folder_path_DF}pickled_componentGraphs/"
+folder_path_DF_csv = f"{folder_path_DF}dataframes/csv/"
 store_DF_csv = True

@@ -239,3 +239,54 @@ class MaximumEntropyDeepIRL:
             print(f"State action pairs: {trajectory}")
 
         print(f"Single inference trajectory:\n\t{trajectory_full_info}")
+
+    def save_network_checkpoint(self, epoch, savepath=None):
+        """
+        Saves the current state of the network to a file. This function stores
+        information such as the model state dictionary and optimizer state dictionary,
+        associated with a specific epoch. The checkpoint file serves as a snapshot
+        of the training process which can be used for resuming or as a cost function.
+
+        :param epoch: The current epoch
+        :type epoch: int
+        :param savepath: The file path where the checkpoint should be saved. If not provided, default path values
+                         will be used.
+        :type savepath: str
+        :return: None
+        """
+        if savepath is None:
+            return f"{config.folder_path_net}{config.time_at_computation}_rewardnet.pth"  # .pth is pytorch convention, is a pickle file
+        torch.save(
+            {
+                "epoch": epoch,
+                "model_state_dict": self.reward_net.state_dict(),
+                "optimizer_state_dict": self.optimizer.state_dict(),
+                # 'loss': loss, # TODO figure out how to get loss available in this function
+            },
+            savepath,
+        )
+
+    def load_network_checkpoint(self, savepath=None):
+        """
+        Loads a neural network checkpoint from a specified path or a default location. The checkpoint
+        includes the model state, optimizer state, and training epoch(. This function is intended
+        to restore previously saved training progress and models for evaluation or further training.
+
+        :param savepath: The path to the checkpoint file. If not specified, a default path will be constructed.
+        :type savepath: str
+        :return: A tuple containing the loaded model, the optimizer, and the last saved epoch.
+        :rtype: Tuple[torch.nn.Module, torch.optim.Optimizer, int]
+        """
+        if savepath is None:
+            savepath = f"{config.folder_path_net}{config.time_at_computation}_rewardnet.pth"
+        model = torch.nn.Module
+        optimizer = torch.optim.Optimizer
+
+        checkpoint = torch.load(savepath, weights_only=True)
+        model.load_state_dict(checkpoint["model_state_dict"])
+        optimizer.load_state_dict(checkpoint["optimizer_state_dict"])
+        epoch = checkpoint["epoch"]
+        # loss = checkpoint['loss'] # TODO
+
+        model.eval()  # alternatively "model.train()" is also available for further training
+        return model, optimizer, epoch
