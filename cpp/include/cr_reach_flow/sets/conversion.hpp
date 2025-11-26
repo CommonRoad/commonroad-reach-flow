@@ -1,5 +1,6 @@
 #pragma once
 
+#include "cr_reach_flow/sets/line.hpp"
 #include <commonroad_cpp/geometry/types.h>
 #include <geometry/curvilinear_coordinate_system.h>
 
@@ -14,4 +15,16 @@ namespace reach_flow::sets::conversion {
  */
 [[nodiscard]] polygon_type convert_to_ccs(const polygon_type &polygon,
                                           const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ccs);
+
+/**
+ * Convert a line in the form of ax + by = c to the given curvilinear coordinate system,
+ * by equidistant sampling it within the projection domain.
+ * @param line The line.
+ * @param sampleDist The distance between adjacent sample points.
+ * @param ccs The curvilinear coordinate system.
+ * @return The list of converted sample points in curvilinear coords.
+ */
+[[nodiscard]] geometry::EigenPolyline
+convert_line_to_ccs(Line line, double sampleDist, const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ccs);
+
 } // namespace reach_flow::sets::conversion

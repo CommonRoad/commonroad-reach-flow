@@ -135,7 +135,7 @@ std::unique_ptr<Predicate> PredicateFactory::predicate_from_proposition(const st
         return make_causes_braking_intersection_predicate(negated, obstacle_id);
     }
 
-    throw std::invalid_argument("ASDUnknown proposition: " + proposition);
+    throw std::invalid_argument("Unknown proposition: " + proposition);
 }
 
 std::unique_ptr<position::InLaneletPredicate> PredicateFactory::make_in_lanelet_predicate(bool negated,
