@@ -1,10 +1,9 @@
 #pragma once
-
 #include "cr_reach_flow/sets/vertex.hpp"
 
-#include "geometry/clcs_types.h"
 #include <Eigen/Core>
 
+#include "geometry/clcs_types.h"
 #include <boost/geometry/geometries/segment.hpp>
 
 namespace bg = boost::geometry;
