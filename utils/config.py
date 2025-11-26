@@ -22,11 +22,13 @@ ConnCompGraph_costGraphTitle = "Cost graph"
 
 # IRL settings
 SEED = 0
+USE_TRANSFORMER = False  # Should a transformer be used as the Reward net
 ## Expert agent settings
 N_TRAJECTORIES = 40
 ## IRL Training settings
 EPOCHS = 20
-folder_path_net = "./data/networks/"
+folder_path_net = "../data/networks/"  # python relative paths are wierd man...
+SAVE_NETWORK = True  # Bool if NN to be saved at end of training
 ## Plotting settings
 CMAP = "viridis"
 

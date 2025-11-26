@@ -69,29 +69,29 @@ def main():
 
     mdp = ReachGraphMDP(initial_state_distribution=0, render_mode="rgb_array", csv_filepath=f"{filepath}{csv_filename}")
 
-    # --- Fully connected network ---
-    # reward_net = torch.nn.Sequential(
-    #     torch.nn.Linear(mdp.n_features, 8),
-    #     torch.nn.ReLU(),
-    #     torch.nn.Linear(8, 16),
-    #     torch.nn.ReLU(),
-    #     torch.nn.Linear(16, 1),
-    #     # torch.nn.Tanh()
-    # )
-    # optimizer = torch.optim.Adagrad(reward_net.parameters(), lr=0.05)
-
     # --- Transformer network ---
-    reward_net = TransformerRewardNetwork(
-        n_features=mdp.n_features,
-        d_model=64,  # Transformer hidden dimension
-        nhead=4,  # Number of attention heads
-        num_layers=2,  # Number of transformer layers
-        dim_feedforward=128,  # FFN dimension
-        dropout=0.1,
-        use_positional_encoding=False,  # Not needed for single-token
-    )
-
-    optimizer = torch.optim.Adam(reward_net.parameters(), lr=1e-3)
+    if config.USE_TRANSFORMER:
+        reward_net = TransformerRewardNetwork(
+            n_features=mdp.n_features,
+            d_model=64,  # Transformer hidden dimension
+            nhead=4,  # Number of attention heads
+            num_layers=2,  # Number of transformer layers
+            dim_feedforward=128,  # FFN dimension
+            dropout=0.1,
+            use_positional_encoding=False,  # Not needed for single-token
+        )
+        optimizer = torch.optim.Adam(reward_net.parameters(), lr=1e-3)
+    else:
+        # --- Fully connected network ---
+        reward_net = torch.nn.Sequential(
+            torch.nn.Linear(mdp.n_features, 8),
+            torch.nn.ReLU(),
+            torch.nn.Linear(8, 16),
+            torch.nn.ReLU(),
+            torch.nn.Linear(16, 1),
+            # torch.nn.Tanh()
+        )
+        optimizer = torch.optim.Adagrad(reward_net.parameters(), lr=0.05)
 
     expert_agent = ValueIterationAgent(mdp, gamma=discount, epsilon=1e-5)
 

@@ -182,6 +182,10 @@ class MaximumEntropyDeepIRL:
             "rewards": rewards,
         }
 
+        if config.SAVE_NETWORK:
+            assert epoch == self.epochs - 1  # since epoch in range(self.epochs)
+            self.save_network_checkpoint(self.epochs)
+
         reward = self.reward_net(features).flatten()
         return reward, metrics
 
@@ -255,7 +259,7 @@ class MaximumEntropyDeepIRL:
         :return: None
         """
         if savepath is None:
-            return f"{config.folder_path_net}{config.time_at_computation}_rewardnet.pth"  # .pth is pytorch convention, is a pickle file
+            savepath = f"{config.folder_path_net}{config.time_at_computation}_rewardnet_epoch{epoch}.pth"  # .pth is pytorch convention, is a pickle file
         torch.save(
             {
                 "epoch": epoch,
@@ -265,6 +269,8 @@ class MaximumEntropyDeepIRL:
             },
             savepath,
         )
+        print(f"Checkpoint NN saved to {savepath}, at epoch: {epoch}")
+        return None
 
     def load_network_checkpoint(self, savepath=None):
         """

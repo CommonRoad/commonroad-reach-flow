@@ -300,7 +300,7 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
             )  # todo check if .values[0] is needed at the end
 
             if len(successors) == 0:
-                # Self-loop on action 0 # TODOimp ensure these states are marked as terminal states
+                # Self-loop on action 0 # TODOimp ensure these states are marked as terminal states {handled in step function}
                 transition_matrix[state_index, state_index, 0] = 1.0
                 action_masks[state_index, 0] = 1
                 continue
