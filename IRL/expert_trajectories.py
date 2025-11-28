@@ -15,6 +15,7 @@ from utils import config
 
 def generate_demonstrations(agent, mdp, n_trajectories, jitter=0, seed=0, full_coverage: bool = False):
     """
+    TODO: check if can be deleted
     nb: not commented
     :param agent:
     :param mdp:
@@ -188,7 +189,8 @@ def save_conncomp_graph_as_dataframe(component_graph, driving_corridors, draw_pl
                 v_lon_max_bb = max(v_lon_max, v_lon_max_bb)
                 v_lat_max_bb = max(v_lat_max, v_lat_max_bb)
 
-                # Calculate area of Reachnode, position and velocity. Currently the sum of areas is used as total, TODO change to convex hull
+                # Calculate the area of Reachnode, position and velocity.
+                # Currently, the bounding box area around each Reachnode is used for deciding the expert trajectory
                 p_lon = p_lon_max - p_lon_min
                 p_lat = p_lat_max - p_lat_min
                 v_lon = v_lon_max - v_lon_min
@@ -263,13 +265,13 @@ def save_conncomp_graph_as_dataframe(component_graph, driving_corridors, draw_pl
             # Add one-hot encoding for driving coridors
             comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, f"Corridor_{i}"] = 1
 
-            reach_graph_dataframe.infer_objects()
+    reach_graph_dataframe.infer_objects()
     comp_graph_dataframe.infer_objects()
 
     ex_traj = decide_expert_trajectory(comp_graph_dataframe)  # Decide the expert trajectory
 
     if config.verbose:
-        print(f"*** {ex_traj} is chosen as the expert trajectory")
+        print(f"*** {ex_traj} is chosen as the expert trajectory (driving corridor)")
         print("*****" * 6, "Reach Graph", "*****" * 6)
         print(reach_graph_dataframe.info())
         print("*****" * 6, "Component Graph", "*****" * 6)
@@ -302,7 +304,7 @@ def save_conncomp_graph_as_dataframe(component_graph, driving_corridors, draw_pl
 
 def decide_expert_trajectory(df):
     """
-    Determines the expert driving corridor as the dricing corridor with the largest total area position + velocity
+    Determines the expert driving corridor as the driving corridor with the largest total BB area (position + velocity)
     Expects driving corridor columns to be of the form: f"Corridor_{i}"
     Adds the column "Expert_trajectory" with one-hot encoding if the Connected Component belongs to the expert trajectory
     NB: The area of the BoundingBox around the ReachNodes is used when determining the expert trajectory, not the sum of ReachNode Areas
