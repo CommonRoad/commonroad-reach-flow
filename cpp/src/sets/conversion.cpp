@@ -26,8 +26,8 @@ geometry::EigenPolyline convert_line_to_ccs(Line line, double sampleDist,
 
     double dx = segment_crossing_proj_domain.first.x - segment_crossing_proj_domain.second.x;
     double dy = segment_crossing_proj_domain.first.y - segment_crossing_proj_domain.second.y;
-    double dist = std::sqrt(dx * dx + dy * dy);
-    int sampleNum = sampleDist / dist + 1;
+    const double dist = std::sqrt(dx * dx + dy * dy);
+    const int sampleNum = static_cast<int>(sampleDist / dist) + 1;
 
     geometry::EigenPolyline samplePoints;
     samplePoints.reserve(sampleNum + 1);

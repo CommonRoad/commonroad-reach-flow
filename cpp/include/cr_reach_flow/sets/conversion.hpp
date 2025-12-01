@@ -17,7 +17,7 @@ namespace reach_flow::sets::conversion {
                                           const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ccs);
 
 /**
- * Convert a line in the form of ax + by = c to the given curvilinear coordinate system,
+ * Convert a line in cartesian coords in the form of ax + by = c to the given curvilinear coordinate system,
  * by equidistant sampling it within the projection domain.
  * @param line The line.
  * @param sampleDist The distance between adjacent sample points.

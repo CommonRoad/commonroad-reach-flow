@@ -24,7 +24,7 @@ double Line::get_x_from_y(double y) const {
     if (abs(a) < EPS) {
         return 0;
     }
-    return (-c + b * y) / a;
+    return (-c - b * y) / a;
 }
 
 void Line::get_intersection_points_with_polygon(BoostPolygon polygon,
