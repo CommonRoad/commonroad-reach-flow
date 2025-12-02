@@ -48,7 +48,7 @@ def add_rewards_to_csv(mdp, rewards, filepath, csv_filename):
         print(f"Reward per Connected Component with indexes:\n{info_list}")
 
     csv_filename_mod = (
-        f"{csv_filename[:-4]}_after_training_{config.time_at_computation}.csv"  # add identifier, but keep old id
+        f"{csv_filename[:-4]}_AfterTraining_{config.time_at_computation}.csv"  # add identifier, but keep old filename
     )
     mdp.reachgraph_as_dataframe.to_csv(f"{filepath}{csv_filename_mod}", index=False)
 
