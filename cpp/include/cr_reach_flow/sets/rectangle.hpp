@@ -1,5 +1,6 @@
 #pragma once
 
+#include "cr_reach_flow/sets/line.hpp"
 #include "cr_reach_flow/sets/vertex.hpp"
 
 #include <boost/geometry.hpp>
@@ -11,7 +12,7 @@
 #include <unordered_set>
 
 namespace reach_flow::sets {
-struct Rectangle {
+struct Rectangle { // TODO: might make sense to turn Rectangle into a class
     double x_min;
     double y_min;
     double x_max;
@@ -87,6 +88,10 @@ struct Rectangle {
      */
     [[nodiscard]] bool intersects(const std::shared_ptr<Shape> &shape) const;
 
+    [[nodiscard]] bool contains(const Eigen::Vector2d &point) const {
+        return x_min <= point.x() && x_max >= point.x() && y_min <= point.y() && y_max >= point.y();
+    }
+
     bool operator==(const Rectangle &other) const {
         return x_min == other.x_min && y_min == other.y_min && x_max == other.x_max && y_max == other.y_max;
     }
@@ -98,6 +103,22 @@ struct Rectangle {
      * @return A vector of connected components, where each component is a set of indices of the rectangles.
      */
     static std::vector<std::unordered_set<size_t>> connected_components(const std::vector<Rectangle> &rectangles);
+
+    /**
+     * Computes an overapproximation of the parts of a polyline that lay within the rectangle
+     * @param polyline: The given polyline, assumed to start and end outside the rectangle
+     * @return A vector of pairs, where each pair (i, j) with i <= j is the indices of
+     * the beginning and the ending point of a part within the rectangle.
+     * The beginning point of a part is the point with the greatest index that lays outside the rectangle before the
+     * part, and the ending point of a part is the point with the least index that lays outside the rectangle after the
+     * part.
+     * @par example
+     * For a rectangle with x_min = y_min = 0 and y_max = y_max = 5,
+     * and a polyline       [(-1, 3), (0, 2), (1, 1), (2, 0), (3, -1), (4, 0), (5, 1), (6, 2)]
+     * (point in rectangle? [False,   True,   True,   True,   False,   True,   True,  False])
+     * the result is [(0, 4), (4, 7)]
+     */
+    std::vector<std::pair<size_t, size_t>> intersect_with_polyline(geometry::EigenPolyline polyline) const;
 };
 
 inline std::ostream &operator<<(std::ostream &os, const Rectangle &rectangle) {

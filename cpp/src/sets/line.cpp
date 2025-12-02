@@ -1,7 +1,7 @@
+#include "cr_reach_flow/sets/line.hpp"
+
 #include <algorithm>
 #include <utility>
-
-#include "cr_reach_flow/sets/line.hpp"
 
 using namespace reach_flow::sets;
 
@@ -26,6 +26,8 @@ double Line::get_x_from_y(double y) const {
     }
     return (-c - b * y) / a;
 }
+
+bool Line::point_is_on_negative_side(double x, double y) const { return a * x + b * y + c <= 0; }
 
 void Line::get_intersection_points_with_polygon(BoostPolygon polygon,
                                                 bg::model::linestring<Vertex> intersection_points) const {

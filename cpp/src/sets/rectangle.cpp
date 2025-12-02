@@ -77,3 +77,27 @@ std::vector<std::unordered_set<size_t>> Rectangle::connected_components(const st
 
     return connected_components;
 }
+
+std::vector<std::pair<size_t, size_t>> Rectangle::intersect_with_polyline(geometry::EigenPolyline polyline) const {
+    if (contains(polyline.front()) || contains(polyline.back())) {
+        throw std::invalid_argument("Polyline must start and end outside the rectangle.");
+    }
+
+    bool inside = false;
+    std::pair<size_t, size_t> part_index{0, 0};
+    std::vector<std::pair<size_t, size_t>> parts;
+
+    for (size_t i = 0; i < polyline.size(); ++i) {
+        bool point_inside = contains(polyline[i]);
+        if (!inside && point_inside) {
+            inside = true;
+            part_index.first = i;
+        } else if (inside && !point_inside) {
+            inside = false;
+            part_index.second = i;
+            parts.emplace_back(part_index);
+        }
+    }
+
+    return parts;
+}

@@ -29,6 +29,7 @@ class Line {
     static constexpr double EPS = 1e-6; // TODO: where to define an epsilon properly?
     double get_y_from_x(double x) const;
     double get_x_from_y(double y) const;
+    bool point_is_on_negative_side(double x, double y) const;
 
   private:
     double a;
