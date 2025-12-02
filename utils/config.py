@@ -33,6 +33,10 @@ SAVE_NETWORK = True  # Bool if NN to be saved at end of training
 CMAP = "viridis"
 
 
+# Dataset settings
+DATASET_DIR = "../scenarios/highD_converted/"
+
+
 # Expert trajectories settings
 folder_path_DF = "./data/trajectories/"
 folder_path_pickle_ConnCompGraph = f"{folder_path_DF}pickled_componentGraphs/"
