@@ -1,5 +1,7 @@
 #include "cr_reach_flow/sets/rectangle.hpp"
 
+#include "commonroad_cpp/geometry/types.h"
+
 #include <boost/graph/adjacency_list.hpp>
 #include <boost/polygon/polygon.hpp>
 
@@ -85,7 +87,7 @@ std::vector<std::pair<size_t, size_t>> Rectangle::intersect_with_polyline(geomet
 
     bool inside = false;
     std::pair<size_t, size_t> part_index{0, 0};
-    std::vector<std::pair<size_t, size_t>> parts;
+    std::vector<std::pair<size_t, size_t>> interior_polylines;
 
     for (size_t i = 0; i < polyline.size(); ++i) {
         bool point_inside = contains(polyline[i]);
@@ -95,9 +97,31 @@ std::vector<std::pair<size_t, size_t>> Rectangle::intersect_with_polyline(geomet
         } else if (inside && !point_inside) {
             inside = false;
             part_index.second = i;
-            parts.emplace_back(part_index);
+            interior_polylines.emplace_back(part_index);
         }
     }
+}
 
-    return parts;
+std::vector<Rectangle> Rectangle::split_with_polyline(geometry::EigenPolyline polyline) const {
+    auto interior_polylines = intersect_with_polyline(polyline);
+
+    enum Corner { TopLeft, TopRight, BottomRight, BottomLeft };
+    /*
+     * This type alias is used for representing the vertices of the different parts of the rectangle
+     * divided by the polyline. It is an internal, temporary construct.
+     * A vertex of a part may be either a corner of the rectangle, or one of the intersection points
+     * between the polyline and the rectangle (which are approximated using the point in the polyline
+     * with the corresponding index).
+     */
+    using vertex_type_alias = std::variant<Corner, size_t>;
+
+    // each part is represented by a circular linked list of vertex, ordered in clockwise direction
+    std::list<std::list<vertex_type_alias>> parts(interior_polylines.size() + 1);
+    // the polyline is not self crossing, and it starts and ends outside the rectangle
+    // thus, it is guaranteed that it splits the rectangle into (number of polyline segments within the rectangle + 1)
+    // parts
+
+    // initially, there is only one part: TopLeft->TopRight->BottomRight->BottomLeft
+    std::list<vertex_type_alias> rectangle{TopLeft, TopRight, BottomRight, BottomLeft};
+    parts.emplace_back(rectangle);
 }

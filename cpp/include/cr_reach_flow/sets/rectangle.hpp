@@ -113,12 +113,17 @@ struct Rectangle { // TODO: might make sense to turn Rectangle into a class
      * part, and the ending point of a part is the point with the least index that lays outside the rectangle after the
      * part.
      * @par example
-     * For a rectangle with x_min = y_min = 0 and y_max = y_max = 5,
-     * and a polyline       [(-1, 3), (0, 2), (1, 1), (2, 0), (3, -1), (4, 0), (5, 1), (6, 2)]
-     * (point in rectangle? [False,   True,   True,   True,   False,   True,   True,  False])
+     * For a rectangle with x_min = y_min = 0 and y_max = y_max = 5, and the following polyline:
+     * @verbatim
+     *  index                0        1       2       3       4        5       6       7
+     *  points               (-1, 3)  (0, 2)  (1, 1)  (2, 0)  (3, -1)  (4, 0)  (5, 1)  (6, 2)
+     *  point in rectangle?  False    True    True    True    False    True    True    False
+     * @endverbatim
      * the result is [(0, 4), (4, 7)]
      */
     std::vector<std::pair<size_t, size_t>> intersect_with_polyline(geometry::EigenPolyline polyline) const;
+
+    std::vector<Rectangle> split_with_polyline(geometry::EigenPolyline polyline) const;
 };
 
 inline std::ostream &operator<<(std::ostream &os, const Rectangle &rectangle) {
