@@ -270,4 +270,79 @@ std::vector<Rectangle> Rectangle::split_with_polyline(geometry::EigenPolyline po
             index = next[index].value();
         }
     }
+
+    // get all vertices of each part, not only those on the border of the rectangle
+    // note that the resulted vectors are again not valid polygons: all vertices are included, but their order is not
+    // considered
+    std::vector<std::vector<Eigen::Vector2d>> parts(n_parts);
+    for (size_t i_part = 0; i_part < n_parts; ++i_part) {
+        // first, add corners of the rectangle contained in the part
+        if (parts_temp_representation[i_part].contains(TopLeft)) {
+            parts[i_part].emplace_back(Eigen::Vector2d{x_min, y_max});
+        }
+        if (parts_temp_representation[i_part].contains(TopRight)) {
+            parts[i_part].emplace_back(Eigen::Vector2d{x_max, y_max});
+        }
+        if (parts_temp_representation[i_part].contains(BottomRight)) {
+            parts[i_part].emplace_back(Eigen::Vector2d{x_max, y_min});
+        }
+        if (parts_temp_representation[i_part].contains(BottomLeft)) {
+            parts[i_part].emplace_back(Eigen::Vector2d{x_min, y_min});
+        }
+        // for each interior polyline, if both of its start and end are in the part,
+        // add all points on the polyline into this part
+        for (auto pair : interior_polylines) {
+            if (parts_temp_representation[i_part].contains(pair.first) &&
+                parts_temp_representation[i_part].contains(pair.second)) {
+                for (size_t i = pair.first; i <= pair.second; ++i) {
+                    parts[i_part].emplace_back(polyline[i]);
+                }
+            }
+        }
+    }
+
+    // finally, get AABBs for each part
+    std::vector<Rectangle> parts_AABB(n_parts);
+    for (size_t i_part = 0; i_part < n_parts; ++i_part) {
+        double min_x, min_y, max_x, max_y;
+
+        auto min_x_it =
+            std::ranges::min_element(parts[i_part], [](auto const &p1, auto const &p2) { return p1.x() < p2.x(); });
+        if (min_x_it != parts[i_part].end()) {
+            min_x = std::max(min_x_it->x(), x_min);
+        } else {
+            min_x = x_min;
+        }
+
+        auto min_y_it =
+            std::ranges::min_element(parts[i_part], [](auto const &p1, auto const &p2) { return p1.y() < p2.y(); });
+        if (min_y_it != parts[i_part].end()) {
+            min_y = std::max(min_y_it->y(), y_min);
+        } else {
+            min_y = y_min;
+        }
+
+        auto max_x_it =
+            std::ranges::max_element(parts[i_part], [](auto const &p1, auto const &p2) { return p1.x() < p2.x(); });
+        if (max_x_it != parts[i_part].end()) {
+            max_x = std::min(max_x_it->x(), x_max);
+        } else {
+            min_x = x_max;
+        }
+
+        auto max_y_it =
+            std::ranges::max_element(parts[i_part], [](auto const &p1, auto const &p2) { return p1.x() < p2.x(); });
+        if (max_y_it != parts[i_part].end()) {
+            max_y = std::min(max_y_it->y(), y_max);
+        } else {
+            max_y = y_max;
+        }
+
+        parts_AABB[i_part].x_min = min_x;
+        parts_AABB[i_part].y_min = min_y;
+        parts_AABB[i_part].x_max = max_x;
+        parts_AABB[i_part].y_max = max_y;
+    }
+
+    return parts_AABB;
 }
