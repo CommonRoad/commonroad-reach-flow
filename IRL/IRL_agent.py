@@ -1,6 +1,7 @@
 """
-Cloned from https://github.com/G-Lauz/maxent_deep_irl/tree/99d84511314024732d47cf288d49a0b88627eee9 on 17.10.25
 Maximum Entropy Deep Inverse Reinforcement Learning (MaxEnt Deep IRL) implementation.
+Cloned from https://github.com/G-Lauz/maxent_deep_irl/tree/99d84511314024732d47cf288d49a0b88627eee9 on 17.10.25
+Since then modifed by Joakim Vik Haukedal
 
 Based on the paper:
  - M. Wulfmeier, P. Ondruska, et I. Posner, "Maximum Entropy Deep Inverse Reinforcement Learning". arXiv, 11 mars 2016. doi: 10.48550/arXiv.1507.04888.
@@ -10,6 +11,7 @@ from ast import literal_eval
 
 import torch
 import tqdm
+from torch.utils.tensorboard import SummaryWriter
 
 from IRL.environmets.cr_mdp import ReachGraphMDP
 from IRL.maxent_deep_irl.value_iteration import deterministic_value_iteration
@@ -58,6 +60,8 @@ class MaximumEntropyDeepIRL:
         self.gamma = gamma
         self.device = device
         self.verbose = verbose
+
+        self.writer = SummaryWriter(log_dir=config.LOGDIR)
 
     def state_action_frequency(self):
         """
@@ -169,6 +173,17 @@ class MaximumEntropyDeepIRL:
             reward_estimation.backward(-loss_gradient)
             self.optimizer.step()
 
+            # Tensorboard logging
+            expected_value_difference_dict = {
+                f"State:{i}": expected_value_difference[i] for i in range(len(expected_value_difference))
+            }
+            self.writer.add_scalars("Expected Value Difference", expected_value_difference_dict, epoch)
+            loss_dict = {f"Action:{i}": loss[i] for i in range(len(loss))}
+            self.writer.add_scalars("Loss", loss_dict, epoch)
+            self.writer.add_histogram("Policy", policy, epoch)
+            self.writer.add_histogram("Reward Estimation", reward_estimation, epoch)
+
+            # Logging data in lists
             expected_value_differences.append(expected_value_difference.detach().numpy())
             losses.append(loss.detach().numpy())
             policies.append(policy.detach().numpy())
@@ -186,7 +201,9 @@ class MaximumEntropyDeepIRL:
             assert epoch == self.epochs - 1  # since epoch in range(self.epochs)
             self.save_network_checkpoint(self.epochs)
 
-        reward = self.reward_net(features).flatten()
+        reward = self.reward_net(features).flatten()  # Final reward prediction
+
+        self.writer.flush()  # Ensure pending event has been written to disk
         return reward, metrics
 
     def do_single_inference(self):
@@ -291,5 +308,5 @@ class MaximumEntropyDeepIRL:
         epoch = checkpoint["epoch"]
         # loss = checkpoint['loss'] # TODO
 
-        model.eval()  # alternatively "model.train()" is also available for further training
+        model.eval()  # alternatively "model.train()" is also available for further training TODO maybe not set here
         return model, optimizer, epoch

@@ -20,17 +20,27 @@ ConnCompGraph_computationGraphTitle = "Order of computation graph"
 ConnCompGraph_costGraphTitle = "Cost graph"
 
 
+# oft extraction settings
+GENERATE_CSV = False
+
+
 # IRL settings
+REWARD_NET = 0  # TODO define here to access in otf_extraction for loading from file
 SEED = 0
 USE_TRANSFORMER = False  # Should a transformer be used as the Reward net
 ## Expert agent settings
-N_TRAJECTORIES = 40
+N_TRAJECTORIES = 4
 ## IRL Training settings
-EPOCHS = 20
-folder_path_net = "../data/networks/"  # python relative paths are wierd man...
+EPOCHS = 2
+## Storage settings
+folder_path_net = "../data/networks/"  # python relative paths are weird man...
 SAVE_NETWORK = True  # Bool if NN to be saved at end of training
 ## Plotting settings
 CMAP = "viridis"
+
+
+# Tensorboard settings
+LOGDIR = "../runs/"
 
 
 # Dataset settings
