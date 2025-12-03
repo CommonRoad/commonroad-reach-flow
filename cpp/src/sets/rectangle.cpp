@@ -80,30 +80,72 @@ std::vector<std::unordered_set<size_t>> Rectangle::connected_components(const st
     return connected_components;
 }
 
-std::vector<std::pair<size_t, size_t>> Rectangle::intersect_with_polyline(geometry::EigenPolyline polyline) const {
+void Rectangle::intersect_with_polyline(geometry::EigenPolyline polyline,
+                                        std::vector<std::pair<size_t, size_t>> &out_interior_polylines,
+                                        std::vector<size_t> &out_intersection_points_on_top_edge,
+                                        std::vector<size_t> &out_intersection_points_on_right_edge,
+                                        std::vector<size_t> &out_intersection_points_on_bottom_edge,
+                                        std::vector<size_t> &out_intersection_points_on_left_edge) const {
     if (contains(polyline.front()) || contains(polyline.back())) {
         throw std::invalid_argument("Polyline must start and end outside the rectangle.");
     }
 
     bool inside = false;
     std::pair<size_t, size_t> part_index{0, 0};
-    std::vector<std::pair<size_t, size_t>> interior_polylines;
 
     for (size_t i = 0; i < polyline.size(); ++i) {
         bool point_inside = contains(polyline[i]);
-        if (!inside && point_inside) {
-            inside = true;
-            part_index.first = i;
-        } else if (inside && !point_inside) {
-            inside = false;
-            part_index.second = i;
-            interior_polylines.emplace_back(part_index);
+        if (inside != point_inside) {
+            size_t p_out, p_in;
+            if (!inside && point_inside) {
+                inside = true;
+                part_index.first = i - 1;
+                p_out = i - 1;
+                p_in = i;
+            } else { // inside && !point_inside
+                inside = false;
+                part_index.second = i;
+                out_interior_polylines.emplace_back(part_index);
+                p_out = i;
+                p_in = i - 1;
+            }
+
+            if (polyline[p_out].x() < x_min && polyline[p_in].x() >= x_min) {
+                out_intersection_points_on_left_edge.emplace_back(p_out);
+            } else if (polyline[p_out].x() > x_max && polyline[p_in].x() <= x_max) {
+                out_intersection_points_on_right_edge.emplace_back(p_out);
+            } else if (polyline[p_out].y() < y_min && polyline[p_in].y() >= y_min) {
+                out_intersection_points_on_bottom_edge.emplace_back(p_out);
+            } else if (polyline[p_out].y() > y_max && polyline[p_in].y() <= y_max) {
+                out_intersection_points_on_top_edge.emplace_back(p_out);
+            }
         }
     }
 }
 
 std::vector<Rectangle> Rectangle::split_with_polyline(geometry::EigenPolyline polyline) const {
-    auto interior_polylines = intersect_with_polyline(polyline);
+    std::vector<std::pair<size_t, size_t>> interior_polylines;
+    std::vector<size_t> intersection_points_on_top_edge;
+    std::vector<size_t> intersection_points_on_right_edge;
+    std::vector<size_t> intersection_points_on_bottom_edge;
+    std::vector<size_t> intersection_points_on_left_edge;
+    intersect_with_polyline(polyline, interior_polylines, intersection_points_on_top_edge,
+                            intersection_points_on_right_edge, intersection_points_on_bottom_edge,
+                            intersection_points_on_left_edge);
+
+    // sorting the points, make sure they are ordered in clockwise direction
+    // points on the top edge should be ordered from left to right, i.e., their x coords should be increasing
+    std::ranges::sort(intersection_points_on_top_edge,
+                      [&polyline](size_t i1, size_t i2) { return polyline[i1].x() < polyline[i2].x(); });
+    // points on the right edge should be ordered from top to bottom, i.e., their y coords should be decreasing
+    std::ranges::sort(intersection_points_on_right_edge,
+                      [&polyline](size_t i1, size_t i2) { return polyline[i1].y() > polyline[i2].y(); });
+    // points on the bottom edge should be ordered from right to left, i.e., their x coords should be decreasing
+    std::ranges::sort(intersection_points_on_bottom_edge,
+                      [&polyline](size_t i1, size_t i2) { return polyline[i1].x() > polyline[i2].x(); });
+    // points on the left edge should be ordered from bottom to top, i.e., their y coords should be increasing
+    std::ranges::sort(intersection_points_on_top_edge,
+                      [&polyline](size_t i1, size_t i2) { return polyline[i1].y() < polyline[i2].y(); });
 
     enum Corner { TopLeft, TopRight, BottomRight, BottomLeft };
     /*
@@ -115,13 +157,117 @@ std::vector<Rectangle> Rectangle::split_with_polyline(geometry::EigenPolyline po
      */
     using vertex_type_alias = std::variant<Corner, size_t>;
 
-    // each part is represented by a circular linked list of vertex, ordered in clockwise direction
-    std::list<std::list<vertex_type_alias>> parts(interior_polylines.size() + 1);
-    // the polyline is not self crossing, and it starts and ends outside the rectangle
-    // thus, it is guaranteed that it splits the rectangle into (number of polyline segments within the rectangle + 1)
-    // parts
+    // In the following, we construct vectors of vertex_type_alias,
+    // each representing one of the polygonal parts of the rectangle divided by the polyline.
+    // Note that they are not the polygons themselves: the vertices between each pair of intersection points are
+    // omitted. E.g., [3, TopLeft, 6] represents the polygon [polyline[3], TopLeft, polyline[6], polyline[5],
+    // polyline[4]]
 
-    // initially, there is only one part: TopLeft->TopRight->BottomRight->BottomLeft
-    std::list<vertex_type_alias> rectangle{TopLeft, TopRight, BottomRight, BottomLeft};
-    parts.emplace_back(rectangle);
+    // Constructing a vector with all vertices (including the 4 corners of the rectangle and all intersection points)
+    // Points are ordered in clockwise direction
+    // It is then split into different sublists, each representing one part independently
+    // Additionally, each intersection point has a duplicated one in the list, and here's the reason:
+    // An intersection point can appear in interior_polylines once or twice, twice if it is shared by two interior
+    // polylines If a point appears in interior_polylines n times, it is shared by (n + 1) parts, and thus an extra one
+    // is needed.
+    std::vector<vertex_type_alias> vertices_on_border;
+    vertices_on_border.reserve(4 + interior_polylines.size() * 4);
+    vertices_on_border.emplace_back(Corner::TopLeft);
+    for (int i = 0; i < intersection_points_on_top_edge.size(); ++i) {
+        size_t point_index = intersection_points_on_top_edge[i];
+        vertices_on_border.emplace_back(point_index);
+        if (i == 0 || intersection_points_on_top_edge[i - 1] != point_index) {
+            vertices_on_border.emplace_back(point_index);
+        }
+    }
+    vertices_on_border.emplace_back(Corner::TopRight);
+    for (int i = 0; i < intersection_points_on_right_edge.size(); ++i) {
+        size_t point_index = intersection_points_on_right_edge[i];
+        vertices_on_border.emplace_back(point_index);
+        if (i == 0 || intersection_points_on_right_edge[i - 1] != point_index) {
+            vertices_on_border.emplace_back(point_index);
+        }
+    }
+    vertices_on_border.emplace_back(Corner::BottomRight);
+    for (int i = 0; i < intersection_points_on_bottom_edge.size(); ++i) {
+        size_t point_index = intersection_points_on_bottom_edge[i];
+        vertices_on_border.emplace_back(point_index);
+        if (i == 0 || intersection_points_on_bottom_edge[i - 1] != point_index) {
+            vertices_on_border.emplace_back(point_index);
+        }
+    }
+    vertices_on_border.emplace_back(Corner::BottomLeft);
+    for (int i = 0; i < intersection_points_on_left_edge.size(); ++i) {
+        size_t point_index = intersection_points_on_left_edge[i];
+        vertices_on_border.emplace_back(point_index);
+        if (i == 0 || intersection_points_on_left_edge[i - 1] != point_index) {
+            vertices_on_border.emplace_back(point_index);
+        }
+    }
+
+    /**
+     * the vector next stores for each vertex on border the index (in vertices_on_border) of its next vertex on some
+     * part example: (TL is short for TopLeft, TR TopRight, and so on) vertices_on_border = [TL, 3, 3, TR, 5, 5, BR, BL]
+     *              next1 = [1, 2, 3, 4, 5, 6, 7, None]
+     *              next2 = [1, 5, 3, 4, None, 6, 7, None]
+     * with next1, vertices_on_border is not yet split;
+     * with next2, it is split into two parts: TL-3-5-BR-BL and 3-TR-5
+     */
+    std::vector<std::optional<size_t>> next(vertices_on_border.size());
+    for (int i = 0; i < vertices_on_border.size() - 1; ++i) {
+        next[i] = i + 1;
+    }
+
+    // splitting the polygon with each interior_polyline
+    for (auto pair : interior_polylines) {
+        bool found_first = false;
+        bool found_second = false;
+        size_t first_index = 0;
+        size_t second_index = 0;
+        for (size_t i = 0; i < vertices_on_border.size(); ++i) {
+            if (auto vertex_on_border = std::get_if<size_t>(&vertices_on_border[i])) {
+                if (!found_first && *vertex_on_border == pair.first) {
+                    if (!next[i].has_value()) {
+                        continue;
+                    }
+                    found_first = true;
+                    next[i] = found_second ? std::optional(second_index + 1) : std::nullopt;
+                    first_index = i;
+                }
+                if (!found_second && *vertex_on_border == pair.second) {
+                    if (!next[i].has_value()) {
+                        continue;
+                    }
+                    found_second = true;
+                    next[i] = found_first ? std::optional(first_index + 1) : std::nullopt;
+                    second_index = i;
+                }
+                if (found_first && found_second) {
+                    break;
+                }
+            }
+        }
+    }
+
+    // the polyline does not cross itself, thus, with each time it crosses the rectangle
+    // (creating one interior polyline), one of the parts is split into two, adding one new part
+    // thus the number of parts is interior_polylines.size() + 1
+    const size_t n_parts = interior_polylines.size() + 1;
+
+    // get the vertices in each part contained in vertex_on_border
+    std::vector<std::set<vertex_type_alias>> parts_temp_representation(n_parts);
+    std::vector visited(vertices_on_border.size(), false);
+    for (size_t i = 0; i < n_parts; ++i) {
+        size_t index = 0;
+        // find the start of a new part
+        while (visited[index]) {
+            ++index;
+        }
+        // iterate the vertices belonging to this part according to the vector next
+        while (next[index].has_value()) {
+            parts_temp_representation[i].insert(vertices_on_border[index]);
+            visited[index] = true;
+            index = next[index].value();
+        }
+    }
 }
