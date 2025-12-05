@@ -3,6 +3,8 @@ Cloned from https://github.com/G-Lauz/maxent_deep_irl/tree/99d84511314024732d47c
 Then modified by Joakim Vik Haukedal
 """
 
+from collections import OrderedDict
+
 import numpy
 import torch
 
@@ -12,7 +14,6 @@ from IRL.IRL_agent import MaximumEntropyDeepIRL
 from IRL.maxent_deep_irl.value_iteration import ValueIterationAgent
 from IRL.transformer_net import TransformerRewardNetwork
 from utils import config
-from utils.visualize_training import plot_metrics
 
 
 def set_seed(seed):
@@ -53,9 +54,6 @@ def add_rewards_to_csv(mdp, rewards, filepath, csv_filename):
     mdp.reachgraph_as_dataframe.to_csv(f"{filepath}{csv_filename_mod}", index=False)
 
 
-GRID_SIZE = 7  # TODO remove
-
-
 def main():
     seed = config.SEED
     set_seed(seed)
@@ -84,13 +82,17 @@ def main():
     else:
         # --- Fully connected network ---
         reward_net = torch.nn.Sequential(
-            torch.nn.Linear(mdp.n_features, 8),
-            torch.nn.ReLU(),
-            torch.nn.Linear(8, 16),
-            torch.nn.ReLU(),
-            torch.nn.Linear(16, 1),
-            # torch.nn.Tanh()
+            OrderedDict(
+                [
+                    ("input_layer", torch.nn.Linear(mdp.n_features, 8)),
+                    ("relu1", torch.nn.ReLU()),
+                    ("hidden_layer", torch.nn.Linear(8, 16)),
+                    ("relu2", torch.nn.ReLU()),
+                    ("output_layer", torch.nn.Linear(16, 1)),
+                ]
+            )
         )
+
         optimizer = torch.optim.Adagrad(reward_net.parameters(), lr=0.05)
 
     expert_agent = ValueIterationAgent(mdp, gamma=discount, epsilon=1e-5)
@@ -119,8 +121,6 @@ def main():
     maxent_deep_irl.do_single_inference()
 
     add_rewards_to_csv(mdp, rewards, filepath, csv_filename)
-
-    plot_metrics(metrics, mdp)
 
 
 if __name__ == "__main__":

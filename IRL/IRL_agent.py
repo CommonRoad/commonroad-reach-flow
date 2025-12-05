@@ -7,8 +7,10 @@ Based on the paper:
  - M. Wulfmeier, P. Ondruska, et I. Posner, "Maximum Entropy Deep Inverse Reinforcement Learning". arXiv, 11 mars 2016. doi: 10.48550/arXiv.1507.04888.
 """
 
+import os
 from ast import literal_eval
 
+import matplotlib.pyplot as plt
 import torch
 import tqdm
 from torch.utils.tensorboard import SummaryWriter
@@ -61,7 +63,7 @@ class MaximumEntropyDeepIRL:
         self.device = device
         self.verbose = verbose
 
-        self.writer = SummaryWriter(log_dir=config.LOGDIR)
+        self.writer = create_writer()
 
     def state_action_frequency(self):
         """
@@ -157,9 +159,8 @@ class MaximumEntropyDeepIRL:
         rewards = []
         learned_value_function = None
 
-        for epoch in tqdm.tqdm(range(self.epochs), disable=not self.verbose):
-            temp = self.reward_net(features)
-            reward_estimation = temp.flatten()
+        for epoch in tqdm.tqdm(range(self.epochs)):  # possible: disable=not self.verbose
+            reward_estimation = self.reward_net(features).flatten()
 
             policy, learned_value_function = self.approximate_value_iteration(reward_estimation.detach())
             state_visitation_frequency = self.propagate_policy(policy)
@@ -174,14 +175,7 @@ class MaximumEntropyDeepIRL:
             self.optimizer.step()
 
             # Tensorboard logging
-            expected_value_difference_dict = {
-                f"State:{i}": expected_value_difference[i] for i in range(len(expected_value_difference))
-            }
-            self.writer.add_scalars("Expected Value Difference", expected_value_difference_dict, epoch)
-            loss_dict = {f"Action:{i}": loss[i] for i in range(len(loss))}
-            self.writer.add_scalars("Loss", loss_dict, epoch)
-            self.writer.add_histogram("Policy", policy, epoch)
-            self.writer.add_histogram("Reward Estimation", reward_estimation, epoch)
+            self.log_training_metrics(epoch, expected_value_difference, loss, policy, reward_estimation)
 
             # Logging data in lists
             expected_value_differences.append(expected_value_difference.detach().numpy())
@@ -310,3 +304,96 @@ class MaximumEntropyDeepIRL:
 
         model.eval()  # alternatively "model.train()" is also available for further training TODO maybe not set here
         return model, optimizer, epoch
+
+    def log_training_metrics(
+        self, epoch, expected_value_difference, loss, policy, reward_estimation, log_histograms=True
+    ):
+        """
+        Logging relevant tensorboard metrics during training.
+        originally written by Claude.ai
+
+        Args:
+            log_histograms: Set to False during training, True only occasionally
+        """
+        # Expected Value Difference
+        ## Log mean and std for overview and per-state values
+        self.writer.add_scalar("Metrics/ExpectedValueDiff_mean", expected_value_difference.mean(), epoch)
+        self.writer.add_scalar("Metrics/ExpectedValueDiff_std", expected_value_difference.std(), epoch)
+        expected_value_difference_dict = {
+            f"state_{i}": expected_value_difference[i] for i in range(len(expected_value_difference))
+        }
+        self.writer.add_scalars("Metrics/ExpectedValueDiff", expected_value_difference_dict, epoch)
+
+        # Loss
+        ## Log loss per action in one plot, and mean loss
+        loss_dict = {f"action_{i}": loss[i] for i in range(len(loss))}
+        self.writer.add_scalars("Loss", loss_dict, epoch)
+        self.writer.add_scalar("Loss/mean", loss.mean(), epoch)
+
+        # Reward mean, std, and per state values
+        self.writer.add_scalar("Reward/mean", reward_estimation.mean(), epoch)
+        self.writer.add_scalar("Reward/std", reward_estimation.std(), epoch)
+        reward_estimation_dict = {f"state_{i}": reward_estimation[i] for i in range(len(reward_estimation))}
+        self.writer.add_scalars("Reward", reward_estimation_dict, epoch)
+        ## Final Reward compared to true reward
+        if epoch == self.epochs - 1:  # only log for the final epoch per scenario
+            num_states = self.env.n_states
+            fig, axes = plt.subplots(1, 2)
+
+            im0 = axes[0].imshow(
+                self.env.reward.reshape(num_states, 1), cmap="hot", interpolation="nearest", aspect="auto"
+            )
+            axes[0].set_title("Real rewards")
+            axes[0].set_xticks([])
+            axes[0].set_yticks(range(num_states))
+            axes[0].set_ylabel("State")
+
+            im1 = axes[1].imshow(
+                reward_estimation.detach().reshape(num_states, 1), cmap="hot", interpolation="nearest", aspect="auto"
+            )
+            axes[1].set_title("Estimated rewards")
+            axes[1].set_xticks([])
+            axes[1].set_yticks(range(num_states))
+            axes[1].yaxis.tick_right()
+            fig.colorbar(im0, ax=axes[0], shrink=1, location="bottom", pad=0.05)
+            fig.colorbar(im1, ax=axes[1], shrink=1, location="bottom", pad=0.05)
+            plt.tight_layout()
+
+            self.writer.add_figure("Visualizations/reward_comparison", fig)
+            plt.close(fig)
+
+        # Policy entropy (useful metric for exploration)
+        policy_probs = torch.softmax(policy, dim=-1)
+        entropy = -(policy_probs * torch.log(policy_probs + 1e-10)).sum(dim=-1).mean()
+        self.writer.add_scalar("Policy/entropy", entropy, epoch)
+
+        # 3. HISTOGRAM LOGGING - Very expensive, do sparingly
+        if log_histograms and epoch % 10 == 0:  # Only every 50 epochs
+            # Network parameters and gradients
+            for name, param in self.reward_net.named_parameters():
+                self.writer.add_histogram(f"Parameters/{name}", param, epoch)
+                if param.grad is not None:
+                    self.writer.add_histogram(f"Gradients/{name}", param.grad, epoch)
+
+
+def create_writer(base_dir=config.LOGDIR, experiment_name=None, run_name=None):
+    """
+    Create a tensorboard writer for logging.
+     base_dir/experiment_name/run_name_timestamp
+    :param base_dir:
+    :param experiment_name:
+    :param run_name:
+    :return:
+    """
+    if experiment_name is None:
+        if config.USE_TRANSFORMER:
+            experiment_name = "Transformer_IRL"
+        else:
+            experiment_name = "FCN_IRL"
+    if run_name is None:
+        run_name = config.time_at_computation
+    else:
+        run_name = f"{run_name}_{config.time_at_computation}"
+
+    log_dir = os.path.join(base_dir, experiment_name, run_name)
+    return SummaryWriter(log_dir)
