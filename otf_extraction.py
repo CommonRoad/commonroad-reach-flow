@@ -429,8 +429,12 @@ def main() -> None:
 
     # graphVis = visualize_costs.GraphVisualizer
 
+    highD_scenario_folder = "scenarios/highD_converted/train/"
+    highD_scenario_name = "DEU_LocationEUpper18-1_185251_T-5400.xml"
+    highD_scenario_path = f"{highD_scenario_folder}{highD_scenario_name}"
+
     print("\n=====On-the-Fly Driving Corridor Extraction=====\n")
-    runner_otf = Runner()
+    runner_otf = Runner(scenario_path=highD_scenario_path)
     driving_corridors = list(runner_otf.run_otf_dc(min_violation=False))  # JVH: Cost calculated here
     print(f"Found {len(driving_corridors)} driving corridors")
     for corridor in driving_corridors:
