@@ -5,85 +5,18 @@ Created on 13.10.25
 by: Joakim Vik Haukedal
 """
 
-import pickle
-
 import pandas as pd
-import tqdm
 
 from utils import config
 
 
-def generate_demonstrations(agent, mdp, n_trajectories, jitter=0, seed=0, full_coverage: bool = False):
-    """
-    TODO: check if can be deleted
-    nb: not commented
-    :param agent:
-    :param mdp:
-    :param n_trajectories:
-    :param jitter:
-    :param seed:
-    :param full_coverage:
-    :return:
-    """
-    mdp.action_space.seed(seed)
-    mdp.observation_space.seed(seed)
-
-    if full_coverage:
-        n_trajectories = mdp.n_states
-
-    demonstrations = []
-    for i in tqdm.tqdm(range(n_trajectories)):
-        trajectory = []
-
-        # overrided_state = i if full_coverage else None
-        state, _ = mdp.reset(seed=seed)
-
-        done = False
-        while not done:
-            action = agent.act(state, jitter=jitter).item()
-            trajectory.append((state, action))
-            state, reward, terminated, truncated, info = mdp.step(action)
-
-            done = terminated or truncated
-
-        trajectory.append((state, mdp.n_actions - 1))  # Add the terminal state-action
-
-        demonstrations.append(trajectory)
-
-    return demonstrations
-
-
-def save_conncomp_graph_as_pickle(connCompGraph, corridors, filename_Graph=None, filename_Corridors=None):
-    """
-    Method to picke Connected Components Graph and driving corridors
-    NB: currenlty unable to pickle...
-        TypeError: cannot pickle 'cr_reach_flow.cr_reach_flow_core.graphs.DynamicComponentGraph' object
-    :param connCompGraph:
-    :param corridors:
-    :param filename_Graph:
-    :param filename_Corridors:
-    :return:
-    """
-    if filename_Graph is None:
-        filename_Graph = f"{config.time_at_computation}_ConnCompGraph.pkl"
-    if filename_Corridors is None:
-        filename_Corridors = f"{config.time_at_computation}_DrivingCorridorsList.pkl"
-
-    folderpath = config.folder_path_pickle_ConnCompGraph
-
-    with open(f"{folderpath}{filename_Graph}", "wb") as file:
-        pickle.dump(connCompGraph, file)
-
-    with open(f"{folderpath}{filename_Corridors}", "wb") as file:
-        pickle.dump(corridors, file)
-
-
-def save_conncomp_graph_as_dataframe(component_graph, driving_corridors, draw_plots=True):
+def save_conncomp_graph_as_dataframe(component_graph, driving_corridors, scenario_name=None, draw_plots=True):
     """
     Method to save/pickle connectedComponents graphs
         method is to be called after the complete connected component graph has been calculated by otf_extraction
     :param component_graph:
     :param driving_corridors:
+    :param scenario_name:
     :param draw_plots:
     :return: None
     """
@@ -294,12 +227,17 @@ def save_conncomp_graph_as_dataframe(component_graph, driving_corridors, draw_pl
         # plt.show()
         pass
     if config.store_DF_csv:
-        reach_graph_dataframe.to_csv(
-            f"{config.folder_path_DF_csv}{config.time_at_computation}_ReachGraph.csv", index=False
-        )
-        comp_graph_dataframe.to_csv(
-            f"{config.folder_path_DF_csv}{config.time_at_computation}_ConnCompGraph.csv", index=False
-        )
+        if scenario_name is not None:
+            # Assuming that the scenario name is unique for each run, computation time is therefore not needed
+            reach_graph_dataframe.to_csv(f"{config.folder_path_DF_csv}{scenario_name}_ReachGraph.csv", index=False)
+            comp_graph_dataframe.to_csv(f"{config.folder_path_DF_csv}{scenario_name}_ConnCompGraph.csv", index=False)
+        else:
+            reach_graph_dataframe.to_csv(
+                f"{config.folder_path_DF_csv}{config.time_at_computation}_ReachGraph.csv", index=False
+            )
+            comp_graph_dataframe.to_csv(
+                f"{config.folder_path_DF_csv}{config.time_at_computation}_ConnCompGraph.csv", index=False
+            )
 
 
 def decide_expert_trajectory(df):
@@ -335,7 +273,7 @@ def decide_expert_trajectory(df):
 
             if (sum(tot_areas) > sum_total_area_corridor) and (sum(tot_areas_bb) > sum_total_area_bb_corridor):
                 # New corridor has a larger area in both cases
-                if verbose or 1:
+                if verbose:
                     print(f"\tCorridor {corridor} has a larger area than {corridor_current_max_area}")
                 sum_tot_area_corridor = sum(tot_areas)
                 sum_total_area_bb_corridor = sum(tot_areas_bb)

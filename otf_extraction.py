@@ -211,9 +211,9 @@ class Runner:
         #         !(!OnRightLane & F OnRightLane))
         #     """
         # ]
-        self.specs = ["F[9, 9] (!InLanelet_1 | G InLanelet_1)"]
+        # self.specs = ["F[9, 9] (!InLanelet_1 | G InLanelet_1)"]
         # self.specs = ["G (!InLanelet_2 & !InLanelet_4)"]
-        # self.specs = ["true"] #todo use this?
+        self.specs = ["true"]  # todo use this?
 
     def run_reach(
         self,
@@ -348,7 +348,9 @@ class Runner:
             for corridor in driving_corridors:  # left as an iterator in case of multiple corridor
                 driving_corridor_list.append(corridor)
         if config.GENERATE_CSV:  # Removed in Git due to pipeline failing {25.11.04 still failing}
-            expert_trajectories.save_conncomp_graph_as_dataframe(component_graph, driving_corridor_list)
+            expert_trajectories.save_conncomp_graph_as_dataframe(
+                component_graph, driving_corridor_list, scenario_name=self.scenario.scenario_id
+            )
 
     def draw_with_slider(
         self,

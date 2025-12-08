@@ -21,7 +21,7 @@ ConnCompGraph_costGraphTitle = "Cost graph"
 
 
 # oft extraction settings
-GENERATE_CSV = False
+GENERATE_CSV = True
 
 
 # IRL settings
@@ -48,7 +48,6 @@ DATASET_DIR = "../scenarios/highD_converted/"
 
 
 # Expert trajectories settings
-store_DF_csv = False
+store_DF_csv = GENERATE_CSV or True  # If CSV is generated, the DF should also be stored
 folder_path_DF = "./data/trajectories/"
-folder_path_pickle_ConnCompGraph = f"{folder_path_DF}pickled_componentGraphs/"
 folder_path_DF_csv = f"{folder_path_DF}dataframes/csv/"
