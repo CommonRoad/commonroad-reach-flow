@@ -6,8 +6,49 @@ by: Joakim Vik Haukedal
 """
 
 import pandas as pd
+import tqdm
 
 from utils import config
+
+
+def generate_demonstrations(agent, mdp, n_trajectories, jitter=0, seed=0, full_coverage: bool = False):
+    """
+    Called IRL_main to generate demonstrations for the agent
+    nb: not commented
+    :param agent:
+    :param mdp:
+    :param n_trajectories:
+    :param jitter:
+    :param seed:
+    :param full_coverage:
+    :return:
+    """
+    mdp.action_space.seed(seed)
+    mdp.observation_space.seed(seed)
+
+    if full_coverage:
+        n_trajectories = mdp.n_states
+
+    demonstrations = []
+    for i in tqdm.tqdm(range(n_trajectories)):
+        trajectory = []
+
+        # overrided_state = i if full_coverage else None
+        state, _ = mdp.reset(seed=seed)
+
+        done = False
+        while not done:
+            action = agent.act(state, jitter=jitter).item()
+            trajectory.append((state, action))
+            state, reward, terminated, truncated, info = mdp.step(action)
+
+            done = terminated or truncated
+
+        trajectory.append((state, mdp.n_actions - 1))  # Add the terminal state-action
+
+        demonstrations.append(trajectory)
+
+    return demonstrations
 
 
 def save_conncomp_graph_as_dataframe(component_graph, driving_corridors, scenario_name=None, draw_plots=True):
