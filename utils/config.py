@@ -29,12 +29,12 @@ REWARD_NET = 0  # TODO define here to access in otf_extraction for loading from 
 SEED = 0
 USE_TRANSFORMER = False  # Should a transformer be used as the Reward net
 ## Expert agent settings
-N_TRAJECTORIES = 4
+N_TRAJECTORIES = 40
 ## IRL Training settings
-EPOCHS = 2
+EPOCHS = 20
 ## Storage settings
-folder_path_net = "../data/networks/"  # python relative paths are weird man...
 SAVE_NETWORK = True  # Bool if NN to be saved at end of training
+folder_path_net = "../data/networks/"  # python relative paths are weird man...
 ## Plotting settings
 CMAP = "viridis"
 
@@ -48,7 +48,7 @@ DATASET_DIR = "../scenarios/highD_converted/"
 
 
 # Expert trajectories settings
+store_DF_csv = False
 folder_path_DF = "./data/trajectories/"
 folder_path_pickle_ConnCompGraph = f"{folder_path_DF}pickled_componentGraphs/"
 folder_path_DF_csv = f"{folder_path_DF}dataframes/csv/"
-store_DF_csv = True

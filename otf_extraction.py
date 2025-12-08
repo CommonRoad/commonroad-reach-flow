@@ -5,6 +5,7 @@ import commonroad_dc.pycrccosy as pycrccosy
 import commonroad_route_planner.fast_api.fast_api as route_planner
 import cr_reach_flow.cr_reach_flow_core as core  # type: ignore
 import numpy as np
+import torch
 from commonroad.common.file_reader import CommonRoadFileReader
 from commonroad.planning.planning_problem import PlanningProblem
 from commonroad.scenario.scenario import Scenario
@@ -30,29 +31,103 @@ class SizeCost(core.driving_corridor.cost_functions.DynamicDrivabilityCost):
         self._scaling = scaling
         # if config.verbose:
         # self.cost_visualizer = visualize_costs.CostVisualizer()
+        self.reward_net = torch.nn.Sequential(
+            torch.nn.Linear(8, 8),  # Assuming 8 input features
+            torch.nn.ReLU(),
+            torch.nn.Linear(8, 16),
+            torch.nn.ReLU(),
+            torch.nn.Linear(16, 1),
+        )
+        # Load the model weights once during initialization
+        try:
+            model_path = "data/networks/25.12.02:17:34:24_IRLagent_epoch2_FCN.pth"
+            checkpoint = torch.load(model_path)
+            if "model_state_dict" in checkpoint:
+                self.reward_net.load_state_dict(checkpoint["model_state_dict"])
+            else:
+                self.reward_net.load_state_dict(checkpoint)
+            self.reward_net.eval()
+        except Exception as e:
+            print(f"Error loading reward network: {e}")
 
     def compute_cost(self, conn_comp: Set[core.nodes.DynamicReachNode], time_step: int) -> float:
         """
         Method to compute cost
         JVH: This method is crucial, the cost computations by the IRL agent will be called from here
 
+        The Commented-out code below is the original implementation of the cost function
+
         :param conn_comp: Set of ReachNodes, totalling one Connected Component
         :param time_step: The time step from which the ConnComp was computed
         :return:
         """
-        conn_comp_area = 0  # currently area
-        for node in conn_comp:
-            lat_range = abs(node.set.position_rectangle.bounds[0] - node.set.position_rectangle.bounds[2])
-            lon_range = abs(node.set.position_rectangle.bounds[1] - node.set.position_rectangle.bounds[3])
-            node_area = lat_range * lon_range  # Compute area of a reachable set / rectangle
-            conn_comp_area = conn_comp_area + node_area  # sum up area of reachable sets for full Connected Component
-
-        cost = np.exp(conn_comp_area) * self._scaling  # compute e^(sum(area reachnodes)
+        # conn_comp_area = 0  # currently area
+        # for node in conn_comp:
+        #     lat_range = abs(node.set.position_rectangle.bounds[0] - node.set.position_rectangle.bounds[2])
+        #     lon_range = abs(node.set.position_rectangle.bounds[1] - node.set.position_rectangle.bounds[3])
+        #     node_area = lat_range * lon_range  # Compute area of a reachable set / rectangle
+        #     conn_comp_area = conn_comp_area + node_area  # sum up area of reachable sets for full Connected Component
+        #
+        # cost = np.exp(conn_comp_area) * self._scaling  # compute e^(sum(area reachnodes)
         # self.cost_visualizer.add_node(time_step, cost)
+        # if config.verbose:
+        # The method verbose_info.print_cost_info is only available when computing conncomp area
+        # verbose_info.print_cost_info(conn_comp, time_step, cost, node_area, lat_range, lon_range, conn_comp_area)
 
-        if config.verbose:
-            verbose_info.print_cost_info(conn_comp, time_step, cost, node_area, lat_range, lon_range, conn_comp_area)
+        input_features = self.compute_bb(conn_comp)
+
+        reward = self.reward_net(input_features).item()
+        cost = 1 / reward
         return cost
+
+    def compute_bb(self, conn_comp):
+        """
+        Calculates the bounding box corners, identical to the method used when calculation BB for IRL training
+        :param conn_comp:
+        :return:
+        """
+
+        # Bounding boxes in lon / lat direction for p & v
+        p_lon_min_bb = float("inf")  # minimal longitudinal position of all reachnodes
+        p_lat_min_bb = float("inf")  # minimal lateral position of all reachnodes
+        p_lon_max_bb = float("-inf")  # ... (you get it)
+        p_lat_max_bb = float("-inf")
+        v_lon_min_bb = float("inf")  # minimal longitudinal velocity of all reachnodes
+        v_lat_min_bb = float("inf")  # ... (and so on)
+        v_lon_max_bb = float("-inf")
+        v_lat_max_bb = float("-inf")
+        for node in conn_comp:
+            s = node.set
+            p_lon_min = s.p_lon_min  # minimal longitudinal position
+            p_lat_min = s.p_lat_min  # minimal lateral position
+            p_lon_max = s.p_lon_max  # ... (you get it)
+            p_lat_max = s.p_lat_max
+            v_lon_min = s.v_lon_min  # minimal longitudinal velocity
+            v_lat_min = s.v_lat_min  # ... (and so on)
+            v_lon_max = s.v_lon_max
+            v_lat_max = s.v_lat_max
+
+            p_lon_min_bb = min(p_lon_min, p_lon_min_bb)
+            p_lat_min_bb = min(p_lat_min, p_lat_min_bb)
+            p_lon_max_bb = max(p_lon_max, p_lon_max_bb)
+            p_lat_max_bb = max(p_lat_max, p_lat_max_bb)
+            v_lon_min_bb = min(v_lon_min, v_lon_min_bb)
+            v_lat_min_bb = min(v_lat_min, v_lat_min_bb)
+            v_lon_max_bb = max(v_lon_max, v_lon_max_bb)
+            v_lat_max_bb = max(v_lat_max, v_lat_max_bb)
+
+        training_features = [
+            p_lon_max_bb,
+            p_lon_min_bb,
+            p_lat_max_bb,
+            p_lat_min_bb,
+            v_lon_max_bb,
+            v_lon_min_bb,
+            v_lat_max_bb,
+            v_lat_min_bb,
+        ]
+
+        return torch.tensor(training_features)
 
 
 class Runner:
@@ -100,12 +175,15 @@ class Runner:
         self.splitter_params = core.layers.semantic.SemanticSplitterParameters()
         self.splitter_params.minimum_region_area = 0.01
         self.splitter_params.lanelet_inflation_radius = self.inflation_radius
-        self.scenario_path = "scenarios/ZAM_Merge-1_1_T-1.xml"
+        # self.scenario_path = "scenarios/highD_converted/train/DEU_LocationEUpper18-1_185251_T-5400.xml" #NB highD
+        self.scenario_path = "scenarios/original/ZAM_Merge-1_1_T-1.xml"  # NB note the updated path
         # self.scenario_path = "scenarios/DEU_Test-1_1_T-1.xml"
         # self.scenario_path = "scenarios/ZAM_Yield-1_1_T-1.xml"
         # self.scenario_path = "scenarios/USA_US101-6_1_T-1.xml"
         # self.scenario_path = "scenarios/ZAM_Tutorial-1_2_T-1.xml"
         self.scenario, planning_problems = CommonRoadFileReader(self.scenario_path).open()
+        if config.verbose or 1:
+            print(f"dt: {self.dt}, schenario:{self.scenario.dt}, mod: {self.dt % self.scenario.dt}")
         self.scenario, planning_problems = resample_scenario(self.scenario, planning_problems, self.dt)
         self.planning_problem = list(planning_problems.planning_problem_dict.values())[0]
 
@@ -132,7 +210,7 @@ class Runner:
         # ]
         self.specs = ["F[9, 9] (!InLanelet_1 | G InLanelet_1)"]
         # self.specs = ["G (!InLanelet_2 & !InLanelet_4)"]
-        # self.specs = ["true"]
+        # self.specs = ["true"] #todo use this?
 
     def run_reach(
         self,
@@ -266,9 +344,8 @@ class Runner:
 
             for corridor in driving_corridors:  # left as an iterator in case of multiple corridor
                 driving_corridor_list.append(corridor)
-        if True:  # Removed in Git due to pipeline failing {25.11.04 still failing}
+        if config.GENERATE_CSV:  # Removed in Git due to pipeline failing {25.11.04 still failing}
             expert_trajectories.save_conncomp_graph_as_dataframe(component_graph, driving_corridor_list)
-            # expert_trajectories.save_conncomp_graph_as_pickle(component_graph, driving_corridor_list) # NB not working
 
     def draw_with_slider(
         self,
