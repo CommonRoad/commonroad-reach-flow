@@ -154,7 +154,7 @@ class Runner:
             else self.predicate_config.ego_length / 2
         )
 
-    def __init__(self) -> None:
+    def __init__(self, scenario_path=None) -> None:
         # config values
         self.dt = 0.2
         self.planning_cycle_steps = 2
@@ -175,15 +175,18 @@ class Runner:
         self.splitter_params = core.layers.semantic.SemanticSplitterParameters()
         self.splitter_params.minimum_region_area = 0.01
         self.splitter_params.lanelet_inflation_radius = self.inflation_radius
-        # self.scenario_path = "scenarios/highD_converted/train/DEU_LocationEUpper18-1_185251_T-5400.xml" #NB highD
-        self.scenario_path = "scenarios/original/ZAM_Merge-1_1_T-1.xml"  # NB note the updated path
-        # self.scenario_path = "scenarios/DEU_Test-1_1_T-1.xml"
-        # self.scenario_path = "scenarios/ZAM_Yield-1_1_T-1.xml"
-        # self.scenario_path = "scenarios/USA_US101-6_1_T-1.xml"
-        # self.scenario_path = "scenarios/ZAM_Tutorial-1_2_T-1.xml"
+        if scenario_path is None:
+            self.scenario_path = "scenarios/highD_converted/train/DEU_LocationEUpper18-1_185251_T-5400.xml"  # NB highD
+            # self.scenario_path = "scenarios/original/ZAM_Merge-1_1_T-1.xml"  # NB note the updated path
+            # self.scenario_path = "scenarios/DEU_Test-1_1_T-1.xml"
+            # self.scenario_path = "scenarios/ZAM_Yield-1_1_T-1.xml"
+            # self.scenario_path = "scenarios/USA_US101-6_1_T-1.xml"
+            # self.scenario_path = "scenarios/ZAM_Tutorial-1_2_T-1.xml"
+        else:
+            self.scenario_path = scenario_path
         self.scenario, planning_problems = CommonRoadFileReader(self.scenario_path).open()
         if config.verbose or 1:
-            print(f"dt: {self.dt}, schenario:{self.scenario.dt}, mod: {self.dt % self.scenario.dt}")
+            print(f"dt: {self.dt}, scenario:{self.scenario.dt}, mod: {self.dt % self.scenario.dt}")
         self.scenario, planning_problems = resample_scenario(self.scenario, planning_problems, self.dt)
         self.planning_problem = list(planning_problems.planning_problem_dict.values())[0]
 
