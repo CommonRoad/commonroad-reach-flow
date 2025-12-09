@@ -15,6 +15,7 @@ from cr_reach_flow.scenario.resampling import resample_scenario
 from cr_reach_flow.visualization.scenario import draw_with_slider
 
 from IRL import expert_trajectories
+from IRL.transformer_net import TransformerRewardNetwork
 
 # JVH imports:
 from utils import config, verbose_info
@@ -31,16 +32,19 @@ class SizeCost(core.driving_corridor.cost_functions.DynamicDrivabilityCost):
         self._scaling = scaling
         # if config.verbose:
         # self.cost_visualizer = visualize_costs.CostVisualizer()
-        self.reward_net = torch.nn.Sequential(
-            torch.nn.Linear(8, 8),  # Assuming 8 input features
-            torch.nn.ReLU(),
-            torch.nn.Linear(8, 16),
-            torch.nn.ReLU(),
-            torch.nn.Linear(16, 1),
+        self.reward_net = TransformerRewardNetwork(  # TODO central storage of architecture
+            n_features=8,
+            d_model=64,  # Transformer hidden dimension
+            nhead=4,  # Number of attention heads
+            num_layers=2,  # Number of transformer layers
+            dim_feedforward=128,  # FFN dimension
+            dropout=0.1,
+            use_positional_encoding=False,  # Not needed for single-token
         )
         # Load the model weights once during initialization
         try:
-            model_path = "data/networks/25.12.02:17:34:24_IRLagent_epoch2_FCN.pth"
+            # model_path = "data/networks/25.12.05:16:38:17_IRLagent_epoch20_FCN.pth"
+            model_path = "data/networks/25.12.08:16:24:13_IRLagent_epoch20_transformer.pth"
             checkpoint = torch.load(model_path)
             if "model_state_dict" in checkpoint:
                 self.reward_net.load_state_dict(checkpoint["model_state_dict"])
@@ -211,9 +215,9 @@ class Runner:
         #         !(!OnRightLane & F OnRightLane))
         #     """
         # ]
-        # self.specs = ["F[9, 9] (!InLanelet_1 | G InLanelet_1)"]
+        self.specs = ["F[9, 9] (!InLanelet_1 | G InLanelet_1)"]
         # self.specs = ["G (!InLanelet_2 & !InLanelet_4)"]
-        self.specs = ["true"]  # todo use this?
+        # self.specs = ["true"]  # todo use this?
 
     def run_reach(
         self,
@@ -347,10 +351,13 @@ class Runner:
 
             for corridor in driving_corridors:  # left as an iterator in case of multiple corridor
                 driving_corridor_list.append(corridor)
-        if config.GENERATE_CSV:  # Removed in Git due to pipeline failing {25.11.04 still failing}
-            expert_trajectories.save_conncomp_graph_as_dataframe(
-                component_graph, driving_corridor_list, scenario_name=self.scenario.scenario_id
-            )
+        try:
+            if config.GENERATE_CSV:  # Removed in Git due to pipeline failing {25.11.04 still failing}
+                expert_trajectories.save_conncomp_graph_as_dataframe(
+                    component_graph, driving_corridor_list, scenario_name=self.scenario.scenario_id
+                )
+        except Exception as e:
+            print(f"Error saving expert trajectories: {e}")
 
     def draw_with_slider(
         self,
@@ -444,7 +451,9 @@ def main() -> None:
 
         # graphVis.draw_driving_corridors(graphVis, corridor.reach_graph)
 
-        # runner_otf.draw_with_slider(corridor.reach_graph)     # JVH: uncomment to draw the scenario {25.10.20 not interactive in pycharm...}
+        runner_otf.draw_with_slider(
+            corridor.reach_graph
+        )  # JVH: uncomment to draw the scenario {25.10.20 not interactive in pycharm...}
 
         # Save corridors
         pass
