@@ -93,6 +93,8 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
         """
         Here the Columns in self.reachgraph_as_dataframe which contain the features is defined
         The feature columns to use can be changed by modifying the list self.training_features
+        To enable iterating over multiple scenarios, the number of features has been set to 8 in config.py
+            Edit config.py if these features change. oft_extraction.py also needs to be changed manually
         """
         self.training_features = [
             "p_lon_max_bb",

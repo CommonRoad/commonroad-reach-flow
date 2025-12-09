@@ -61,16 +61,13 @@ def main():
     discount = 0.90
 
     n_trajectories = config.N_TRAJECTORIES
+    validation_interval = config.VALIDATION_INTERVAL
 
-    csv_filename = "2025.11.13:17:05:40_ConnCompGraph.csv"
-    filepath = f"./.{config.folder_path_DF_csv}"
-
-    mdp = ReachGraphMDP(initial_state_distribution=0, render_mode="rgb_array", csv_filepath=f"{filepath}{csv_filename}")
-
+    # -- Neural Network setup --
     # --- Transformer network ---
     if config.USE_TRANSFORMER:
         reward_net = TransformerRewardNetwork(
-            n_features=mdp.n_features,
+            n_features=config.N_FEATURES,  # defined in config.py to enable iteration over multiple envs/scenarios
             d_model=64,  # Transformer hidden dimension
             nhead=4,  # Number of attention heads
             num_layers=2,  # Number of transformer layers
@@ -84,7 +81,7 @@ def main():
         reward_net = torch.nn.Sequential(
             OrderedDict(
                 [
-                    ("input_layer", torch.nn.Linear(mdp.n_features, 8)),
+                    ("input_layer", torch.nn.Linear(config.N_FEATURES, 8)),
                     ("relu1", torch.nn.ReLU()),
                     ("hidden_layer", torch.nn.Linear(8, 16)),
                     ("relu2", torch.nn.ReLU()),
@@ -95,32 +92,62 @@ def main():
 
         optimizer = torch.optim.Adagrad(reward_net.parameters(), lr=0.05)
 
-    expert_agent = ValueIterationAgent(mdp, gamma=discount, epsilon=1e-5)
+    # -- environment setup --
+    csv_filenames = [
+        "2025.11.13:17:05:40_ConnCompGraph.csv",
+        "25.12.08:14:53:44_DEU_LocationEUpper18-1_185251_T-5400_ConnCompGraph.csv",
+    ]  # add filenames here
+    folderpath = f"./.{config.folder_path_DF_csv}"  # Assuming all training csv are in the same folder
+    # i = 0
+    # with os.scandir(folderpath) as file_iterator:
+    #     for file in file_iterator:
+    #         TODO training here
+    #         i += 1
+    #         if i % config.VALIDATION_INTERVAL == 0:
+    #             TODO validation here
 
-    print("Generating demonstrations...")
-    demonstrations = generate_demonstrations(
-        expert_agent, mdp, n_trajectories, jitter=0, seed=seed, full_coverage=False
-    )
-    print(f"{len(demonstrations)} demonstrations generated\n")
+    i = 0
+    n_scenarios = len(csv_filenames)
+    for csv_filename in csv_filenames:
+        print(f"Training {i}/{n_scenarios}. On scenario: {csv_filename}")
+        mdp = ReachGraphMDP(
+            initial_state_distribution=0, render_mode="rgb_array", csv_filepath=f"{folderpath}{csv_filename}"
+        )
+        expert_agent = ValueIterationAgent(mdp, gamma=discount, epsilon=1e-5)
 
-    print("Training the reward network...")
-    maxent_deep_irl = MaximumEntropyDeepIRL(
-        mdp,
-        demonstrations,
-        reward_net,
-        optimizer,
-        epochs=config.EPOCHS,
-        gamma=discount,
-    )
-    rewards, metrics = maxent_deep_irl.train()
+        print("\tGenerating demonstrations...")
+        demonstrations = generate_demonstrations(
+            expert_agent, mdp, n_trajectories, jitter=0, seed=seed, full_coverage=False
+        )
+        if config.verbose:
+            print(f"\t{len(demonstrations)} demonstrations generated\n")
 
-    print("-" * 80)
-    print(f"Real reward: {mdp.reward}")
-    print(f"Estimated reward: {rewards}")
+        print("\tTraining the reward network...")
+        maxent_deep_irl = MaximumEntropyDeepIRL(
+            mdp,
+            demonstrations,
+            reward_net,
+            optimizer,
+            epochs=config.EPOCHS,
+            gamma=discount,
+        )
+        rewards, metrics = maxent_deep_irl.train()
 
-    maxent_deep_irl.do_single_inference()
+        if config.verbose:
+            print(f"\tReal reward: {mdp.reward}")
+            print(f"\tEstimated reward: {rewards}")
+            print("-" * 80)
 
-    add_rewards_to_csv(mdp, rewards, filepath, csv_filename)
+        add_rewards_to_csv(mdp, rewards, f"{folderpath}_afterTraining", csv_filename)
+
+        i += 1
+        if i % validation_interval == 0:
+            # Create new maxent_deep_irl = MaximumEntropyDeepIRL on new scenario / environment then do single inference
+            # TODOimp remeber to change between model.eval / model.train
+            # TODOimp save validation metrics to tensorboard
+            maxent_deep_irl.do_single_inference()
+            # TODO validation step
+            pass
 
 
 if __name__ == "__main__":

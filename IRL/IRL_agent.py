@@ -197,7 +197,7 @@ class MaximumEntropyDeepIRL:
 
         reward = self.reward_net(features).flatten()  # Final reward prediction
 
-        self.writer.flush()  # Ensure pending event has been written to disk
+        self.writer.flush()  # Ensure pending events has been written to disk
         return reward, metrics
 
     def do_single_inference(self):
@@ -244,6 +244,7 @@ class MaximumEntropyDeepIRL:
             trajectory.append((state, action))  # Which action was taken when leaving the state
 
             next_state, reward, terminated, truncated, info = self.env.step(action)
+            # TODO add tensorboard support when doing validation
 
             trajectory_full_info.append(  # What was the cost of entering the new state
                 f"C{self.env.reachgraph_as_dataframe.iloc[next_state]['ConnComp_id']}, Cost {max(costs_at_step):.{config.precision}f}, Reward {reward} ->"

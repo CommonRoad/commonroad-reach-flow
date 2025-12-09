@@ -25,13 +25,17 @@ GENERATE_CSV = True
 
 
 # IRL settings
-REWARD_NET = 0  # TODO define here to access in otf_extraction for loading from file
+REWARD_NET = (
+    None  # TODO define here to access in otf_extraction for loading from file, otherwise otf_extraction hardcoded
+)
+N_FEATURES = 8  # Manually defined to make iteration over multiple scenarios possible
 SEED = 0
-USE_TRANSFORMER = False  # Should a transformer be used as the Reward net
+USE_TRANSFORMER = True  # Should a transformer be used as the Reward net
 ## Expert agent settings
 N_TRAJECTORIES = 40
 ## IRL Training settings
 EPOCHS = 20
+VALIDATION_INTERVAL = 4  # Validation is done every ... steps
 ## Storage settings
 SAVE_NETWORK = True  # Bool if NN to be saved at end of training
 folder_path_net = "../data/networks/"  # python relative paths are weird man...
