@@ -72,8 +72,8 @@ def create_component_graph_from_csv(csv_file):
         timestep = first_row["Timestep"]
 
         # Get areas
-        p_area = first_row["Postion_area"]
-        v_area = first_row["Velocity_area"]
+        p_area = first_row["p_area"]
+        v_area = first_row["v_area"]
         tot_area = p_area + v_area
 
         component_data[component] = {
@@ -395,7 +395,7 @@ def print_graph_stats(G, df, component_data):
 # Example usage
 if __name__ == "__main__":
     # Replace 'your_file.csv' with your actual CSV file path
-    csv_file = "../data/trajectories/dataframes/csv/2025.11.12:13:05:55_ConnCompGraph.csv"
+    csv_file = "../data/trajectories/dataframes/csv/DEU_LocationAUpper28-1_287351_T-7500_ConnCompGraph.csv"
 
     # Create graph
     G, df, component_data = create_component_graph_from_csv(csv_file)
