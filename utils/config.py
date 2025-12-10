@@ -22,6 +22,7 @@ ConnCompGraph_costGraphTitle = "Cost graph"
 
 # oft extraction settings
 GENERATE_CSV = True
+USE_COST_NN = False  # NB should be false during training
 
 
 # IRL settings
