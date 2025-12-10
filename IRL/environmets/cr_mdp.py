@@ -65,7 +65,10 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
         self.window_size = 512
 
         self.observation_space = gymnasium.spaces.Box(low=-10, high=100, dtype=np.float32)
-        self.action_space = gymnasium.spaces.Discrete(self.n_actions)  # TODO:  implement action masking
+        self.action_space = gymnasium.spaces.Discrete(
+            self.n_actions
+        )  # NB: passive action masking (impossible actions has a transition probability of 0)
+        # "passive action masking" is not a technical term I invented it just now.
 
         self.truncation_limit = 30
         self.number_of_steps = 0
@@ -226,7 +229,7 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
             self._render_frame()
 
     def _render_frame(self, action=None):
-        # TODO: will probably not work anymore
+        # NB: unsused, might not work anymore
         if self.window is None:
             pygame.init()
             pygame.display.init()
@@ -297,12 +300,10 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
         for state_index in range(self.n_states):
             state_id = self.reachgraph_as_dataframe.iloc[state_index]["ConnComp_id"]
 
-            successors = literal_eval(
-                self.reachgraph_as_dataframe.iloc[state_index]["Successor"]
-            )  # todo check if .values[0] is needed at the end
+            successors = literal_eval(self.reachgraph_as_dataframe.iloc[state_index]["Successor"])
 
             if len(successors) == 0:
-                # Self-loop on action 0 # TODOimp ensure these states are marked as terminal states {handled in step function}
+                # Self-loop on action 0
                 transition_matrix[state_index, state_index, 0] = 1.0
                 action_masks[state_index, 0] = 1
                 continue
