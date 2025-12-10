@@ -18,7 +18,7 @@ from IRL import expert_trajectories
 from IRL.transformer_net import TransformerRewardNetwork
 
 # JVH imports:
-from utils import config, verbose_info
+from utils import config, verbose_info, visualize_costs
 
 
 class SizeCost(core.driving_corridor.cost_functions.DynamicDrivabilityCost):
@@ -30,29 +30,31 @@ class SizeCost(core.driving_corridor.cost_functions.DynamicDrivabilityCost):
         # see https://pybind11.readthedocs.io/en/stable/advanced/classes.html#overriding-virtual-functions-in-python
         core.driving_corridor.cost_functions.DynamicDrivabilityCost.__init__(self)
         self._scaling = scaling
-        # if config.verbose:
-        # self.cost_visualizer = visualize_costs.CostVisualizer()
-        self.reward_net = TransformerRewardNetwork(  # TODO central storage of architecture
-            n_features=8,
-            d_model=64,  # Transformer hidden dimension
-            nhead=4,  # Number of attention heads
-            num_layers=2,  # Number of transformer layers
-            dim_feedforward=128,  # FFN dimension
-            dropout=0.1,
-            use_positional_encoding=False,  # Not needed for single-token
-        )
-        # Load the model weights once during initialization
-        try:
-            # model_path = "data/networks/25.12.05:16:38:17_IRLagent_epoch20_FCN.pth"
-            model_path = "data/networks/25.12.08:16:24:13_IRLagent_epoch20_transformer.pth"
-            checkpoint = torch.load(model_path)
-            if "model_state_dict" in checkpoint:
-                self.reward_net.load_state_dict(checkpoint["model_state_dict"])
-            else:
-                self.reward_net.load_state_dict(checkpoint)
-            self.reward_net.eval()
-        except Exception as e:
-            print(f"Error loading reward network: {e}")
+        self.verbose = config.verbose
+        if self.verbose:
+            self.cost_visualizer = visualize_costs.CostVisualizer()
+        if config.USE_COST_NN:
+            self.reward_net = TransformerRewardNetwork(  # TODO central storage of architecture
+                n_features=8,
+                d_model=64,  # Transformer hidden dimension
+                nhead=4,  # Number of attention heads
+                num_layers=2,  # Number of transformer layers
+                dim_feedforward=128,  # FFN dimension
+                dropout=0.1,
+                use_positional_encoding=False,  # Not needed for single-token
+            )
+            # Load the model weights once during initialization
+            try:
+                # model_path = "data/networks/25.12.05:16:38:17_IRLagent_epoch20_FCN.pth"
+                model_path = "data/networks/25.12.08:16:24:13_IRLagent_epoch20_transformer.pth"
+                checkpoint = torch.load(model_path)
+                if "model_state_dict" in checkpoint:
+                    self.reward_net.load_state_dict(checkpoint["model_state_dict"])
+                else:
+                    self.reward_net.load_state_dict(checkpoint)
+                self.reward_net.eval()
+            except Exception as e:
+                print(f"Error loading reward network: {e}")
 
     def compute_cost(self, conn_comp: Set[core.nodes.DynamicReachNode], time_step: int) -> float:
         """
@@ -65,23 +67,29 @@ class SizeCost(core.driving_corridor.cost_functions.DynamicDrivabilityCost):
         :param time_step: The time step from which the ConnComp was computed
         :return:
         """
-        # conn_comp_area = 0  # currently area
-        # for node in conn_comp:
-        #     lat_range = abs(node.set.position_rectangle.bounds[0] - node.set.position_rectangle.bounds[2])
-        #     lon_range = abs(node.set.position_rectangle.bounds[1] - node.set.position_rectangle.bounds[3])
-        #     node_area = lat_range * lon_range  # Compute area of a reachable set / rectangle
-        #     conn_comp_area = conn_comp_area + node_area  # sum up area of reachable sets for full Connected Component
-        #
-        # cost = np.exp(conn_comp_area) * self._scaling  # compute e^(sum(area reachnodes)
-        # self.cost_visualizer.add_node(time_step, cost)
-        # if config.verbose:
-        # The method verbose_info.print_cost_info is only available when computing conncomp area
-        # verbose_info.print_cost_info(conn_comp, time_step, cost, node_area, lat_range, lon_range, conn_comp_area)
+        if config.USE_COST_NN:
+            input_features = self.compute_bb(conn_comp)
 
-        input_features = self.compute_bb(conn_comp)
+            reward = self.reward_net(input_features).item()
+            cost = 1 / reward
 
-        reward = self.reward_net(input_features).item()
-        cost = 1 / reward
+        else:  # Simple cost computation using the area of reachnodes in a connected component
+            conn_comp_area = 0  # currently area
+            for node in conn_comp:
+                lat_range = abs(node.set.position_rectangle.bounds[0] - node.set.position_rectangle.bounds[2])
+                lon_range = abs(node.set.position_rectangle.bounds[1] - node.set.position_rectangle.bounds[3])
+                node_area = lat_range * lon_range  # Compute area of a reachable set / rectangle
+                conn_comp_area = (
+                    conn_comp_area + node_area
+                )  # sum up area of reachable sets for full Connected Component
+
+            cost = np.exp(conn_comp_area) * self._scaling  # compute e^(sum(area reachnodes)
+            if config.verbose:
+                self.cost_visualizer.add_node(time_step, cost)
+                verbose_info.print_cost_info(
+                    conn_comp, time_step, cost, node_area, lat_range, lon_range, conn_comp_area
+                )
+
         return cost
 
     def compute_bb(self, conn_comp):
@@ -190,7 +198,7 @@ class Runner:
             self.scenario_path = scenario_path
         self.scenario, planning_problems = CommonRoadFileReader(self.scenario_path).open()
         if config.verbose or 1:
-            print(f"dt: {self.dt}, scenario:{self.scenario.dt}, mod: {self.dt % self.scenario.dt}")
+            print(f"\tdt: {self.dt}, scenario:{self.scenario.dt}, mod: {self.dt % self.scenario.dt}")
         self.scenario, planning_problems = resample_scenario(self.scenario, planning_problems, self.dt)
         self.planning_problem = list(planning_problems.planning_problem_dict.values())[0]
 
@@ -439,33 +447,54 @@ def main() -> None:
     # graphVis = visualize_costs.GraphVisualizer
 
     highD_scenario_folder = "scenarios/highD_converted/train/"
-    highD_scenario_name = "DEU_LocationEUpper18-1_185251_T-5400.xml"
-    highD_scenario_path = f"{highD_scenario_folder}{highD_scenario_name}"
+    highD_scenario_names = [
+        "DEU_LocationALower11-1_119001_T-9150.xml",
+        "DEU_LocationAUpper28-1_287351_T-7500.xml",
+        "DEU_LocationCLower5-1_512601_T-12750.xml",
+        "DEU_LocationELower21-1_2115301_T-15450.xml",
+        "DEU_LocationEUpper18-1_185251_T-5400.xml",
+    ]
+    i = 0
 
-    print("\n=====On-the-Fly Driving Corridor Extraction=====\n")
-    runner_otf = Runner(scenario_path=highD_scenario_path)
-    driving_corridors = list(runner_otf.run_otf_dc(min_violation=False))  # JVH: Cost calculated here
-    print(f"Found {len(driving_corridors)} driving corridors")
-    for corridor in driving_corridors:
-        # runner_otf._print_corridor_info(corridor)
+    # i = 0
+    # with os.scandir(folderpath) as file_iterator:
+    #     for file in file_iterator:
+    #         scenario_name = file.name
+    #         TODO
 
-        # graphVis.draw_driving_corridors(graphVis, corridor.reach_graph)
+    for scenario_name in highD_scenario_names:
+        try:
+            i += 1
+            highD_scenario_path = f"{highD_scenario_folder}{scenario_name}"
+            print("\n=====On-the-Fly Driving Corridor Extraction=====\n")
+            print(f"\t {i}/{len(highD_scenario_names)} Scenario: {scenario_name}")
 
-        runner_otf.draw_with_slider(
-            corridor.reach_graph
-        )  # JVH: uncomment to draw the scenario {25.10.20 not interactive in pycharm...}
+            runner_otf = Runner(scenario_path=highD_scenario_path)
+            driving_corridors = list(runner_otf.run_otf_dc(min_violation=False))  # JVH: Cost calculated here
+            print(f"Found {len(driving_corridors)} driving corridors")
+            for corridor in driving_corridors:
+                # runner_otf._print_corridor_info(corridor)
 
-        # Save corridors
-        pass
-    if config.verbose or 0:
-        verbose_info.print_corridor_info(corridor)
+                # graphVis.draw_driving_corridors(graphVis, corridor.reach_graph)
 
-    # print("\n=====On-the-Fly Driving Corridor Extraction with Minimum Violation=====\n")
-    # runner_otf = Runner()
-    # driving_corridors = list(runner_otf.run_otf_dc(min_violation=True))
-    # print(f"Found {len(driving_corridors)} driving corridors")
-    # for corridor in driving_corridors:
-    #      runner_otf.draw_with_slider(corridor.reach_graph)
+                runner_otf.draw_with_slider(
+                    corridor.reach_graph
+                )  # uncomment to draw the scenario {not interactive in pycharm...}
+
+                # Save corridors
+                pass
+            if config.verbose or 0:
+                verbose_info.print_corridor_info(corridor)
+
+            # print("\n=====On-the-Fly Driving Corridor Extraction with Minimum Violation=====\n")
+            # runner_otf = Runner()
+            # driving_corridors = list(runner_otf.run_otf_dc(min_violation=True))
+            # print(f"Found {len(driving_corridors)} driving corridors")
+            # for corridor in driving_corridors:
+            #      runner_otf.draw_with_slider(corridor.reach_graph)
+
+        except Exception as e:
+            print(f"Error in scenario {scenario_name}: {e}")
 
 
 if __name__ == "__main__":
