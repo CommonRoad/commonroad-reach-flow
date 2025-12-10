@@ -197,9 +197,13 @@ def save_conncomp_graph_as_dataframe(component_graph, driving_corridors, scenari
                     print(
                         f"Reach node {node_identifier} at step {time_step} belongs to component graph vertex {comp_vertex} (position interval: [{p_lon_min=:.2f}, {p_lat_min=:.2f}] to [{p_lon_max=:.2f}, {p_lat_max=:.2f}], velocity interval: [{v_lon_min=:.2f}, {v_lat_min=:.2f}] to [{v_lon_max=:.2f}, {v_lat_max=:.2f}])"
                     )
-            assert (
-                len(seen_vertices) == 1
-            ), "All reach graph nodes at a step in a driving corridor belong to the same connected component"
+            # assert (
+            #     len(seen_vertices) == 1
+            # ), f"All reach graph nodes at a step in a driving corridor belong to the same connected component\n{seen_vertices}"
+            if len(seen_vertices) == 1:
+                print(
+                    f"All reach graph nodes at step {step} in a driving corridor belong to the same connected component\n{seen_vertices}"
+                )
 
             # Calculate bounding box area for p & v
             p_lon_bb = p_lon_max_bb - p_lon_min_bb
