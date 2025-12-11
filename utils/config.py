@@ -22,7 +22,7 @@ ConnCompGraph_costGraphTitle = "Cost graph"
 
 # oft extraction settings
 GENERATE_CSV = True
-USE_COST_NN = False  # NB should be false during training
+USE_COST_NN = False  # NB should be false during CSV file generation
 
 
 # IRL settings
@@ -56,3 +56,6 @@ DATASET_DIR = "../scenarios/highD_converted/"
 store_DF_csv = GENERATE_CSV or True  # If CSV is generated, the DF should also be stored
 folder_path_DF = "./data/trajectories/"
 folder_path_DF_csv = f"{folder_path_DF}dataframes/csv/"
+folder_path_DF_csv_train = f"{folder_path_DF}dataframes/csv_train/"
+folder_path_DF_csv_val = f"{folder_path_DF}dataframes/csv_val/"
+folder_path_DF_csv_test = f"{folder_path_DF}dataframes/csv_test/"
