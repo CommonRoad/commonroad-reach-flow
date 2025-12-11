@@ -77,6 +77,7 @@ def save_conncomp_graph_as_dataframe(component_graph, driving_corridors, scenari
                 node_identifier, time_step, node = component_graph.reach_graph[reach_vertex]
                 assert time_step == step
                 reach_graph_ids_to_comp_graph_vertex[node_identifier] = vertex
+                # TODO the assertion error with no reachnodes in conncomp / only 1 node, probably originates here
 
     # Dataframe setup
     reach_graph_dataframe = pd.DataFrame(
@@ -200,10 +201,12 @@ def save_conncomp_graph_as_dataframe(component_graph, driving_corridors, scenari
             # assert (
             #     len(seen_vertices) == 1
             # ), f"All reach graph nodes at a step in a driving corridor belong to the same connected component\n{seen_vertices}"
-            if len(seen_vertices) == 1:
-                print(
-                    f"All reach graph nodes at step {step} in a driving corridor belong to the same connected component\n{seen_vertices}"
-                )
+            # if len(seen_vertices) == 1:
+            #     print(
+            #         f"All reach graph nodes at step {step} in a driving corridor belong to the same connected component\n{seen_vertices}"
+            #     )
+            if len(seen_vertices) == 0:
+                print("No reachnodes in ConnComp")
 
             # Calculate bounding box area for p & v
             p_lon_bb = p_lon_max_bb - p_lon_min_bb
