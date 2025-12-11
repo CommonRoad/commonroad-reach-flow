@@ -14,11 +14,11 @@ from commonroad_dc import pycrcc  # type: ignore
 from cr_reach_flow.collision_checker.collision_checker_factory import CollisionCheckerFactory
 from cr_reach_flow.scenario.resampling import resample_scenario
 from cr_reach_flow.visualization.scenario import draw_with_slider
-
-from IRL import expert_trajectories
-from IRL.transformer_net import TransformerRewardNetwork
+from torch.utils.tensorboard import SummaryWriter
 
 # JVH imports:
+from IRL import expert_trajectories
+from IRL.transformer_net import TransformerRewardNetwork
 from utils import config, verbose_info, visualize_costs
 
 
@@ -168,6 +168,9 @@ class Runner:
         )
 
     def __init__(self, scenario_path=None) -> None:
+        # Verbose settings
+        self.verbose = config.verbose
+        self.verbose_timings = self.verbose or False  # Option to manually only print timing information
         # config values
         self.dt = 0.2
         self.planning_cycle_steps = 2
@@ -198,7 +201,7 @@ class Runner:
         else:
             self.scenario_path = scenario_path
         self.scenario, planning_problems = CommonRoadFileReader(self.scenario_path).open()
-        if config.verbose or 1:
+        if self.verbose:
             print(f"\tdt: {self.dt}, scenario:{self.scenario.dt}, mod: {self.dt % self.scenario.dt}")
         self.scenario, planning_problems = resample_scenario(self.scenario, planning_problems, self.dt)
         self.planning_problem = list(planning_problems.planning_problem_dict.values())[0]
@@ -217,6 +220,15 @@ class Runner:
         ).create_curvilinear_collision_checker(self.scenario, self.ccs)
 
         # create specification automaton
+        # route.lanelet_ids {I think this is the initial lanelet}
+        lanelets_list = []
+        for lanelet in self.scenario.lanelet_network.lanelets:
+            lanelets_list.append(lanelet.lanelet_id)
+            # lanelet.lanelet_id {I think these are all the possible lanelets}
+        random_lanelet = np.random.choice(lanelets_list)
+        self.specs = [
+            f"F[{self.step_end}, {self.step_end}] (!InLanelet_{random_lanelet} | G InLanelet_{random_lanelet})"
+        ]
         # self.specs = ["F[10,10] G (LeftOf_V8 -> (Behind_V8 | InFrontOf_V8))"]
         # self.specs = [
         #     """
@@ -224,9 +236,9 @@ class Runner:
         #         !(!OnRightLane & F OnRightLane))
         #     """
         # ]
-        self.specs = ["F[9, 9] (!InLanelet_1 | G InLanelet_1)"]
+        # self.specs = ["F[9, 9] (!InLanelet_1 | G InLanelet_1)"]
         # self.specs = ["G (!InLanelet_2 & !InLanelet_4)"]
-        # self.specs = ["true"]  # todo use this?
+        # self.specs = ["true"]
 
     def run_reach(
         self,
@@ -239,20 +251,23 @@ class Runner:
         tic = time.perf_counter()
         rs.initialize(*self._initialize())
         toc = time.perf_counter()
-        print(f"\tInitialization took               {toc - tic:3f} seconds")
+        if self.verbose_timings:
+            print(f"\tInitialization took               {toc - tic:3f} seconds")
 
         # compute reachable sets
         tic = time.perf_counter()
         rs.run_to_next_goal()
         # rs.compute()
         toc = time.perf_counter()
-        print(f"\tReachable set computation took    {toc - tic:3f} seconds")
+        if self.verbose_timings:
+            print(f"\tReachable set computation took    {toc - tic:3f} seconds")
 
         # create reachability graph
         tic = time.perf_counter()
         graph = rs.get_post_processed_reach_graph()
         toc = time.perf_counter()
-        print(f"\tGraph creation took               {toc - tic:3f} seconds")
+        if self.verbose_timings:
+            print(f"\tGraph creation took               {toc - tic:3f} seconds")
 
         return graph
 
@@ -322,7 +337,8 @@ class Runner:
         tic = time.perf_counter()
         rs.initialize(*self._initialize())
         toc = time.perf_counter()
-        print(f"\tInitialization took               {toc - tic:3f} seconds")
+        if self.verbose_timings:
+            print(f"\tInitialization took               {toc - tic:3f} seconds")
 
         driving_corridor_list = []
 
@@ -335,7 +351,8 @@ class Runner:
                 print(f"\t {test_graph}, {type(test_graph)}")
 
             toc = time.perf_counter()
-            print(f"\tReachable set computation took    {toc - tic:3f} seconds")
+            if self.verbose_timings:
+                print(f"\tReachable set computation took    {toc - tic:3f} seconds")
 
             # break if no more goals are reached
             if not goal_reached:
@@ -349,9 +366,10 @@ class Runner:
             )  # JVH: This combines the reachnodes into ConnComps therefore fewer nodes (objects in graph)
             driving_corridors = dc_extractor.extract(component_graph)  # JVH: Cost calculated here (once per DrivingCor)
             toc = time.perf_counter()
-            print(f"\tDriving corridor extraction took  {toc - tic:3f} seconds")
+            if self.verbose_timings:
+                print(f"\tDriving corridor extraction took  {toc - tic:3f} seconds")
 
-            if config.verbose or 0:  # currently both verbose methods have been left, "1" will be removed later
+            if config.verbose:  # currently multiple verbose methods have been left, might be
                 verbose_info.print_graph_info(graph)
                 verbose_info.print_graph_info(component_graph)
                 verbose_info.print_map_reachgraph_componentgraph(component_graph, driving_corridors)
@@ -361,7 +379,9 @@ class Runner:
             for corridor in driving_corridors:  # left as an iterator in case of multiple corridor
                 driving_corridor_list.append(corridor)
         try:
-            if config.GENERATE_CSV:  # Removed in Git due to pipeline failing {25.11.04 still failing}
+            if (
+                config.GENERATE_CSV and len(driving_corridor_list) > 1
+            ):  # Removed in Git due to pipeline failing {25.11.04 still failing}
                 expert_trajectories.save_conncomp_graph_as_dataframe(
                     component_graph, driving_corridor_list, scenario_name=self.scenario.scenario_id
                 )
@@ -448,8 +468,9 @@ def main() -> None:
     # graphVis = visualize_costs.GraphVisualizer
 
     convert_all_files_at_location = True
+    writer = SummaryWriter(f"runs/CSV_generation/{config.time_at_computation}")
 
-    if convert_all_files_at_location:
+    if convert_all_files_at_location and False:
         i = 0
         highD_scenario_folder = "scenarios/highD_converted/"
         with os.scandir(highD_scenario_folder) as file_iterator:
@@ -458,35 +479,20 @@ def main() -> None:
                 try:
                     i += 1
                     highD_scenario_path = f"{highD_scenario_folder}{scenario_name}"
-                    print("\n=====On-the-Fly Driving Corridor Extraction=====\n")
+                    print("\n=====On-the-Fly Driving Corridor Extraction=====")
                     print(f"\t {i} Scenario: {scenario_name}")
 
                     runner_otf = Runner(scenario_path=highD_scenario_path)
                     driving_corridors = list(runner_otf.run_otf_dc(min_violation=False))  # JVH: Cost calculated here
                     print(f"Found {len(driving_corridors)} driving corridors")
-                    for corridor in driving_corridors:
-                        # runner_otf._print_corridor_info(corridor)
-
-                        # graphVis.draw_driving_corridors(graphVis, corridor.reach_graph)
-                        #
-                        # runner_otf.draw_with_slider(
-                        #     corridor.reach_graph
-                        # )  # uncomment to draw the scenario {not interactive in pycharm...}
-
-                        # Save corridors
-                        pass
-                    if config.verbose or 0:
-                        verbose_info.print_corridor_info(corridor)
-
-                    # print("\n=====On-the-Fly Driving Corridor Extraction with Minimum Violation=====\n")
-                    # runner_otf = Runner()
-                    # driving_corridors = list(runner_otf.run_otf_dc(min_violation=True))
-                    # print(f"Found {len(driving_corridors)} driving corridors")
-                    # for corridor in driving_corridors:
-                    #      runner_otf.draw_with_slider(corridor.reach_graph)
+                    writer.add_scalar("Corridors", len(driving_corridors), i)
 
                 except Exception as e:
                     print(f"Error in scenario {scenario_name}: {e}")
+                    writer.add_scalar("Corridors", 0, i)
+                    writer.add_scalar("Error", 1, i)
+
+            writer.flush()
 
     else:
         highD_scenario_folder = "scenarios/highD_converted/"
@@ -503,25 +509,27 @@ def main() -> None:
             try:
                 i += 1
                 highD_scenario_path = f"{highD_scenario_folder}{scenario_name}"
-                print("\n=====On-the-Fly Driving Corridor Extraction=====\n")
+                print("\n=====On-the-Fly Driving Corridor Extraction=====")
                 print(f"\t {i}/{len(highD_scenario_names)} Scenario: {scenario_name}")
 
                 runner_otf = Runner(scenario_path=highD_scenario_path)
                 driving_corridors = list(runner_otf.run_otf_dc(min_violation=False))  # JVH: Cost calculated here
                 print(f"Found {len(driving_corridors)} driving corridors")
+                writer.add_scalar("Corridors", len(driving_corridors), i)
+
                 for corridor in driving_corridors:
                     # runner_otf._print_corridor_info(corridor)
 
                     # graphVis.draw_driving_corridors(graphVis, corridor.reach_graph)
 
-                    runner_otf.draw_with_slider(
-                        corridor.reach_graph
-                    )  # uncomment to draw the scenario {not interactive in pycharm...}
+                    # runner_otf.draw_with_slider(
+                    #     corridor.reach_graph
+                    # )  # uncomment to draw the scenario {not interactive in pycharm...}
 
                     # Save corridors
                     pass
-                if config.verbose or 0:
-                    verbose_info.print_corridor_info(corridor)
+                    if config.verbose or 0:
+                        verbose_info.print_corridor_info(corridor)
 
                 # print("\n=====On-the-Fly Driving Corridor Extraction with Minimum Violation=====\n")
                 # runner_otf = Runner()
@@ -532,6 +540,9 @@ def main() -> None:
 
             except Exception as e:
                 print(f"Error in scenario {scenario_name}: {e}")
+                writer.add_scalar("Corridors", 0, i)
+                writer.add_scalar("Error", 1, i)
+        writer.flush()
 
 
 if __name__ == "__main__":
