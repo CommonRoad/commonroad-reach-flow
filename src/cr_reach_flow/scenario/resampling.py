@@ -32,12 +32,13 @@ def resample_scenario(
     scenario_downsampled.dt = new_dt
     for obs in scenario_downsampled.dynamic_obstacles:
         prediction_state_list = obs.prediction.trajectory.state_list
-        if obs.initial_state.time_step % step_width != 0:
+        if not math.isclose(obs.initial_state.time_step % step_width, 0, abs_tol=1e-12):
             # find minimum time step in prediction that is a multiple of step_width
             step = min(
                 state.time_step
                 for state in prediction_state_list
-                if state.time_step % step_width == 0 and state.time_step >= obs.initial_state.time_step
+                if math.isclose(state.time_step % step_width, 0, abs_tol=1e-12)
+                and state.time_step >= obs.initial_state.time_step
             )
             initial_state = obs.prediction.trajectory.state_at_time_step(step)
             prediction_state_list.remove(initial_state)
@@ -81,7 +82,7 @@ def _resample_state_list(state_list: list, step_width: int) -> list:
     state_list = [
         state
         for state in state_list
-        if (isinstance(state.time_step, int) and state.time_step % step_width == 0)
+        if (isinstance(state.time_step, int) and math.isclose(state.time_step % step_width, 0, abs_tol=1e-12))
         or (isinstance(state.time_step, Interval) and state.time_step.length >= step_width)
     ]
     for state in state_list:
