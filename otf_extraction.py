@@ -226,9 +226,8 @@ class Runner:
             lanelets_list.append(lanelet.lanelet_id)
             # lanelet.lanelet_id {I think these are all the possible lanelets}
         random_lanelet = np.random.choice(lanelets_list)
-        self.specs = [
-            f"F[{self.step_end}, {self.step_end}] (!InLanelet_{random_lanelet} | G InLanelet_{random_lanelet})"
-        ]
+        random_step = np.random.randint(self.step_start + 2, self.step_end)
+        self.specs = [f"F[{random_step}, {random_step}] (!InLanelet_{random_lanelet} | G InLanelet_{random_lanelet})"]
         # self.specs = ["F[10,10] G (LeftOf_V8 -> (Behind_V8 | InFrontOf_V8))"]
         # self.specs = [
         #     """
