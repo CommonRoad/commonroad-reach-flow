@@ -492,6 +492,7 @@ def main() -> None:
                         print(f"Found {n_corridors} driving corridors")
                         retries_generation -= 1
                     writer.add_scalar("Corridors", n_corridors, i)
+                    writer.add_scalar("Retries", 4 - retries_generation, i)
 
                 except Exception as e:
                     print(f"Error in scenario {scenario_name}: {e}")
@@ -546,6 +547,7 @@ def main() -> None:
                     # for corridor in driving_corridors:
                     #      runner_otf.draw_with_slider(corridor.reach_graph)
                 writer.add_scalar("Corridors", n_corridors, i)
+                writer.add_scalar("Retries", 4 - retries_generation, i)
 
             except Exception as e:
                 print(f"Error in scenario {scenario_name}: {e}")
