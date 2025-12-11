@@ -476,15 +476,21 @@ def main() -> None:
         with os.scandir(highD_scenario_folder) as file_iterator:
             for file in file_iterator:
                 scenario_name = file.name
+                retries_generation = 5
+                n_corridors = 0
+                i += 1
                 try:
-                    i += 1
-                    highD_scenario_path = f"{highD_scenario_folder}{scenario_name}"
-                    print("\n=====On-the-Fly Driving Corridor Extraction=====")
-                    print(f"\t {i} Scenario: {scenario_name}")
+                    while n_corridors <= 1 and retries_generation >= 0:
+                        highD_scenario_path = f"{highD_scenario_folder}{scenario_name}"
+                        print("\n=====On-the-Fly Driving Corridor Extraction=====")
+                        print(f"\t {i} Scenario: {scenario_name}")
 
-                    runner_otf = Runner(scenario_path=highD_scenario_path)
-                    driving_corridors = list(runner_otf.run_otf_dc(min_violation=False))  # JVH: Cost calculated here
-                    print(f"Found {len(driving_corridors)} driving corridors")
+                        runner_otf = Runner(scenario_path=highD_scenario_path)
+                        driving_corridors = list(
+                            runner_otf.run_otf_dc(min_violation=False)
+                        )  # JVH: Cost calculated here
+                        print(f"Found {len(driving_corridors)} driving corridors")
+                        retries_generation -= 1
                     writer.add_scalar("Corridors", len(driving_corridors), i)
 
                 except Exception as e:
@@ -506,37 +512,39 @@ def main() -> None:
         i = 0
 
         for scenario_name in highD_scenario_names:
+            i += 1
+            retries_generation = 5
+            n_corridors = 0
             try:
-                i += 1
-                highD_scenario_path = f"{highD_scenario_folder}{scenario_name}"
-                print("\n=====On-the-Fly Driving Corridor Extraction=====")
-                print(f"\t {i}/{len(highD_scenario_names)} Scenario: {scenario_name}")
+                while n_corridors <= 1 and retries_generation >= 0:
+                    highD_scenario_path = f"{highD_scenario_folder}{scenario_name}"
+                    print("\n=====On-the-Fly Driving Corridor Extraction=====")
+                    print(f"\t {i}/{len(highD_scenario_names)} Scenario: {scenario_name}")
 
-                runner_otf = Runner(scenario_path=highD_scenario_path)
-                driving_corridors = list(runner_otf.run_otf_dc(min_violation=False))  # JVH: Cost calculated here
-                print(f"Found {len(driving_corridors)} driving corridors")
+                    runner_otf = Runner(scenario_path=highD_scenario_path)
+                    driving_corridors = list(runner_otf.run_otf_dc(min_violation=False))  # JVH: Cost calculated here
+                    print(f"Found {len(driving_corridors)} driving corridors")
+                    retries_generation -= 1
+
+                    # for corridor in driving_corridors:
+                    #     runner_otf._print_corridor_info(corridor)
+                    #     graphVis.draw_driving_corridors(graphVis, corridor.reach_graph)
+                    #     runner_otf.draw_with_slider(
+                    #         corridor.reach_graph
+                    #     )  # uncomment to draw the scenario {not interactive in pycharm...}
+                    #
+                    #     # Save corridors
+                    #     pass
+                    #     if config.verbose or 0:
+                    #         verbose_info.print_corridor_info(corridor)
+
+                    # print("\n=====On-the-Fly Driving Corridor Extraction with Minimum Violation=====\n")
+                    # runner_otf = Runner()
+                    # driving_corridors = list(runner_otf.run_otf_dc(min_violation=True))
+                    # print(f"Found {len(driving_corridors)} driving corridors")
+                    # for corridor in driving_corridors:
+                    #      runner_otf.draw_with_slider(corridor.reach_graph)
                 writer.add_scalar("Corridors", len(driving_corridors), i)
-
-                for corridor in driving_corridors:
-                    # runner_otf._print_corridor_info(corridor)
-
-                    # graphVis.draw_driving_corridors(graphVis, corridor.reach_graph)
-
-                    # runner_otf.draw_with_slider(
-                    #     corridor.reach_graph
-                    # )  # uncomment to draw the scenario {not interactive in pycharm...}
-
-                    # Save corridors
-                    pass
-                    if config.verbose or 0:
-                        verbose_info.print_corridor_info(corridor)
-
-                # print("\n=====On-the-Fly Driving Corridor Extraction with Minimum Violation=====\n")
-                # runner_otf = Runner()
-                # driving_corridors = list(runner_otf.run_otf_dc(min_violation=True))
-                # print(f"Found {len(driving_corridors)} driving corridors")
-                # for corridor in driving_corridors:
-                #      runner_otf.draw_with_slider(corridor.reach_graph)
 
             except Exception as e:
                 print(f"Error in scenario {scenario_name}: {e}")
