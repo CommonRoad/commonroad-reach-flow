@@ -80,7 +80,9 @@ def save_conncomp_graph_as_dataframe(component_graph, driving_corridors, scenari
                 reach_graph_ids_to_comp_graph_vertex.append([node_identifier, vertex])
 
     # Dataframe setup
-    reach_graph_dataframe = pd.DataFrame(reach_graph_ids_to_comp_graph_vertex, columns=["ReachNode_id", "ConnComp_id"])
+    reach_graph_dataframe = pd.DataFrame(
+        reach_graph_ids_to_comp_graph_vertex.items(), columns=["ReachNode_id", "ConnComp_id"]
+    )
     comp_graph_dataframe = pd.DataFrame(comp_graph_Vertex_and_timestep.items(), columns=["ConnComp_id", "Timestep"])
     for (
         vertex
