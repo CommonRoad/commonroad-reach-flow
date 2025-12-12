@@ -468,21 +468,24 @@ def main() -> None:
 
     convert_all_files_at_location = True
     writer = SummaryWriter(f"runs/CSV_generation/{config.time_at_computation}")
+    max_retries = 10
 
-    if convert_all_files_at_location and False:
+    if convert_all_files_at_location and True:
         i = 0
         highD_scenario_folder = "scenarios/highD_converted/"
         with os.scandir(highD_scenario_folder) as file_iterator:
             for file in file_iterator:
                 scenario_name = file.name
-                retries_generation = 5
+                retries_generation = max_retries
                 n_corridors = 0
                 i += 1
                 try:
                     while n_corridors <= 1 and retries_generation >= 0:
                         highD_scenario_path = f"{highD_scenario_folder}{scenario_name}"
                         print("\n=====On-the-Fly Driving Corridor Extraction=====")
-                        print(f"\t {i} Scenario: {scenario_name}")
+                        print(
+                            f"\t {i} Scenario: {scenario_name}. Try {max_retries-retries_generation} of {max_retries}"
+                        )
 
                         runner_otf = Runner(scenario_path=highD_scenario_path)
                         driving_corridors = list(
@@ -514,13 +517,15 @@ def main() -> None:
 
         for scenario_name in highD_scenario_names:
             i += 1
-            retries_generation = 5
+            retries_generation = max_retries
             n_corridors = 0
             try:
                 while n_corridors <= 1 and retries_generation >= 0:
                     highD_scenario_path = f"{highD_scenario_folder}{scenario_name}"
                     print("\n=====On-the-Fly Driving Corridor Extraction=====")
-                    print(f"\t {i}/{len(highD_scenario_names)} Scenario: {scenario_name}")
+                    print(
+                        f"\t {i}/{len(highD_scenario_names)} Scenario: {scenario_name}. Try {max_retries-retries_generation} of {max_retries}"
+                    )
 
                     runner_otf = Runner(scenario_path=highD_scenario_path)
                     driving_corridors = list(runner_otf.run_otf_dc(min_violation=False))  # JVH: Cost calculated here
