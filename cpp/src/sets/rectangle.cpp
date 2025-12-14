@@ -1,7 +1,5 @@
 #include "cr_reach_flow/sets/rectangle.hpp"
 
-#include "commonroad_cpp/geometry/types.h"
-
 #include <boost/graph/adjacency_list.hpp>
 #include <boost/polygon/polygon.hpp>
 
@@ -123,29 +121,34 @@ void Rectangle::intersect_with_polyline(geometry::EigenPolyline polyline,
     }
 }
 
-std::vector<Rectangle> Rectangle::split_with_polyline(geometry::EigenPolyline polyline) const {
+std::vector<Rectangle> Rectangle::split_with_polyline(const geometry::EigenPolyline &polyline) const {
+    const Splitter splitter(*this, polyline);
+    return splitter.split();
+}
+
+std::vector<Rectangle> Rectangle::Splitter::split() const {
     std::vector<std::pair<size_t, size_t>> interior_polylines;
     std::vector<size_t> intersection_points_on_top_edge;
     std::vector<size_t> intersection_points_on_right_edge;
     std::vector<size_t> intersection_points_on_bottom_edge;
     std::vector<size_t> intersection_points_on_left_edge;
-    intersect_with_polyline(polyline, interior_polylines, intersection_points_on_top_edge,
-                            intersection_points_on_right_edge, intersection_points_on_bottom_edge,
-                            intersection_points_on_left_edge);
+    rectangle.intersect_with_polyline(polyline, interior_polylines, intersection_points_on_top_edge,
+                                      intersection_points_on_right_edge, intersection_points_on_bottom_edge,
+                                      intersection_points_on_left_edge);
 
     // sorting the points, make sure they are ordered in clockwise direction
     // points on the top edge should be ordered from left to right, i.e., their x coords should be increasing
     std::ranges::sort(intersection_points_on_top_edge,
-                      [&polyline](size_t i1, size_t i2) { return polyline[i1].x() < polyline[i2].x(); });
+                      [this](size_t i1, size_t i2) { return polyline[i1].x() < polyline[i2].x(); });
     // points on the right edge should be ordered from top to bottom, i.e., their y coords should be decreasing
     std::ranges::sort(intersection_points_on_right_edge,
-                      [&polyline](size_t i1, size_t i2) { return polyline[i1].y() > polyline[i2].y(); });
+                      [this](size_t i1, size_t i2) { return polyline[i1].y() > polyline[i2].y(); });
     // points on the bottom edge should be ordered from right to left, i.e., their x coords should be decreasing
     std::ranges::sort(intersection_points_on_bottom_edge,
-                      [&polyline](size_t i1, size_t i2) { return polyline[i1].x() > polyline[i2].x(); });
+                      [this](size_t i1, size_t i2) { return polyline[i1].x() > polyline[i2].x(); });
     // points on the left edge should be ordered from bottom to top, i.e., their y coords should be increasing
     std::ranges::sort(intersection_points_on_left_edge,
-                      [&polyline](size_t i1, size_t i2) { return polyline[i1].y() < polyline[i2].y(); });
+                      [this](size_t i1, size_t i2) { return polyline[i1].y() < polyline[i2].y(); });
 
     enum Corner { TopLeft, TopRight, BottomRight, BottomLeft };
     /*
@@ -225,7 +228,7 @@ std::vector<Rectangle> Rectangle::split_with_polyline(geometry::EigenPolyline po
         size_t first_index = 0;
         size_t second_index = 0;
         for (size_t i = 0; i < vertices_on_border.size(); ++i) {
-            if (auto vertex_on_border = std::get_if<size_t>(&vertices_on_border[i])) {
+            if (auto *vertex_on_border = std::get_if<size_t>(&vertices_on_border[i])) {
                 if (!found_first && *vertex_on_border == pair.first) {
                     if (!next[i].has_value()) {
                         continue;
@@ -278,16 +281,16 @@ std::vector<Rectangle> Rectangle::split_with_polyline(geometry::EigenPolyline po
     for (size_t i_part = 0; i_part < n_parts; ++i_part) {
         // first, add corners of the rectangle contained in the part
         if (parts_temp_representation[i_part].contains(TopLeft)) {
-            parts[i_part].emplace_back(Eigen::Vector2d{x_min, y_max});
+            parts[i_part].emplace_back(rectangle.x_min, rectangle.y_max);
         }
         if (parts_temp_representation[i_part].contains(TopRight)) {
-            parts[i_part].emplace_back(Eigen::Vector2d{x_max, y_max});
+            parts[i_part].emplace_back(rectangle.x_max, rectangle.y_max);
         }
         if (parts_temp_representation[i_part].contains(BottomRight)) {
-            parts[i_part].emplace_back(Eigen::Vector2d{x_max, y_min});
+            parts[i_part].emplace_back(rectangle.x_max, rectangle.y_min);
         }
         if (parts_temp_representation[i_part].contains(BottomLeft)) {
-            parts[i_part].emplace_back(Eigen::Vector2d{x_min, y_min});
+            parts[i_part].emplace_back(rectangle.x_max, rectangle.y_min);
         }
         // for each interior polyline, if both of its start and end are in the part,
         // add all points on the polyline into this part
@@ -309,33 +312,33 @@ std::vector<Rectangle> Rectangle::split_with_polyline(geometry::EigenPolyline po
         auto min_x_it =
             std::ranges::min_element(parts[i_part], [](auto const &p1, auto const &p2) { return p1.x() < p2.x(); });
         if (min_x_it != parts[i_part].end()) {
-            min_x = std::max(min_x_it->x(), x_min);
+            min_x = std::max(min_x_it->x(), rectangle.x_min);
         } else {
-            min_x = x_min;
+            min_x = rectangle.x_min;
         }
 
         auto min_y_it =
             std::ranges::min_element(parts[i_part], [](auto const &p1, auto const &p2) { return p1.y() < p2.y(); });
         if (min_y_it != parts[i_part].end()) {
-            min_y = std::max(min_y_it->y(), y_min);
+            min_y = std::max(min_y_it->y(), rectangle.y_min);
         } else {
-            min_y = y_min;
+            min_y = rectangle.y_min;
         }
 
         auto max_x_it =
             std::ranges::max_element(parts[i_part], [](auto const &p1, auto const &p2) { return p1.x() < p2.x(); });
         if (max_x_it != parts[i_part].end()) {
-            max_x = std::min(max_x_it->x(), x_max);
+            max_x = std::min(max_x_it->x(), rectangle.x_max);
         } else {
-            min_x = x_max;
+            max_x = rectangle.x_max;
         }
 
         auto max_y_it =
             std::ranges::max_element(parts[i_part], [](auto const &p1, auto const &p2) { return p1.y() < p2.y(); });
         if (max_y_it != parts[i_part].end()) {
-            max_y = std::min(max_y_it->y(), y_max);
+            max_y = std::min(max_y_it->y(), rectangle.y_max);
         } else {
-            max_y = y_max;
+            max_y = rectangle.y_max;
         }
 
         parts_AABB[i_part].x_min = min_x;

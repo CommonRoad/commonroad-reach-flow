@@ -14,7 +14,8 @@
 namespace bg = boost::geometry;
 
 namespace reach_flow::sets {
-struct Rectangle { // TODO: might make sense to turn Rectangle into a class
+class Rectangle {
+  public: // TODO: some of these can be made private
     double x_min;
     double y_min;
     double x_max;
@@ -144,7 +145,19 @@ struct Rectangle { // TODO: might make sense to turn Rectangle into a class
                                  std::vector<size_t> &out_intersection_points_on_bottom_edge,
                                  std::vector<size_t> &out_intersection_points_on_left_edge) const;
 
-    std::vector<Rectangle> split_with_polyline(geometry::EigenPolyline polyline) const;
+    std::vector<Rectangle> split_with_polyline(const geometry::EigenPolyline &polyline) const;
+
+  private:
+    class Splitter {
+      public:
+        Splitter(const Rectangle &rectangle, const geometry::EigenPolyline &polyline)
+            : rectangle(rectangle), polyline(polyline){};
+        std::vector<Rectangle> split() const;
+
+      private:
+        const Rectangle &rectangle;
+        const geometry::EigenPolyline &polyline;
+    };
 };
 
 inline std::ostream &operator<<(std::ostream &os, const Rectangle &rectangle) {
