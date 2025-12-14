@@ -144,7 +144,7 @@ std::vector<Rectangle> Rectangle::split_with_polyline(geometry::EigenPolyline po
     std::ranges::sort(intersection_points_on_bottom_edge,
                       [&polyline](size_t i1, size_t i2) { return polyline[i1].x() > polyline[i2].x(); });
     // points on the left edge should be ordered from bottom to top, i.e., their y coords should be increasing
-    std::ranges::sort(intersection_points_on_top_edge,
+    std::ranges::sort(intersection_points_on_left_edge,
                       [&polyline](size_t i1, size_t i2) { return polyline[i1].y() < polyline[i2].y(); });
 
     enum Corner { TopLeft, TopRight, BottomRight, BottomLeft };
@@ -173,7 +173,7 @@ std::vector<Rectangle> Rectangle::split_with_polyline(geometry::EigenPolyline po
     std::vector<vertex_type_alias> vertices_on_border;
     vertices_on_border.reserve(4 + interior_polylines.size() * 4);
     vertices_on_border.emplace_back(Corner::TopLeft);
-    for (int i = 0; i < intersection_points_on_top_edge.size(); ++i) {
+    for (size_t i = 0; i < intersection_points_on_top_edge.size(); ++i) {
         size_t point_index = intersection_points_on_top_edge[i];
         vertices_on_border.emplace_back(point_index);
         if (i == 0 || intersection_points_on_top_edge[i - 1] != point_index) {
@@ -181,7 +181,7 @@ std::vector<Rectangle> Rectangle::split_with_polyline(geometry::EigenPolyline po
         }
     }
     vertices_on_border.emplace_back(Corner::TopRight);
-    for (int i = 0; i < intersection_points_on_right_edge.size(); ++i) {
+    for (size_t i = 0; i < intersection_points_on_right_edge.size(); ++i) {
         size_t point_index = intersection_points_on_right_edge[i];
         vertices_on_border.emplace_back(point_index);
         if (i == 0 || intersection_points_on_right_edge[i - 1] != point_index) {
@@ -189,7 +189,7 @@ std::vector<Rectangle> Rectangle::split_with_polyline(geometry::EigenPolyline po
         }
     }
     vertices_on_border.emplace_back(Corner::BottomRight);
-    for (int i = 0; i < intersection_points_on_bottom_edge.size(); ++i) {
+    for (size_t i = 0; i < intersection_points_on_bottom_edge.size(); ++i) {
         size_t point_index = intersection_points_on_bottom_edge[i];
         vertices_on_border.emplace_back(point_index);
         if (i == 0 || intersection_points_on_bottom_edge[i - 1] != point_index) {
@@ -197,7 +197,7 @@ std::vector<Rectangle> Rectangle::split_with_polyline(geometry::EigenPolyline po
         }
     }
     vertices_on_border.emplace_back(Corner::BottomLeft);
-    for (int i = 0; i < intersection_points_on_left_edge.size(); ++i) {
+    for (size_t i = 0; i < intersection_points_on_left_edge.size(); ++i) {
         size_t point_index = intersection_points_on_left_edge[i];
         vertices_on_border.emplace_back(point_index);
         if (i == 0 || intersection_points_on_left_edge[i - 1] != point_index) {
@@ -214,7 +214,7 @@ std::vector<Rectangle> Rectangle::split_with_polyline(geometry::EigenPolyline po
      * with next2, it is split into two parts: TL-3-5-BR-BL and 3-TR-5
      */
     std::vector<std::optional<size_t>> next(vertices_on_border.size());
-    for (int i = 0; i < vertices_on_border.size() - 1; ++i) {
+    for (size_t i = 0; i < vertices_on_border.size() - 1; ++i) {
         next[i] = i + 1;
     }
 
@@ -331,7 +331,7 @@ std::vector<Rectangle> Rectangle::split_with_polyline(geometry::EigenPolyline po
         }
 
         auto max_y_it =
-            std::ranges::max_element(parts[i_part], [](auto const &p1, auto const &p2) { return p1.x() < p2.x(); });
+            std::ranges::max_element(parts[i_part], [](auto const &p1, auto const &p2) { return p1.y() < p2.y(); });
         if (max_y_it != parts[i_part].end()) {
             max_y = std::min(max_y_it->y(), y_max);
         } else {
