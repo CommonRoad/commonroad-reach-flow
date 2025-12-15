@@ -91,7 +91,8 @@ void Rectangle::intersect_with_polyline(const geometry::EigenPolyline &polyline,
     bool inside = false;
     std::pair<size_t, size_t> part_index{0, 0};
 
-    for (size_t i = 0; i < polyline.size(); ++i) {
+    // the 0-th point is skipped -- it is assumed to be outside the rectangle
+    for (size_t i = 1; i < polyline.size(); ++i) {
         bool point_inside = contains(polyline[i]);
         if (inside != point_inside) {
             size_t p_out, p_in;
@@ -248,8 +249,7 @@ Rectangle::Splitter::compute_next_links(const std::vector<vertex_type_alias> &ve
     return next;
 }
 
-std::vector<std::unordered_set<Rectangle::Splitter::vertex_type_alias>>
-Rectangle::Splitter::collect_vertices_on_border_for_each_region(
+std::vector<Rectangle::Splitter::VertexSet> Rectangle::Splitter::collect_vertices_on_border_for_each_region(
     const std::vector<vertex_type_alias> &vertices_on_border, const std::vector<std::optional<size_t>> &next,
     const std::vector<std::pair<size_t, size_t>> &interior_polylines) const {
     // the polyline does not cross itself, thus, with each time it crosses the rectangle
@@ -258,7 +258,7 @@ Rectangle::Splitter::collect_vertices_on_border_for_each_region(
     const size_t n_regions = interior_polylines.size() + 1;
 
     // get the vertices in each region contained in vertex_on_border
-    std::vector<std::unordered_set<vertex_type_alias>> regions_temp_representation(n_regions);
+    std::vector<VertexSet> regions_temp_representation(n_regions);
     std::vector visited(vertices_on_border.size(), false);
     for (size_t i = 0; i < n_regions; ++i) {
         size_t index = 0;
@@ -267,9 +267,11 @@ Rectangle::Splitter::collect_vertices_on_border_for_each_region(
             ++index;
         }
         // iterate the vertices belonging to this part according to the vector next
-        while (next[index].has_value()) {
+        while (true) {
             regions_temp_representation[i].insert(vertices_on_border[index]);
             visited[index] = true;
+            if (!next[index].has_value())
+                break;
             index = next[index].value();
         }
     }
@@ -279,7 +281,7 @@ Rectangle::Splitter::collect_vertices_on_border_for_each_region(
 
 std::vector<Eigen::Vector2d>
 Rectangle::Splitter::get_all_vertices_of_region(const std::vector<std::pair<size_t, size_t>> &interior_polylines,
-                                                const std::unordered_set<vertex_type_alias> &vertices_on_border) const {
+                                                const VertexSet &vertices_on_border) const {
 
     std::vector<Eigen::Vector2d> region;
 
@@ -363,7 +365,7 @@ std::vector<Rectangle> Rectangle::Splitter::split() const {
 
     // step 3: split the list
     std::vector<std::optional<size_t>> next = compute_next_links(vertices_on_border, interior_polylines);
-    std::vector<std::unordered_set<vertex_type_alias>> regions_temp =
+    std::vector<VertexSet> regions_temp =
         collect_vertices_on_border_for_each_region(vertices_on_border, next, interior_polylines);
 
     // step 4: get all vertices of each region
