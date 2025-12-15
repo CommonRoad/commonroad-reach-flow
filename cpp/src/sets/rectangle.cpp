@@ -228,7 +228,7 @@ Rectangle::Splitter::compute_next_links(const std::vector<vertex_type_alias> &ve
                         continue;
                     }
                     found_first = true;
-                    next[i] = found_second ? std::optional(second_index + 1) : std::nullopt;
+                    next[i] = std::nullopt;
                     first_index = i;
                 }
                 if (!found_second && *vertex_on_border == pair.second) {
@@ -236,10 +236,13 @@ Rectangle::Splitter::compute_next_links(const std::vector<vertex_type_alias> &ve
                         continue;
                     }
                     found_second = true;
-                    next[i] = found_first ? std::optional(first_index + 1) : std::nullopt;
+                    next[i] = std::nullopt;
                     second_index = i;
                 }
                 if (found_first && found_second) {
+                    size_t smaller_index = std::min(first_index, second_index);
+                    size_t larger_index = std::max(first_index, second_index);
+                    next[smaller_index] = std::optional(larger_index + 1); // still in clock-wise direction
                     break;
                 }
             }
