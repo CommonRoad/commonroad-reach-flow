@@ -145,6 +145,12 @@ class Rectangle {
                                  std::vector<size_t> &out_intersection_points_on_bottom_edge,
                                  std::vector<size_t> &out_intersection_points_on_left_edge) const;
 
+    /**
+     * Split the rectangle into multiple axis-aligned rectangles with a non-self-intersecting polyline.
+     * @param polyline The given non-self-intersecting polyline, assumed to start and end outside the rectangle.
+     * @return A list of axis aligned rectangles whose union equals the original rectangle,
+     * each being a bounding box of a region partitioned by the polyline.
+     */
     std::vector<Rectangle> split_with_polyline(const geometry::EigenPolyline &polyline) const;
 
   private:
@@ -159,7 +165,7 @@ class Rectangle {
         const Rectangle &rectangle;
         const geometry::EigenPolyline &polyline;
 
-        /*
+        /**
          * This type alias is used for representing the vertices of the different parts of the rectangle
          * divided by the polyline. It is an internal, temporary construct.
          * A vertex of a part may be either a corner of the rectangle, or one of the intersection points
@@ -175,9 +181,10 @@ class Rectangle {
                                            std::vector<size_t> &intersection_points_on_left_edge) const;
 
         /**
-         * Preparing
          * Returns a list of all vertices on the border, sorted in clock-wise direction.
          * Additionally, intersection points are repeated once, making the list ready to be split.
+         * Input vectors are assumed to be sorted in clockwise direction -- should be called after
+         * sort_intersection_point_lists
          */
         std::vector<vertex_type_alias>
         build_border_vertex_list(const std::vector<size_t> &intersection_points_on_top_edge,
@@ -185,18 +192,36 @@ class Rectangle {
                                  const std::vector<size_t> &intersection_points_on_bottom_edge,
                                  const std::vector<size_t> &intersection_points_on_left_edge) const;
 
+        /**
+         * @returns "next" vector for "vertices_on_border", split by "interior_polylines"
+         * next[i] indicates the index of the next vertex of vertices_on_border[i] in the corresponding region,
+         * null if it is the last vertex in that region
+         */
         std::vector<std::optional<size_t>>
         compute_next_links(const std::vector<vertex_type_alias> &vertices_on_border,
                            const std::vector<std::pair<size_t, size_t>> &interior_polylines) const;
 
+        /**
+         * Collect vertices in each region from vertices_on_border, according to the corresponding next vector
+         * Note: each set in the result contains only vertices of each region that is on the border of the rectangle,
+         * and vertices are in the temporary representation, but not their coordinates.
+         */
         std::vector<std::unordered_set<vertex_type_alias>> collect_vertices_on_border_for_each_region(
             const std::vector<vertex_type_alias> &border_vertices, const std::vector<std::optional<size_t>> &next,
             const std::vector<std::pair<size_t, size_t>> &interior_polylines) const;
 
+        /**
+         * Get coordinates of all vertices of a region, including those lying inside the rectangle.
+         * Note: although regions are polygons, the vector does not represent a polygon as it is unsorted.
+         */
         std::vector<Eigen::Vector2d>
         get_all_vertices_of_region(const std::vector<std::pair<size_t, size_t>> &interior_polylines,
                                    const std::unordered_set<vertex_type_alias> &vertices_on_border) const;
 
+        /**
+         * AABB for a region is computed from all vertices belonging to the region,
+         * and then clamped to inside of the rectangle.
+         */
         Rectangle compute_AABB_for_region(const std::vector<Eigen::Vector2d> &region) const;
     };
 };

@@ -95,12 +95,12 @@ void Rectangle::intersect_with_polyline(const geometry::EigenPolyline &polyline,
         bool point_inside = contains(polyline[i]);
         if (inside != point_inside) {
             size_t p_out, p_in;
-            if (!inside && point_inside) {
+            if (!inside && point_inside) { // polyline "enters" rectangle
                 inside = true;
                 part_index.first = i - 1;
                 p_out = i - 1;
                 p_in = i;
-            } else { // inside && !point_inside
+            } else { // polyline "leaves" rectangle
                 inside = false;
                 part_index.second = i;
                 out_interior_polylines.emplace_back(part_index);
@@ -149,13 +149,15 @@ Rectangle::Splitter::build_border_vertex_list(const std::vector<size_t> &interse
                                               const std::vector<size_t> &intersection_points_on_right_edge,
                                               const std::vector<size_t> &intersection_points_on_bottom_edge,
                                               const std::vector<size_t> &intersection_points_on_left_edge) const {
-    // Constructing a vector with all vertices (including the 4 corners of the rectangle and all intersection points)
-    // Points are ordered in clockwise direction
-    // It is then split into different sublists, each representing one part independently
-    // Additionally, each intersection point has a duplicated one in the list, and here's the reason:
-    // An intersection point can appear in interior_polylines once or twice, twice if it is shared by two interior
-    // polylines If a point appears in interior_polylines n times, it is shared by (n + 1) parts, and thus an extra one
-    // is needed.
+    /**
+     * Constructing a vector with all vertices (including the 4 corners of the rectangle and all intersection points)
+     * Points are ordered in clockwise direction
+     * It is then split into different sublists, each representing one part independently
+     * Additionally, each intersection point has a duplicated one in the list, and here's the reason:
+     * An intersection point can appear in interior_polylines once or twice, twice if it is shared by two interior
+     * polylines If a point appears in interior_polylines n times, it is shared by (n + 1) parts, and thus an extra one
+     * is needed
+     */
     std::vector<vertex_type_alias> vertices_on_border;
     const auto n_points = intersection_points_on_top_edge.size() + intersection_points_on_right_edge.size() +
                           intersection_points_on_bottom_edge.size() + intersection_points_on_left_edge.size();
@@ -251,14 +253,14 @@ Rectangle::Splitter::collect_vertices_on_border_for_each_region(
     const std::vector<vertex_type_alias> &vertices_on_border, const std::vector<std::optional<size_t>> &next,
     const std::vector<std::pair<size_t, size_t>> &interior_polylines) const {
     // the polyline does not cross itself, thus, with each time it crosses the rectangle
-    // (creating one interior polyline), one of the parts is split into two, adding one new part
-    // thus the number of parts is interior_polylines.size() + 1
-    const size_t n_parts = interior_polylines.size() + 1;
+    // (creating one interior polyline), one of the regions is split into two, adding one new region
+    // thus the number of regions is interior_polylines.size() + 1
+    const size_t n_regions = interior_polylines.size() + 1;
 
-    // get the vertices in each part contained in vertex_on_border
-    std::vector<std::unordered_set<vertex_type_alias>> parts_temp_representation(n_parts);
+    // get the vertices in each region contained in vertex_on_border
+    std::vector<std::unordered_set<vertex_type_alias>> regions_temp_representation(n_regions);
     std::vector visited(vertices_on_border.size(), false);
-    for (size_t i = 0; i < n_parts; ++i) {
+    for (size_t i = 0; i < n_regions; ++i) {
         size_t index = 0;
         // find the start of a new part
         while (visited[index]) {
@@ -266,13 +268,13 @@ Rectangle::Splitter::collect_vertices_on_border_for_each_region(
         }
         // iterate the vertices belonging to this part according to the vector next
         while (next[index].has_value()) {
-            parts_temp_representation[i].insert(vertices_on_border[index]);
+            regions_temp_representation[i].insert(vertices_on_border[index]);
             visited[index] = true;
             index = next[index].value();
         }
     }
 
-    return parts_temp_representation;
+    return regions_temp_representation;
 }
 
 std::vector<Eigen::Vector2d>
@@ -342,6 +344,7 @@ Rectangle Rectangle::Splitter::compute_AABB_for_region(const std::vector<Eigen::
 }
 
 std::vector<Rectangle> Rectangle::Splitter::split() const {
+    // step 1: get intersection points
     std::vector<std::pair<size_t, size_t>> interior_polylines;
     std::vector<size_t> intersection_points_on_top_edge;
     std::vector<size_t> intersection_points_on_right_edge;
@@ -351,17 +354,19 @@ std::vector<Rectangle> Rectangle::Splitter::split() const {
                                       intersection_points_on_right_edge, intersection_points_on_bottom_edge,
                                       intersection_points_on_left_edge);
 
+    // step 2: prepare a list of vertices to be split
     sort_intersection_point_lists(intersection_points_on_top_edge, intersection_points_on_right_edge,
                                   intersection_points_on_bottom_edge, intersection_points_on_left_edge);
     std::vector<vertex_type_alias> vertices_on_border =
         build_border_vertex_list(intersection_points_on_top_edge, intersection_points_on_right_edge,
                                  intersection_points_on_bottom_edge, intersection_points_on_left_edge);
 
+    // step 3: split the list
     std::vector<std::optional<size_t>> next = compute_next_links(vertices_on_border, interior_polylines);
-
     std::vector<std::unordered_set<vertex_type_alias>> regions_temp =
         collect_vertices_on_border_for_each_region(vertices_on_border, next, interior_polylines);
 
+    // step 4: get all vertices of each region
     const size_t n_regions = regions_temp.size();
 
     std::vector<std::vector<Eigen::Vector2d>> regions(n_regions);
@@ -369,7 +374,7 @@ std::vector<Rectangle> Rectangle::Splitter::split() const {
         regions[i_region] = get_all_vertices_of_region(interior_polylines, regions_temp[i_region]);
     }
 
-    // finally, get AABBs for each part
+    // step 5: compute axis-aligned bounding-boxes for all regions
     std::vector<Rectangle> regions_AABB(n_regions);
     for (size_t i_region = 0; i_region < n_regions; ++i_region) {
         regions_AABB[i_region] = compute_AABB_for_region(regions[i_region]);
