@@ -11,7 +11,7 @@
 #include <memory>
 #include <optional>
 #include <ostream>
-#include <unordered_set>
+#include <set>
 #include <variant>
 #include <vector>
 
@@ -177,6 +177,18 @@ class Rectangle {
          * with the corresponding index).
          */
         using vertex_type_alias = std::variant<Corner, size_t>;
+        struct VertexLess {
+            bool operator()(const vertex_type_alias &p1, const vertex_type_alias &p2) const {
+                if (p1.index() != p2.index()) {
+                    return p1.index() < p2.index();
+                }
+                if (std::holds_alternative<Corner>(p1)) {
+                    return std::get<Corner>(p1) < std::get<Corner>(p2);
+                }
+                return std::get<size_t>(p1) < std::get<size_t>(p2);
+            }
+        };
+        using VertexSet = std::set<vertex_type_alias, VertexLess>;
 
         // sorting the intersection points, making sure they are ordered in clockwise direction
         void sort_intersection_point_lists(std::vector<size_t> &intersection_points_on_top_edge,
@@ -210,7 +222,7 @@ class Rectangle {
          * Note: each set in the result contains only vertices of each region that is on the border of the rectangle,
          * and vertices are in the temporary representation, but not their coordinates.
          */
-        std::vector<std::unordered_set<vertex_type_alias>> collect_vertices_on_border_for_each_region(
+        std::vector<VertexSet> collect_vertices_on_border_for_each_region(
             const std::vector<vertex_type_alias> &border_vertices, const std::vector<std::optional<size_t>> &next,
             const std::vector<std::pair<size_t, size_t>> &interior_polylines) const;
 
@@ -220,7 +232,7 @@ class Rectangle {
          */
         std::vector<Eigen::Vector2d>
         get_all_vertices_of_region(const std::vector<std::pair<size_t, size_t>> &interior_polylines,
-                                   const std::unordered_set<vertex_type_alias> &vertices_on_border) const;
+                                   const VertexSet &vertices_on_border) const;
 
         /**
          * AABB for a region is computed from all vertices belonging to the region,
