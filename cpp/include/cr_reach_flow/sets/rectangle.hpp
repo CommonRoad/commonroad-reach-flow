@@ -10,6 +10,7 @@
 #include <memory>
 #include <ostream>
 #include <unordered_set>
+#include <variant>
 
 namespace bg = boost::geometry;
 
