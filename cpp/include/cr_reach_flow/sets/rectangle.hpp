@@ -7,10 +7,13 @@
 #include <boost/geometry/geometries/register/box.hpp>
 #include <commonroad_cpp/geometry/shape.h>
 
+#include <algorithm>
 #include <memory>
+#include <optional>
 #include <ostream>
 #include <unordered_set>
 #include <variant>
+#include <vector>
 
 namespace bg = boost::geometry;
 
