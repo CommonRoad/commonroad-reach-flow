@@ -7,9 +7,9 @@ set(CR_DC_BUILD_S11N ON)
 FetchContent_Declare(
         CommonRoadDC
         SYSTEM
-        # Release tag v2025.3.0
+        # Release tag: Intermediate commit to apply mac fix.
         GIT_REPOSITORY https://github.com/CommonRoad/commonroad-drivability-checker.git
-        GIT_TAG 54e33feac3b5c377dd7d5192901530ea88848fbc
+        GIT_TAG a78278bb32cd5e5db00c99eb3fb5b45155db8bee
 )
 
 FetchContent_MakeAvailable(CommonRoadDC)

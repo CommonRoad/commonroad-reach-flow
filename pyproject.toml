@@ -20,7 +20,7 @@ dependencies = [
     "commonroad-io @ git+https://github.com/commonroad/commonroad-io@feature/new-format",
     "commonroad_cpp @ git+ssh://git@gitlab.lrz.de/cps/commonroad/environment-model@develop", # if you change the commit here also update the CMake dependency
     "commonroad-route-planner(>=2025.1.0, <2026.0.0)",
-    "commonroad-drivability-checker~=2025.3.0",
+    "commonroad-drivability-checker @ git+https://github.com/CommonRoad/commonroad-drivability-checker.git@a78278bb32cd5e5db00c99eb3fb5b45155db8bee",  # Temporary bug fix to use version that fixes cmake bug for MacOS. Use PyPi package again once this is patched.
     "commonroad-clcs~=2025.2.0",
     "more-itertools>=10.5",
     "matplotlib>=3.8",
