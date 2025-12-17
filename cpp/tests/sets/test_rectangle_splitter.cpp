@@ -68,7 +68,7 @@ TEST_F(RectanglePolylineIntersectTest, Intersect_InteriorPolylineIndexOrder) {
     }
 }
 
-TEST_F(RectanglePolylineIntersectTest, Intersection_IntersectionPointsOnTopEdge) {
+TEST_F(RectanglePolylineIntersectTest, Intersect_IntersectionPointsOnTopEdge) {
     std::vector<std::pair<size_t, size_t>> interior;
     std::vector<size_t> t, r, b, l;
 
@@ -95,7 +95,7 @@ TEST_F(RectanglePolylineIntersectTest, Intersection_IntersectionPointsOnTopEdge)
     }
 }
 
-TEST_F(RectanglePolylineIntersectTest, Intersection_IntersectionPointsOnRightEdge) {
+TEST_F(RectanglePolylineIntersectTest, Intersect_IntersectionPointsOnRightEdge) {
     std::vector<std::pair<size_t, size_t>> interior;
     std::vector<size_t> t, r, b, l;
 
@@ -122,7 +122,7 @@ TEST_F(RectanglePolylineIntersectTest, Intersection_IntersectionPointsOnRightEdg
     }
 }
 
-TEST_F(RectanglePolylineIntersectTest, Intersection_IntersectionPointsOnBottomEdge) {
+TEST_F(RectanglePolylineIntersectTest, Intersect_IntersectionPointsOnBottomEdge) {
     std::vector<std::pair<size_t, size_t>> interior;
     std::vector<size_t> t, r, b, l;
 
@@ -149,7 +149,7 @@ TEST_F(RectanglePolylineIntersectTest, Intersection_IntersectionPointsOnBottomEd
     }
 }
 
-TEST_F(RectanglePolylineIntersectTest, Intersection_IntersectionPointsOnLeftEdge) {
+TEST_F(RectanglePolylineIntersectTest, Intersect_IntersectionPointsOnLeftEdge) {
     std::vector<std::pair<size_t, size_t>> interior;
     std::vector<size_t> t, r, b, l;
 
@@ -279,6 +279,43 @@ TEST_F(RectanglePolylineIntersectTest, Intersect_InteriorPolylinesNotOverlapping
 
         for (int i = 0; i < interior.size() - 1; ++i) {
             interior[i].second <= interior[i + 1].first;
+        }
+    }
+}
+
+TEST_F(RectangleSplitWithPolylineTest, Split_StartInside_Throws) {
+    reach_flow::sets::Rectangle rect{0, 0, 1, 1};
+    geometry::EigenPolyline poly = {{0.5, 0.5}, // starts inside the rectangle
+                                    {2, 2}};
+
+    EXPECT_THROW(rect.split_with_polyline(poly), std::invalid_argument);
+}
+
+TEST_F(RectangleSplitWithPolylineTest, Split_EndInside_Throws) {
+    reach_flow::sets::Rectangle rect{0, 0, 1, 1};
+    geometry::EigenPolyline poly = {
+        {2, 2}, {0.5, 0.5} // ends inside the rectangle
+    };
+
+    EXPECT_THROW(rect.split_with_polyline(poly), std::invalid_argument);
+}
+
+TEST_F(RectangleSplitWithPolylineTest, Split_Union) {
+    for (const auto *poly_p : polylines) {
+        auto rects = rectangle.split_with_polyline(*poly_p);
+        // EXPECT_TRUE(boost::geometry::equals(rects, rectangle));
+        // TODO
+    }
+}
+
+TEST_F(RectangleSplitWithPolylineTest, Split_RegionWithinRectangle) {
+    for (const auto *poly_p : polylines) {
+        std::cout << "next example" << std::endl;
+        auto rects = rectangle.split_with_polyline(*poly_p);
+        for (auto rect : rects) {
+            std::cout << rect << std::endl;
+            EXPECT_TRUE(rect.x_min >= rectangle.x_min && rect.x_max <= rectangle.x_max &&
+                        rect.y_min >= rectangle.y_min && rect.y_max <= rectangle.y_max);
         }
     }
 }

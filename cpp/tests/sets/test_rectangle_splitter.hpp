@@ -25,3 +25,5 @@ class RectangleSplitterTest : public testing::Test {
 };
 
 class RectanglePolylineIntersectTest : public RectangleSplitterTest {};
+
+class RectangleSplitWithPolylineTest : public RectangleSplitterTest {};

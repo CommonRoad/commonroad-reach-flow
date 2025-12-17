@@ -104,6 +104,15 @@ RectangleSplitter::compute_next_links(const std::vector<vertex_type_alias> &vert
                     if (!next[i].has_value()) {
                         continue;
                     }
+                    // we should find pair.first that is closest to pair.second in the list;
+                    // if pair.second is not yet found, but pair.first is found, this means that pair.second comes after
+                    // pair.first we should then try going to **the second last** occurrence of pair.first in the vector
+                    // TODO: note that each intersection point can be shared by at most 2 interior polylines, and thus
+                    // occurs at most 3 times with this information, these conditions can be further simplified
+                    if (!found_second && i + 1 < vertices_on_border.size() && next[i + 1].has_value()) {
+                        if (vertices_on_border[next[i + 1].value()] == vertices_on_border[i])
+                            continue;
+                    }
                     found_first = true;
                     next[i] = std::nullopt;
                     first_index = i;
@@ -111,6 +120,14 @@ RectangleSplitter::compute_next_links(const std::vector<vertex_type_alias> &vert
                 if (!found_second && *vertex_on_border == pair.second) {
                     if (!next[i].has_value()) {
                         continue;
+                    }
+                    // we should find pair.second that is closest to pair.first in the list;
+                    // if pair.first is not yet found, but pair.first is found, this means that pair.first comes after
+                    // pair.second we should then try going to **the second last** occurrence of pair.second in the
+                    // vector
+                    if (!found_first && i + 1 < vertices_on_border.size() && next[i + 1].has_value()) {
+                        if (vertices_on_border[next[i + 1].value()] == vertices_on_border[i])
+                            continue;
                     }
                     found_second = true;
                     next[i] = std::nullopt;
