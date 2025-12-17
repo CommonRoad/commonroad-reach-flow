@@ -179,14 +179,27 @@ def get_filenames(directory):
 
 # Split dataset
 if __name__ == "__main__":
-    # Configuration
-    source_directory = "dataset"
-    output_directory = "dataset_split"
+    split_dataset = False
+    collect_unconverted_files = True
 
-    # Perform the split
-    try:
-        train_files, val_files, test_files = train_val_test_split(
-            dataset_dir=None, train_size=0.70, val_size=0.20, test_size=0.10, random_state=42
+    if split_dataset:
+        print("Splitting the dataset")
+        # Configuration
+        source_directory = "dataset"
+        output_directory = "dataset_split"
+
+        # Perform the split
+        try:
+            train_files, val_files, test_files = train_val_test_split(
+                dataset_dir=None, train_size=0.70, val_size=0.20, test_size=0.10, random_state=42
+            )
+        except Exception as e:
+            print(f"Error: {e}")
+
+    if collect_unconverted_files:
+        print("Collecting unconverted files")
+        source_data_dir = "../scenarios/highD_converted"
+        converted_data_dir = "../data/trajectories/dataframes/csv"
+        find_unconverted_files(
+            original_data_dir=source_data_dir, converted_data_dir=converted_data_dir, save_unconverted_as_csv=False
         )
-    except Exception as e:
-        print(f"Error: {e}")
