@@ -3,14 +3,16 @@ Created on 02.12.25
 by: jokkus
 """
 
+import os
 import shutil
 from pathlib import Path
 
 import config
+import pandas as pd
 import torch
 
 
-def split_xml_files(dataset_dir=None, train_size=0.7, val_size=0.2, test_size=0.1, random_state=42):
+def train_val_test_split(dataset_dir=None, train_size=0.7, val_size=0.2, test_size=0.1, random_state=42):
     """
     Split XML files from the dataset directory into train, validation, and test sets using PyTorch.
 
@@ -36,17 +38,18 @@ def split_xml_files(dataset_dir=None, train_size=0.7, val_size=0.2, test_size=0.
     # Set random seed for reproducibility
     torch.manual_seed(random_state)
 
-    # Get all XML files
+    file_format = "csv"
+    # Get all files NB change if using other file format
     source_path = Path(dataset_dir)
-    xml_files = sorted(list(source_path.glob("*.xml")))  # Sort for consistency
+    source_files = sorted(list(source_path.glob(f"*.{file_format}")))  # Sort for consistency
 
-    if len(xml_files) == 0:
-        raise ValueError(f"No XML files found in {dataset_dir}")
+    if len(source_files) == 0:
+        raise ValueError(f"No {file_format} files found in {dataset_dir}")
 
-    print(f"Found {len(xml_files)} XML files")
+    print(f"Found {len(source_files)} {file_format} files")
 
     # Create random permutation of indices
-    n_files = len(xml_files)
+    n_files = len(source_files)
     indices = torch.randperm(n_files).tolist()
 
     # Calculate split points
@@ -59,9 +62,9 @@ def split_xml_files(dataset_dir=None, train_size=0.7, val_size=0.2, test_size=0.
     test_indices = indices[n_train + n_val :]
 
     # Get file lists for each split
-    files_train = [xml_files[i] for i in train_indices]
-    files_val = [xml_files[i] for i in val_indices]
-    files_test = [xml_files[i] for i in test_indices]
+    files_train = [source_files[i] for i in train_indices]
+    files_val = [source_files[i] for i in val_indices]
+    files_test = [source_files[i] for i in test_indices]
 
     # Create output directories
     output_path = Path(dataset_dir)
@@ -94,6 +97,86 @@ def split_xml_files(dataset_dir=None, train_size=0.7, val_size=0.2, test_size=0.
     return files_train, files_val, files_test
 
 
+def find_unconverted_files(original_data_dir=None, converted_data_dir=None, save_unconverted_as_csv=True):
+    """
+    Find files in the source directory that don't have corresponding converted files in different directory.
+    NB: The filepath to save the CSV containing the unconverted files is hardcoded.
+    :param original_data_dir: Path to the directory with original source files
+    :param converted_data_dir: Path to the directory with converted files
+    :param save_unconverted_as_csv: Bool whether unconverted files should be saved as a CSV list
+    :return: List of unconverted filenames with their original extensions
+    """
+    print("=" * 60)
+    print("Finding Unconverted Files")
+    print("=" * 60)
+
+    if original_data_dir is None:
+        original_data_dir = "scenarios/highD_converted"
+    if converted_data_dir is None:
+        converted_data_dir = "data/trajectories/dataframes/csv"
+
+    # Check if directories exist
+    if not os.path.exists(original_data_dir):
+        print(f"Error: '{original_data_dir}' directory does not exist!")
+        return []
+
+    if not os.path.exists(converted_data_dir):
+        print(f"Warning: '{converted_data_dir}' directory does not exist. All files are unconverted.")
+        completed_files = set()
+    else:
+        # Get completed filenames (without extension)
+        completed_files = get_filenames(converted_data_dir)
+
+    # Find unconverted files
+    unconverted_files = []
+    for file in os.listdir(original_data_dir):
+        filepath = os.path.join(original_data_dir, file)
+        if os.path.isfile(filepath):
+            filename_without_ext = Path(file).stem
+            if filename_without_ext not in completed_files:
+                unconverted_files.append(file)
+
+    unconverted_files = sorted(unconverted_files)
+    # Display results
+    if unconverted_files:
+        print(f"\nFound {len(unconverted_files)} unconverted file(s):\n")
+        # for i, filename in enumerate(unconverted_files, 1):
+        #     print(f"  {i}. {filename}")
+    else:
+        print("\n✓ All files have been converted!")
+
+    if save_unconverted_as_csv:
+        df_incomplete = pd.DataFrame(unconverted_files)
+        df_incomplete.to_csv("data/trajectories/dataframes/unconverted_files.csv", index=False)
+
+    print("\n" + "=" * 60)
+
+    return unconverted_files
+
+
+def get_filenames(directory):
+    """
+    Get all filenames (without extension) from a directory.
+
+    Args:
+        directory: Path to the directory
+
+    Returns:
+        Set of filenames without extensions
+    """
+    if not os.path.exists(directory):
+        return set()
+
+    filenames = set()
+    for file in os.listdir(directory):
+        if os.path.isfile(os.path.join(directory, file)):
+            # Get filename without extension
+            filename = Path(file).stem
+            filenames.add(filename[:-14])
+
+    return filenames
+
+
 # Split dataset
 if __name__ == "__main__":
     # Configuration
@@ -102,7 +185,7 @@ if __name__ == "__main__":
 
     # Perform the split
     try:
-        train_files, val_files, test_files = split_xml_files(
+        train_files, val_files, test_files = train_val_test_split(
             dataset_dir=None, train_size=0.70, val_size=0.20, test_size=0.10, random_state=42
         )
     except Exception as e:

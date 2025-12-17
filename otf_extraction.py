@@ -6,6 +6,7 @@ import commonroad_dc.pycrccosy as pycrccosy
 import commonroad_route_planner.fast_api.fast_api as route_planner
 import cr_reach_flow.cr_reach_flow_core as core  # type: ignore
 import numpy as np
+import pandas as pd
 import torch
 from commonroad.common.file_reader import CommonRoadFileReader
 from commonroad.planning.planning_problem import PlanningProblem
@@ -470,7 +471,7 @@ def main() -> None:
     writer = SummaryWriter(f"runs/CSV_generation/{config.time_at_computation}")
     max_retries = 10
 
-    if convert_all_files_at_location and True:
+    if convert_all_files_at_location and False:
         i = 0
         highD_scenario_folder = "scenarios/highD_converted/"
         with os.scandir(highD_scenario_folder) as file_iterator:
@@ -506,13 +507,10 @@ def main() -> None:
 
     else:
         highD_scenario_folder = "scenarios/highD_converted/"
-        highD_scenario_names = [
-            "DEU_LocationALower11-1_119001_T-9150.xml",
-            "DEU_LocationAUpper28-1_287351_T-7500.xml",
-            "DEU_LocationCLower5-1_512601_T-12750.xml",
-            "DEU_LocationELower21-1_2115301_T-15450.xml",
-            "DEU_LocationEUpper18-1_185251_T-5400.xml",
-        ]
+        highD_scenario_names = pd.read_csv("data/trajectories/dataframes/unconverted_files.csv")
+        print(highD_scenario_names)
+        highD_scenario_names = highD_scenario_names["0"].tolist()
+        print(f"Found {len(highD_scenario_names)} scenarios to convert")
         i = 0
 
         for scenario_name in highD_scenario_names:
