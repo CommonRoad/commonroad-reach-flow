@@ -36,7 +36,7 @@ uv sync -v --no-build-isolation-package cr_reach_flow
 Sometimes, it can be necessary to force a reinstallation of the package:
 
 ```bash
-uv sync -v --no-build-isolation-package cr_reach_flow --force-reinstall-package cr_reach_flow
+uv sync -v --no-build-isolation-package cr_reach_flow --reinstall-package cr_reach_flow
 ```
 
 
