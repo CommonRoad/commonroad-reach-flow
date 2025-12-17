@@ -29,10 +29,11 @@ def set_seed(seed):
     numpy.random.seed(seed)
 
 
-def add_rewards_to_csv(mdp, rewards, filepath, csv_filename):
+def add_rewards_to_csv(mdp, rewards, epoch, filepath, csv_filename):
+    verbose = config.verbose
     ## Add rewards to dataframe, and save the dataframe
-    mdp.reachgraph_as_dataframe["estimated_reward"] = rewards.detach().numpy()
     mdp.reachgraph_as_dataframe["true_reward"] = mdp.reward
+    mdp.reachgraph_as_dataframe[f"estimated_reward_epoch_{epoch}"] = rewards.detach().numpy()
 
     component_reward_dict = {}
     component_reward_dict_str = {}
@@ -40,12 +41,13 @@ def add_rewards_to_csv(mdp, rewards, filepath, csv_filename):
     for i in mdp.reachgraph_as_dataframe.index:
         component_id = mdp.reachgraph_as_dataframe.loc[i, "ConnComp_id"]
         estimated_reward = mdp.reachgraph_as_dataframe.loc[i, "estimated_reward"]
-        component_reward_dict[component_id] = estimated_reward
-        component_reward_dict_str[f"C{component_id}"] = f"Cost:{estimated_reward:.{config.precision}f}"
-        info_list.append(f"idx:{i}, C:{component_id}, r:{estimated_reward:.{config.precision}f}")
+        if verbose:
+            component_reward_dict[component_id] = estimated_reward
+            component_reward_dict_str[f"C{component_id}"] = f"Cost:{estimated_reward:.{config.precision}f}"
+            info_list.append(f"idx:{i}, C:{component_id}, r:{estimated_reward:.{config.precision}f}")
 
-    print(f"Calculated Cost per Connected Component:\n\t{component_reward_dict_str}")
-    if config.verbose:
+    if verbose:
+        print(f"Calculated Cost per Connected Component:\n\t{component_reward_dict_str}")
         print(f"Simplified reward per Connected Component:\n{component_reward_dict}")
         print(f"Reward per Connected Component with indexes:\n{info_list}")
 
