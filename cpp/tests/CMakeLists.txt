@@ -72,6 +72,7 @@ set(CR_REACH_FLOW_TEST_SRC_FILES
         sets/test_base_set.cpp
         sets/test_polygon.cpp
         sets/test_rectangle.cpp
+        sets/test_rectangle_splitter.cpp
         sets/test_line.cpp
         sets/test_vertex.cpp
 )
