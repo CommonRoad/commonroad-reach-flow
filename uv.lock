@@ -159,16 +159,16 @@ wheels = [
 
 [[package]]
 name = "commonroad-cpp"
-version = "2023.0rc6.dev351+g9300e796"
-source = { git = "ssh://git@gitlab.lrz.de/cps/commonroad/environment-model.git?rev=9300e7966af37cb5587c44e0448337810447ae05#9300e7966af37cb5587c44e0448337810447ae05" }
+version = "2023.0rc6.dev359+g884a3738"
+source = { git = "ssh://git@gitlab.lrz.de/cps/commonroad/environment-model?rev=develop#884a37381fda8b1c1bf546e351632e33851e1351" }
 dependencies = [
     { name = "commonroad-io" },
 ]
 
 [[package]]
 name = "commonroad-drivability-checker"
-version = "2025.3.1"
-source = { git = "https://github.com/CommonRoad/commonroad-drivability-checker.git?rev=a78278bb32cd5e5db00c99eb3fb5b45155db8bee#a78278bb32cd5e5db00c99eb3fb5b45155db8bee" }
+version = "2025.4.0"
+source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "commonroad-io" },
     { name = "commonroad-vehicle-models" },
@@ -179,6 +179,11 @@ dependencies = [
     { name = "scipy", version = "1.15.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "scipy", version = "1.16.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
     { name = "shapely" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/4e/a5/d6a89e441963e61218b55f61117d5cdc22dccddba2d2f79959e08acd1096/commonroad_drivability_checker-2025.4.0.tar.gz", hash = "sha256:77ccc5ffb36becc2a528e09b01526997742a3f946fe77506cc1732fe325147d0", size = 3781042, upload-time = "2025-12-17T14:35:01.207Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/fa/8a/6897d9f5e7466b8cbae216457dd01f00e142f594d9760a682a962112e538/commonroad_drivability_checker-2025.4.0-cp310-cp310-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:5f9c12ccdfdf9dba34899e1a65b038b593abf6192e5591f109e0147936455112", size = 1402075, upload-time = "2025-12-17T14:34:53.943Z" },
+    { url = "https://files.pythonhosted.org/packages/96/dc/76ab568830a305f09825ec1f96bf2031ab163ab61a52db1a511a4e3f1a91/commonroad_drivability_checker-2025.4.0-cp311-cp311-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:238ba05d02909ebbfe57a6d8f0bf041e138cd50248609be4c55dd5b9e7fc77c9", size = 1402034, upload-time = "2025-12-17T14:34:55.979Z" },
 ]
 
 [[package]]
@@ -325,18 +330,23 @@ dependencies = [
     { name = "seaborn" },
 ]
 
-[package.optional-dependencies]
+[package.dev-dependencies]
 build = [
     { name = "cmake" },
     { name = "nanobind" },
-    { name = "pathspec" },
-    { name = "pyproject-metadata" },
     { name = "scikit-build-core" },
-    { name = "typing-extensions" },
 ]
 dev = [
+    { name = "cmake" },
+    { name = "mkdocs" },
+    { name = "mkdocs-material" },
+    { name = "mkdocstrings-python" },
+    { name = "mkdoxy" },
+    { name = "nanobind" },
     { name = "pre-commit" },
+    { name = "pytest" },
     { name = "ruff" },
+    { name = "scikit-build-core" },
 ]
 docs = [
     { name = "mkdocs" },
@@ -344,38 +354,58 @@ docs = [
     { name = "mkdocstrings-python" },
     { name = "mkdoxy" },
 ]
+lint = [
+    { name = "pre-commit" },
+    { name = "ruff" },
+]
 test = [
     { name = "pytest" },
 ]
 
 [package.metadata]
 requires-dist = [
-    { name = "cmake", marker = "extra == 'build'", specifier = ">=3.24,<4.0" },
     { name = "commonroad-clcs", specifier = "~=2025.2.0" },
-    { name = "commonroad-cpp", git = "ssh://git@gitlab.lrz.de/cps/commonroad/environment-model.git?rev=9300e7966af37cb5587c44e0448337810447ae05" },
-    { name = "commonroad-drivability-checker", git = "https://github.com/CommonRoad/commonroad-drivability-checker.git?rev=a78278bb32cd5e5db00c99eb3fb5b45155db8bee" },
-    { name = "commonroad-io", specifier = "~=2024.2" },
-    { name = "commonroad-route-planner", specifier = "~=2025.1.0" },
-    { name = "matplotlib", specifier = ">=3.8,<4.0" },
-    { name = "mkdocs", marker = "extra == 'docs'", specifier = "~=1.6.1" },
-    { name = "mkdocs-material", marker = "extra == 'docs'", specifier = "~=9.5.42" },
-    { name = "mkdocstrings-python", marker = "extra == 'docs'", specifier = "~=1.8" },
-    { name = "mkdoxy", marker = "extra == 'docs'", specifier = "~=1.2.4" },
-    { name = "more-itertools", specifier = ">=10.5,<11.0" },
-    { name = "nanobind", marker = "extra == 'build'", specifier = "~=2.2.0" },
-    { name = "networkx", specifier = ">=3.1,<4.0" },
-    { name = "numpy", specifier = ">=1.22.0,<3.0" },
-    { name = "pathspec", marker = "extra == 'build'", specifier = ">=0.12.1" },
-    { name = "pre-commit", marker = "extra == 'dev'", specifier = ">=3.7.0" },
-    { name = "pyproject-metadata", marker = "extra == 'build'", specifier = ">=0.7.1" },
-    { name = "pytest", marker = "extra == 'test'", specifier = ">=6.2.2" },
-    { name = "pyvis", specifier = ">=0.3.1,<0.4.0" },
-    { name = "ruff", marker = "extra == 'dev'", specifier = "~=0.9" },
-    { name = "scikit-build-core", marker = "extra == 'build'", specifier = "~=0.11.0" },
-    { name = "seaborn", specifier = ">=0.13,<0.14.0" },
-    { name = "typing-extensions", marker = "extra == 'build'", specifier = "~=4.12.2" },
+    { name = "commonroad-cpp", git = "ssh://git@gitlab.lrz.de/cps/commonroad/environment-model?rev=develop" },
+    { name = "commonroad-drivability-checker", specifier = "~=2025.4.0" },
+    { name = "commonroad-io", git = "https://github.com/commonroad/commonroad-io?rev=feature%2Fnew-format" },
+    { name = "commonroad-route-planner", specifier = ">=2025.1.0,<2026.0.0" },
+    { name = "matplotlib", specifier = ">=3.8" },
+    { name = "more-itertools", specifier = ">=10.5" },
+    { name = "networkx", specifier = ">=3.1" },
+    { name = "numpy", specifier = ">=1.22.0" },
+    { name = "pyvis", specifier = ">=0.3.1" },
+    { name = "seaborn", specifier = ">=0.13" },
 ]
-provides-extras = ["test", "docs", "build", "dev"]
+
+[package.metadata.requires-dev]
+build = [
+    { name = "cmake", specifier = ">=3.24,<4.0" },
+    { name = "nanobind", specifier = "~=2.2.0" },
+    { name = "scikit-build-core", specifier = ">=0.11.0" },
+]
+dev = [
+    { name = "cmake", specifier = ">=3.24,<4.0" },
+    { name = "mkdocs", specifier = "~=1.6.1" },
+    { name = "mkdocs-material", specifier = "~=9.5.42" },
+    { name = "mkdocstrings-python", specifier = "~=1.8" },
+    { name = "mkdoxy", specifier = "~=1.2.4" },
+    { name = "nanobind", specifier = "~=2.2.0" },
+    { name = "pre-commit", specifier = ">=3.7.0" },
+    { name = "pytest", specifier = ">=6.2.2" },
+    { name = "ruff", specifier = "~=0.9" },
+    { name = "scikit-build-core", specifier = ">=0.11.0" },
+]
+docs = [
+    { name = "mkdocs", specifier = "~=1.6.1" },
+    { name = "mkdocs-material", specifier = "~=9.5.42" },
+    { name = "mkdocstrings-python", specifier = "~=1.8" },
+    { name = "mkdoxy", specifier = "~=1.2.4" },
+]
+lint = [
+    { name = "pre-commit", specifier = ">=3.7.0" },
+    { name = "ruff", specifier = "~=0.9" },
+]
+test = [{ name = "pytest", specifier = ">=6.2.2" }]
 
 [[package]]
 name = "cycler"
@@ -1317,18 +1347,6 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/f2/a5/181488fc2b9d093e3972d2a472855aae8a03f000592dbfce716a512b3359/pyparsing-3.2.5.tar.gz", hash = "sha256:2df8d5b7b2802ef88e8d016a2eb9c7aeaa923529cd251ed0fe4608275d4105b6", size = 1099274, upload-time = "2025-09-21T04:11:06.277Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/10/5e/1aa9a93198c6b64513c9d7752de7422c06402de6600a8767da1524f9570b/pyparsing-3.2.5-py3-none-any.whl", hash = "sha256:e38a4f02064cf41fe6593d328d0512495ad1f3d8a91c4f73fc401b3079a59a5e", size = 113890, upload-time = "2025-09-21T04:11:04.117Z" },
-]
-
-[[package]]
-name = "pyproject-metadata"
-version = "0.9.1"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "packaging" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/64/ae/5fa065b049e97f96880de0611dbba513f0ee313b6edd0a64664c7b46a8e8/pyproject_metadata-0.9.1.tar.gz", hash = "sha256:b8b2253dd1b7062b78cf949a115f02ba7fa4114aabe63fa10528e9e1a954a816", size = 38415, upload-time = "2025-03-10T22:15:11.313Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/7e/b1/8e63033b259e0a4e40dd1ec4a9fee17718016845048b43a36ec67d62e6fe/pyproject_metadata-0.9.1-py3-none-any.whl", hash = "sha256:ee5efde548c3ed9b75a354fc319d5afd25e9585fa918a34f62f904cc731973ad", size = 18829, upload-time = "2025-03-10T22:15:09.632Z" },
 ]
 
 [[package]]
