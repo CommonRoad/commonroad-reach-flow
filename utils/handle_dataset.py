@@ -19,7 +19,7 @@ def train_val_test_split(dataset_dir=None, train_size=0.7, val_size=0.2, test_si
     Parameters:
     -----------
     dataset_dir : str
-        Path to directory containing XML files
+        Path to directory containing dataset files
     train_size : float
         Proportion of files for training (default: 0.7)
     val_size : float
@@ -30,7 +30,7 @@ def train_val_test_split(dataset_dir=None, train_size=0.7, val_size=0.2, test_si
         Random seed for reproducibility
     """
     if dataset_dir is None:
-        dataset_dir = config.DATASET_DIR
+        dataset_dir = f"./.{config.folder_path_DF_csv}"
 
     # Validate split sizes
     assert abs(train_size + val_size + test_size - 1.0) < 1e-10, "Split sizes must sum to 1.0"
@@ -67,10 +67,10 @@ def train_val_test_split(dataset_dir=None, train_size=0.7, val_size=0.2, test_si
     files_test = [source_files[i] for i in test_indices]
 
     # Create output directories
-    output_path = Path(dataset_dir)
-    train_dir = output_path / f"{file_format}_train"
-    val_dir = output_path / f"{file_format}_val"
-    test_dir = output_path / f"{file_format}_test"
+    # output_path = Path(dataset_dir)
+    train_dir = Path(f"{dataset_dir[:-1]}_train")
+    val_dir = Path(f"{dataset_dir[:-1]}_val")
+    test_dir = Path(f"{dataset_dir[:-1]}_test")
 
     for dir_path in [train_dir, val_dir, test_dir]:
         dir_path.mkdir(parents=True, exist_ok=True)
@@ -92,7 +92,7 @@ def train_val_test_split(dataset_dir=None, train_size=0.7, val_size=0.2, test_si
     print(f"Training set: {len(files_train)} files ({len(files_train) / n_files * 100:.1f}%)")
     print(f"Validation set: {len(files_val)} files ({len(files_val) / n_files * 100:.1f}%)")
     print(f"Test set: {len(files_test)} files ({len(files_test) / n_files * 100:.1f}%)")
-    print(f"\nFiles copied to: {output_path.absolute()}")
+    print(f"\nFiles copied to: {train_dir}, {val_dir}, {test_dir}")
 
     return files_train, files_val, files_test
 
@@ -179,15 +179,11 @@ def get_filenames(directory):
 
 # Split dataset
 if __name__ == "__main__":
-    split_dataset = False
-    collect_unconverted_files = True
+    split_dataset = True
+    collect_unconverted_files = False
 
     if split_dataset:
         print("Splitting the dataset")
-        # Configuration
-        source_directory = "dataset"
-        output_directory = "dataset_split"
-
         # Perform the split
         try:
             train_files, val_files, test_files = train_val_test_split(
