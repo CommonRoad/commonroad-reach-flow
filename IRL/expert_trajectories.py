@@ -5,8 +5,9 @@ Created on 13.10.25
 by: Joakim Vik Haukedal
 """
 
+import time
+
 import pandas as pd
-import tqdm
 
 from utils import config
 
@@ -23,6 +24,7 @@ def generate_demonstrations(agent, mdp, n_trajectories, jitter=0, seed=0, full_c
     :param full_coverage:
     :return:
     """
+    tic = time.perf_counter()
     mdp.action_space.seed(seed)
     mdp.observation_space.seed(seed)
 
@@ -30,7 +32,7 @@ def generate_demonstrations(agent, mdp, n_trajectories, jitter=0, seed=0, full_c
         n_trajectories = mdp.n_states
 
     demonstrations = []
-    for i in tqdm.tqdm(range(n_trajectories)):
+    for i in range(n_trajectories):
         trajectory = []
 
         # overrided_state = i if full_coverage else None
@@ -47,7 +49,9 @@ def generate_demonstrations(agent, mdp, n_trajectories, jitter=0, seed=0, full_c
         trajectory.append((state, mdp.n_actions - 1))  # Add the terminal state-action
 
         demonstrations.append(trajectory)
-
+    if config.verbose:
+        toc = time.perf_counter()
+        print(f"\n\tGenerated {n_trajectories} trajectories in {toc - tic:3f} seconds")
     return demonstrations
 
 

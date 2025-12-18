@@ -33,10 +33,14 @@ N_FEATURES = 8  # Manually defined to make iteration over multiple scenarios pos
 SEED = 0
 USE_TRANSFORMER = True  # Should a transformer be used as the Reward net
 ## Expert agent settings
-N_TRAJECTORIES = 40
+N_TRAJECTORIES = 5
+DISCOUNT_FACTOR = 0.90
 ## IRL Training settings
-EPOCHS = 20
-VALIDATION_INTERVAL = 4  # Validation is done every ... steps
+N_EPOCHS = 5  # Training on entire dataset
+N_ITERATIONS_PER_SCENARIO = 5  # Training per scenario / datapoint - usually is equal to the number of trajectories
+assert (
+    N_TRAJECTORIES == N_ITERATIONS_PER_SCENARIO
+), "Number of trajectories should be equal to the number of iterations per scenario"
 ## Storage settings
 SAVE_NETWORK = True  # Bool if NN to be saved at end of training
 folder_path_net = "../data/networks/"  # python relative paths are weird man...

@@ -7,14 +7,13 @@ Based on the paper:
  - M. Wulfmeier, P. Ondruska, et I. Posner, "Maximum Entropy Deep Inverse Reinforcement Learning". arXiv, 11 mars 2016. doi: 10.48550/arXiv.1507.04888.
 """
 
-import os
 from ast import literal_eval
 
 import matplotlib.pyplot as plt
 import torch
-import tqdm
 from torch.utils.tensorboard import SummaryWriter
 
+# from IRL.IRL_main import create_writer
 from IRL.environmets.cr_mdp import ReachGraphMDP
 from IRL.maxent_deep_irl.value_iteration import deterministic_value_iteration
 from utils import config
@@ -28,9 +27,11 @@ class MaximumEntropyDeepIRL:
         reward_net: torch.nn.Module,
         optimizer: torch.optim.Optimizer,
         iterations: int,
+        current_epoch: int,
         gamma: float,
         device="cpu",
         verbose: bool = config.verbose,
+        writer=None,
     ):
         """
         Initialize the Maximum Entropy Deep Inverse Reinforcement Learning (MaxEnt Deep IRL) algorithm.
@@ -59,11 +60,15 @@ class MaximumEntropyDeepIRL:
         self.reward_net = reward_net
         self.optimizer = optimizer
         self.iterations = iterations
+        self.current_epoch = current_epoch
         self.gamma = gamma
         self.device = device
         self.verbose = verbose
 
-        self.writer = create_writer()
+        if writer is None:
+            self.writer = SummaryWriter(f"{config.LOGDIR}IRL_agent/")
+        else:
+            self.writer = writer
 
     def state_action_frequency(self):
         """
@@ -141,7 +146,7 @@ class MaximumEntropyDeepIRL:
         Train the reward network using the Maximum Entropy Deep Inverse Reinforcement Learning (MaxEnt Deep IRL) algorithm
         as shown in the algorithm 1 of (Wulfmeier & al, 2016).
 
-        :return: The reward of shape (n_states,) and a dictionary of metrics accumulated during the training.
+        :return: The reward of shape (n_states,)  (a dictionary of metrics accumulated during the training is available in comments).
         """
         optimal_value_function, _, _ = deterministic_value_iteration(
             self.env.transition_probabilities, self.env.reward, self.gamma, epsilon=1e-5
@@ -153,13 +158,16 @@ class MaximumEntropyDeepIRL:
 
         features = self.env.feature_matrix
 
-        expected_value_differences = []
-        losses = []
-        policies = []
-        rewards = []
-        learned_value_function = None
-
-        for iteration in tqdm.tqdm(range(self.iterations)):  # possible: disable=not self.verbose
+        # expected_value_differences = []
+        # losses = []
+        # policies = []
+        # rewards = []
+        # learned_value_function = None
+        if self.verbose:
+            print("\tTraining IRL Reward Network")
+        print("\tIteration: ", end="")
+        for iteration in range(self.iterations):  # possible: disable=not self.verbose
+            print(f"{iteration + 1}/{self.iterations}", end=", ")
             reward_estimation = self.reward_net(features).flatten()
 
             policy, learned_value_function = self.approximate_value_iteration(reward_estimation.detach())
@@ -175,21 +183,22 @@ class MaximumEntropyDeepIRL:
             self.optimizer.step()
 
             # Tensorboard logging
-            self.log_training_metrics(iteration, expected_value_difference, loss, policy, reward_estimation)
+            if 0:  # TODO fix, does not log correctly after having epochs in IRL_main
+                self.log_training_metrics(iteration, expected_value_difference, loss, policy, reward_estimation)
 
             # Logging data in lists
-            expected_value_differences.append(expected_value_difference.detach().numpy())
-            losses.append(loss.detach().numpy())
-            policies.append(policy.detach().numpy())
-            rewards.append(reward_estimation.detach().numpy())
-
-        metrics = {
-            "expected_value_differences": expected_value_differences,
-            "value_functions": learned_value_function,
-            "losses": losses,
-            "policies": policies,
-            "rewards": rewards,
-        }
+        #     expected_value_differences.append(expected_value_difference.detach().numpy())
+        #     losses.append(loss.detach().numpy())
+        #     policies.append(policy.detach().numpy())
+        #     rewards.append(reward_estimation.detach().numpy())
+        #
+        # metrics = {
+        #     "expected_value_differences": expected_value_differences,
+        #     "value_functions": learned_value_function,
+        #     "losses": losses,
+        #     "policies": policies,
+        #     "rewards": rewards,
+        # }
 
         # if config.SAVE_NETWORK: TODO: move to irl_main
         #     assert iteration == self.iterations - 1  # since iterations in range(self.iterations)
@@ -198,10 +207,12 @@ class MaximumEntropyDeepIRL:
         reward = self.reward_net(features).flatten()  # Final reward prediction
 
         self.writer.flush()  # Ensure pending events has been written to disk
-        return reward, metrics
+        # return reward, metrics
+        return reward
 
     def do_single_inference(self):
         """
+        This method is a simpler version of the validate method, but includes more verbose information.
         make a single pass of the environment, using the IRL agent to predict cost, and a simple greedy algorithm deciding which action to take
         Currently apurely print method, nothing is returned
         :return:
@@ -256,19 +267,69 @@ class MaximumEntropyDeepIRL:
 
         print(f"Single inference trajectory:\n\t{trajectory_full_info}")
 
+    def validate(self):
+        """
+        make a single pass of the environment, using the IRL reward network to predict cost,
+            and a simple greedy algorithm deciding which action to take
+        Checks if the reward network is able to identify the expert trajectories
+        :return:  0 if the agent does not follow the expert trajectory, 1 if it does
+        """
+        # - Set Seed -
+        seed = config.SEED
+        self.env.action_space.seed(seed)
+        self.env.observation_space.seed(seed)
+
+        state, _ = self.env.reset(seed=seed)
+        while True:
+            rewards_at_step = []
+            terminal_state = True
+
+            # - Iterate over all successors of the current state -
+            for successor in literal_eval(self.env.reachgraph_as_dataframe.iloc[state]["Successor"]):
+                successor_state = self.env.reachgraph_as_dataframe.index[
+                    self.env.reachgraph_as_dataframe["ConnComp_id"] == successor
+                ]
+
+                features_at_step = self.env.feature_matrix[successor_state]
+                rewards_at_step.append(
+                    self.reward_net(features_at_step).flatten().detach().numpy()[0]
+                )  # Convert Tensor to float
+                terminal_state = False  # If successors found, then not in a terminal state
+
+            if terminal_state:
+                return 1
+
+            action = rewards_at_step.index(max(rewards_at_step))  # greedy take the action with the highest reward
+            # the order of successors in this method, is the same as in the environment -> order of actions are equal
+
+            next_state, reward, terminated, truncated, info = self.env.step(action)
+
+            is_on_expert_trajectory = self.env.reachgraph_as_dataframe.iloc[next_state]["Expert_trajectory"]  # 0 or 1
+            if not is_on_expert_trajectory:
+                # The following state is not an expert trajectory, so we can stop the validation
+                return 0
+
+            # - Go to the next state -
+            state = next_state
+
     def log_training_metrics(
         self, iteration, expected_value_difference, loss, policy, reward_estimation, log_histograms=True
     ):
         """
         Logging relevant tensorboard metrics during training.
-        originally written by Claude.ai
-
-        Args:
-            log_histograms: Set to False during training, True only occasionally
+        :param iteration:
+        :param expected_value_difference:
+        :param loss:
+        :param policy:
+        :param reward_estimation:
+        :param log_histograms:
+        :return:
         """
         # Expected Value Difference
         ## Log mean and std for overview and per-state values
-        self.writer.add_scalar("Metrics/ExpectedValueDiff_mean", expected_value_difference.mean(), iteration)
+        self.writer.add_scalar(
+            "Metrics/ExpectedValueDiff_mean", expected_value_difference.mean(), iteration * self.current_epoch
+        )
         self.writer.add_scalar("Metrics/ExpectedValueDiff_std", expected_value_difference.std(), iteration)
         expected_value_difference_dict = {
             f"state_{i}": expected_value_difference[i] for i in range(len(expected_value_difference))
@@ -286,45 +347,52 @@ class MaximumEntropyDeepIRL:
         self.writer.add_scalar("Reward/std", reward_estimation.std(), iteration)
         reward_estimation_dict = {f"state_{i}": reward_estimation[i] for i in range(len(reward_estimation))}
         self.writer.add_scalars("Reward", reward_estimation_dict, iteration)
-        ## Final Reward compared to true reward
-        if iteration == self.iterations - 1:  # only log for the final iteration per scenario
-            num_states = self.env.n_states
-            fig, axes = plt.subplots(1, 2)
-
-            im0 = axes[0].imshow(
-                self.env.reward.reshape(num_states, 1), cmap="hot", interpolation="nearest", aspect="auto"
-            )
-            axes[0].set_title("Real rewards")
-            axes[0].set_xticks([])
-            axes[0].set_yticks(range(num_states))
-            axes[0].set_ylabel("State")
-
-            im1 = axes[1].imshow(
-                reward_estimation.detach().reshape(num_states, 1), cmap="hot", interpolation="nearest", aspect="auto"
-            )
-            axes[1].set_title("Estimated rewards")
-            axes[1].set_xticks([])
-            axes[1].set_yticks(range(num_states))
-            axes[1].yaxis.tick_right()
-            fig.colorbar(im0, ax=axes[0], shrink=1, location="bottom", pad=0.05)
-            fig.colorbar(im1, ax=axes[1], shrink=1, location="bottom", pad=0.05)
-            plt.tight_layout()
-
-            self.writer.add_figure("Visualizations/reward_comparison", fig)
-            plt.close(fig)
 
         # Policy entropy (useful metric for exploration)
         policy_probs = torch.softmax(policy, dim=-1)
         entropy = -(policy_probs * torch.log(policy_probs + 1e-10)).sum(dim=-1).mean()
         self.writer.add_scalar("Policy/entropy", entropy, iteration)
 
-        # 3. HISTOGRAM LOGGING - Very expensive, do sparingly
-        if log_histograms and iteration % 10 == 0:  # Only every 50 iterations
-            # Network parameters and gradients
-            for name, param in self.reward_net.named_parameters():
-                self.writer.add_histogram(f"Parameters/{name}", param, iteration)
-                if param.grad is not None:
-                    self.writer.add_histogram(f"Gradients/{name}", param.grad, iteration)
+        # TODO integrate into IRL_main to only log at certain iterations, not every scenario
+        add_more_plots = False
+        if add_more_plots:
+            # Final Reward compared to true reward
+            if iteration == self.iterations - 1:  # only log for the final iteration per scenario
+                num_states = self.env.n_states
+                fig, axes = plt.subplots(1, 2)
+
+                im0 = axes[0].imshow(
+                    self.env.reward.reshape(num_states, 1), cmap="hot", interpolation="nearest", aspect="auto"
+                )
+                axes[0].set_title("Real rewards")
+                axes[0].set_xticks([])
+                axes[0].set_yticks(range(num_states))
+                axes[0].set_ylabel("State")
+
+                im1 = axes[1].imshow(
+                    reward_estimation.detach().reshape(num_states, 1),
+                    cmap="hot",
+                    interpolation="nearest",
+                    aspect="auto",
+                )
+                axes[1].set_title("Estimated rewards")
+                axes[1].set_xticks([])
+                axes[1].set_yticks(range(num_states))
+                axes[1].yaxis.tick_right()
+                fig.colorbar(im0, ax=axes[0], shrink=1, location="bottom", pad=0.05)
+                fig.colorbar(im1, ax=axes[1], shrink=1, location="bottom", pad=0.05)
+                plt.tight_layout()
+
+                self.writer.add_figure("Visualizations/reward_comparison", fig)
+                plt.close(fig)
+
+            # 3. HISTOGRAM LOGGING - Very expensive, do sparingly
+            if log_histograms and iteration % 10 == 0:  # Only every 10 iterations
+                # Network parameters and gradients
+                for name, param in self.reward_net.named_parameters():
+                    self.writer.add_histogram(f"Parameters/{name}", param, iteration)
+                    if param.grad is not None:
+                        self.writer.add_histogram(f"Gradients/{name}", param.grad, iteration)
 
     def save_network_checkpoint(self, epoch, savepath=None):
         """
@@ -375,26 +443,3 @@ class MaximumEntropyDeepIRL:
 
         model.eval()  # alternatively "model.train()" is also available for further training TODO maybe not set here
         return model, optimizer, epoch
-
-
-def create_writer(base_dir=config.LOGDIR, experiment_name=None, run_name=None):
-    """
-    Create a tensorboard writer for logging.
-     base_dir/experiment_name/run_name_timestamp
-    :param base_dir:
-    :param experiment_name:
-    :param run_name:
-    :return:
-    """
-    if experiment_name is None:
-        if config.USE_TRANSFORMER:
-            experiment_name = "Transformer_IRL"
-        else:
-            experiment_name = "FCN_IRL"
-    if run_name is None:
-        run_name = config.time_at_computation
-    else:
-        run_name = f"{run_name}_{config.time_at_computation}"
-
-    log_dir = os.path.join(base_dir, experiment_name, run_name)
-    return SummaryWriter(log_dir)
