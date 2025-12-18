@@ -41,7 +41,8 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
             self._initial_state_distribution = torch.distributions.Categorical(
                 torch.ones(self.n_states) / self.n_states
             )
-        elif isinstance(initial_state_distribution, int):
+        elif isinstance(initial_state_distribution, int):  # A certain state is selected as the initial state
+            # The initial reachgraph state has index 0 in the csv, only problematic if multiple initial states are possible
             self._initial_state_distribution = torch.distributions.Categorical(
                 torch.eye(self.n_states)[initial_state_distribution]
             )
