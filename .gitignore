@@ -18,3 +18,8 @@ cmake-build-*/
 
 # uv
 uv.lock
+
+# Directories not needed on git
+data/
+runs/
+scenarios/
