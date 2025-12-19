@@ -255,7 +255,6 @@ class MaximumEntropyDeepIRL:
             trajectory.append((state, action))  # Which action was taken when leaving the state
 
             next_state, reward, terminated, truncated, info = self.env.step(action)
-            # TODO add tensorboard support when doing validation
 
             trajectory_full_info.append(  # What was the cost of entering the new state
                 f"C{self.env.reachgraph_as_dataframe.iloc[next_state]['ConnComp_id']}, Cost {max(costs_at_step):.{config.precision}f}, Reward {reward} ->"
@@ -407,17 +406,33 @@ class MaximumEntropyDeepIRL:
         if savepath is None:
             if config.USE_TRANSFORMER:
                 savepath = f"{config.folder_path_net}{config.time_at_computation}_IRLagent_epoch{epoch}_transformer.pth"  # .pth is pytorch convention, is a pickle file
+                torch.save(
+                    {
+                        "model_state_dict": self.reward_net.state_dict(),
+                        "optimizer_state_dict": self.optimizer.state_dict(),
+                        "epoch": epoch,
+                        # 'loss': loss, # TODO figure out if loss should be available in this function
+                        "n_features": self.reward_net.n_features,
+                        "d_model": self.reward_net.d_model,
+                        "n_heads": self.reward_net.n_heads,
+                        "n_layers": self.reward_net.n_layers,
+                        "d_feedforward": self.reward_net.d_feedforward,
+                        "dropout": self.reward_net.dropout,
+                        "use_positional_encoding": self.reward_net.use_positional_encoding,
+                    },
+                    savepath,
+                )
             else:
                 savepath = f"{config.folder_path_net}{config.time_at_computation}_IRLagent_epoch{epoch}_FCN.pth"  # .pth is pytorch convention, is a pickle file
-        torch.save(
-            {
-                "model_state_dict": self.reward_net.state_dict(),
-                "optimizer_state_dict": self.optimizer.state_dict(),
-                "epoch": epoch,
-                # 'loss': loss, # TODO figure out how to get loss available in this function
-            },
-            savepath,
-        )
+            torch.save(
+                {
+                    "model_state_dict": self.reward_net.state_dict(),
+                    "optimizer_state_dict": self.optimizer.state_dict(),
+                    "epoch": epoch,
+                    # 'loss': loss, # TODO figure out if loss should be available in this function
+                },
+                savepath,
+            )
         print(f"Checkpoint NN saved to {savepath}, at epoch: {epoch}")
         return None
 

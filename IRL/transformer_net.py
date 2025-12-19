@@ -19,9 +19,9 @@ class TransformerRewardNetwork(nn.Module):
 
     def __init__(
         self,
-        n_features: int,
-        d_model: int = 64,
-        nhead: int = 4,
+        num_features: int,
+        dim_model: int = 64,
+        num_heads: int = 4,
         num_layers: int = 2,
         dim_feedforward: int = 128,
         dropout: float = 0.1,
@@ -30,37 +30,47 @@ class TransformerRewardNetwork(nn.Module):
         """
         Initialize the Transformer-based reward network.
 
-        Args:
-            n_features: Number of input features per state
-            d_model: Dimension of the model (must be divisible by nhead)
-            nhead: Number of attention heads
-            num_layers: Number of transformer encoder layers
-            dim_feedforward: Dimension of feedforward network
-            dropout: Dropout rate
-            use_positional_encoding: Whether to use positional encoding
+        :param num_features: Number of input features per state
+        :param dim_model: Dimension of the model (must be divisible by nhead)
+        :param num_heads: Number of attention heads
+        :param num_layers: Number of transformer encoder layers
+        :param dim_feedforward: Dimension of feedforward network
+        :param dropout: Dropout rate
+        :param use_positional_encoding: Whether to use positional encoding between input features
         """
         super().__init__()
 
-        self.n_features = n_features
-        self.d_model = d_model
+        self.n_features = num_features
+        self.d_model = dim_model
+        self.n_heads = num_heads
+        self.n_layers = num_layers
+        self.d_feedforward = dim_feedforward
+        self.dropout = dropout
         self.use_positional_encoding = use_positional_encoding
 
         # Input projection to d_model dimensions
-        self.input_projection = nn.Linear(n_features, d_model)
+        self.input_projection = nn.Linear(self.n_features, self.d_model)
 
         # Positional encoding (optional, useful if features have sequential structure)
         if use_positional_encoding:
-            self.pos_encoder = PositionalEncoding(d_model, dropout)
+            self.pos_encoder = PositionalEncoding(self.d_model, self.dropout)
 
         # Transformer encoder
         encoder_layer = nn.TransformerEncoderLayer(
-            d_model=d_model, nhead=nhead, dim_feedforward=dim_feedforward, dropout=dropout, batch_first=True
+            d_model=self.d_model,
+            nhead=self.n_heads,
+            dim_feedforward=self.d_feedforward,
+            dropout=self.dropout,
+            batch_first=True,
         )
-        self.transformer_encoder = nn.TransformerEncoder(encoder_layer, num_layers=num_layers)
+        self.transformer_encoder = nn.TransformerEncoder(encoder_layer, num_layers=self.n_layers)
 
         # Output head to predict reward
         self.output_head = nn.Sequential(
-            nn.Linear(d_model, dim_feedforward // 2), nn.ReLU(), nn.Dropout(dropout), nn.Linear(dim_feedforward // 2, 1)
+            nn.Linear(self.d_model, self.d_feedforward // 2),
+            nn.ReLU(),
+            nn.Dropout(self.dropout),
+            nn.Linear(self.d_feedforward // 2, 1),
         )
 
         self._init_weights()
@@ -145,93 +155,6 @@ class PositionalEncoding(nn.Module):
         return self.dropout(x)
 
 
-class FeatureSequenceTransformerRewardNetwork(nn.Module):
-    """
-    Alternative transformer architecture that treats each feature as a token.
-    Useful when features have meaningful relationships or sequential structure.
-    """
-
-    def __init__(
-        self,
-        n_features: int,
-        d_model: int = 64,
-        nhead: int = 4,
-        num_layers: int = 2,
-        dim_feedforward: int = 128,
-        dropout: float = 0.1,
-    ):
-        super().__init__()
-
-        self.n_features = n_features
-        self.d_model = d_model
-
-        # Embed each feature independently
-        self.feature_embedding = nn.Linear(1, d_model)
-
-        # Positional encoding for feature positions
-        self.pos_encoder = PositionalEncoding(d_model, dropout, max_len=n_features)
-
-        # Transformer encoder
-        encoder_layer = nn.TransformerEncoderLayer(
-            d_model=d_model, nhead=nhead, dim_feedforward=dim_feedforward, dropout=dropout, batch_first=True
-        )
-        self.transformer_encoder = nn.TransformerEncoder(encoder_layer, num_layers=num_layers)
-
-        # Global pooling and output
-        self.pooling = nn.AdaptiveAvgPool1d(1)
-        self.output_head = nn.Sequential(
-            nn.Linear(d_model, dim_feedforward // 2), nn.ReLU(), nn.Dropout(dropout), nn.Linear(dim_feedforward // 2, 1)
-        )
-
-        self._init_weights()
-
-    def _init_weights(self):
-        for p in self.parameters():
-            if p.dim() > 1:
-                nn.init.xavier_uniform_(p)
-
-    def forward(self, x):
-        """
-        Forward pass treating each feature as a token.
-
-        Args:
-            x: Input features of shape (batch_size, n_features) or (n_features,)
-
-        Returns:
-            Reward estimates of shape (batch_size, 1) or (1,)
-        """
-        single_sample = False
-        if x.dim() == 1:
-            x = x.unsqueeze(0)
-            single_sample = True
-
-        # batch_size = x.shape[0]
-
-        # Reshape to treat each feature as a token
-        x = x.unsqueeze(-1)  # (batch_size, n_features, 1)
-
-        # Embed each feature
-        x = self.feature_embedding(x)  # (batch_size, n_features, d_model)
-
-        # Add positional encoding
-        x = self.pos_encoder(x)
-
-        # Pass through transformer
-        x = self.transformer_encoder(x)  # (batch_size, n_features, d_model)
-
-        # Pool across features
-        x = x.transpose(1, 2)  # (batch_size, d_model, n_features)
-        x = self.pooling(x).squeeze(-1)  # (batch_size, d_model)
-
-        # Predict reward
-        reward = self.output_head(x)
-
-        if single_sample:
-            return reward.squeeze(0)
-
-        return reward
-
-
 # Example usage
 if __name__ == "__main__":
     # Basic transformer (treats state as single token)
@@ -255,9 +178,13 @@ if __name__ == "__main__":
     batch_features = torch.randn(32, n_features)
     rewards = reward_net(batch_features)
     print(f"Batch rewards shape: {rewards.shape}")
+    print(f"Batch rewards: {rewards}")
 
-    # Feature-sequence transformer (treats each feature as a token)
-    reward_net_seq = FeatureSequenceTransformerRewardNetwork(n_features=n_features, d_model=64, nhead=4, num_layers=2)
-
-    reward_seq = reward_net_seq(state_features)
-    print(f"Feature-sequence reward: {reward_seq}")
+    print(
+        reward_net.n_features,
+        reward_net.d_model,
+        reward_net.nhead,
+        reward_net.num_layers,
+        reward_net.dim_feedforward,
+        reward_net.dropout,
+    )

@@ -81,13 +81,13 @@ def main_training_handler():
     # --- Transformer network ---
     if config.USE_TRANSFORMER:
         reward_net = TransformerRewardNetwork(
-            n_features=config.N_FEATURES,  # defined in config.py to enable iteration over multiple envs/scenarios
-            d_model=64,  # Transformer hidden dimension
-            nhead=4,  # Number of attention heads
+            num_features=config.N_FEATURES,  # defined in config.py to enable iteration over multiple envs/scenarios
+            dim_model=64,  # Transformer hidden dimension
+            num_heads=4,  # Number of attention heads
             num_layers=2,  # Number of transformer layers
             dim_feedforward=128,  # FFN dimension
             dropout=0.1,
-            use_positional_encoding=False,  # Not needed for single-token
+            use_positional_encoding=False,  # No positional relationship between individual features
         )
         optimizer = torch.optim.Adam(reward_net.parameters(), lr=1e-3)
     else:
@@ -124,9 +124,9 @@ def main_training_handler():
         training_files = [
             "DEU_LocationALower11-1_111801_T-1950_ConnCompGraph.csv",
             "DEU_LocationALower11-1_114501_T-4650_ConnCompGraph.csv",
-            # "DEU_LocationALower11-1_116601_T-6750_ConnCompGraph.csv",
-            # "DEU_LocationALower56-1_561351_T-1500_ConnCompGraph.csv",
-            # "DEU_LocationAUpper47-1_4710651_T-10800_ConnCompGraph.csv",
+            "DEU_LocationALower11-1_116601_T-6750_ConnCompGraph.csv",
+            "DEU_LocationALower56-1_561351_T-1500_ConnCompGraph.csv",
+            "DEU_LocationAUpper47-1_4710651_T-10800_ConnCompGraph.csv",
             #
             # "DEU_LocationCLower4-1_45701_T-5850_ConnCompGraph.csv",
             # "DEU_LocationCLower4-1_417851_T-18000_ConnCompGraph.csv",
@@ -136,14 +136,14 @@ def main_training_handler():
         ]  # add filenames here
         validation_files = [
             "DEU_LocationALower12-1_127351_T-7500_ConnCompGraph.csv",
-            # "DEU_LocationALower57-1_5717101_T-17250_ConnCompGraph.csv",
+            "DEU_LocationALower57-1_5717101_T-17250_ConnCompGraph.csv",
             # "DEU_LocationCUpper6-1_612601_T-12750_ConnCompGraph.csv",
             # "DEU_LocationDLower10-1_1011401_T-11550_ConnCompGraph.csv",
             # "DEU_LocationELower24-1_245851_T-6000_ConnCompGraph.csv"
         ]
 
     for epoch in range(n_epochs):
-        print(f"\n=== Epoch {epoch+1}/{n_epochs} ===")
+        print(f"\n=== Epoch {epoch}/{n_epochs-1} ===")
         # --- Training step ---
         i_train = 0  # Iterator used for tensorboard logging
         for training_file in tqdm.tqdm(training_files):
@@ -225,51 +225,11 @@ def main_training_handler():
             epoch,
         )
 
-        # TODOimp Save reward network checkpoint
+        # --- Save reward network checkpoint ---
+        maxent_deep_irl.save_network_checkpoint(epoch=epoch)
 
-    # Deprecated but functioning code
-    # else:  # shorter training for testing
-    #     folderpath = f"./.{config.folder_path_DF_csv_train}"
-    #     csv_filenames = [
-    #         "2025.11.13:17:05:40_ConnCompGraph.csv",
-    #         "25.12.08:14:53:44_DEU_LocationEUpper18-1_185251_T-5400_ConnCompGraph.csv",
-    #     ]  # add filenames here
-    #
-    #     i = 0
-    #     n_scenarios = len(csv_filenames)
-    #     for csv_filename in csv_filenames:
-    #         print(f"Training {i}/{n_scenarios}. On scenario: {csv_filename}")
-    #         mdp = ReachGraphMDP(
-    #             initial_state_distribution=0, render_mode="rgb_array", csv_filepath=f"{folderpath}{csv_filename}"
-    #         )
-    #         expert_agent = ValueIterationAgent(mdp, gamma=discount, epsilon=1e-5)
-    #
-    #         print("\tGenerating demonstrations...")
-    #         demonstrations = generate_demonstrations(
-    #             expert_agent, mdp, n_trajectories, jitter=0, seed=seed, full_coverage=False
-    #         )
-    #         if verbose:
-    #             print(f"\t{len(demonstrations)} demonstrations generated\n")
-    #
-    #         print("\tTraining the reward network...")
-    #         maxent_deep_irl = MaximumEntropyDeepIRL(
-    #             mdp,
-    #             demonstrations,
-    #             reward_net,
-    #             optimizer,
-    #             iterations=n_iterations,
-    #             gamma=discount,
-    #         )
-    #         rewards, metrics = maxent_deep_irl.train()
-    #
-    #         if verbose:
-    #             print(f"\tReal reward: {mdp.reward}")
-    #             print(f"\tEstimated reward: {rewards}")
-    #             print("-" * 80)
-    #
-    #         add_rewards_to_csv(mdp, rewards, f"{folderpath}_afterTraining", csv_filename)
-    #
-    #         i += 1
+        # TODOimp Save reward network checkpoint at end of epoch
+    # TODOimp do test after end of training
 
 
 def create_writer(base_dir=config.LOGDIR, experiment_name=None, run_name=None):
