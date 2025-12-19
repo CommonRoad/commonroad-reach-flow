@@ -9,11 +9,8 @@ Based on the paper:
 
 from ast import literal_eval
 
-import matplotlib.pyplot as plt
 import torch
-from torch.utils.tensorboard import SummaryWriter
 
-# from IRL.IRL_main import create_writer
 from IRL.environmets.cr_mdp import ReachGraphMDP
 from IRL.maxent_deep_irl.value_iteration import deterministic_value_iteration
 from utils import config
@@ -31,7 +28,6 @@ class MaximumEntropyDeepIRL:
         gamma: float,
         device="cpu",
         verbose: bool = config.verbose,
-        writer=None,
     ):
         """
         Initialize the Maximum Entropy Deep Inverse Reinforcement Learning (MaxEnt Deep IRL) algorithm.
@@ -64,11 +60,6 @@ class MaximumEntropyDeepIRL:
         self.gamma = gamma
         self.device = device
         self.verbose = verbose
-
-        if writer is None:
-            self.writer = SummaryWriter(f"{config.LOGDIR}IRL_agent/")
-        else:
-            self.writer = writer
 
     def state_action_frequency(self):
         """
@@ -146,7 +137,7 @@ class MaximumEntropyDeepIRL:
         Train the reward network using the Maximum Entropy Deep Inverse Reinforcement Learning (MaxEnt Deep IRL) algorithm
         as shown in the algorithm 1 of (Wulfmeier & al, 2016).
 
-        :return: The reward of shape (n_states,)  (a dictionary of metrics accumulated during the training is available in comments).
+        :return: The reward of shape (n_states,), & dictionary of metrics accumulated during training
         """
         optimal_value_function, _, _ = deterministic_value_iteration(
             self.env.transition_probabilities, self.env.reward, self.gamma, epsilon=1e-5
@@ -158,11 +149,11 @@ class MaximumEntropyDeepIRL:
 
         features = self.env.feature_matrix
 
-        # expected_value_differences = []
-        # losses = []
-        # policies = []
-        # rewards = []
-        # learned_value_function = None
+        expected_value_differences = []
+        losses = []
+        policies = []
+        rewards = []
+        learned_value_function = None
         if self.verbose:
             print("\tTraining IRL Reward Network")
         print("\tIteration: ", end="")
@@ -187,28 +178,22 @@ class MaximumEntropyDeepIRL:
                 self.log_training_metrics(iteration, expected_value_difference, loss, policy, reward_estimation)
 
             # Logging data in lists
-        #     expected_value_differences.append(expected_value_difference.detach().numpy())
-        #     losses.append(loss.detach().numpy())
-        #     policies.append(policy.detach().numpy())
-        #     rewards.append(reward_estimation.detach().numpy())
-        #
-        # metrics = {
-        #     "expected_value_differences": expected_value_differences,
-        #     "value_functions": learned_value_function,
-        #     "losses": losses,
-        #     "policies": policies,
-        #     "rewards": rewards,
-        # }
+            expected_value_differences.append(expected_value_difference.detach().numpy())
+            losses.append(loss.detach().numpy())
+            policies.append(policy.detach().numpy())
+            rewards.append(reward_estimation.detach().numpy())
 
-        # if config.SAVE_NETWORK: TODO: move to irl_main
-        #     assert iteration == self.iterations - 1  # since iterations in range(self.iterations)
-        #     self.save_network_checkpoint(iteration)
+        metrics = {
+            "expected_value_differences": expected_value_differences,
+            "value_functions": learned_value_function,
+            "losses": losses,
+            "policies": policies,
+            "rewards": rewards,
+        }
 
         reward = self.reward_net(features).flatten()  # Final reward prediction
 
-        self.writer.flush()  # Ensure pending events has been written to disk
-        # return reward, metrics
-        return reward
+        return reward, metrics
 
     def do_single_inference(self):
         """
@@ -310,88 +295,6 @@ class MaximumEntropyDeepIRL:
 
             # - Go to the next state -
             state = next_state
-
-    def log_training_metrics(
-        self, iteration, expected_value_difference, loss, policy, reward_estimation, log_histograms=True
-    ):
-        """
-        Logging relevant tensorboard metrics during training.
-        :param iteration:
-        :param expected_value_difference:
-        :param loss:
-        :param policy:
-        :param reward_estimation:
-        :param log_histograms:
-        :return:
-        """
-        # Expected Value Difference
-        ## Log mean and std for overview and per-state values
-        self.writer.add_scalar(
-            "Metrics/ExpectedValueDiff_mean", expected_value_difference.mean(), iteration * self.current_epoch
-        )
-        self.writer.add_scalar("Metrics/ExpectedValueDiff_std", expected_value_difference.std(), iteration)
-        expected_value_difference_dict = {
-            f"state_{i}": expected_value_difference[i] for i in range(len(expected_value_difference))
-        }
-        self.writer.add_scalars("Metrics/ExpectedValueDiff", expected_value_difference_dict, iteration)
-
-        # Loss
-        ## Log loss per action in one plot, and mean loss
-        loss_dict = {f"action_{i}": loss[i] for i in range(len(loss))}
-        self.writer.add_scalars("Loss", loss_dict, iteration)
-        self.writer.add_scalar("Loss/mean", loss.mean(), iteration)
-
-        # Reward mean, std, and per state values
-        self.writer.add_scalar("Reward/mean", reward_estimation.mean(), iteration)
-        self.writer.add_scalar("Reward/std", reward_estimation.std(), iteration)
-        reward_estimation_dict = {f"state_{i}": reward_estimation[i] for i in range(len(reward_estimation))}
-        self.writer.add_scalars("Reward", reward_estimation_dict, iteration)
-
-        # Policy entropy (useful metric for exploration)
-        policy_probs = torch.softmax(policy, dim=-1)
-        entropy = -(policy_probs * torch.log(policy_probs + 1e-10)).sum(dim=-1).mean()
-        self.writer.add_scalar("Policy/entropy", entropy, iteration)
-
-        # TODO integrate into IRL_main to only log at certain iterations, not every scenario
-        add_more_plots = False
-        if add_more_plots:
-            # Final Reward compared to true reward
-            if iteration == self.iterations - 1:  # only log for the final iteration per scenario
-                num_states = self.env.n_states
-                fig, axes = plt.subplots(1, 2)
-
-                im0 = axes[0].imshow(
-                    self.env.reward.reshape(num_states, 1), cmap="hot", interpolation="nearest", aspect="auto"
-                )
-                axes[0].set_title("Real rewards")
-                axes[0].set_xticks([])
-                axes[0].set_yticks(range(num_states))
-                axes[0].set_ylabel("State")
-
-                im1 = axes[1].imshow(
-                    reward_estimation.detach().reshape(num_states, 1),
-                    cmap="hot",
-                    interpolation="nearest",
-                    aspect="auto",
-                )
-                axes[1].set_title("Estimated rewards")
-                axes[1].set_xticks([])
-                axes[1].set_yticks(range(num_states))
-                axes[1].yaxis.tick_right()
-                fig.colorbar(im0, ax=axes[0], shrink=1, location="bottom", pad=0.05)
-                fig.colorbar(im1, ax=axes[1], shrink=1, location="bottom", pad=0.05)
-                plt.tight_layout()
-
-                self.writer.add_figure("Visualizations/reward_comparison", fig)
-                plt.close(fig)
-
-            # 3. HISTOGRAM LOGGING - Very expensive, do sparingly
-            if log_histograms and iteration % 10 == 0:  # Only every 10 iterations
-                # Network parameters and gradients
-                for name, param in self.reward_net.named_parameters():
-                    self.writer.add_histogram(f"Parameters/{name}", param, iteration)
-                    if param.grad is not None:
-                        self.writer.add_histogram(f"Gradients/{name}", param.grad, iteration)
 
     def save_network_checkpoint(self, epoch, savepath=None):
         """
