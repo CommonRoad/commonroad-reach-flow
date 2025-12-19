@@ -78,7 +78,6 @@ class MaximumEntropyDeepIRL:
     def approximate_value_iteration(self, reward, epsilon=1e-5, max_iteration=1000):
         """
         Approximate the value iteration with soft-max value iteration as shown in the algorithm 2 of (Wulfmeir & al, 2016).
-        TODO: implement action masking
 
         :param reward: A tensor of shape (n_states,) representing the reward of the MDP.
         :param epsilon: A small threshold epsilon > 0 determining the accuracy of the estimation.
@@ -156,7 +155,7 @@ class MaximumEntropyDeepIRL:
         learned_value_function = None
         if self.verbose:
             print("\tTraining IRL Reward Network")
-        print("\tIteration: ", end="")
+        print("\tScenario iteration: ", end="")
         for iteration in range(self.iterations):  # possible: disable=not self.verbose
             print(f"{iteration + 1}/{self.iterations}", end=", ")
             reward_estimation = self.reward_net(features).flatten()
@@ -172,10 +171,6 @@ class MaximumEntropyDeepIRL:
             self.optimizer.zero_grad()
             reward_estimation.backward(-loss_gradient)
             self.optimizer.step()
-
-            # Tensorboard logging
-            if 0:  # TODO fix, does not log correctly after having epochs in IRL_main
-                self.log_training_metrics(iteration, expected_value_difference, loss, policy, reward_estimation)
 
             # Logging data in lists
             expected_value_differences.append(expected_value_difference.detach().numpy())
@@ -339,25 +334,24 @@ class MaximumEntropyDeepIRL:
         print(f"Checkpoint NN saved to {savepath}, at epoch: {epoch}")
         return None
 
-    def load_network_checkpoint(self, savepath=None):
-        """
-        Loads the IRL agent from a checkpoint file. The agent should then be able to continue training
-        NB: model.eval currently set
-        :param savepath: The path to the checkpoint file. If not specified, a default path will be constructed.
-        :type savepath: str
-        :return: A tuple containing the loaded model, the optimizer, and the last saved epoch.
-        :rtype: Tuple[torch.nn.Module, torch.optim.Optimizer, int]
-        """
-        if savepath is None:
-            savepath = f"{config.folder_path_net}{config.time_at_computation}_rewardnet.pth"
-        model = torch.nn.Module
-        optimizer = torch.optim.Optimizer
 
-        checkpoint = torch.load(savepath, weights_only=True)
-        model.load_state_dict(checkpoint["model_state_dict"])
-        optimizer.load_state_dict(checkpoint["optimizer_state_dict"])
-        epoch = checkpoint["epoch"]
-        # loss = checkpoint['loss'] # TODO
+def load_network_checkpoint(savepath=None):
+    """
+    Loads the IRL agent from a checkpoint file. The agent should then be able to continue training
+    :param savepath: The path to the checkpoint file. If not specified, a default path will be constructed.
+    :type savepath: str
+    :return: A tuple containing the loaded model, the optimizer, and the last saved epoch.
+    :rtype: Tuple[torch.nn.Module, torch.optim.Optimizer, int]
+    """
+    if savepath is None:
+        savepath = f"{config.folder_path_net}{config.time_at_computation}_rewardnet.pth"
+    model = torch.nn.Module()
+    optimizer = torch.optim.Optimizer
 
-        model.eval()  # alternatively "model.train()" is also available for further training TODO maybe not set here
-        return model, optimizer, epoch
+    checkpoint = torch.load(savepath, weights_only=False)
+    print(checkpoint.keys())
+    model.load_state_dict(checkpoint["model_state_dict"])
+    optimizer.load_state_dict(checkpoint["optimizer_state_dict"])
+    epoch = checkpoint["epoch"]
+
+    return model, optimizer, epoch

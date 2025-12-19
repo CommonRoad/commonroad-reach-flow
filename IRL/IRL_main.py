@@ -4,6 +4,7 @@ Then modified by Joakim Vik Haukedal
 """
 
 import os
+import time
 from collections import OrderedDict
 from pathlib import Path
 
@@ -23,7 +24,7 @@ from utils import config
 def set_seed(seed):
     """
     Define the seed for reproducibility
-    :param seed:
+    :param seed: integer for the seed, used for reproducibility
     """
     torch.manual_seed(seed)
     torch.backends.cudnn.deterministic = True
@@ -33,6 +34,15 @@ def set_seed(seed):
 
 
 def add_rewards_to_csv(mdp, rewards, epoch, filepath, csv_filename):
+    """
+    TODO
+    :param mdp:
+    :param rewards:
+    :param epoch:
+    :param filepath:
+    :param csv_filename:
+    :return:
+    """
     verbose = config.verbose
     ## Add rewards to dataframe, and save the dataframe
     mdp.reachgraph_as_dataframe["true_reward"] = mdp.reward
@@ -60,66 +70,122 @@ def add_rewards_to_csv(mdp, rewards, epoch, filepath, csv_filename):
     mdp.reachgraph_as_dataframe.to_csv(f"{filepath_mod}{csv_filename_mod}", index=False)
 
 
-def main_training_handler():
-    """ """
-
+def main_training_handler(reward_net=None, optimizer=None, already_trained_epochs=0):
+    """
+    Main Method to conduct IRL training, sets up the Envs and keeps track of the reward network.
+        Also handles tensorboard logging
+    :param reward_net: Input pretrained NN if existing
+    :param optimizer: Input optimizer used with the NN if existing
+    :param epoch: Already trained epochs, used to name the checkpoint files, and tensorboard logging
+    :return:
+    """
+    tic = time.perf_counter()
     verbose = config.verbose
+    verbose_timings = True
     writer = create_writer()
 
     # - Training setup -
     seed = config.SEED
     set_seed(seed)
 
-    n_epochs = config.N_EPOCHS
+    n_epochs = config.N_EPOCHS  # This is the number of future epochs, not the total
     n_iterations = config.N_ITERATIONS_PER_SCENARIO
+    if already_trained_epochs == 0:
+        print("Starting new training run")
+    else:  # The model will still train for n_epochs epochs, but the tensorboard logging will start at epoch
+        print(
+            f"Resuming training run, already trained for {already_trained_epochs} epochs, will train for {n_epochs} more epochs"
+        )
 
     # -- Expert agent --
     discount = config.DISCOUNT_FACTOR
     n_trajectories = config.N_TRAJECTORIES
 
-    # -- IRL agent setup --
-    # --- Transformer network ---
-    if config.USE_TRANSFORMER:
-        reward_net = TransformerRewardNetwork(
-            num_features=config.N_FEATURES,  # defined in config.py to enable iteration over multiple envs/scenarios
-            dim_model=64,  # Transformer hidden dimension
-            num_heads=4,  # Number of attention heads
-            num_layers=2,  # Number of transformer layers
-            dim_feedforward=128,  # FFN dimension
-            dropout=0.1,
-            use_positional_encoding=False,  # No positional relationship between individual features
-        )
-        optimizer = torch.optim.Adam(reward_net.parameters(), lr=1e-3)
-    else:
-        # --- Fully connected network ---
-        reward_net = torch.nn.Sequential(
-            OrderedDict(
-                [
-                    ("input_layer", torch.nn.Linear(config.N_FEATURES, 8)),
-                    ("relu1", torch.nn.ReLU()),
-                    ("hidden_layer", torch.nn.Linear(8, 16)),
-                    ("relu2", torch.nn.ReLU()),
-                    ("output_layer", torch.nn.Linear(16, 1)),
-                ]
+    if verbose_timings:
+        print(f"\tInitialization took {time.perf_counter() - tic:3f} seconds")
+
+    # -- Reward network setup --
+    tic = time.perf_counter()
+    if reward_net is None and optimizer is None:
+        # --- Transformer network ---
+        if config.USE_TRANSFORMER:
+            reward_net = TransformerRewardNetwork(
+                num_features=config.N_FEATURES,  # defined in config.py to enable iteration over multiple envs/scenarios
+                dim_model=64,  # Transformer hidden dimension
+                num_heads=4,  # Number of attention heads
+                num_layers=2,  # Number of transformer layers
+                dim_feedforward=128,  # FFN dimension
+                dropout=0.1,
+                use_positional_encoding=False,  # No positional relationship between individual features
             )
-        )
+            optimizer = torch.optim.Adam(reward_net.parameters(), lr=1e-3)
+        else:
+            # --- Fully connected network ---
+            reward_net = torch.nn.Sequential(
+                OrderedDict(
+                    [
+                        ("input_layer", torch.nn.Linear(config.N_FEATURES, 8)),
+                        ("relu1", torch.nn.ReLU()),
+                        ("hidden_layer", torch.nn.Linear(8, 16)),
+                        ("relu2", torch.nn.ReLU()),
+                        ("output_layer", torch.nn.Linear(16, 1)),
+                    ]
+                )
+            )
+            optimizer = torch.optim.Adagrad(reward_net.parameters(), lr=0.05)
+    elif reward_net is None and optimizer is not None:
+        print("No reward network provided, using default")
+        # --- Transformer network ---
+        if config.USE_TRANSFORMER:
+            reward_net = TransformerRewardNetwork(
+                num_features=config.N_FEATURES,  # defined in config.py to enable iteration over multiple envs/scenarios
+                dim_model=64,  # Transformer hidden dimension
+                num_heads=4,  # Number of attention heads
+                num_layers=2,  # Number of transformer layers
+                dim_feedforward=128,  # FFN dimension
+                dropout=0.1,
+                use_positional_encoding=False,  # No positional relationship between individual features
+            )
+        else:
+            # --- Fully connected network ---
+            reward_net = torch.nn.Sequential(
+                OrderedDict(
+                    [
+                        ("input_layer", torch.nn.Linear(config.N_FEATURES, 8)),
+                        ("relu1", torch.nn.ReLU()),
+                        ("hidden_layer", torch.nn.Linear(8, 16)),
+                        ("relu2", torch.nn.ReLU()),
+                        ("output_layer", torch.nn.Linear(16, 1)),
+                    ]
+                )
+            )
+    elif reward_net is not None and optimizer is None:
+        print("No optimizer provided, using default")
+        # --- Transformer network ---
+        if config.USE_TRANSFORMER:
+            optimizer = torch.optim.Adam(reward_net.parameters(), lr=1e-3)
+        else:
+            optimizer = torch.optim.Adagrad(reward_net.parameters(), lr=0.05)
 
-        optimizer = torch.optim.Adagrad(reward_net.parameters(), lr=0.05)
+    if verbose_timings:
+        print(f"\tReward net setup took {time.perf_counter() - tic:3f} seconds")
 
+    tic = time.perf_counter()
     full_training = False
     if full_training:  # Train on all available scenarios
         # -- environment setup --
         folderpath_train = f"./.{config.folder_path_DF_csv_train}"  # Assuming all training csv are in the same folder
         folderpath_val = f"./.{config.folder_path_DF_csv_val}"  # Assuming all training csv are in the same folder
-        # folderpath_test = f"./.{config.folder_path_DF_csv_test}"
+        folderpath_test = f"./.{config.folder_path_DF_csv_test}"
 
         training_files = [entry.name for entry in os.scandir(folderpath_train) if entry.is_file()]
         validation_files = [entry.name for entry in os.scandir(folderpath_val) if entry.is_file()]
+        test_files = [entry.name for entry in os.scandir(folderpath_test) if entry.is_file()]
 
     else:  # Shorter training with a few hardcoded scenarios, good NN accuracy is not expected
         folderpath_train = f"./.{config.folder_path_DF_csv_train}"
         folderpath_val = f"./.{config.folder_path_DF_csv_val}"
-        # folderpath_test = f"./.{config.folder_path_DF_csv_test}"
+        folderpath_test = f"./.{config.folder_path_DF_csv_test}"
 
         training_files = [
             "DEU_LocationALower11-1_111801_T-1950_ConnCompGraph.csv",
@@ -141,56 +207,82 @@ def main_training_handler():
             # "DEU_LocationDLower10-1_1011401_T-11550_ConnCompGraph.csv",
             # "DEU_LocationELower24-1_245851_T-6000_ConnCompGraph.csv"
         ]
+        test_files = [
+            "DEU_LocationALower39-1_3912151_T-12300_ConnCompGraph.csv",
+            "DEU_LocationAUpper37-1_375101_T-5250_ConnCompGraph.csv",
+            "DEU_LocationFLower60-1_607801_T-7950_ConnCompGraph.csv",
+        ]
+
+    if verbose_timings:
+        print(f"\tFile setup took {time.perf_counter() - tic:3f} seconds")
 
     for epoch in range(n_epochs):
-        print(f"\n=== Epoch {epoch}/{n_epochs-1} ===")
+        print(f"\n=== Epoch {epoch+already_trained_epochs}/{n_epochs-1+already_trained_epochs} ===")
         # --- Training step ---
         i_train = 0  # Iterator used for tensorboard logging
         for training_file in tqdm.tqdm(training_files):
+            reward_net.train()  # Ensure the reward network is in training mode
+            tic = time.perf_counter()
             # ---- Creating Environment ----
             mdp = ReachGraphMDP(
                 initial_state_distribution=0,
                 render_mode="rgb_array",
                 csv_filepath=f"{folderpath_train}{training_file}",
             )
+            if verbose_timings:
+                print(f"\tEnvironment setup took {time.perf_counter() - tic:3f} seconds")
             # ---- Initializing Expert Agent and generating Demonstrations ----
+            tic = time.perf_counter()
             expert_agent = ValueIterationAgent(mdp, gamma=discount, epsilon=1e-5)
             demonstrations = generate_demonstrations(
                 expert_agent, mdp, n_trajectories, jitter=0, seed=seed, full_coverage=False
             )
+            if verbose_timings:
+                print(
+                    f"\tInitializing Expert Agent and generating Demonstrations took {time.perf_counter() - tic:3f} seconds"
+                )
 
             # ---- Training the Reward Network ----
+            tic = time.perf_counter()
             maxent_deep_irl = MaximumEntropyDeepIRL(
                 mdp,
                 demonstrations,
                 reward_net,
                 optimizer,
                 iterations=n_iterations,
-                current_epoch=epoch,
+                current_epoch=epoch + already_trained_epochs,
                 gamma=discount,
-                writer=writer,
             )
-            rewards = maxent_deep_irl.train()
+            if verbose_timings:
+                print(f"\tInitializing IRL Agent and took {time.perf_counter() - tic:3f} seconds")
+            tic = time.perf_counter()
+            rewards, metrics = maxent_deep_irl.train()
+            if verbose_timings:
+                print(f"\tTraining for {n_iterations} took {time.perf_counter() - tic:3f} seconds")
 
-            writer.add_scalar("Reward/mean", rewards.mean(), (epoch * len(training_files) + i_train))
-            writer.add_scalar("Reward/std", rewards.std(), (epoch * len(training_files) + i_train))
+            writer.add_scalar(
+                "Reward/mean", rewards.mean(), (epoch + already_trained_epochs * len(training_files) + i_train)
+            )
+            writer.add_scalar(
+                "Reward/std", rewards.std(), (epoch + already_trained_epochs * len(training_files) + i_train)
+            )
 
             if verbose:
                 print(f"\tReal reward: {mdp.reward}")
                 print(f"\tEstimated reward: {rewards}")
                 print("-" * 80)
 
-            if epoch == n_epochs - 1:  # add calculated files to the csv files when training is finished
+            if epoch == n_epochs - 1:  # add calculated rewards to the csv files when training is finished
                 add_rewards_to_csv(mdp, rewards, f"{folderpath_train}_afterTraining", folderpath_train, training_file)
 
             i_train += 1
 
         # --- Validation ---
-        reward_net.eval()
-        scenario_id = 0  # This id is used to order the datapoints in tensorboard and calculate % correctly found trajectories, it is not intended to be able to identify the scenarios from this value
+        reward_net.eval()  # Change to evaluation mode during Validation.
+        i_val = 0  # Iterator used for tensorboard logging
         found_trajectories_list = []
         for validation_file in tqdm.tqdm(validation_files):
-            n_trajectories_val = 2
+            n_trajectories_val = 1  # no Trajectories needed for validation, but variable must be filled...
 
             # ---- Creating Environment ----
             mdp = ReachGraphMDP(
@@ -209,27 +301,66 @@ def main_training_handler():
                 reward_net,
                 optimizer,
                 iterations=n_trajectories_val,
-                current_epoch=epoch,
+                current_epoch=epoch + already_trained_epochs,
                 gamma=discount,
-                writer=writer,
             )
 
             agent_found_expert_traj = maxent_deep_irl.validate()
             found_trajectories_list.append(agent_found_expert_traj)
-            writer.add_scalar(f"Validation/Expert_trajectory_Epoch{epoch}", agent_found_expert_traj, scenario_id)
+            writer.add_scalar(
+                f"Validation/Expert_trajectory_Epoch{epoch+already_trained_epochs}", agent_found_expert_traj, i_val
+            )
 
-            scenario_id += 1
+            i_val += 1
         writer.add_scalar(
             "Validation/Percentage_Expert_Trajectory_Found",
             sum(found_trajectories_list) / len(found_trajectories_list),
-            epoch,
+            epoch + already_trained_epochs,
         )
 
         # --- Save reward network checkpoint ---
-        maxent_deep_irl.save_network_checkpoint(epoch=epoch)
+        maxent_deep_irl.save_network_checkpoint(epoch=epoch + already_trained_epochs)
 
-        # TODOimp Save reward network checkpoint at end of epoch
-    # TODOimp do test after end of training
+    if epoch == n_epochs - 1:  # after all epochs finished
+        # --- Test ---
+        reward_net.eval()
+        i_test = 0  # Iterator used for tensorboard logging
+        found_trajectories_list = []
+        for test_file in tqdm.tqdm(test_files):
+            n_trajectories_test = n_trajectories_val  # no Trajectories needed for test, but variable must be filled...
+            # ---- Creating Environment ----
+            mdp = ReachGraphMDP(
+                initial_state_distribution=0,
+                render_mode="rgb_array",
+                csv_filepath=f"{folderpath_test}{test_file}",
+            )
+
+            # ---- Using Empty Demonstrations ----
+            demonstrations = []  # Dont need demonstrations for test
+
+            # ---- Validating the Reward Network ----
+            maxent_deep_irl = MaximumEntropyDeepIRL(
+                mdp,
+                demonstrations,
+                reward_net,
+                optimizer,
+                iterations=n_trajectories_test,
+                current_epoch=epoch + already_trained_epochs,
+                gamma=discount,
+            )
+
+            agent_found_expert_traj = maxent_deep_irl.validate()
+            found_trajectories_list.append(agent_found_expert_traj)
+            writer.add_scalar(
+                f"Test/Expert_trajectory_Epoch{epoch+already_trained_epochs}", agent_found_expert_traj, i_test
+            )
+
+            i_test += 1
+        writer.add_scalar(
+            "Test/Percentage_Expert_Trajectory_Found",
+            sum(found_trajectories_list) / len(found_trajectories_list),
+            epoch + already_trained_epochs,
+        )
 
 
 def create_writer(base_dir=config.LOGDIR, experiment_name=None, run_name=None):
