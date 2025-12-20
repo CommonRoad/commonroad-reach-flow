@@ -1,6 +1,9 @@
 #include "test_rectangle_splitter.hpp"
 
+#include <boost/geometry/geometries/geometries.hpp>
 #include <gmock/gmock.h>
+
+namespace bg = boost::geometry;
 
 TEST_F(RectanglePolylineIntersectTest, Intersect_StartInside_Throws) {
     reach_flow::sets::Rectangle rect{0, 0, 1, 1};
@@ -300,11 +303,34 @@ TEST_F(RectangleSplitWithPolylineTest, Split_EndInside_Throws) {
     EXPECT_THROW(rect.split_with_polyline(poly), std::invalid_argument);
 }
 
-TEST_F(RectangleSplitWithPolylineTest, Split_Union) {
+TEST_F(RectangleSplitWithPolylineTest, Split_Union_Eq_Orignal_Rectangle) {
     for (const auto *poly_p : polylines) {
         auto rects = rectangle.split_with_polyline(*poly_p);
-        // EXPECT_TRUE(boost::geometry::equals(rects, rectangle));
-        // TODO
+
+        bg::model::multi_polygon<reach_flow::sets::BoostPolygon> union_res;
+        for (auto rect : rects) {
+            bg::model::multi_polygon<reach_flow::sets::BoostPolygon> tmp;
+            bg::union_(union_res, rect, tmp);
+            union_res = std::move(tmp);
+        }
+        reach_flow::sets::BoostPolygon rectangle_poly_rep{{{rectangle.x_max, rectangle.y_min},
+                                                           {rectangle.x_max, rectangle.y_max},
+                                                           {rectangle.x_min, rectangle.y_max},
+                                                           {rectangle.x_min, rectangle.y_min}}};
+
+        bool union_eq_orig_rect = bg::equals(union_res, rectangle_poly_rep);
+        // If the geometries are not strictly equal (e.g. due to numerical precision issues),
+        // compute the symmetric difference between the union result and the original rectangle.
+        // If the area of the difference is negligible (less than 1% of the rectangle area),
+        // treat the geometries as equivalent.
+        const double diff_area_threshold = bg::area(rectangle) / 100.0;
+        if (!union_eq_orig_rect) {
+            bg::model::multi_polygon<reach_flow::sets::BoostPolygon> diff1, diff2;
+            bg::difference(union_res, rectangle_poly_rep, diff1);
+            bg::difference(rectangle_poly_rep, union_res, diff2);
+            union_eq_orig_rect = bg::area(diff1) <= diff_area_threshold && bg::area(diff2) <= diff_area_threshold;
+        }
+        EXPECT_TRUE(union_eq_orig_rect);
     }
 }
 
