@@ -152,11 +152,10 @@ class MaximumEntropyDeepIRL:
         losses = []
         policies = []
         rewards = []
-        learned_value_function = None
         if self.verbose:
             print("\tTraining IRL Reward Network")
         print("\tScenario iteration: ", end="")
-        for iteration in range(self.iterations):  # possible: disable=not self.verbose
+        for iteration in range(self.iterations):
             print(f"{iteration + 1}/{self.iterations}", end=", ")
             reward_estimation = self.reward_net(features).flatten()
 
@@ -180,10 +179,10 @@ class MaximumEntropyDeepIRL:
 
         metrics = {
             "expected_value_differences": expected_value_differences,
-            "value_functions": learned_value_function,
             "losses": losses,
-            "policies": policies,
             "rewards": rewards,
+            "policies": policies,
+            # "value_functions": learned_value_function,
         }
 
         reward = self.reward_net(features).flatten()  # Final reward prediction

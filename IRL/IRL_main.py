@@ -8,6 +8,7 @@ import time
 from collections import OrderedDict
 from pathlib import Path
 
+import matplotlib.pyplot as plt
 import numpy
 import torch
 import tqdm
@@ -171,7 +172,7 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
         print(f"\tReward net setup took {time.perf_counter() - tic:3f} seconds")
 
     tic = time.perf_counter()
-    full_training = False
+    full_training = True
     if full_training:  # Train on all available scenarios
         # -- environment setup --
         folderpath_train = f"./.{config.folder_path_DF_csv_train}"  # Assuming all training csv are in the same folder
@@ -258,14 +259,15 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
             tic = time.perf_counter()
             rewards, metrics = maxent_deep_irl.train()
             if verbose_timings:
-                print(f"\tTraining for {n_iterations} took {time.perf_counter() - tic:3f} seconds")
+                toc = time.perf_counter()
+                print(
+                    f"\tTraining for {n_iterations} iterations took {toc - tic:3f} seconds, per iteration: {(toc-tic)/n_iterations:3f} seconds"
+                )
 
-            writer.add_scalar(
-                "Reward/mean", rewards.mean(), (epoch + already_trained_epochs * len(training_files) + i_train)
-            )
-            writer.add_scalar(
-                "Reward/std", rewards.std(), (epoch + already_trained_epochs * len(training_files) + i_train)
-            )
+            log_index = (epoch + already_trained_epochs) * len(training_files) + i_train
+            writer.add_scalar("Reward/mean", rewards.mean(), log_index)
+            writer.add_scalar("Reward/std", rewards.std(), log_index)
+            log_training_metrics(writer, log_index, metrics)
 
             if verbose:
                 print(f"\tReal reward: {mdp.reward}")
@@ -305,10 +307,11 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
                 gamma=discount,
             )
 
+            log_index = (epoch + already_trained_epochs) * len(validation_files) + i_val
             agent_found_expert_traj = maxent_deep_irl.validate()
             found_trajectories_list.append(agent_found_expert_traj)
             writer.add_scalar(
-                f"Validation/Expert_trajectory_Epoch{epoch+already_trained_epochs}", agent_found_expert_traj, i_val
+                f"Validation/Expert_trajectory_Epoch{epoch+already_trained_epochs}", agent_found_expert_traj, log_index
             )
 
             i_val += 1
@@ -367,10 +370,10 @@ def create_writer(base_dir=config.LOGDIR, experiment_name=None, run_name=None):
     """
     Create a tensorboard writer for logging.
      base_dir/experiment_name/run_name_timestamp
-    :param base_dir:
-    :param experiment_name:
-    :param run_name:
-    :return:
+    :param base_dir: The base directory used for logging
+    :param experiment_name: Name of the experiment, defaults FCN_IRL/Transformer_IRL
+    :param run_name: Name of the run, defaults to the current time
+    :return: a tensorboard SummaryWriter object
     """
     if experiment_name is None:
         if config.USE_TRANSFORMER:
@@ -384,6 +387,100 @@ def create_writer(base_dir=config.LOGDIR, experiment_name=None, run_name=None):
 
     log_dir = os.path.join(base_dir, experiment_name, run_name)
     return SummaryWriter(log_dir)
+
+
+def log_training_metrics(writer, logging_index, metrics):
+    """
+    Logging relevant tensorboard metrics during training.
+        It is expected that 'metrics' contains the following keys: expected_value_difference, losses, rewards, policies
+    :param writer: a Tensorboard SummaryWriter object
+    :param logging_index: The logging index used for logging
+    :param metrics: a dict containing the metrics to log
+    :return:
+    """
+    expected_value_difference = metrics["expected_value_differences"][-1]  # only take use last iteration of training
+    loss = metrics["losses"][-1]  # only take use last iteration of training
+    reward_estimation = metrics["rewards"][-1]  # only take use last iteration of training
+    # policy = metrics["policies"]
+
+    # print(f"Policy: {policy}")
+
+    # Expected Value Difference
+    ## Log mean and std for overview and per-state values
+    writer.add_scalar("Metrics/ExpectedValueDiff_mean", expected_value_difference.mean(), logging_index)
+    writer.add_scalar("Metrics/ExpectedValueDiff_std", expected_value_difference.std(), logging_index)
+    expected_value_difference_dict = {
+        f"state_{i}": expected_value_difference[i] for i in range(len(expected_value_difference))
+    }
+    writer.add_scalars("Metrics/ExpectedValueDiff", expected_value_difference_dict, logging_index)
+
+    # Loss
+    ## Log loss per action in one plot, and mean loss
+    loss_dict = {f"action_{i}": loss[i] for i in range(len(loss))}
+    writer.add_scalars("Loss", loss_dict, logging_index)
+    writer.add_scalar("Loss/mean", loss.mean(), logging_index)
+
+    # Reward mean, std, and per state values
+    writer.add_scalar("Reward/mean", reward_estimation.mean(), logging_index)
+    writer.add_scalar("Reward/std", reward_estimation.std(), logging_index)
+    reward_estimation_dict = {f"state_{i}": reward_estimation[i] for i in range(len(reward_estimation))}
+    writer.add_scalars("Reward", reward_estimation_dict, logging_index)
+
+    # # Policy entropy (useful metric for exploration)
+    # policy_probs = torch.softmax(policy, dim=-1)
+    # entropy = -(policy_probs * torch.log(policy_probs + 1e-10)).sum(dim=-1).mean()
+    # writer.add_scalar("Policy/entropy", entropy, logging_index)
+
+
+def log_network_mertrics(writer, neural_net, logging_index):
+    """
+    An expensive logging metric, used to visualize parameters and gradients of the NN
+    :param writer: a Tensorboard SummaryWriter object
+    :param neural_net: a pytorch neural network object
+    :param logging_index: The logging index used for logging, if done once per epoch, this is the epoch
+    """
+    # 3. HISTOGRAM LOGGING - Very expensive, do sparingly
+    for name, param in neural_net.named_parameters():
+        writer.add_histogram(f"Parameters/{name}", param, logging_index)
+        if param.grad is not None:
+            writer.add_histogram(f"Gradients/{name}", param.grad, logging_index)
+
+
+def log_reward_comparison(writer, env, predicted_rewards, logging_index):
+    """
+    Method to compare the true reward and the predicted reward.
+        Currently unused, but can be a nice visual tool to identify if the NN is learning properly
+    :param writer: a Tensorboard SummaryWriter object
+    :param env: The environment used for training
+    :param predicted_rewards: Rewards predicted by the NN
+    :param logging_index: The logging index used for logging, if done once per epoch, this is the epoch
+    """
+    # Final Reward compared to true reward
+    num_states = env.n_states
+    fig, axes = plt.subplots(1, 2)
+
+    im0 = axes[0].imshow(env.reward.reshape(num_states, 1), cmap="hot", interpolation="nearest", aspect="auto")
+    axes[0].set_title("Real rewards")
+    axes[0].set_xticks([])
+    axes[0].set_yticks(range(num_states))
+    axes[0].set_ylabel("State")
+
+    im1 = axes[1].imshow(
+        predicted_rewards.detach().reshape(num_states, 1),
+        cmap="hot",
+        interpolation="nearest",
+        aspect="auto",
+    )
+    axes[1].set_title("Estimated rewards")
+    axes[1].set_xticks([])
+    axes[1].set_yticks(range(num_states))
+    axes[1].yaxis.tick_right()
+    fig.colorbar(im0, ax=axes[0], shrink=1, location="bottom", pad=0.05)
+    fig.colorbar(im1, ax=axes[1], shrink=1, location="bottom", pad=0.05)
+    plt.tight_layout()
+
+    writer.add_figure("Visualizations/reward_comparison", fig, logging_index)
+    plt.close(fig)
 
 
 if __name__ == "__main__":
