@@ -175,9 +175,10 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
     full_training = True
     if full_training:  # Train on all available scenarios
         # -- environment setup --
-        folderpath_train = f"./.{config.folder_path_DF_csv_train}"  # Assuming all training csv are in the same folder
-        folderpath_val = f"./.{config.folder_path_DF_csv_val}"  # Assuming all training csv are in the same folder
-        folderpath_test = f"./.{config.folder_path_DF_csv_test}"
+        # NB: might encounter relative path problems when running, addin './.' at the start of each path might work
+        folderpath_train = f"{config.folder_path_DF_csv_train}"  # Assuming all training csv are in the same folder
+        folderpath_val = f"{config.folder_path_DF_csv_val}"  # Assuming all training csv are in the same folder
+        folderpath_test = f"{config.folder_path_DF_csv_test}"
 
         training_files = [entry.name for entry in os.scandir(folderpath_train) if entry.is_file()]
         validation_files = [entry.name for entry in os.scandir(folderpath_val) if entry.is_file()]
