@@ -87,14 +87,22 @@ class MaximumEntropyDeepIRL:
         """
         V = torch.full((self.env.n_states,), -1e6)
 
+        # Pre-reshape reward for broadcasting: (n_states, 1)
+        reward_vec = reward.view(-1, 1)
+
         for iteration in range(max_iteration):
             Vt = V.clone()
             Vt[-1] = 0  # terminal state
 
-            Q = torch.zeros((self.env.n_states, self.env.n_actions))
-            for s in range(self.env.n_states):
-                for a in range(self.env.n_actions):
-                    Q[s, a] = reward[s] + self.gamma * torch.sum(self.env.transition_probabilities[:, s, a] * Vt)
+            # Vectorized Q calculation:
+            # self.env.transition_probabilities: (S_next, S, A)
+            # Vt: (S_next,)
+            # We want Q(s, a) = R(s) + gamma * sum_{s'} P(s'|s,a) * V(s')
+            # Using torch.tensordot or einstein summation (einsum) is much faster:
+
+            # Sum over the first dimension (s') of transition_probabilities
+            expectation_ai = torch.einsum("isa,i->sa", self.env.transition_probabilities, Vt)
+            Q = reward_vec + self.gamma * expectation_ai
 
             V = torch.logsumexp(Q, dim=1)  # soft-max over actions
 
@@ -123,12 +131,12 @@ class MaximumEntropyDeepIRL:
         state_visitation_frequency[0] = initial_state_distribution / len(self.trajectories)
 
         for t in range(1, len(self.trajectories[0])):
-            state_visitation_frequency[t] = torch.sum(
-                torch.sum(
-                    self.env.transition_probabilities * policy * state_visitation_frequency[t - 1].reshape(-1, 1), dim=1
-                ),
-                dim=1,
+            # Vectorized version of: sum(sum(P * policy * svf_prev, dim=1), dim=1)
+            # P: (S_next, S, A), policy: (S, A), svf_prev: (S,)
+            state_visitation_frequency[t] = torch.einsum(
+                "isa,sa,s->i", self.env.transition_probabilities, policy, state_visitation_frequency[t - 1]
             )
+
         return state_visitation_frequency.sum(dim=0)
 
     def train(self):
