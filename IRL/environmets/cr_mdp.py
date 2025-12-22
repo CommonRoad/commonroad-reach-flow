@@ -14,8 +14,8 @@ import pandas as pd
 import pygame
 import torch
 
-from IRL.environmets.base_mdp import BaseMDP
-from utils import config
+from ...utils import config
+from .base_mdp import BaseMDP
 
 
 class ReachGraphMDP(gymnasium.Env, BaseMDP):

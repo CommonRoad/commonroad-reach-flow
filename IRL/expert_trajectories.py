@@ -9,7 +9,7 @@ import time
 
 import pandas as pd
 
-from utils import config
+from ..utils import config
 
 
 def generate_demonstrations(agent, mdp, n_trajectories, jitter=0, seed=0, full_coverage: bool = False):

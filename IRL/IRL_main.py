@@ -14,12 +14,12 @@ import torch
 import tqdm
 from torch.utils.tensorboard import SummaryWriter
 
-from IRL.environmets.cr_mdp import ReachGraphMDP
-from IRL.expert_trajectories import generate_demonstrations
-from IRL.IRL_agent import MaximumEntropyDeepIRL
-from IRL.maxent_deep_irl.value_iteration import ValueIterationAgent
-from IRL.transformer_net import TransformerRewardNetwork
-from utils import config
+from ..utils import config
+from .environmets.cr_mdp import ReachGraphMDP
+from .expert_trajectories import generate_demonstrations
+from .IRL_agent import MaximumEntropyDeepIRL
+from .maxent_deep_irl.value_iteration import ValueIterationAgent
+from .transformer_net import TransformerRewardNetwork
 
 
 def set_seed(seed):

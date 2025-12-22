@@ -11,9 +11,9 @@ from ast import literal_eval
 
 import torch
 
-from IRL.environmets.cr_mdp import ReachGraphMDP
-from IRL.maxent_deep_irl.value_iteration import deterministic_value_iteration
-from utils import config
+from ..utils import config
+from .environmets.cr_mdp import ReachGraphMDP
+from .maxent_deep_irl.value_iteration import deterministic_value_iteration
 
 
 class MaximumEntropyDeepIRL:
