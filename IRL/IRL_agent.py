@@ -68,8 +68,11 @@ class MaximumEntropyDeepIRL:
 
         state_action_counts = torch.zeros(self.env.n_states, self.env.n_actions)
         for trajectory in self.trajectories:
-            for state, action in trajectory:
-                state_action_counts[state, action] += 1
+            # trajectory is (T, 2)
+            traj_tensor = torch.as_tensor(trajectory, device=self.device)
+            states = traj_tensor[:, 0].long()
+            actions = traj_tensor[:, 1].long()
+            state_action_counts.index_put_((states, actions), torch.tensor(1.0, device=self.device), accumulate=True)
 
         state_action_freq = state_action_counts.float() / len(self.trajectories)
 
