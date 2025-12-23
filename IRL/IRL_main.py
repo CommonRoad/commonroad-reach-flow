@@ -185,9 +185,9 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
         test_files = [entry.name for entry in os.scandir(folderpath_test) if entry.is_file()]
 
     else:  # Shorter training with a few hardcoded scenarios, good NN accuracy is not expected
-        folderpath_train = f"./.{config.folder_path_DF_csv_train}"
-        folderpath_val = f"./.{config.folder_path_DF_csv_val}"
-        folderpath_test = f"./.{config.folder_path_DF_csv_test}"
+        folderpath_train = f"{config.folder_path_DF_csv_train}"  # add './.' at the start if not using relative paths
+        folderpath_val = f"{config.folder_path_DF_csv_val}"  # add './.' at the start if not using relative paths
+        folderpath_test = f"{config.folder_path_DF_csv_test}"  # add './.' at the start if not using relative paths
 
         training_files = [
             "DEU_LocationALower11-1_111801_T-1950_ConnCompGraph.csv",
@@ -218,6 +218,10 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
     if verbose_timings:
         print(f"\tFile setup took {time.perf_counter() - tic:3f} seconds")
 
+    # Cache expert demonstrations based on training_file name
+    demonstrations_cache = {}
+    mdp_cache = {}
+
     for epoch in range(n_epochs):
         print(f"\n=== Epoch {epoch+already_trained_epochs}/{n_epochs-1+already_trained_epochs} ===")
         # --- Training step ---
@@ -227,19 +231,26 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
             tic = time.perf_counter()
             tic_time_per_scenario = time.perf_counter()
             # ---- Creating Environment ----
-            mdp = ReachGraphMDP(
-                initial_state_distribution=0,
-                render_mode="rgb_array",
-                csv_filepath=f"{folderpath_train}{training_file}",
-            )
+            # OPTIMIZATION: Cache the entire MDP object
+            if training_file not in mdp_cache:
+                mdp_cache[training_file] = ReachGraphMDP(
+                    initial_state_distribution=0,
+                    render_mode="rgb_array",
+                    csv_filepath=f"{folderpath_train}{training_file}",
+                )
+            mdp = mdp_cache[training_file]
             if verbose_timings:
                 print(f"\tEnvironment setup took {time.perf_counter() - tic:3f} seconds")
             # ---- Initializing Expert Agent and generating Demonstrations ----
             tic = time.perf_counter()
-            expert_agent = ValueIterationAgent(mdp, gamma=discount, epsilon=1e-5)
-            demonstrations = generate_demonstrations(
-                expert_agent, mdp, n_trajectories, jitter=0, seed=seed, full_coverage=False
-            )
+            # OPTIMIZATION: Cache demonstrations based on training_file name
+            if training_file not in demonstrations_cache:
+                expert_agent = ValueIterationAgent(mdp, gamma=discount, epsilon=1e-5)
+                demonstrations_cache[training_file] = generate_demonstrations(
+                    expert_agent, mdp, n_trajectories, jitter=0, seed=seed, full_coverage=False
+                )
+                print("not using cache")
+            demonstrations = demonstrations_cache[training_file]
             if verbose_timings:
                 print(
                     f"\tInitializing Expert Agent and generating Demonstrations took {time.perf_counter() - tic:3f} seconds"
