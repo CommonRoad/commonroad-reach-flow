@@ -162,9 +162,10 @@ class MaximumEntropyDeepIRL:
         rewards = []
         if self.verbose:
             print("\tTraining IRL Reward Network")
-        print("\tScenario iteration: ", end="")
+            print("\tScenario iteration: ", end="")
         for iteration in range(self.iterations):
-            print(f"{iteration + 1}/{self.iterations}", end=", ")
+            if self.verbose:
+                print(f"{iteration + 1}/{self.iterations}", end=", ")
             reward_estimation = self.reward_net(features).flatten()
 
             policy, learned_value_function = self.approximate_value_iteration(reward_estimation.detach())

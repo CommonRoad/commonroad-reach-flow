@@ -225,6 +225,7 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
         for training_file in tqdm.tqdm(training_files):
             reward_net.train()  # Ensure the reward network is in training mode
             tic = time.perf_counter()
+            tic_time_per_scenario = time.perf_counter()
             # ---- Creating Environment ----
             mdp = ReachGraphMDP(
                 initial_state_distribution=0,
@@ -268,6 +269,8 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
             log_index = (epoch + already_trained_epochs) * len(training_files) + i_train
             writer.add_scalar("Reward/mean", rewards.mean(), log_index)
             writer.add_scalar("Reward/std", rewards.std(), log_index)
+            writer.add_scalar("Time/per_scenario_training", (time.perf_counter() - tic_time_per_scenario), log_index)
+            writer.add_scalar("Time/n_states_training", (time.perf_counter() - tic_time_per_scenario), mdp.n_states)
             log_training_metrics(writer, log_index, metrics)
 
             if verbose:
@@ -285,6 +288,7 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
         i_val = 0  # Iterator used for tensorboard logging
         found_trajectories_list = []
         for validation_file in tqdm.tqdm(validation_files):
+            tic_time_per_scenario = time.perf_counter()
             n_trajectories_val = 1  # no Trajectories needed for validation, but variable must be filled...
 
             # ---- Creating Environment ----
@@ -314,6 +318,8 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
             writer.add_scalar(
                 f"Validation/Expert_trajectory_Epoch{epoch+already_trained_epochs}", agent_found_expert_traj, log_index
             )
+            writer.add_scalar("Time/per_scenario_validation", (time.perf_counter() - tic_time_per_scenario), log_index)
+            writer.add_scalar("Time/n_states_validation", (time.perf_counter() - tic_time_per_scenario), mdp.n_states)
 
             i_val += 1
         writer.add_scalar(
@@ -331,6 +337,7 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
         i_test = 0  # Iterator used for tensorboard logging
         found_trajectories_list = []
         for test_file in tqdm.tqdm(test_files):
+            tic_time_per_scenario = time.perf_counter()
             n_trajectories_test = n_trajectories_val  # no Trajectories needed for test, but variable must be filled...
             # ---- Creating Environment ----
             mdp = ReachGraphMDP(
@@ -358,6 +365,8 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
             writer.add_scalar(
                 f"Test/Expert_trajectory_Epoch{epoch+already_trained_epochs}", agent_found_expert_traj, i_test
             )
+            writer.add_scalar("Time/per_scenario_validation", (time.perf_counter() - tic_time_per_scenario), log_index)
+            writer.add_scalar("Time/n_states_validation", (time.perf_counter() - tic_time_per_scenario), mdp.n_states)
 
             i_test += 1
         writer.add_scalar(
