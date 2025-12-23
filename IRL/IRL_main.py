@@ -82,7 +82,8 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
     """
     tic = time.perf_counter()
     verbose = config.verbose
-    verbose_timings = True
+    verbose_timings = False
+    full_training = True
     writer = create_writer()
 
     # - Training setup -
@@ -172,7 +173,6 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
         print(f"\tReward net setup took {time.perf_counter() - tic:3f} seconds")
 
     tic = time.perf_counter()
-    full_training = True
     if full_training:  # Train on all available scenarios
         # -- environment setup --
         # NB: might encounter relative path problems when running, addin './.' at the start of each path might work
@@ -365,6 +365,7 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
             sum(found_trajectories_list) / len(found_trajectories_list),
             epoch + already_trained_epochs,
         )
+    writer.flush()
 
 
 def create_writer(base_dir=config.LOGDIR, experiment_name=None, run_name=None):
@@ -399,6 +400,8 @@ def log_training_metrics(writer, logging_index, metrics):
     :param metrics: a dict containing the metrics to log
     :return:
     """
+    log_individial_values = False
+
     expected_value_difference = metrics["expected_value_differences"][-1]  # only take use last iteration of training
     loss = metrics["losses"][-1]  # only take use last iteration of training
     reward_estimation = metrics["rewards"][-1]  # only take use last iteration of training
@@ -410,22 +413,25 @@ def log_training_metrics(writer, logging_index, metrics):
     ## Log mean and std for overview and per-state values
     writer.add_scalar("Metrics/ExpectedValueDiff_mean", expected_value_difference.mean(), logging_index)
     writer.add_scalar("Metrics/ExpectedValueDiff_std", expected_value_difference.std(), logging_index)
-    expected_value_difference_dict = {
-        f"state_{i}": expected_value_difference[i] for i in range(len(expected_value_difference))
-    }
-    writer.add_scalars("Metrics/ExpectedValueDiff", expected_value_difference_dict, logging_index)
+    if log_individial_values:
+        expected_value_difference_dict = {
+            f"state_{i}": expected_value_difference[i] for i in range(len(expected_value_difference))
+        }
+        writer.add_scalars("Metrics/ExpectedValueDiff", expected_value_difference_dict, logging_index)
 
     # Loss
     ## Log loss per action in one plot, and mean loss
-    loss_dict = {f"action_{i}": loss[i] for i in range(len(loss))}
-    writer.add_scalars("Loss", loss_dict, logging_index)
+    if log_individial_values:
+        loss_dict = {f"action_{i}": loss[i] for i in range(len(loss))}
+        writer.add_scalars("Loss", loss_dict, logging_index)
     writer.add_scalar("Loss/mean", loss.mean(), logging_index)
 
     # Reward mean, std, and per state values
     writer.add_scalar("Reward/mean", reward_estimation.mean(), logging_index)
     writer.add_scalar("Reward/std", reward_estimation.std(), logging_index)
-    reward_estimation_dict = {f"state_{i}": reward_estimation[i] for i in range(len(reward_estimation))}
-    writer.add_scalars("Reward", reward_estimation_dict, logging_index)
+    if log_individial_values:
+        reward_estimation_dict = {f"state_{i}": reward_estimation[i] for i in range(len(reward_estimation))}
+        writer.add_scalars("Reward", reward_estimation_dict, logging_index)
 
     # # Policy entropy (useful metric for exploration)
     # policy_probs = torch.softmax(policy, dim=-1)

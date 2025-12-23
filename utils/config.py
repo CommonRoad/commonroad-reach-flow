@@ -37,7 +37,7 @@ N_TRAJECTORIES = 5
 DISCOUNT_FACTOR = 0.90
 ## IRL Training settings
 N_EPOCHS = 5  # Training on entire dataset
-N_ITERATIONS_PER_SCENARIO = 5  # Training per scenario / datapoint - usually is equal to the number of trajectories
+N_ITERATIONS_PER_SCENARIO = 5  # Training per scenario / datapoint - should be equal to the number of trajectories
 assert (
     N_TRAJECTORIES == N_ITERATIONS_PER_SCENARIO
 ), "Number of trajectories should be equal to the number of iterations per scenario"
