@@ -36,7 +36,7 @@ def set_seed(seed):
 
 def add_rewards_to_csv(mdp, rewards, epoch, filepath, csv_filename):
     """
-    TODO
+    TODO comment, fix saving to a different folder
     :param mdp:
     :param rewards:
     :param epoch:
@@ -82,8 +82,8 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
     """
     tic = time.perf_counter()
     verbose = config.verbose
-    verbose_timings = False
-    full_training = True
+    verbose_timings = True
+    full_training = False
     writer = create_writer()
 
     # - Training setup -
@@ -289,8 +289,8 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
                 print(f"\tEstimated reward: {rewards}")
                 print("-" * 80)
 
-            if epoch == n_epochs - 1:  # add calculated rewards to the csv files when training is finished
-                add_rewards_to_csv(mdp, rewards, f"{folderpath_train}_afterTraining", folderpath_train, training_file)
+            # if epoch == n_epochs - 1:  # add calculated rewards to the csv files when training is finished
+            #     add_rewards_to_csv(mdp, rewards, f"{folderpath_train}_afterTraining", folderpath_train, training_file)
 
             i_train += 1
 
@@ -298,41 +298,51 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
         reward_net.eval()  # Change to evaluation mode during Validation.
         i_val = 0  # Iterator used for tensorboard logging
         found_trajectories_list = []
-        for validation_file in tqdm.tqdm(validation_files):
-            tic_time_per_scenario = time.perf_counter()
-            n_trajectories_val = 1  # no Trajectories needed for validation, but variable must be filled...
+        with torch.no_grad():  # Optimization: No gradients needed for final testing
+            for validation_file in tqdm.tqdm(validation_files):
+                tic_time_per_scenario = time.perf_counter()
+                n_trajectories_val = 1  # no Trajectories needed for validation, but variable must be filled...
 
-            # ---- Creating Environment ----
-            mdp = ReachGraphMDP(
-                initial_state_distribution=0,
-                render_mode="rgb_array",
-                csv_filepath=f"{folderpath_val}{validation_file}",
-            )
+                # ---- Creating Environment ----
+                # OPTIMIZATION: Cache the entire MDP object
+                if validation_file not in mdp_cache:
+                    mdp_cache[training_file] = ReachGraphMDP(
+                        initial_state_distribution=0,
+                        render_mode="rgb_array",
+                        csv_filepath=f"{folderpath_val}{validation_file}",
+                    )
+                mdp = mdp_cache[validation_file]
 
-            # ---- Using Empty Demonstrations ----
-            demonstrations = []  # Dont need demonstrations for validation
+                # ---- Using Empty Demonstrations ----
+                demonstrations = []  # Dont need demonstrations for validation
 
-            # ---- Validating the Reward Network ----
-            maxent_deep_irl = MaximumEntropyDeepIRL(
-                mdp,
-                demonstrations,
-                reward_net,
-                optimizer,
-                iterations=n_trajectories_val,
-                current_epoch=epoch + already_trained_epochs,
-                gamma=discount,
-            )
+                # ---- Validating the Reward Network ----
+                maxent_deep_irl = MaximumEntropyDeepIRL(
+                    mdp,
+                    demonstrations,
+                    reward_net,
+                    optimizer,
+                    iterations=n_trajectories_val,
+                    current_epoch=epoch + already_trained_epochs,
+                    gamma=discount,
+                )
 
-            log_index = (epoch + already_trained_epochs) * len(validation_files) + i_val
-            agent_found_expert_traj = maxent_deep_irl.validate()
-            found_trajectories_list.append(agent_found_expert_traj)
-            writer.add_scalar(
-                f"Validation/Expert_trajectory_Epoch{epoch+already_trained_epochs}", agent_found_expert_traj, log_index
-            )
-            writer.add_scalar("Time/per_scenario_validation", (time.perf_counter() - tic_time_per_scenario), log_index)
-            writer.add_scalar("Time/n_states_validation", (time.perf_counter() - tic_time_per_scenario), mdp.n_states)
+                log_index = (epoch + already_trained_epochs) * len(validation_files) + i_val
+                agent_found_expert_traj = maxent_deep_irl.validate()
+                found_trajectories_list.append(agent_found_expert_traj)
+                writer.add_scalar(
+                    f"Validation/Expert_trajectory_Epoch{epoch+already_trained_epochs}",
+                    agent_found_expert_traj,
+                    log_index,
+                )
+                writer.add_scalar(
+                    "Time/per_scenario_validation", (time.perf_counter() - tic_time_per_scenario), log_index
+                )
+                writer.add_scalar(
+                    "Time/n_states_validation", (time.perf_counter() - tic_time_per_scenario), mdp.n_states
+                )
 
-            i_val += 1
+                i_val += 1
         writer.add_scalar(
             "Validation/Percentage_Expert_Trajectory_Found",
             sum(found_trajectories_list) / len(found_trajectories_list),
@@ -347,44 +357,53 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
         reward_net.eval()
         i_test = 0  # Iterator used for tensorboard logging
         found_trajectories_list = []
-        for test_file in tqdm.tqdm(test_files):
-            tic_time_per_scenario = time.perf_counter()
-            n_trajectories_test = n_trajectories_val  # no Trajectories needed for test, but variable must be filled...
-            # ---- Creating Environment ----
-            mdp = ReachGraphMDP(
-                initial_state_distribution=0,
-                render_mode="rgb_array",
-                csv_filepath=f"{folderpath_test}{test_file}",
-            )
+        with torch.no_grad():  # Optimization: No gradients needed for final testing
+            for test_file in tqdm.tqdm(test_files):
+                tic_time_per_scenario = time.perf_counter()
+                n_trajectories_test = (
+                    n_trajectories_val  # no Trajectories needed for test, but variable must be filled...
+                )
+                # ---- Creating Environment ----
+                if test_file not in mdp_cache:
+                    mdp_cache[training_file] = ReachGraphMDP(
+                        initial_state_distribution=0,
+                        render_mode="rgb_array",
+                        csv_filepath=f"{folderpath_test}{test_file}",
+                    )
+                mdp = mdp_cache[test_file]
 
-            # ---- Using Empty Demonstrations ----
-            demonstrations = []  # Dont need demonstrations for test
+                # ---- Using Empty Demonstrations ----
+                demonstrations = []  # Dont need demonstrations for test
 
-            # ---- Validating the Reward Network ----
-            maxent_deep_irl = MaximumEntropyDeepIRL(
-                mdp,
-                demonstrations,
-                reward_net,
-                optimizer,
-                iterations=n_trajectories_test,
-                current_epoch=epoch + already_trained_epochs,
-                gamma=discount,
-            )
+                # ---- Validating the Reward Network ----
+                maxent_deep_irl = MaximumEntropyDeepIRL(
+                    mdp,
+                    demonstrations,
+                    reward_net,
+                    optimizer,
+                    iterations=n_trajectories_test,
+                    current_epoch=epoch + already_trained_epochs,
+                    gamma=discount,
+                )
 
-            agent_found_expert_traj = maxent_deep_irl.validate()
-            found_trajectories_list.append(agent_found_expert_traj)
+                agent_found_expert_traj = maxent_deep_irl.validate()
+                found_trajectories_list.append(agent_found_expert_traj)
+                writer.add_scalar(
+                    f"Test/Expert_trajectory_Epoch{epoch+already_trained_epochs}", agent_found_expert_traj, i_test
+                )
+                writer.add_scalar(
+                    "Time/per_scenario_validation", (time.perf_counter() - tic_time_per_scenario), log_index
+                )
+                writer.add_scalar(
+                    "Time/n_states_validation", (time.perf_counter() - tic_time_per_scenario), mdp.n_states
+                )
+
+                i_test += 1
             writer.add_scalar(
-                f"Test/Expert_trajectory_Epoch{epoch+already_trained_epochs}", agent_found_expert_traj, i_test
+                "Test/Percentage_Expert_Trajectory_Found",
+                sum(found_trajectories_list) / len(found_trajectories_list),
+                epoch + already_trained_epochs,
             )
-            writer.add_scalar("Time/per_scenario_validation", (time.perf_counter() - tic_time_per_scenario), log_index)
-            writer.add_scalar("Time/n_states_validation", (time.perf_counter() - tic_time_per_scenario), mdp.n_states)
-
-            i_test += 1
-        writer.add_scalar(
-            "Test/Percentage_Expert_Trajectory_Found",
-            sum(found_trajectories_list) / len(found_trajectories_list),
-            epoch + already_trained_epochs,
-        )
     writer.flush()
 
 
