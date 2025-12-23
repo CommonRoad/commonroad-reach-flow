@@ -43,13 +43,15 @@ assert (
 ), "Number of trajectories should be equal to the number of iterations per scenario"
 ## Storage settings
 SAVE_NETWORK = True  # Bool if NN to be saved at end of training
-folder_path_net = "../data/networks/"  # python relative paths are weird man...
+folder_path_net = (
+    "commonroad-reach-flow/data/networks/"  # when not using relative paths, replace 'commonroad-reach-flow' with '..'
+)
 ## Plotting settings
 CMAP = "viridis"
 
 
 # Tensorboard settings
-LOGDIR = "../runs/"
+LOGDIR = "commonroad-reach-flow/runs/"  # when not using relative paths, replace 'commonroad-reach-flow' with '..'
 
 
 # Dataset settings
