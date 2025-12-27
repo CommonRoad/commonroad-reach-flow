@@ -281,7 +281,7 @@ TEST_F(RectanglePolylineIntersectTest, Intersect_InteriorPolylinesNotOverlapping
         rectangle.intersect_with_polyline(poly, interior, t, r, b, l);
 
         for (int i = 0; i < interior.size() - 1; ++i) {
-            interior[i].second <= interior[i + 1].first;
+            EXPECT_TRUE(interior[i].second <= interior[i + 1].first);
         }
     }
 }
@@ -291,7 +291,8 @@ TEST_F(RectangleSplitWithPolylineTest, Split_StartInside_Throws) {
     geometry::EigenPolyline poly = {{0.5, 0.5}, // starts inside the rectangle
                                     {2, 2}};
 
-    EXPECT_THROW(rect.split_with_polyline(poly), std::invalid_argument);
+    EXPECT_THROW(rect.split_with_polyline_and_get_regions_on_right_side_of_polyline(poly), std::invalid_argument);
+    EXPECT_THROW(rect.split_with_polyline_and_get_regions_on_left_side_of_polyline(poly), std::invalid_argument);
 }
 
 TEST_F(RectangleSplitWithPolylineTest, Split_EndInside_Throws) {
@@ -300,15 +301,22 @@ TEST_F(RectangleSplitWithPolylineTest, Split_EndInside_Throws) {
         {2, 2}, {0.5, 0.5} // ends inside the rectangle
     };
 
-    EXPECT_THROW(rect.split_with_polyline(poly), std::invalid_argument);
+    EXPECT_THROW(rect.split_with_polyline_and_get_regions_on_right_side_of_polyline(poly), std::invalid_argument);
+    EXPECT_THROW(rect.split_with_polyline_and_get_regions_on_left_side_of_polyline(poly), std::invalid_argument);
 }
 
 TEST_F(RectangleSplitWithPolylineTest, Split_Union_Eq_Orignal_Rectangle) {
     for (const auto *poly_p : polylines) {
-        auto rects = rectangle.split_with_polyline(*poly_p);
+        auto rects_right = rectangle.split_with_polyline_and_get_regions_on_right_side_of_polyline(*poly_p);
+        auto rects_left = rectangle.split_with_polyline_and_get_regions_on_left_side_of_polyline(*poly_p);
 
         bg::model::multi_polygon<reach_flow::sets::BoostPolygon> union_res;
-        for (auto rect : rects) {
+        for (auto rect : rects_right) {
+            bg::model::multi_polygon<reach_flow::sets::BoostPolygon> tmp;
+            bg::union_(union_res, rect, tmp);
+            union_res = std::move(tmp);
+        }
+        for (auto rect : rects_left) {
             bg::model::multi_polygon<reach_flow::sets::BoostPolygon> tmp;
             bg::union_(union_res, rect, tmp);
             union_res = std::move(tmp);
@@ -336,9 +344,14 @@ TEST_F(RectangleSplitWithPolylineTest, Split_Union_Eq_Orignal_Rectangle) {
 
 TEST_F(RectangleSplitWithPolylineTest, Split_RegionWithinRectangle) {
     for (const auto *poly_p : polylines) {
-        auto rects = rectangle.split_with_polyline(*poly_p);
-        for (auto rect : rects) {
-            std::cout << rect << std::endl;
+        auto rects_right = rectangle.split_with_polyline_and_get_regions_on_right_side_of_polyline(*poly_p);
+        auto rects_left = rectangle.split_with_polyline_and_get_regions_on_left_side_of_polyline(*poly_p);
+
+        for (auto rect : rects_right) {
+            EXPECT_TRUE(rect.x_min >= rectangle.x_min && rect.x_max <= rectangle.x_max &&
+                        rect.y_min >= rectangle.y_min && rect.y_max <= rectangle.y_max);
+        }
+        for (auto rect : rects_left) {
             EXPECT_TRUE(rect.x_min >= rectangle.x_min && rect.x_max <= rectangle.x_max &&
                         rect.y_min >= rectangle.y_min && rect.y_max <= rectangle.y_max);
         }

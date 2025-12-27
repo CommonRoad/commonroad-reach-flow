@@ -4,7 +4,7 @@
 
 #include <gtest/gtest.h>
 
-class RectangleSplitterTest : public testing::Test {
+class PartitionedRectangleTest : public testing::Test {
   protected:
     const reach_flow::sets::Rectangle rectangle{.x_min = 0, .y_min = 0, .x_max = 5, .y_max = 10};
     const geometry::EigenPolyline polyline_horizontal = {{-1, 5}, {2, 5}, {5, 5}, {8, 5}};
@@ -24,6 +24,6 @@ class RectangleSplitterTest : public testing::Test {
                                                    &polyline_shared_vertex, &polyline_complex};
 };
 
-class RectanglePolylineIntersectTest : public RectangleSplitterTest {};
+class RectanglePolylineIntersectTest : public PartitionedRectangleTest {};
 
-class RectangleSplitWithPolylineTest : public RectangleSplitterTest {};
+class RectangleSplitWithPolylineTest : public PartitionedRectangleTest {};
