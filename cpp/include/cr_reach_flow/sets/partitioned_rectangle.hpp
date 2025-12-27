@@ -9,11 +9,9 @@
 #include "cr_reach_flow/sets/rectangle.hpp"
 
 namespace reach_flow::sets {
-class RectangleSplitter {
+class PartitionedRectangle {
   public:
-    RectangleSplitter(const Rectangle &rectangle, const geometry::EigenPolyline &polyline)
-        : rectangle(rectangle), polyline(polyline){};
-    std::vector<Rectangle> split() const;
+    PartitionedRectangle(const Rectangle &rectangle, const geometry::EigenPolyline &polyline);
 
   private:
     const Rectangle &rectangle;
@@ -40,6 +38,9 @@ class RectangleSplitter {
         }
     };
     using VertexSet = std::set<vertex_type_alias, VertexLess>;
+
+    std::vector<std::vector<Eigen::Vector2d>> regions;
+    std::vector<bool> regions_on_right_side_of_polyline;
 
     // sorting the intersection points, making sure they are ordered in clockwise direction
     void sort_intersection_point_lists(std::vector<size_t> &intersection_points_on_top_edge,
@@ -95,12 +96,13 @@ class RectangleSplitter {
     bool is_point_on_right_side_of_polyline(Eigen::Vector2d p) const;
 
     /**
-     * Get coordinates of all vertices of a region, including those lying inside the rectangle.
-     * Note: although regions are polygons, the vector does not represent a polygon as it is unsorted.
+     * Build a region by collecting all its vertices (including those inside the rectangle), append it to `regions`,
+     * and record whether it lies on the right side of the polyline in `regions_on_right_side_of_polyline`.
+     *
+     * This function is used only during object construction.
      */
-    std::vector<Eigen::Vector2d>
-    get_all_vertices_of_region(const std::vector<std::pair<size_t, size_t>> &interior_polylines,
-                               const std::vector<vertex_type_alias> &vertices_on_border) const;
+    void add_region_and_region_side_flag(const std::vector<std::pair<size_t, size_t>> &interior_polylines,
+                                         const std::vector<vertex_type_alias> &vertices_on_border);
 
     /**
      * AABB for a region is computed from all vertices belonging to the region,

@@ -1,13 +1,46 @@
-#include "cr_reach_flow/sets/rectangle_splitter.hpp"
+#include "cr_reach_flow/sets/partitioned_rectangle.hpp"
 
 #include <algorithm>
 
 using namespace reach_flow::sets;
 
-void RectangleSplitter::sort_intersection_point_lists(std::vector<size_t> &intersection_points_on_top_edge,
-                                                      std::vector<size_t> &intersection_points_on_right_edge,
-                                                      std::vector<size_t> &intersection_points_on_bottom_edge,
-                                                      std::vector<size_t> &intersection_points_on_left_edge) const {
+PartitionedRectangle::PartitionedRectangle(const Rectangle &rectangle, const geometry::EigenPolyline &polyline)
+    : rectangle(rectangle), polyline(polyline) {
+    // step 1: get intersection points
+    std::vector<std::pair<size_t, size_t>> interior_polylines;
+    std::vector<size_t> intersection_points_on_top_edge;
+    std::vector<size_t> intersection_points_on_right_edge;
+    std::vector<size_t> intersection_points_on_bottom_edge;
+    std::vector<size_t> intersection_points_on_left_edge;
+    rectangle.intersect_with_polyline(polyline, interior_polylines, intersection_points_on_top_edge,
+                                      intersection_points_on_right_edge, intersection_points_on_bottom_edge,
+                                      intersection_points_on_left_edge);
+
+    // step 2: prepare a list of vertices to be split
+    sort_intersection_point_lists(intersection_points_on_top_edge, intersection_points_on_right_edge,
+                                  intersection_points_on_bottom_edge, intersection_points_on_left_edge);
+    std::vector<vertex_type_alias> vertices_on_border =
+        build_border_vertex_list(intersection_points_on_top_edge, intersection_points_on_right_edge,
+                                 intersection_points_on_bottom_edge, intersection_points_on_left_edge);
+
+    // step 3: split the list
+    std::vector<std::optional<size_t>> next = compute_next_links(vertices_on_border, interior_polylines);
+    const std::vector<std::vector<vertex_type_alias>> regions_temp =
+        collect_vertices_on_border_for_each_region(vertices_on_border, next, interior_polylines);
+
+    // step 4: get all vertices of each region
+    const size_t n_regions = regions_temp.size();
+    regions.reserve(n_regions);
+    regions_on_right_side_of_polyline.reserve(n_regions);
+    for (size_t i_region = 0; i_region < n_regions; ++i_region) {
+        add_region_and_region_side_flag(interior_polylines, regions_temp[i_region]);
+    }
+}
+
+void PartitionedRectangle::sort_intersection_point_lists(std::vector<size_t> &intersection_points_on_top_edge,
+                                                         std::vector<size_t> &intersection_points_on_right_edge,
+                                                         std::vector<size_t> &intersection_points_on_bottom_edge,
+                                                         std::vector<size_t> &intersection_points_on_left_edge) const {
     // points on the top edge should be ordered from left to right, i.e., their x coords should be increasing
     std::ranges::sort(intersection_points_on_top_edge,
                       [this](size_t i1, size_t i2) { return polyline[i1].x() < polyline[i2].x(); });
@@ -22,11 +55,11 @@ void RectangleSplitter::sort_intersection_point_lists(std::vector<size_t> &inter
                       [this](size_t i1, size_t i2) { return polyline[i1].y() < polyline[i2].y(); });
 }
 
-std::vector<RectangleSplitter::vertex_type_alias>
-RectangleSplitter::build_border_vertex_list(const std::vector<size_t> &intersection_points_on_top_edge,
-                                            const std::vector<size_t> &intersection_points_on_right_edge,
-                                            const std::vector<size_t> &intersection_points_on_bottom_edge,
-                                            const std::vector<size_t> &intersection_points_on_left_edge) const {
+std::vector<PartitionedRectangle::vertex_type_alias>
+PartitionedRectangle::build_border_vertex_list(const std::vector<size_t> &intersection_points_on_top_edge,
+                                               const std::vector<size_t> &intersection_points_on_right_edge,
+                                               const std::vector<size_t> &intersection_points_on_bottom_edge,
+                                               const std::vector<size_t> &intersection_points_on_left_edge) const {
     /**
      * Constructing a vector with all vertices (including the 4 corners of the rectangle and all intersection points)
      * Points are ordered in clockwise direction
@@ -77,8 +110,8 @@ RectangleSplitter::build_border_vertex_list(const std::vector<size_t> &intersect
 }
 
 std::vector<std::optional<size_t>>
-RectangleSplitter::compute_next_links(const std::vector<vertex_type_alias> &vertices_on_border,
-                                      const std::vector<std::pair<size_t, size_t>> &interior_polylines) const {
+PartitionedRectangle::compute_next_links(const std::vector<vertex_type_alias> &vertices_on_border,
+                                         const std::vector<std::pair<size_t, size_t>> &interior_polylines) const {
     /**
      * the vector next stores for each vertex on border the index (in vertices_on_border) of its next vertex on some
      * region example: (TL is short for TopLeft, TR TopRight, and so on) vertices_on_border = [TL, 3, 3, TR, 5, 5, BR,
@@ -144,8 +177,8 @@ RectangleSplitter::compute_next_links(const std::vector<vertex_type_alias> &vert
     return next;
 }
 
-std::vector<std::vector<RectangleSplitter::vertex_type_alias>>
-RectangleSplitter::collect_vertices_on_border_for_each_region(
+std::vector<std::vector<PartitionedRectangle::vertex_type_alias>>
+PartitionedRectangle::collect_vertices_on_border_for_each_region(
     const std::vector<vertex_type_alias> &vertices_on_border, const std::vector<std::optional<size_t>> &next,
     const std::vector<std::pair<size_t, size_t>> &interior_polylines) const {
     // the polyline does not cross itself, thus, with each time it crosses the rectangle
@@ -154,7 +187,7 @@ RectangleSplitter::collect_vertices_on_border_for_each_region(
     const size_t n_regions = interior_polylines.size() + 1;
 
     // get the vertices in each region contained in vertex_on_border
-    std::vector<std::vector<RectangleSplitter::vertex_type_alias>> regions_temp_representation(n_regions);
+    std::vector<std::vector<PartitionedRectangle::vertex_type_alias>> regions_temp_representation(n_regions);
     std::vector visited(vertices_on_border.size(), false);
     for (size_t i = 0; i < n_regions; ++i) {
         size_t index = 0;
@@ -175,9 +208,9 @@ RectangleSplitter::collect_vertices_on_border_for_each_region(
     return regions_temp_representation;
 }
 
-std::vector<Eigen::Vector2d>
-RectangleSplitter::get_all_vertices_of_region(const std::vector<std::pair<size_t, size_t>> &interior_polylines,
-                                              const std::vector<vertex_type_alias> &vertices_on_border) const {
+void PartitionedRectangle::add_region_and_region_side_flag(
+    const std::vector<std::pair<size_t, size_t>> &interior_polylines,
+    const std::vector<vertex_type_alias> &vertices_on_border) {
     VertexSet set_of_vertices_on_border(vertices_on_border.begin(), vertices_on_border.end());
     std::vector<Eigen::Vector2d> region;
 
@@ -225,10 +258,11 @@ RectangleSplitter::get_all_vertices_of_region(const std::vector<std::pair<size_t
 
     bool region_on_right_side = is_region_on_right_side_of_polyline(
         vertices_on_border, found_interior_polyline_on_border, interior_polyline_on_border);
-    return region;
+    regions.emplace_back(region);
+    regions_on_right_side_of_polyline.emplace_back(region_on_right_side);
 }
 
-bool RectangleSplitter::is_region_on_right_side_of_polyline(
+bool PartitionedRectangle::is_region_on_right_side_of_polyline(
     const std::vector<vertex_type_alias> &vertices_on_border, bool found_interior_polyline_on_border,
     std::pair<size_t, size_t> interior_polyline_on_border) const {
     if (vertices_on_border.size() < 2) {
@@ -276,7 +310,7 @@ bool RectangleSplitter::is_region_on_right_side_of_polyline(
     return false;
 }
 
-bool RectangleSplitter::is_point_on_right_side_of_polyline(Eigen::Vector2d p) const {
+bool PartitionedRectangle::is_point_on_right_side_of_polyline(Eigen::Vector2d p) const {
     const Eigen::Vector2d v_polyline_start_to_end = polyline[polyline.size() - 1] - polyline[0];
     const Eigen::Vector2d v_polyline_start_to_p = p - polyline[0];
     double cross_prod_res = v_polyline_start_to_end.x() * v_polyline_start_to_p.y() -
@@ -284,7 +318,7 @@ bool RectangleSplitter::is_point_on_right_side_of_polyline(Eigen::Vector2d p) co
     return cross_prod_res < 0;
 }
 
-Rectangle RectangleSplitter::compute_AABB_for_region(const std::vector<Eigen::Vector2d> &region) const {
+Rectangle PartitionedRectangle::compute_AABB_for_region(const std::vector<Eigen::Vector2d> &region) const {
     double min_x, min_y, max_x, max_y;
 
     auto min_x_it = std::ranges::min_element(region, [](auto const &p1, auto const &p2) { return p1.x() < p2.x(); });
@@ -316,44 +350,4 @@ Rectangle RectangleSplitter::compute_AABB_for_region(const std::vector<Eigen::Ve
     }
 
     return Rectangle{min_x, min_y, max_x, max_y};
-}
-
-std::vector<Rectangle> RectangleSplitter::split() const {
-    // step 1: get intersection points
-    std::vector<std::pair<size_t, size_t>> interior_polylines;
-    std::vector<size_t> intersection_points_on_top_edge;
-    std::vector<size_t> intersection_points_on_right_edge;
-    std::vector<size_t> intersection_points_on_bottom_edge;
-    std::vector<size_t> intersection_points_on_left_edge;
-    rectangle.intersect_with_polyline(polyline, interior_polylines, intersection_points_on_top_edge,
-                                      intersection_points_on_right_edge, intersection_points_on_bottom_edge,
-                                      intersection_points_on_left_edge);
-
-    // step 2: prepare a list of vertices to be split
-    sort_intersection_point_lists(intersection_points_on_top_edge, intersection_points_on_right_edge,
-                                  intersection_points_on_bottom_edge, intersection_points_on_left_edge);
-    std::vector<vertex_type_alias> vertices_on_border =
-        build_border_vertex_list(intersection_points_on_top_edge, intersection_points_on_right_edge,
-                                 intersection_points_on_bottom_edge, intersection_points_on_left_edge);
-
-    // step 3: split the list
-    std::vector<std::optional<size_t>> next = compute_next_links(vertices_on_border, interior_polylines);
-    std::vector<VertexSet> regions_temp =
-        collect_vertices_on_border_for_each_region(vertices_on_border, next, interior_polylines);
-
-    // step 4: get all vertices of each region
-    const size_t n_regions = regions_temp.size();
-
-    std::vector<std::vector<Eigen::Vector2d>> regions(n_regions);
-    for (size_t i_region = 0; i_region < n_regions; ++i_region) {
-        regions[i_region] = get_all_vertices_of_region(interior_polylines, regions_temp[i_region]);
-    }
-
-    // step 5: compute axis-aligned bounding-boxes for all regions
-    std::vector<Rectangle> regions_AABB(n_regions);
-    for (size_t i_region = 0; i_region < n_regions; ++i_region) {
-        regions_AABB[i_region] = compute_AABB_for_region(regions[i_region]);
-    }
-
-    return regions_AABB;
 }
