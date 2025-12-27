@@ -24,8 +24,8 @@ class Line {
     Line(double a, double b, double c);
 
     // get a segment that contains all parts of the line within the polygon
-    BoostSegment get_segment_crossing_polygon(BoostPolygon polygon);
-    BoostSegment get_segment_crossing_polygon_border(const geometry::EigenPolyline &polygon_border);
+    std::vector<BoostSegment> get_segment_crossing_polygon(const BoostPolygon &polygon) const;
+    std::vector<BoostSegment> get_segment_crossing_polygon_border(const geometry::EigenPolyline &polygon_border) const;
     static constexpr double EPS = 1e-6; // TODO: where to define an epsilon properly?
     double get_y_from_x(double x) const;
     double get_x_from_y(double y) const;
@@ -36,8 +36,8 @@ class Line {
     double b;
     double c;
 
-    void get_intersection_points_with_polygon(BoostPolygon polygon,
-                                              bg::model::linestring<Vertex> intersection_points) const;
+    void get_intersection_points_with_polygon(const BoostPolygon &polygon,
+                                              bg::model::linestring<Vertex> out_intersection_points) const;
 };
 
 } // namespace reach_flow::sets

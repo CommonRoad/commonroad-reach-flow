@@ -19,28 +19,46 @@ polygon_type conversion::convert_to_ccs(const polygon_type &polygon,
     return ccs_polygon;
 }
 
-geometry::EigenPolyline convert_line_to_ccs(Line line, double sampleDist,
-                                            const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ccs) {
-    auto proj_domain_border = ccs->projectionDomainBorder();
-    BoostSegment segment_crossing_proj_domain = line.get_segment_crossing_polygon_border(proj_domain_border);
-
-    double dx = segment_crossing_proj_domain.first.x - segment_crossing_proj_domain.second.x;
-    double dy = segment_crossing_proj_domain.first.y - segment_crossing_proj_domain.second.y;
+geometry::EigenPolyline
+conversion::convert_segment_to_ccs(const BoostSegment &segment, double sample_dist,
+                                   const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ccs) {
+    double dx = segment.first.x - segment.second.x;
+    double dy = segment.first.y - segment.second.y;
     const double dist = std::sqrt(dx * dx + dy * dy);
-    const int sampleNum = static_cast<int>(sampleDist / dist) + 1;
+    const size_t sample_num = static_cast<size_t>(sample_dist / dist) + 1;
 
-    geometry::EigenPolyline samplePoints;
-    samplePoints.reserve(sampleNum + 1);
-    for (int i = 0; i < sampleNum; i++) {
-        Eigen::Vector2d samplePoint{segment_crossing_proj_domain.first.x + i * dx,
-                                    segment_crossing_proj_domain.first.y + i * dy};
-        samplePoints.emplace_back(samplePoint);
+    geometry::EigenPolyline sample_points;
+    sample_points.reserve(sample_num + 1);
+    for (size_t i = 0; i < sample_num; i++) {
+        Eigen::Vector2d samplePoint{segment.first.x + i * dx, segment.first.y + i * dy};
+        sample_points.emplace_back(samplePoint);
     }
-    if (samplePoints.back().x() != segment_crossing_proj_domain.second.x ||
-        samplePoints.back().y() != segment_crossing_proj_domain.second.y) {
-        Eigen::Vector2d lastPoint{segment_crossing_proj_domain.second.x, segment_crossing_proj_domain.second.y};
-        samplePoints.emplace_back(lastPoint);
+    if (sample_points.back().x() != segment.second.x || sample_points.back().y() != segment.second.y) {
+        Eigen::Vector2d lastPoint{segment.second.x, segment.second.y};
+        sample_points.emplace_back(lastPoint);
     }
 
-    return ccs->convertListOfPointsToCurvilinearCoords(samplePoints, 4);
+    return ccs->convertListOfPointsToCurvilinearCoords(sample_points, 4);
+}
+
+geometry::EigenPolyline
+conversion::convert_line_to_ccs(const Line &line, double sample_dist,
+                                const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ccs) {
+    auto proj_domain_border = ccs->projectionDomainBorder();
+    std::vector<BoostSegment> segments_crossing_proj_domain =
+        line.get_segment_crossing_polygon_border(proj_domain_border);
+    std::vector<geometry::EigenPolyline> sample_points_per_segment(segments_crossing_proj_domain.size());
+    size_t total_sample_num = 0;
+    for (const auto &segment : segments_crossing_proj_domain) {
+        sample_points_per_segment.emplace_back(convert_segment_to_ccs(segment, sample_dist, ccs));
+        total_sample_num += sample_points_per_segment.size();
+    }
+
+    geometry::EigenPolyline sample_points(total_sample_num);
+    for (auto &samples : sample_points_per_segment) {
+        sample_points.insert(sample_points.end(), std::make_move_iterator(samples.begin()),
+                             std::make_move_iterator(samples.end()));
+    }
+
+    return sample_points;
 }

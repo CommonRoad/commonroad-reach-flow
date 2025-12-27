@@ -17,14 +17,27 @@ namespace reach_flow::sets::conversion {
                                           const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ccs);
 
 /**
- * Convert a line in cartesian coords in the form of ax + by = c to the given curvilinear coordinate system,
+ * Convert a segment in cartesian coords to the given curvilinear coordinate system,
  * by equidistant sampling it within the projection domain.
- * @param line The line.
- * @param sampleDist The distance between adjacent sample points.
+ * @param segment The segment.
+ * @param sample_dist The distance between adjacent sample points.
  * @param ccs The curvilinear coordinate system.
  * @return The list of converted sample points in curvilinear coords.
  */
 [[nodiscard]] geometry::EigenPolyline
-convert_line_to_ccs(Line line, double sampleDist, const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ccs);
+convert_segment_to_ccs(const BoostSegment &segment, double sample_dist,
+                       const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ccs);
+
+/**
+ * Convert a line in cartesian coords in the form of ax + by = c to the given curvilinear coordinate system,
+ * by equidistant sampling it within the projection domain.
+ * @param line The line.
+ * @param sample_dist The distance between adjacent sample points.
+ * @param ccs The curvilinear coordinate system.
+ * @return The list of converted sample points in curvilinear coords.
+ */
+[[nodiscard]] geometry::EigenPolyline
+convert_line_to_ccs(const Line &line, double sample_dist,
+                    const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ccs);
 
 } // namespace reach_flow::sets::conversion
