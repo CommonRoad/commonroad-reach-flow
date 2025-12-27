@@ -336,7 +336,6 @@ TEST_F(RectangleSplitWithPolylineTest, Split_Union_Eq_Orignal_Rectangle) {
 
 TEST_F(RectangleSplitWithPolylineTest, Split_RegionWithinRectangle) {
     for (const auto *poly_p : polylines) {
-        std::cout << "next example" << std::endl;
         auto rects = rectangle.split_with_polyline(*poly_p);
         for (auto rect : rects) {
             std::cout << rect << std::endl;

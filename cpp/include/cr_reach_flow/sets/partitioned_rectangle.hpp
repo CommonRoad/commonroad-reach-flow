@@ -12,12 +12,15 @@ namespace reach_flow::sets {
 class PartitionedRectangle {
   public:
     PartitionedRectangle(const Rectangle &rectangle, const geometry::EigenPolyline &polyline);
-    std::vector<Rectangle> get_AABBs_of_regions_on_right_side_of_polyline();
-    std::vector<Rectangle> get_AABBs_of_regions_on_left_side_of_polyline();
+    std::vector<Rectangle> get_AABBs_of_regions_on_right_side_of_polyline() const;
+    std::vector<Rectangle> get_AABBs_of_regions_on_left_side_of_polyline() const;
 
   private:
     const Rectangle &rectangle;
     const geometry::EigenPolyline &polyline;
+
+    std::vector<std::vector<Eigen::Vector2d>> regions;
+    std::vector<bool> regions_on_right_side_of_polyline;
 
     enum Corner { TopLeft, TopRight, BottomRight, BottomLeft };
     /**
@@ -40,9 +43,6 @@ class PartitionedRectangle {
         }
     };
     using VertexSet = std::set<vertex_type_alias, VertexLess>;
-
-    std::vector<std::vector<Eigen::Vector2d>> regions;
-    std::vector<bool> regions_on_right_side_of_polyline;
 
     // sorting the intersection points, making sure they are ordered in clockwise direction
     void sort_intersection_point_lists(std::vector<size_t> &intersection_points_on_top_edge,

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "cr_reach_flow/sets/rectangle_splitter.hpp"
+#include "cr_reach_flow/sets/partitioned_rectangle.hpp"
 
 #include <gtest/gtest.h>
 

@@ -145,12 +145,22 @@ struct Rectangle {
                                  std::vector<size_t> &out_intersection_points_on_left_edge) const;
 
     /**
-     * Split the rectangle into multiple axis-aligned rectangles with a non-self-intersecting polyline.
-     * @param polyline The given non-self-intersecting polyline, assumed to start and end outside the rectangle.
-     * @return A list of axis aligned rectangles whose union equals the original rectangle,
-     * each being a bounding box of a region partitioned by the polyline.
+     * Split the rectangle by a non-self-intersecting polyline and return the AABBs
+     * of over-approximated regions lying on the right side of the polyline.
+     *
+     * Note that small regions may be omitted due to insufficient sampling.
      */
-    std::vector<Rectangle> split_with_polyline(const geometry::EigenPolyline &polyline) const;
+    std::vector<Rectangle>
+    split_with_polyline_and_get_regions_on_right_side_of_polyline(const geometry::EigenPolyline &polyline) const;
+
+    /**
+     * Split the rectangle by a non-self-intersecting polyline and return the AABBs
+     * of over-approximated regions lying on the left side of the polyline.
+     *
+     * Note that small regions may be omitted due to insufficient sampling.
+     */
+    std::vector<Rectangle>
+    split_with_polyline_and_get_regions_on_left_side_of_polyline(const geometry::EigenPolyline &polyline) const;
 };
 
 inline std::ostream &operator<<(std::ostream &os, const Rectangle &rectangle) {

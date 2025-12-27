@@ -3,7 +3,7 @@
 #include <boost/graph/adjacency_list.hpp>
 #include <boost/polygon/polygon.hpp>
 
-#include "cr_reach_flow/sets/rectangle_splitter.hpp"
+#include "cr_reach_flow/sets/partitioned_rectangle.hpp"
 #include <boost/graph/connected_components.hpp>
 #include <cmath>
 #include <set>
@@ -123,7 +123,14 @@ void Rectangle::intersect_with_polyline(const geometry::EigenPolyline &polyline,
     }
 }
 
-std::vector<Rectangle> Rectangle::split_with_polyline(const geometry::EigenPolyline &polyline) const {
-    const RectangleSplitter splitter(*this, polyline);
-    return splitter.split();
+std::vector<Rectangle> Rectangle::split_with_polyline_and_get_regions_on_right_side_of_polyline(
+    const geometry::EigenPolyline &polyline) const {
+    const PartitionedRectangle partitioned_rectangle(*this, polyline);
+    return partitioned_rectangle.get_AABBs_of_regions_on_right_side_of_polyline();
+}
+
+std::vector<Rectangle>
+Rectangle::split_with_polyline_and_get_regions_on_left_side_of_polyline(const geometry::EigenPolyline &polyline) const {
+    const PartitionedRectangle partitioned_rectangle(*this, polyline);
+    return partitioned_rectangle.get_AABBs_of_regions_on_left_side_of_polyline();
 }
