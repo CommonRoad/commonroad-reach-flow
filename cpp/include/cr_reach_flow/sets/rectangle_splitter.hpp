@@ -73,10 +73,26 @@ class RectangleSplitter {
      * Note: each set in the result contains only vertices of each region that is on the border of the rectangle,
      * and vertices are in the temporary representation, but not their coordinates.
      */
-    std::vector<VertexSet>
+    std::vector<std::vector<vertex_type_alias>>
     collect_vertices_on_border_for_each_region(const std::vector<vertex_type_alias> &border_vertices,
                                                const std::vector<std::optional<size_t>> &next,
                                                const std::vector<std::pair<size_t, size_t>> &interior_polylines) const;
+
+    /**
+     * test whether a region is on the right side of the polyline, i.e., given any point p in the region,
+     * the cycle p->polyline[0]->polyline[1]->...->polyline[polyline.size() - 1] runs clock-wisely
+     * Assumption: if found_interior_polyline_on_border is true, both indices in interior_polyline_on_border are
+     * contained in vertices_on_border.
+     */
+    bool is_region_on_right_side_of_polyline(const std::vector<vertex_type_alias> &vertices_on_border,
+                                             bool found_interior_polyline_on_border,
+                                             std::pair<size_t, size_t> interior_polyline_on_border) const;
+
+    /**
+     * test whether a point p is on the right side of the polyline, i.e.,
+     * the cycle p->polyline[0]->polyline[1]->...->polyline[polyline.size() - 1] runs clock-wisely
+     */
+    bool is_point_on_right_side_of_polyline(Eigen::Vector2d p) const;
 
     /**
      * Get coordinates of all vertices of a region, including those lying inside the rectangle.
@@ -84,7 +100,7 @@ class RectangleSplitter {
      */
     std::vector<Eigen::Vector2d>
     get_all_vertices_of_region(const std::vector<std::pair<size_t, size_t>> &interior_polylines,
-                               const VertexSet &vertices_on_border) const;
+                               const std::vector<vertex_type_alias> &vertices_on_border) const;
 
     /**
      * AABB for a region is computed from all vertices belonging to the region,
