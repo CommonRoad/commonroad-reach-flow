@@ -12,6 +12,8 @@ namespace reach_flow::sets {
 class PartitionedRectangle {
   public:
     PartitionedRectangle(const Rectangle &rectangle, const geometry::EigenPolyline &polyline);
+    std::vector<Rectangle> get_AABBs_of_regions_on_right_side_of_polyline();
+    std::vector<Rectangle> get_AABBs_of_regions_on_left_side_of_polyline();
 
   private:
     const Rectangle &rectangle;

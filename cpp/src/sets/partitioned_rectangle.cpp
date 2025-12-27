@@ -351,3 +351,23 @@ Rectangle PartitionedRectangle::compute_AABB_for_region(const std::vector<Eigen:
 
     return Rectangle{min_x, min_y, max_x, max_y};
 }
+
+std::vector<Rectangle> PartitionedRectangle::get_AABBs_of_regions_on_right_side_of_polyline() {
+    std::vector<Rectangle> AABBs;
+    for (size_t i_regions = 0; i_regions < regions.size(); ++i_regions) {
+        if (regions_on_right_side_of_polyline[i_regions]) {
+            AABBs.push_back(compute_AABB_for_region(regions[i_regions]));
+        }
+    }
+    return AABBs;
+}
+
+std::vector<Rectangle> PartitionedRectangle::get_AABBs_of_regions_on_left_side_of_polyline() {
+    std::vector<Rectangle> AABBs;
+    for (size_t i_regions = 0; i_regions < regions.size(); ++i_regions) {
+        if (!regions_on_right_side_of_polyline[i_regions]) {
+            AABBs.push_back(compute_AABB_for_region(regions[i_regions]));
+        }
+    }
+    return AABBs;
+}
