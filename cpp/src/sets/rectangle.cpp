@@ -123,14 +123,14 @@ void Rectangle::intersect_with_polyline(const geometry::EigenPolyline &polyline,
     }
 }
 
-std::vector<Rectangle> Rectangle::split_with_polyline_and_get_regions_on_right_side_of_polyline(
-    const geometry::EigenPolyline &polyline) const {
+std::vector<Rectangle> Rectangle::split_with_polyline_and_get_regions_on_same_side_of_polyline_as_point(
+    const geometry::EigenPolyline &polyline, const Eigen::Vector2d &point) const {
     const PartitionedRectangle partitioned_rectangle(*this, polyline);
-    return partitioned_rectangle.get_AABBs_of_regions_on_right_side_of_polyline();
+    return partitioned_rectangle.get_AABBs_of_regions_on_same_side_of_polyline_as_point(point);
 }
 
-std::vector<Rectangle>
-Rectangle::split_with_polyline_and_get_regions_on_left_side_of_polyline(const geometry::EigenPolyline &polyline) const {
+std::vector<Rectangle> Rectangle::split_with_polyline_and_get_regions_on_opposite_side_of_polyline_as_point(
+    const geometry::EigenPolyline &polyline, const Eigen::Vector2d &point) const {
     const PartitionedRectangle partitioned_rectangle(*this, polyline);
-    return partitioned_rectangle.get_AABBs_of_regions_on_left_side_of_polyline();
+    return partitioned_rectangle.get_AABBs_of_regions_on_opposite_side_of_polyline_as_point(point);
 }

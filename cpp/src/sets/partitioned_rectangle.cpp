@@ -371,3 +371,15 @@ std::vector<Rectangle> PartitionedRectangle::get_AABBs_of_regions_on_left_side_o
     }
     return AABBs;
 }
+
+std::vector<Rectangle>
+PartitionedRectangle::get_AABBs_of_regions_on_same_side_of_polyline_as_point(const Eigen::Vector2d &point) const {
+    return is_point_on_right_side_of_polyline(point) ? get_AABBs_of_regions_on_right_side_of_polyline()
+                                                     : get_AABBs_of_regions_on_left_side_of_polyline();
+}
+
+std::vector<Rectangle>
+PartitionedRectangle::get_AABBs_of_regions_on_opposite_side_of_polyline_as_point(const Eigen::Vector2d &point) const {
+    return is_point_on_right_side_of_polyline(point) ? get_AABBs_of_regions_on_left_side_of_polyline()
+                                                     : get_AABBs_of_regions_on_right_side_of_polyline();
+}

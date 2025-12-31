@@ -1,6 +1,7 @@
 #include "cr_reach_flow/model_checking/predicates/intersection/causes_braking_intersection_predicate.hpp"
 
 #include "commonroad_cpp/obstacle/obstacle.h"
+#include "cr_reach_flow/sets/conversion.hpp"
 
 #include <spdlog/spdlog.h>
 
@@ -38,15 +39,32 @@ std::vector<BaseSet> CausesBrakingIntersectionPredicate::restrict_base_set_posit
         return {};
     }
 
-    auto other_front = get_obstacle_front(step, world, ego_ccs, other);
+    auto other_front = get_obstacle_front_global_position(step, ego_ccs, other);
     if (!other_front.has_value()) {
         spdlog::warn("No prediction for obstacle {} at step {}, cannot restrict reach node.", obstacle_id, step);
         return {std::move(base_set)};
     }
+    auto other_orientation = get_obstacle_global_orientation(step, other);
+    if (!other_orientation.has_value()) {
+        spdlog::warn("No prediction for obstacle {} at step {}, cannot restrict reach node.", obstacle_id, step);
+        return {std::move(base_set)};
+    }
+    auto other_pos_in_ego_ccs = get_obstacle_position_in_curvilinear_coordinate(step, other, ego_ccs);
+    if (!other_pos_in_ego_ccs.has_value()) {
+        spdlog::warn("No prediction for obstacle {} at step {}, cannot restrict reach node.", obstacle_id, step);
+        return {std::move(base_set)};
+    }
 
-    base_set.clamp_p_lon_max(distance_threshold + other_front.value() + ego_length / 2.0);
-
-    return {std::move(base_set)};
+    auto pos_with_offset = get_position_with_offset(other_front.value().first, other_front.value().second,
+                                                    distance_threshold, other_orientation.value());
+    auto separating_line = get_line_from_orientation_and_position(other_orientation.value(), pos_with_offset.first,
+                                                                  pos_with_offset.second);
+    sets::Rectangle rect = base_set.position_rectangle();
+    auto polyline = sets::conversion::convert_line_to_ccs(separating_line, ego_length / 10,
+                                                          ego_ccs); // TODO: a more proper sample dist
+    auto boxes = rect.split_with_polyline_and_get_regions_on_same_side_of_polyline_as_point(
+        polyline, other_pos_in_ego_ccs.value());
+    return base_set.clamp_to_inside_of_rectangles(boxes);
 }
 
 // returns the region where ego would not have caused other to brake
@@ -55,25 +73,41 @@ std::vector<BaseSet> CausesBrakingIntersectionPredicate::restrict_base_set_negat
     const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs) const {
     auto other = world->findObstacle(obstacle_id);
 
-    auto obstacle_acceleration = get_obstacle_acceleration(step, other);
-    if (!obstacle_acceleration.has_value()) {
+    auto other_acceleration = get_obstacle_acceleration(step, other);
+    if (!other_acceleration.has_value()) {
         spdlog::warn("No prediction for obstacle {} at step {}, cannot restrict reach node.", obstacle_id, step);
         return {std::move(base_set)};
     }
-    if (obstacle_acceleration > acceleration_threshold) {
+    if (other_acceleration > acceleration_threshold) {
         // other is not braking -- ego is not causing braking
         return {std::move(base_set)};
     }
 
-    auto other_front = get_obstacle_front(step, world, ego_ccs, other);
+    auto other_front = get_obstacle_front_global_position(step, ego_ccs, other);
     if (!other_front.has_value()) {
         spdlog::warn("No prediction for obstacle {} at step {}, cannot restrict reach node.", obstacle_id, step);
         return {std::move(base_set)};
     }
+    auto other_orientation = get_obstacle_global_orientation(step, other);
+    if (!other_orientation.has_value()) {
+        spdlog::warn("No prediction for obstacle {} at step {}, cannot restrict reach node.", obstacle_id, step);
+        return {std::move(base_set)};
+    }
+    auto other_pos_in_ego_ccs = get_obstacle_position_in_curvilinear_coordinate(step, other, ego_ccs);
+    if (!other_pos_in_ego_ccs.has_value()) {
+        spdlog::warn("No prediction for obstacle {} at step {}, cannot restrict reach node.", obstacle_id, step);
+        return {std::move(base_set)};
+    }
 
-    base_set.clamp_p_lon_min(distance_threshold + other_front.value() + ego_length / 2.0);
-
-    return {std::move(base_set)};
+    auto pos_with_offset = get_position_with_offset(other_front.value().first, other_front.value().second,
+                                                    distance_threshold, other_orientation.value());
+    auto separating_line = get_line_from_orientation_and_position(other_orientation.value(), pos_with_offset.first,
+                                                                  pos_with_offset.second);
+    sets::Rectangle rect = base_set.position_rectangle();
+    auto polyline = sets::conversion::convert_line_to_ccs(separating_line, ego_length / 10, ego_ccs);
+    auto boxes = rect.split_with_polyline_and_get_regions_on_opposite_side_of_polyline_as_point(
+        polyline, other_pos_in_ego_ccs.value());
+    return base_set.clamp_to_inside_of_rectangles(boxes);
 }
 
 std::optional<double>
@@ -94,9 +128,35 @@ CausesBrakingIntersectionPredicate::get_obstacle_acceleration(int step,
     return acceleration;
 }
 
-std::optional<double> CausesBrakingIntersectionPredicate::get_obstacle_front(
-    int step, const std::shared_ptr<World> &world,
-    const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs,
+std::optional<double>
+CausesBrakingIntersectionPredicate::get_obstacle_global_orientation(int step,
+                                                                    const std::shared_ptr<Obstacle> &obstacle) const {
+    std::shared_ptr<State> obstacle_state;
+    try {
+        obstacle_state = obstacle->getStateByTimeStep(step);
+    } catch (std::logic_error &e) {
+        return std::nullopt;
+    }
+
+    return obstacle_state->getGlobalOrientation();
+}
+
+std::optional<Eigen::Vector2d> CausesBrakingIntersectionPredicate::get_obstacle_position_in_curvilinear_coordinate(
+    int step, const std::shared_ptr<Obstacle> &obstacle,
+    const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs) const {
+    std::shared_ptr<State> obstacle_state;
+    try {
+        obstacle_state = obstacle->getStateByTimeStep(step);
+    } catch (std::logic_error &e) {
+        return std::nullopt;
+    }
+
+    auto position_global = obstacle_state->get2DVertex();
+    return ego_ccs->convertToCurvilinearCoords(position_global.x, position_global.y);
+}
+
+std::optional<std::pair<double, double>> CausesBrakingIntersectionPredicate::get_obstacle_front_global_position(
+    int step, const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs,
     const std::shared_ptr<Obstacle> &obstacle) const {
     std::shared_ptr<State> obstacle_state;
     try {
@@ -107,6 +167,28 @@ std::optional<double> CausesBrakingIntersectionPredicate::get_obstacle_front(
     if (!ego_ccs->cartesianPointInProjectionDomain(obstacle_state->getXPosition(), obstacle_state->getYPosition())) {
         return std::nullopt;
     }
+    auto front_pos = obstacle->getFrontXYCoordinates(step);
+    if (front_pos.size() < 2) {
+        return std::nullopt;
+    }
+    return std::pair{front_pos[0], front_pos[1]};
+}
 
-    return obstacle->frontS(step, ego_ccs);
+std::pair<double, double> CausesBrakingIntersectionPredicate::get_position_with_offset(double x, double y,
+                                                                                       double distance,
+                                                                                       double orientation) const {
+    double x_offset = distance * cos(orientation);
+    double y_offset = distance * sin(orientation);
+    return {x + x_offset, y + y_offset};
+}
+
+reach_flow::sets::Line CausesBrakingIntersectionPredicate::get_line_from_orientation_and_position(double orientation,
+                                                                                                  double x,
+                                                                                                  double y) const {
+    double cosine = cos(orientation);
+    double sine = sin(orientation);
+    // cos(orientation) * (x1 - x) + sin(orientation) * (x2 - y) = 0
+    // cosine * x1 - cosine * x + sine * x2 - sine * y = 0
+    // cosine * x1 + sine * x2 + (-cosine * x - sine * y) = 0
+    return {cosine, sine, -(cosine * x + sine * y)};
 }

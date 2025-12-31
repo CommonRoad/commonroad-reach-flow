@@ -151,7 +151,8 @@ struct Rectangle {
      * Note that small regions may be omitted due to insufficient sampling.
      */
     std::vector<Rectangle>
-    split_with_polyline_and_get_regions_on_right_side_of_polyline(const geometry::EigenPolyline &polyline) const;
+    split_with_polyline_and_get_regions_on_same_side_of_polyline_as_point(const geometry::EigenPolyline &polyline,
+                                                                          const Eigen::Vector2d &point) const;
 
     /**
      * Split the rectangle by a non-self-intersecting polyline and return the AABBs
@@ -160,7 +161,8 @@ struct Rectangle {
      * Note that small regions may be omitted due to insufficient sampling.
      */
     std::vector<Rectangle>
-    split_with_polyline_and_get_regions_on_left_side_of_polyline(const geometry::EigenPolyline &polyline) const;
+    split_with_polyline_and_get_regions_on_opposite_side_of_polyline_as_point(const geometry::EigenPolyline &polyline,
+                                                                              const Eigen::Vector2d &point) const;
 };
 
 inline std::ostream &operator<<(std::ostream &os, const Rectangle &rectangle) {

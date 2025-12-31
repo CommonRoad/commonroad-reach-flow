@@ -5,7 +5,8 @@
 namespace reach_flow::model_checking::predicates::intersection {
 
 /**
- * Predicate that is true if and only if the ego vehicle's front is behind the obstacle's rear.
+ * Predicate that is true if and only if from the obstacle's point of view,
+ * the ego vehicle's front is behind the obstacle's rear.
  */
 class CausesBrakingIntersectionPredicate : public RegionIndependentPredicate {
   private:
@@ -16,9 +17,26 @@ class CausesBrakingIntersectionPredicate : public RegionIndependentPredicate {
 
     [[nodiscard]] std::optional<double> get_obstacle_acceleration(int step,
                                                                   const std::shared_ptr<Obstacle> &obstacle) const;
-    std::optional<double> get_obstacle_front(int step, const std::shared_ptr<World> &world,
-                                             const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs,
-                                             const std::shared_ptr<Obstacle> &obstacle) const;
+
+    [[nodiscard]] std::optional<std::pair<double, double>>
+    get_obstacle_front_global_position(int step, const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs,
+                                       const std::shared_ptr<Obstacle> &obstacle) const;
+
+    [[nodiscard]] std::optional<double>
+    get_obstacle_global_orientation(int step, const std::shared_ptr<Obstacle> &obstacle) const;
+
+    [[nodiscard]] std::optional<Eigen::Vector2d> get_obstacle_position_in_curvilinear_coordinate(
+        int step, const std::shared_ptr<Obstacle> &obstacle,
+        const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs) const;
+
+    // Returns the point (x', y') obtained by moving a distance `distance` from (x, y)
+    // along the given orientation (in [rad]).
+    [[nodiscard]] std::pair<double, double> get_position_with_offset(double x, double y, double distance,
+                                                                     double orientation) const;
+
+    // returns a line that is orthogonal to the orientation (in [rad]) and passes through point (x, y)
+    [[nodiscard]] reach_flow::sets::Line get_line_from_orientation_and_position(double orientation, double x,
+                                                                                double y) const;
 
     [[nodiscard]] std::vector<reach_flow::sets::BaseSet>
     restrict_base_set_positive(int step, reach_flow::sets::BaseSet base_set, const std::shared_ptr<World> &world,

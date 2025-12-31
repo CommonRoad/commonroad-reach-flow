@@ -26,7 +26,7 @@ class Line {
     // get a segment that contains all parts of the line within the polygon
     std::vector<BoostSegment> get_segment_crossing_polygon(const BoostPolygon &polygon) const;
     std::vector<BoostSegment> get_segment_crossing_polygon_border(const geometry::EigenPolyline &polygon_border) const;
-    static constexpr double EPS = 1e-6; // TODO: where to define an epsilon properly?
+    static constexpr double EPS = 1e-6; // if a coefficient is less than this EPS, it is considered close enough to 0.
     double get_y_from_x(double x) const;
     double get_x_from_y(double y) const;
     bool point_is_on_negative_side(double x, double y) const;

@@ -14,6 +14,9 @@ class PartitionedRectangle {
     PartitionedRectangle(const Rectangle &rectangle, const geometry::EigenPolyline &polyline);
     std::vector<Rectangle> get_AABBs_of_regions_on_right_side_of_polyline() const;
     std::vector<Rectangle> get_AABBs_of_regions_on_left_side_of_polyline() const;
+    std::vector<Rectangle> get_AABBs_of_regions_on_same_side_of_polyline_as_point(const Eigen::Vector2d &point) const;
+    std::vector<Rectangle>
+    get_AABBs_of_regions_on_opposite_side_of_polyline_as_point(const Eigen::Vector2d &point) const;
 
   private:
     const Rectangle &rectangle;

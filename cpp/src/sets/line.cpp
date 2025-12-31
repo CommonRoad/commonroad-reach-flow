@@ -6,7 +6,10 @@
 using namespace reach_flow::sets;
 
 Line::Line(double a, double b, double c) : a(a), b(b), c(c) {
-    // TODO: check parameter validity, avoid cases 0x + 0y + c = 0
+    // TODO: consider cases where a, b, c are all very small...
+    if (std::abs(a) < EPS && std::abs(b) < EPS) {
+        throw std::invalid_argument("Line: invalid coefficients (a and b are both zero).");
+    }
 }
 
 double Line::get_y_from_x(double x) const {
