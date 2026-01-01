@@ -45,7 +45,7 @@ TEST_F(RectanglePolylineIntersectTest, Intersect_OutputIndicesValidAndOutside) {
         for (const auto *intersections : {&t, &r, &b, &l}) {
             for (auto idx : *intersections) {
                 EXPECT_LT(idx, poly.size());
-                EXPECT_FALSE(rectangle.contains(poly[idx]));
+                EXPECT_FALSE(rectangle.contains_strict(poly[idx]));
             }
         }
     }
@@ -86,13 +86,13 @@ TEST_F(RectanglePolylineIntersectTest, Intersect_IntersectionPointsOnTopEdge) {
         rectangle.intersect_with_polyline(poly, interior, t, r, b, l);
 
         for (auto idx : t) {
-            EXPECT_GT(poly[idx].y(), rectangle.y_max);
+            EXPECT_GE(poly[idx].y(), rectangle.y_max);
             if (idx > 0 && idx < poly.size() - 1) {
-                EXPECT_TRUE(poly[idx - 1].y() <= rectangle.y_max || poly[idx + 1].y() <= rectangle.y_max);
+                EXPECT_TRUE(poly[idx - 1].y() < rectangle.y_max || poly[idx + 1].y() < rectangle.y_max);
             } else if (idx == 0) {
-                EXPECT_TRUE(poly[idx + 1].y() <= rectangle.y_max);
+                EXPECT_TRUE(poly[idx + 1].y() < rectangle.y_max);
             } else { // idx == poly.size() - 1
-                EXPECT_TRUE(poly[idx - 1].y() <= rectangle.y_max);
+                EXPECT_TRUE(poly[idx - 1].y() < rectangle.y_max);
             }
         }
     }
@@ -113,13 +113,13 @@ TEST_F(RectanglePolylineIntersectTest, Intersect_IntersectionPointsOnRightEdge) 
         rectangle.intersect_with_polyline(poly, interior, t, r, b, l);
 
         for (auto idx : r) {
-            EXPECT_GT(poly[idx].x(), rectangle.x_max);
+            EXPECT_GE(poly[idx].x(), rectangle.x_max);
             if (idx > 0 && idx < poly.size() - 1) {
-                EXPECT_TRUE(poly[idx - 1].x() <= rectangle.x_max || poly[idx + 1].x() <= rectangle.x_max);
+                EXPECT_TRUE(poly[idx - 1].x() < rectangle.x_max || poly[idx + 1].x() < rectangle.x_max);
             } else if (idx == 0) {
-                EXPECT_TRUE(poly[idx + 1].x() <= rectangle.x_max);
+                EXPECT_TRUE(poly[idx + 1].x() < rectangle.x_max);
             } else { // idx == poly.size() - 1
-                EXPECT_TRUE(poly[idx - 1].x() <= rectangle.x_max);
+                EXPECT_TRUE(poly[idx - 1].x() < rectangle.x_max);
             }
         }
     }
@@ -140,13 +140,13 @@ TEST_F(RectanglePolylineIntersectTest, Intersect_IntersectionPointsOnBottomEdge)
         rectangle.intersect_with_polyline(poly, interior, t, r, b, l);
 
         for (auto idx : b) {
-            EXPECT_LT(poly[idx].y(), rectangle.y_min);
+            EXPECT_LE(poly[idx].y(), rectangle.y_min);
             if (idx > 0 && idx < poly.size() - 1) {
-                EXPECT_TRUE(poly[idx - 1].y() >= rectangle.y_min || poly[idx + 1].y() >= rectangle.y_min);
+                EXPECT_TRUE(poly[idx - 1].y() > rectangle.y_min || poly[idx + 1].y() > rectangle.y_min);
             } else if (idx == 0) {
-                EXPECT_TRUE(poly[idx + 1].y() >= rectangle.y_min);
+                EXPECT_TRUE(poly[idx + 1].y() > rectangle.y_min);
             } else { // idx == poly.size() - 1
-                EXPECT_TRUE(poly[idx - 1].y() >= rectangle.y_min);
+                EXPECT_TRUE(poly[idx - 1].y() > rectangle.y_min);
             }
         }
     }
@@ -167,13 +167,13 @@ TEST_F(RectanglePolylineIntersectTest, Intersect_IntersectionPointsOnLeftEdge) {
         rectangle.intersect_with_polyline(poly, interior, t, r, b, l);
 
         for (auto idx : l) {
-            EXPECT_LT(poly[idx].x(), rectangle.x_min);
+            EXPECT_LE(poly[idx].x(), rectangle.x_min);
             if (idx > 0 && idx < poly.size() - 1) {
-                EXPECT_TRUE(poly[idx - 1].x() >= rectangle.x_min || poly[idx + 1].x() >= rectangle.x_min);
+                EXPECT_TRUE(poly[idx - 1].x() > rectangle.x_min || poly[idx + 1].x() > rectangle.x_min);
             } else if (idx == 0) {
-                EXPECT_TRUE(poly[idx + 1].x() >= rectangle.x_min);
+                EXPECT_TRUE(poly[idx + 1].x() > rectangle.x_min);
             } else { // idx == poly.size() - 1
-                EXPECT_TRUE(poly[idx - 1].x() >= rectangle.x_min);
+                EXPECT_TRUE(poly[idx - 1].x() > rectangle.x_min);
             }
         }
     }
@@ -258,10 +258,10 @@ TEST_F(RectanglePolylineIntersectTest, Intersect_InteriorPolylineCrossRectangleA
         rectangle.intersect_with_polyline(poly, interior, t, r, b, l);
 
         for (auto [fst, snd] : interior) {
-            EXPECT_FALSE(rectangle.contains(poly[fst]));
-            EXPECT_TRUE(rectangle.contains(poly[fst + 1]));
-            EXPECT_TRUE(rectangle.contains(poly[snd - 1]));
-            EXPECT_FALSE(rectangle.contains(poly[snd]));
+            EXPECT_FALSE(rectangle.contains_strict(poly[fst]));
+            EXPECT_TRUE(rectangle.contains_strict(poly[fst + 1]));
+            EXPECT_TRUE(rectangle.contains_strict(poly[snd - 1]));
+            EXPECT_FALSE(rectangle.contains_strict(poly[snd]));
         }
     }
 }
@@ -290,9 +290,11 @@ TEST_F(RectangleSplitWithPolylineTest, Split_StartInside_Throws) {
     reach_flow::sets::Rectangle rect{0, 0, 1, 1};
     geometry::EigenPolyline poly = {{0.5, 0.5}, // starts inside the rectangle
                                     {2, 2}};
-
-    EXPECT_THROW(rect.split_with_polyline_and_get_regions_on_right_side_of_polyline(poly), std::invalid_argument);
-    EXPECT_THROW(rect.split_with_polyline_and_get_regions_on_left_side_of_polyline(poly), std::invalid_argument);
+    Eigen::Vector2d p = {2, 3};
+    EXPECT_THROW(rect.split_with_polyline_and_get_regions_on_same_side_of_polyline_as_point(poly, p),
+                 std::invalid_argument);
+    EXPECT_THROW(rect.split_with_polyline_and_get_regions_on_opposite_side_of_polyline_as_point(poly, p),
+                 std::invalid_argument);
 }
 
 TEST_F(RectangleSplitWithPolylineTest, Split_EndInside_Throws) {
@@ -301,22 +303,28 @@ TEST_F(RectangleSplitWithPolylineTest, Split_EndInside_Throws) {
         {2, 2}, {0.5, 0.5} // ends inside the rectangle
     };
 
-    EXPECT_THROW(rect.split_with_polyline_and_get_regions_on_right_side_of_polyline(poly), std::invalid_argument);
-    EXPECT_THROW(rect.split_with_polyline_and_get_regions_on_left_side_of_polyline(poly), std::invalid_argument);
+    Eigen::Vector2d p = {2, 3};
+    EXPECT_THROW(rect.split_with_polyline_and_get_regions_on_same_side_of_polyline_as_point(poly, p),
+                 std::invalid_argument);
+    EXPECT_THROW(rect.split_with_polyline_and_get_regions_on_opposite_side_of_polyline_as_point(poly, p),
+                 std::invalid_argument);
 }
 
 TEST_F(RectangleSplitWithPolylineTest, Split_Union_Eq_Orignal_Rectangle) {
+    Eigen::Vector2d p = {20, 30};
     for (const auto *poly_p : polylines) {
-        auto rects_right = rectangle.split_with_polyline_and_get_regions_on_right_side_of_polyline(*poly_p);
-        auto rects_left = rectangle.split_with_polyline_and_get_regions_on_left_side_of_polyline(*poly_p);
+        auto rects_same_side =
+            rectangle.split_with_polyline_and_get_regions_on_same_side_of_polyline_as_point(*poly_p, p);
+        auto rects_oppo_side =
+            rectangle.split_with_polyline_and_get_regions_on_opposite_side_of_polyline_as_point(*poly_p, p);
 
         bg::model::multi_polygon<reach_flow::sets::BoostPolygon> union_res;
-        for (auto rect : rects_right) {
+        for (auto rect : rects_same_side) {
             bg::model::multi_polygon<reach_flow::sets::BoostPolygon> tmp;
             bg::union_(union_res, rect, tmp);
             union_res = std::move(tmp);
         }
-        for (auto rect : rects_left) {
+        for (auto rect : rects_oppo_side) {
             bg::model::multi_polygon<reach_flow::sets::BoostPolygon> tmp;
             bg::union_(union_res, rect, tmp);
             union_res = std::move(tmp);
@@ -343,15 +351,18 @@ TEST_F(RectangleSplitWithPolylineTest, Split_Union_Eq_Orignal_Rectangle) {
 }
 
 TEST_F(RectangleSplitWithPolylineTest, Split_RegionWithinRectangle) {
+    Eigen::Vector2d p = {20, 30};
     for (const auto *poly_p : polylines) {
-        auto rects_right = rectangle.split_with_polyline_and_get_regions_on_right_side_of_polyline(*poly_p);
-        auto rects_left = rectangle.split_with_polyline_and_get_regions_on_left_side_of_polyline(*poly_p);
+        auto rects_same_side =
+            rectangle.split_with_polyline_and_get_regions_on_same_side_of_polyline_as_point(*poly_p, p);
+        auto rects_oppo_side =
+            rectangle.split_with_polyline_and_get_regions_on_opposite_side_of_polyline_as_point(*poly_p, p);
 
-        for (auto rect : rects_right) {
+        for (auto rect : rects_same_side) {
             EXPECT_TRUE(rect.x_min >= rectangle.x_min && rect.x_max <= rectangle.x_max &&
                         rect.y_min >= rectangle.y_min && rect.y_max <= rectangle.y_max);
         }
-        for (auto rect : rects_left) {
+        for (auto rect : rects_oppo_side) {
             EXPECT_TRUE(rect.x_min >= rectangle.x_min && rect.x_max <= rectangle.x_max &&
                         rect.y_min >= rectangle.y_min && rect.y_max <= rectangle.y_max);
         }

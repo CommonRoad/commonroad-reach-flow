@@ -94,7 +94,7 @@ void Rectangle::intersect_with_polyline(const geometry::EigenPolyline &polyline,
 
     // the 0-th point is skipped -- it is assumed to be outside the rectangle
     for (size_t i = 1; i < polyline.size(); ++i) {
-        bool point_inside = contains(polyline[i]);
+        bool point_inside = contains_strict(polyline[i]);
         if (inside != point_inside) {
             size_t p_out, p_in;
             if (!inside && point_inside) { // polyline "enters" rectangle
@@ -110,13 +110,13 @@ void Rectangle::intersect_with_polyline(const geometry::EigenPolyline &polyline,
                 p_in = i - 1;
             }
 
-            if (polyline[p_out].x() < x_min && polyline[p_in].x() >= x_min) {
+            if (polyline[p_out].x() <= x_min && polyline[p_in].x() > x_min) {
                 out_intersection_points_on_left_edge.emplace_back(p_out);
-            } else if (polyline[p_out].x() > x_max && polyline[p_in].x() <= x_max) {
+            } else if (polyline[p_out].x() >= x_max && polyline[p_in].x() < x_max) {
                 out_intersection_points_on_right_edge.emplace_back(p_out);
-            } else if (polyline[p_out].y() < y_min && polyline[p_in].y() >= y_min) {
+            } else if (polyline[p_out].y() <= y_min && polyline[p_in].y() > y_min) {
                 out_intersection_points_on_bottom_edge.emplace_back(p_out);
-            } else if (polyline[p_out].y() > y_max && polyline[p_in].y() <= y_max) {
+            } else if (polyline[p_out].y() >= y_max && polyline[p_in].y() < y_max) {
                 out_intersection_points_on_top_edge.emplace_back(p_out);
             }
         }

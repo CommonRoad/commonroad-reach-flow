@@ -94,6 +94,10 @@ struct Rectangle {
         return x_min <= point.x() && x_max >= point.x() && y_min <= point.y() && y_max >= point.y();
     }
 
+    [[nodiscard]] bool contains_strict(const Eigen::Vector2d &point) const {
+        return x_min < point.x() && x_max > point.x() && y_min < point.y() && y_max > point.y();
+    }
+
     bool operator==(const Rectangle &other) const {
         return x_min == other.x_min && y_min == other.y_min && x_max == other.x_max && y_max == other.y_max;
     }
