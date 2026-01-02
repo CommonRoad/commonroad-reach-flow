@@ -40,25 +40,3 @@ conversion::convert_segment_to_ccs(const BoostSegment &segment, double sample_di
 
     return ccs->convertListOfPointsToCurvilinearCoords(sample_points, 4);
 }
-
-geometry::EigenPolyline
-conversion::convert_line_to_ccs(const Line &line, double sample_dist,
-                                const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ccs) {
-    auto proj_domain_border = ccs->projectionDomainBorder();
-    std::vector<BoostSegment> segments_crossing_proj_domain =
-        line.get_segment_crossing_polygon_border(proj_domain_border);
-    std::vector<geometry::EigenPolyline> sample_points_per_segment(segments_crossing_proj_domain.size());
-    size_t total_sample_num = 0;
-    for (const auto &segment : segments_crossing_proj_domain) {
-        sample_points_per_segment.emplace_back(convert_segment_to_ccs(segment, sample_dist, ccs));
-        total_sample_num += sample_points_per_segment.size();
-    }
-
-    geometry::EigenPolyline sample_points(total_sample_num);
-    for (auto &samples : sample_points_per_segment) {
-        sample_points.insert(sample_points.end(), std::make_move_iterator(samples.begin()),
-                             std::make_move_iterator(samples.end()));
-    }
-
-    return sample_points;
-}

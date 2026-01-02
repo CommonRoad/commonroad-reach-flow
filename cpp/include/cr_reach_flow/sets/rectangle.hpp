@@ -109,64 +109,6 @@ struct Rectangle {
      * @return A vector of connected components, where each component is a set of indices of the rectangles.
      */
     static std::vector<std::unordered_set<size_t>> connected_components(const std::vector<Rectangle> &rectangles);
-
-    /**
-     * Computes an overapproximation of the parts of a polyline that lay within the rectangle
-     * @param polyline The given polyline, assumed to start and end outside the rectangle
-     * @param out_interior_polylines Output parameter. Filled in with pairs, where each pair (i, j) with i <= j
-     * is the indices of the beginning and the ending point of a part within the rectangle.
-     * The beginning point of a part is the point with the greatest index that lays outside the rectangle before the
-     * part, and the ending point of a part is the point with the least index that lays outside the rectangle after the
-     * part.
-     * @param out_intersection_points_on_top_edge Output parameter. Filled in with indices of the approximation of
-     * each intersection points on the top edge, i.e., the edge with maximum value for y.
-     * @param out_intersection_points_on_right_edge Output parameter. Filled in with indices of the approximation of
-     * each intersection points on the right edge, i.e., the edge with maximum value for x.
-     * @param out_intersection_points_on_bottom_edge Output parameter. Filled in with indices of the approximation of
-     * each intersection points on the bottom edge, i.e., the edge with minimum value for y.
-     * @param out_intersection_points_on_left_edge Output parameter. Filled in with indices of the approximation of
-     * each intersection points on the left edge, i.e., the edge with minimum value for x.
-     * @par example
-     * For a rectangle with x_min = y_min = 0 and y_max = y_max = 5, and the following polyline:
-     * @verbatim
-     *  index                0        1       2       3       4        5       6       7
-     *  points               (-1, 3)  (0, 2)  (1, 1)  (2, 0)  (3, -1)  (4, 0)  (5, 1)  (6, 2)
-     *  point in rectangle?  False    True    True    True    False    True    True    False
-     *  edge crossed         left                             bottom                   right
-     *
-     * the result of out_interior_polylines is [(0, 4), (4, 7)]
-     * the result of out_intersection_points_on_top_edge and is []
-     * the result of out_intersection_points_on_right_edge is [7]
-     * the result of out_intersection_points_on_bottom_edge is [4]
-     * the result of out_intersection_points_on_left_edge is [0]
-     * @endverbatim
-     */
-    void intersect_with_polyline(const geometry::EigenPolyline &polyline,
-                                 std::vector<std::pair<size_t, size_t>> &out_interior_polylines,
-                                 std::vector<size_t> &out_intersection_points_on_top_edge,
-                                 std::vector<size_t> &out_intersection_points_on_right_edge,
-                                 std::vector<size_t> &out_intersection_points_on_bottom_edge,
-                                 std::vector<size_t> &out_intersection_points_on_left_edge) const;
-
-    /**
-     * Split the rectangle by a non-self-intersecting polyline and return the AABBs
-     * of over-approximated regions lying on the right side of the polyline.
-     *
-     * Note that small regions may be omitted due to insufficient sampling.
-     */
-    std::vector<Rectangle>
-    split_with_polyline_and_get_regions_on_same_side_of_polyline_as_point(const geometry::EigenPolyline &polyline,
-                                                                          const Eigen::Vector2d &point) const;
-
-    /**
-     * Split the rectangle by a non-self-intersecting polyline and return the AABBs
-     * of over-approximated regions lying on the left side of the polyline.
-     *
-     * Note that small regions may be omitted due to insufficient sampling.
-     */
-    std::vector<Rectangle>
-    split_with_polyline_and_get_regions_on_opposite_side_of_polyline_as_point(const geometry::EigenPolyline &polyline,
-                                                                              const Eigen::Vector2d &point) const;
 };
 
 inline std::ostream &operator<<(std::ostream &os, const Rectangle &rectangle) {

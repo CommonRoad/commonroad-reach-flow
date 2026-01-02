@@ -60,10 +60,8 @@ std::vector<BaseSet> CausesBrakingIntersectionPredicate::restrict_base_set_posit
     auto separating_line = get_line_from_orientation_and_position(other_orientation.value(), pos_with_offset.first,
                                                                   pos_with_offset.second);
     sets::Rectangle rect = base_set.position_rectangle();
-    auto polyline = sets::conversion::convert_line_to_ccs(separating_line, ego_length / 10,
-                                                          ego_ccs); // TODO: a more proper sample dist
-    auto boxes = rect.split_with_polyline_and_get_regions_on_same_side_of_polyline_as_point(
-        polyline, other_pos_in_ego_ccs.value());
+    // TODO: implement
+    std::vector<sets::Rectangle> boxes{};
     return base_set.clamp_to_inside_of_rectangles(boxes);
 }
 
@@ -104,9 +102,8 @@ std::vector<BaseSet> CausesBrakingIntersectionPredicate::restrict_base_set_negat
     auto separating_line = get_line_from_orientation_and_position(other_orientation.value(), pos_with_offset.first,
                                                                   pos_with_offset.second);
     sets::Rectangle rect = base_set.position_rectangle();
-    auto polyline = sets::conversion::convert_line_to_ccs(separating_line, ego_length / 10, ego_ccs);
-    auto boxes = rect.split_with_polyline_and_get_regions_on_opposite_side_of_polyline_as_point(
-        polyline, other_pos_in_ego_ccs.value());
+    // TODO: implement
+    std::vector<sets::Rectangle> boxes{};
     return base_set.clamp_to_inside_of_rectangles(boxes);
 }
 
