@@ -14,6 +14,7 @@ import torch
 from ..utils import config
 from .environmets.cr_mdp import ReachGraphMDP
 from .maxent_deep_irl.value_iteration import deterministic_value_iteration
+from .transformer_net import TransformerRewardNetwork
 
 
 class MaximumEntropyDeepIRL:
@@ -346,23 +347,49 @@ class MaximumEntropyDeepIRL:
         return None
 
 
-def load_network_checkpoint(savepath=None):
+def load_network_checkpoint(model_path=None):
     """
     Loads the IRL agent from a checkpoint file. The agent should then be able to continue training
-    :param savepath: The path to the checkpoint file. If not specified, a default path will be constructed.
-    :type savepath: str
+    Currently optimizer and reward net parameters are hardcoded
+    :param model_path: The path to the checkpoint file. If not specified, no loading possible
+    :type model_path: str
     :return: A tuple containing the loaded model, the optimizer, and the last saved epoch.
     :rtype: Tuple[torch.nn.Module, torch.optim.Optimizer, int]
     """
-    if savepath is None:
-        savepath = f"{config.folder_path_net}{config.time_at_computation}_rewardnet.pth"
-    model = torch.nn.Module()
-    optimizer = torch.optim.Optimizer
+    assert model_path is not None, "Checkpoint path not specified"
+    if config.USE_TRANSFORMER:
+        print("Loading Transformer Reward Network")
+        # model parameters have to be hardcoded for the transformer
+        model = TransformerRewardNetwork(  # TODO central storage of architecture
+            num_features=8,
+            dim_model=64,  # Transformer hidden dimension
+            num_heads=4,  # Number of attention heads
+            num_layers=2,  # Number of transformer layers
+            dim_feedforward=128,  # FFN dimension
+            dropout=0.1,
+            use_positional_encoding=False,  # Not needed for single-token
+        )
 
-    checkpoint = torch.load(savepath, weights_only=False)
-    print(checkpoint.keys())
-    model.load_state_dict(checkpoint["model_state_dict"])
-    optimizer.load_state_dict(checkpoint["optimizer_state_dict"])
+        try:
+            # Model path has to be hardcoded currently
+            # NB Ensure model path is set correctly before training
+            checkpoint = torch.load(model_path, weights_only=False)
+            model.load_state_dict(checkpoint["model_state_dict"])
+            optimizer = torch.optim.Adam(model.parameters(), lr=1e-3)  # copied from IRL_main
+
+        except Exception as e:
+            print(f"Error loading reward network: {e}")
+    else:
+        print("Loading Fully Connected Reward Network")
+        # A standard fully connected network can be loaded without declaring the parameters, since it is a standard torch.nn.Module
+        model = torch.nn.Module()
+
+        checkpoint = torch.load(model_path, weights_only=False)
+        model.load_state_dict(checkpoint["model_state_dict"])
+        optimizer = torch.optim.Adagrad(model.parameters(), lr=0.05)  # copied from IRL_main
+
+    optimizer.load_state_dict(state_dict=checkpoint["optimizer_state_dict"])
     epoch = checkpoint["epoch"]
 
+    print(f"Checkpoint loaded from {model_path}, epoch: {epoch}.\n\tKeys: {checkpoint.keys()}")
     return model, optimizer, epoch

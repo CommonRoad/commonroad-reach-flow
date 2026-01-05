@@ -17,7 +17,7 @@ from torch.utils.tensorboard import SummaryWriter
 from ..utils import config
 from .environmets.cr_mdp import ReachGraphMDP
 from .expert_trajectories import generate_demonstrations
-from .IRL_agent import MaximumEntropyDeepIRL
+from .IRL_agent import MaximumEntropyDeepIRL, load_network_checkpoint
 from .maxent_deep_irl.value_iteration import ValueIterationAgent
 from .transformer_net import TransformerRewardNetwork
 
@@ -82,8 +82,8 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
     """
     tic = time.perf_counter()
     verbose = config.verbose
-    verbose_timings = True
-    full_training = False
+    verbose_timings = False
+    full_training = True
     writer = create_writer()
 
     # - Training setup -
@@ -249,7 +249,6 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
                 demonstrations_cache[training_file] = generate_demonstrations(
                     expert_agent, mdp, n_trajectories, jitter=0, seed=seed, full_coverage=False
                 )
-                print("not using cache")
             demonstrations = demonstrations_cache[training_file]
             if verbose_timings:
                 print(
@@ -306,7 +305,7 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
                 # ---- Creating Environment ----
                 # OPTIMIZATION: Cache the entire MDP object
                 if validation_file not in mdp_cache:
-                    mdp_cache[training_file] = ReachGraphMDP(
+                    mdp_cache[validation_file] = ReachGraphMDP(
                         initial_state_distribution=0,
                         render_mode="rgb_array",
                         csv_filepath=f"{folderpath_val}{validation_file}",
@@ -365,7 +364,7 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
                 )
                 # ---- Creating Environment ----
                 if test_file not in mdp_cache:
-                    mdp_cache[training_file] = ReachGraphMDP(
+                    mdp_cache[test_file] = ReachGraphMDP(
                         initial_state_distribution=0,
                         render_mode="rgb_array",
                         csv_filepath=f"{folderpath_test}{test_file}",
@@ -530,4 +529,11 @@ def log_reward_comparison(writer, env, predicted_rewards, logging_index):
 
 
 if __name__ == "__main__":
-    main_training_handler()  # pylint: disable=missing-kwoa
+    continue_training = True  # Bool if a pretrained network should be trained further NB: Check model path
+    if continue_training:
+        model_path = "commonroad-reach-flow/data/networks/25.12.23:22:38:05_IRLagent_epoch4_transformer.pth"
+        model, optimizer, trained_epochs = load_network_checkpoint(model_path)
+        model.train()  # Ensure NN/model is set to training mode
+        main_training_handler(model, optimizer, trained_epochs)
+    else:
+        main_training_handler()

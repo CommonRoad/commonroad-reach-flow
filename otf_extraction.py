@@ -37,9 +37,9 @@ class SizeCost(core.driving_corridor.cost_functions.DynamicDrivabilityCost):
             self.cost_visualizer = visualize_costs.CostVisualizer()
         if config.USE_COST_NN:
             self.reward_net = TransformerRewardNetwork(  # TODO central storage of architecture
-                n_features=8,
-                d_model=64,  # Transformer hidden dimension
-                nhead=4,  # Number of attention heads
+                num_features=8,
+                dim_model=64,  # Transformer hidden dimension
+                num_heads=4,  # Number of attention heads
                 num_layers=2,  # Number of transformer layers
                 dim_feedforward=128,  # FFN dimension
                 dropout=0.1,
