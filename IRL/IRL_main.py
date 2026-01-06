@@ -95,6 +95,7 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
     if already_trained_epochs == 0:
         print("Starting new training run")
     else:  # The model will still train for n_epochs epochs, but the tensorboard logging will start at epoch
+        already_trained_epochs += 1  # temporary fix due to range stopping at n-1
         print(
             f"Resuming training run, already trained for {already_trained_epochs} epochs, will train for {n_epochs} more epochs"
         )
@@ -175,7 +176,7 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
     tic = time.perf_counter()
     if full_training:  # Train on all available scenarios
         # -- environment setup --
-        # NB: might encounter relative path problems when running, addin './.' at the start of each path might work
+        # NB: might encounter relative path problems when running, adding './.' at the start of each path might work
         folderpath_train = f"{config.folder_path_DF_csv_train}"  # Assuming all training csv are in the same folder
         folderpath_val = f"{config.folder_path_DF_csv_val}"  # Assuming all training csv are in the same folder
         folderpath_test = f"{config.folder_path_DF_csv_test}"
@@ -387,15 +388,13 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
 
                 agent_found_expert_traj = maxent_deep_irl.validate()
                 found_trajectories_list.append(agent_found_expert_traj)
+
+                log_index = (epoch + already_trained_epochs) * len(test_files) + i_test
                 writer.add_scalar(
                     f"Test/Expert_trajectory_Epoch{epoch+already_trained_epochs}", agent_found_expert_traj, i_test
                 )
-                writer.add_scalar(
-                    "Time/per_scenario_validation", (time.perf_counter() - tic_time_per_scenario), log_index
-                )
-                writer.add_scalar(
-                    "Time/n_states_validation", (time.perf_counter() - tic_time_per_scenario), mdp.n_states
-                )
+                writer.add_scalar("Time/per_scenario_test", (time.perf_counter() - tic_time_per_scenario), log_index)
+                writer.add_scalar("Time/n_states_test", (time.perf_counter() - tic_time_per_scenario), mdp.n_states)
 
                 i_test += 1
             writer.add_scalar(
