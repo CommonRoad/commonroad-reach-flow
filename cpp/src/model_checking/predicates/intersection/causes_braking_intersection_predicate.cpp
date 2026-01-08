@@ -77,7 +77,8 @@ std::vector<BaseSet> CausesBrakingIntersectionPredicate::restrict_base_set_posit
         }
         return {};
     }
-    std::vector<geometry::EigenPolyline> interior_polylines(interior_polylines_cartesian.size());
+    std::vector<geometry::EigenPolyline> interior_polylines;
+    interior_polylines.reserve(interior_polylines_cartesian.size());
     std::ranges::transform(interior_polylines_cartesian, interior_polylines.begin(),
                            [this, &ego_ccs](const auto &segment) {
                                return sets::conversion::convert_segment_to_ccs(segment, ego_length / 2.0, ego_ccs);
@@ -141,7 +142,8 @@ std::vector<BaseSet> CausesBrakingIntersectionPredicate::restrict_base_set_negat
         }
         return {std::move(base_set)};
     }
-    std::vector<geometry::EigenPolyline> interior_polylines(interior_polylines_cartesian.size());
+    std::vector<geometry::EigenPolyline> interior_polylines;
+    interior_polylines.reserve(interior_polylines_cartesian.size());
     std::ranges::transform(interior_polylines_cartesian, interior_polylines.begin(),
                            [this, &ego_ccs](const auto &segment) {
                                return sets::conversion::convert_segment_to_ccs(segment, ego_length / 2.0, ego_ccs);

@@ -61,7 +61,8 @@ std::vector<BoostSegment> Line::get_segments_inside_polygon(const BoostPolygon &
     bg::model::linestring<Vertex> intersection_points_with_polygon = get_intersection_points_with_polygon(polygon);
 
     std::ranges::sort(intersection_points_with_polygon);
-    std::vector<BoostSegment> segments_crossing_polygon(intersection_points_with_polygon.size());
+    std::vector<BoostSegment> segments_crossing_polygon;
+    segments_crossing_polygon.reserve(intersection_points_with_polygon.size());
     if (intersection_points_with_polygon.empty()) {
         return segments_crossing_polygon;
     }
