@@ -66,7 +66,7 @@ pip install -v --no-build-isolation -e .
 
 Note that this is considered experimental by `scikit-build-core` and is subject to change.
 For more information, please see
-the [documentation](https://scikit-build-core.readthedocs.io/en/latest/configuration.html#editable-installs)
+the [documentation](https://scikit-build-core.readthedocs.io/en/latest/configuration/index.html#editable-installs)
 of `scikit-build-core`.
 Flags:
 
