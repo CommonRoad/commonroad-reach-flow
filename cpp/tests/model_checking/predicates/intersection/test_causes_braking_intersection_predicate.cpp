@@ -23,7 +23,7 @@ TEST_F(CausesBrakingIntersectionPredicateTest, testest) {
         std::cout << s << std::endl;
     }
     std::cout << "--------------" << std::endl;
-    CausesBrakingIntersectionPredicate pred_neg(true, 100, 2.0, 2.0, -1.0);
+    CausesBrakingIntersectionPredicate pred_neg(true, 100, 2.0, 2.0, 1.0);
     auto res_neg = pred_neg.restrict_base_set(0, base_set, test_envs.world_intersection_conflict_area,
                                               test_envs.ccs_intersection_conflict_area);
     for (auto s : res_neg) {

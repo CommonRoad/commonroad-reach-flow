@@ -130,10 +130,10 @@ std::vector<BaseSet> BaseSet::clamp_to_inside_of_rectangles(const std::vector<Re
     base_sets.reserve(rects.size());
     for (const auto &[x_min, y_min, x_max, y_max] : rects) {
         BaseSet base_set = *this;
-        clamp_p_lon_max(x_max);
-        clamp_p_lon_min(x_min);
-        clamp_p_lat_max(y_max);
-        clamp_p_lat_min(y_min);
+        base_set.clamp_p_lon_max(x_max);
+        base_set.clamp_p_lon_min(x_min);
+        base_set.clamp_p_lat_max(y_max);
+        base_set.clamp_p_lat_min(y_min);
         base_sets.emplace_back(base_set);
     }
 
