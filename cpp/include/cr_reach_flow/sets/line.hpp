@@ -26,10 +26,11 @@ class Line {
     // get all parts of the line within the polygon
     std::vector<BoostSegment> get_segments_inside_polygon(const BoostPolygon &polygon) const;
     // get all parts of the line within the polygon surrounded by the given border
-    std::vector<BoostSegment> get_segment_crossing_polygon_border(const geometry::EigenPolyline &polygon_border) const;
+    std::vector<BoostSegment> get_segments_crossing_polygon_border(const geometry::EigenPolyline &polygon_border) const;
     static constexpr double EPS = 1e-6; // if a coefficient is less than this EPS, it is considered close enough to 0.
     double get_y_from_x(double x) const;
     double get_x_from_y(double y) const;
+    bool is_point_on_negative_side(double x, double y) const;
 
   private:
     double a;

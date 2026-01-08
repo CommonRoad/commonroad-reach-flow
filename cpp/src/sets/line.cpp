@@ -29,6 +29,7 @@ double Line::get_x_from_y(double y) const {
     }
     return (-c - b * y) / a;
 }
+bool Line::is_point_on_negative_side(double x, double y) const { return a * x + b * y < 0; }
 
 bg::model::linestring<Vertex> Line::get_intersection_points_with_polygon(const BoostPolygon &polygon) const {
     bg::model::linestring<Vertex> intersection_points;
@@ -81,7 +82,7 @@ std::vector<BoostSegment> Line::get_segments_inside_polygon(const BoostPolygon &
 }
 
 std::vector<BoostSegment>
-Line::get_segment_crossing_polygon_border(const geometry::EigenPolyline &polygon_border) const {
+Line::get_segments_crossing_polygon_border(const geometry::EigenPolyline &polygon_border) const {
     BoostPolygon polygon;
     polygon.outer().reserve(polygon_border.size());
     for (const auto &p : polygon_border) {

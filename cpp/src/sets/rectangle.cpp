@@ -1,10 +1,8 @@
 #include "cr_reach_flow/sets/rectangle.hpp"
 
 #include <boost/graph/adjacency_list.hpp>
-#include <boost/polygon/polygon.hpp>
-
-#include "cr_reach_flow/sets/partitioned_rectangle.hpp"
 #include <boost/graph/connected_components.hpp>
+#include <boost/polygon/polygon.hpp>
 #include <cmath>
 #include <set>
 

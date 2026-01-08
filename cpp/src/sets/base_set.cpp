@@ -126,7 +126,8 @@ std::vector<BaseSet> BaseSet::clamp_to_outside_of_box(BaseSet base_set,
 }
 
 std::vector<BaseSet> BaseSet::clamp_to_inside_of_rectangles(const std::vector<Rectangle> &rects) {
-    std::vector<BaseSet> base_sets(rects.size());
+    std::vector<BaseSet> base_sets;
+    base_sets.reserve(rects.size());
     for (const auto &[x_min, y_min, x_max, y_max] : rects) {
         BaseSet base_set = *this;
         clamp_p_lon_max(x_max);
