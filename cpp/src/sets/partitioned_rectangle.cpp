@@ -214,8 +214,7 @@ PartitionedRectangle::collect_vertices_on_border_for_each_region(
     const size_t n_regions = interior_polylines.size() + 1;
 
     // get the vertices in each region contained in vertex_on_border
-    std::vector<std::vector<vertex_type_alias>> regions_temp_representation;
-    regions_temp_representation.reserve(n_regions);
+    std::vector<std::vector<vertex_type_alias>> regions_temp_representation(n_regions);
     std::vector visited(vertices_on_border.size(), false);
     for (size_t i = 0; i < n_regions; ++i) {
         size_t index = 0;

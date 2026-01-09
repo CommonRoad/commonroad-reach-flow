@@ -50,11 +50,6 @@ std::vector<BaseSet> CausesBrakingIntersectionPredicate::restrict_base_set_posit
         spdlog::warn("No prediction for obstacle {} at step {}, cannot restrict reach node.", obstacle_id, step);
         return {std::move(base_set)};
     }
-    auto other_pos_in_ego_ccs = get_obstacle_position_in_curvilinear_coordinate(step, other, ego_ccs);
-    if (!other_pos_in_ego_ccs.has_value()) {
-        spdlog::warn("No prediction for obstacle {} at step {}, cannot restrict reach node.", obstacle_id, step);
-        return {std::move(base_set)};
-    }
 
     auto pos_with_offset = get_position_with_offset(other_front.value().first, other_front.value().second,
                                                     distance_threshold, other_orientation.value());
@@ -79,7 +74,7 @@ std::vector<BaseSet> CausesBrakingIntersectionPredicate::restrict_base_set_posit
     }
     std::vector<geometry::EigenPolyline> interior_polylines;
     interior_polylines.reserve(interior_polylines_cartesian.size());
-    std::ranges::transform(interior_polylines_cartesian, interior_polylines.begin(),
+    std::ranges::transform(interior_polylines_cartesian, std::back_inserter(interior_polylines),
                            [this, &ego_ccs](const auto &segment) {
                                return sets::conversion::convert_segment_to_ccs(segment, ego_length / 2.0, ego_ccs);
                            });
@@ -115,11 +110,6 @@ std::vector<BaseSet> CausesBrakingIntersectionPredicate::restrict_base_set_negat
         spdlog::warn("No prediction for obstacle {} at step {}, cannot restrict reach node.", obstacle_id, step);
         return {std::move(base_set)};
     }
-    auto other_pos_in_ego_ccs = get_obstacle_position_in_curvilinear_coordinate(step, other, ego_ccs);
-    if (!other_pos_in_ego_ccs.has_value()) {
-        spdlog::warn("No prediction for obstacle {} at step {}, cannot restrict reach node.", obstacle_id, step);
-        return {std::move(base_set)};
-    }
 
     auto pos_with_offset = get_position_with_offset(other_front.value().first, other_front.value().second,
                                                     distance_threshold, other_orientation.value());
@@ -144,7 +134,7 @@ std::vector<BaseSet> CausesBrakingIntersectionPredicate::restrict_base_set_negat
     }
     std::vector<geometry::EigenPolyline> interior_polylines;
     interior_polylines.reserve(interior_polylines_cartesian.size());
-    std::ranges::transform(interior_polylines_cartesian, interior_polylines.begin(),
+    std::ranges::transform(interior_polylines_cartesian, std::back_inserter(interior_polylines),
                            [this, &ego_ccs](const auto &segment) {
                                return sets::conversion::convert_segment_to_ccs(segment, ego_length / 2.0, ego_ccs);
                            });
@@ -203,15 +193,6 @@ std::optional<Eigen::Vector2d> CausesBrakingIntersectionPredicate::get_obstacle_
 std::optional<std::pair<double, double>> CausesBrakingIntersectionPredicate::get_obstacle_front_global_position(
     int step, const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs,
     const std::shared_ptr<Obstacle> &obstacle) const {
-    std::shared_ptr<State> obstacle_state;
-    try {
-        obstacle_state = obstacle->getStateByTimeStep(step);
-    } catch (std::logic_error &e) {
-        return std::nullopt;
-    }
-    if (!ego_ccs->cartesianPointInProjectionDomain(obstacle_state->getXPosition(), obstacle_state->getYPosition())) {
-        return std::nullopt;
-    }
     auto front_pos = obstacle->getFrontXYCoordinates(step);
     if (front_pos.size() < 2) {
         return std::nullopt;
