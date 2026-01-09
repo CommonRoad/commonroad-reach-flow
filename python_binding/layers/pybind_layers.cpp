@@ -100,8 +100,7 @@ void export_semantic(nb::module_ &module) {
         .def(nb::init<>())
         .def_rw("minimum_region_area", &semantic::splitters::SemanticSplitterParameters::minimum_region_area)
         .def_rw("lanelet_inflation_radius", &semantic::splitters::SemanticSplitterParameters::lanelet_inflation_radius)
-        .def_rw("predicate_config", &semantic::splitters::SemanticSplitterParameters::predicate_config)
-        .def_rw("route_lanelet_ids", &semantic::splitters::SemanticSplitterParameters::route_lanelet_ids);
+        .def_rw("predicate_config", &semantic::splitters::SemanticSplitterParameters::predicate_config);
 
     nb::class_<semantic::SemanticSplitter<DynamicReachNode>, Layer<DynamicReachNode>>(semantic, "SemanticSplitter")
         .def(nb::init<std::shared_ptr<reach_flow::model_checking::FiniteAutomaton>, std::shared_ptr<World>,

@@ -76,7 +76,8 @@ class Runner:
         route = route_planner.generate_reference_path_from_lanelet_network_and_planning_problem(
             self.scenario.lanelet_network, self.planning_problem
         )
-        self.splitter_params.route_lanelet_ids = set(route.lanelet_ids)
+        self.predicate_config.route_lanelet_ids = set(route.lanelet_ids)
+        self.splitter_params.predicate_config = self.predicate_config
         self.ccs = CurvilinearCoordinateSystem(route.reference_path, CLCSParams())
 
         # create collision checker

@@ -4,8 +4,9 @@
 #include "cr_reach_flow/model_checking/predicates/ego_independent/ego_independent_predicate.hpp"
 #include "cr_reach_flow/model_checking/predicates/general/cut_in_predicate.hpp"
 #include "cr_reach_flow/model_checking/predicates/position/behind_obstacle_predicate.hpp"
+#include "cr_reach_flow/model_checking/predicates/position/ego_in_intersection_conflict_area_of_predicate.hpp"
 #include "cr_reach_flow/model_checking/predicates/position/in_front_of_obstacle_predicate.hpp"
-#include "cr_reach_flow/model_checking/predicates/position/in_intersection_conflict_area_predicate.hpp"
+#include "cr_reach_flow/model_checking/predicates/position/in_intersection_conflict_area_of_ego_predicate.hpp"
 #include "cr_reach_flow/model_checking/predicates/position/in_lanelet_predicate.hpp"
 #include "cr_reach_flow/model_checking/predicates/position/in_same_lane_predicate.hpp"
 #include "cr_reach_flow/model_checking/predicates/position/left_of_obstacle_predicate.hpp"
@@ -167,8 +168,18 @@ class PredicateFactory {
      * @param obstacle_id ID of the obstacle.
      * @return The created predicate.
      */
-    [[nodiscard]] std::unique_ptr<position::InIntersectionConflictAreaPredicate>
-    make_in_intersection_conflict_area_predicate(bool negated, size_t obstacle_id) const;
+    [[nodiscard]] std::unique_ptr<position::EgoInIntersectionConflictAreaOfPredicate>
+    make_ego_in_intersection_conflict_area_of_predicate(bool negated, size_t obstacle_id) const;
+
+    /**
+     * Create an in intersection area predicate using the factory's configuration.
+     *
+     * @param negated Whether the predicate is negated.
+     * @param obstacle_id ID of the obstacle.
+     * @return The created predicate.
+     */
+    [[nodiscard]] std::unique_ptr<position::InIntersectionConflictAreaOfEgoPredicate>
+    make_in_intersection_conflict_area_of_ego_predicate(bool negated, size_t obstacle_id) const;
 
     /**
      * Create a cut in predicate using the factory's configuration.

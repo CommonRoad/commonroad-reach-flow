@@ -165,7 +165,7 @@ TestEnvironments::Environment TestEnvironments::setup_env_intersection_conflict_
 
     auto road_network = std::make_shared<RoadNetwork>(std::vector{ego_lane, obs_lane});
 
-    auto state_obs1 = std::make_shared<State>(time_step, 12, 5, 5, 0, -std::numbers::pi / 2);
+    auto state_obs1 = std::make_shared<State>(time_step, 12, 6, 5, 0, -std::numbers::pi / 2);
     auto obs1 = std::make_shared<Obstacle>();
     obs1->setId(intersection_conflict_area_id_obstacle);
     obs1->setObstacleRole(ObstacleRole::DYNAMIC);
@@ -175,9 +175,18 @@ TestEnvironments::Environment TestEnvironments::setup_env_intersection_conflict_
     obs1->setCurrentState(state_obs1);
     obs1->setGeoShape(std::make_unique<Rectangle>(3, 2));
 
+    auto state_obs2 = std::make_shared<State>(time_step, 12, 2, 5, 0, -std::numbers::pi / 2);
+    auto obs2 = std::make_shared<Obstacle>();
+    obs2->setId(intersection_conflict_area_id_obstacle_intersecting);
+    obs2->setObstacleRole(ObstacleRole::DYNAMIC);
+    obs2->setObstacleType(ObstacleType::car);
+    obs2->setActuatorParameters(ActuatorParameters{50.8, 10.5});
+    obs2->setSensorParameters(SensorParameters{250.0, 250.0});
+    obs2->setCurrentState(state_obs2);
+    obs2->setGeoShape(std::make_unique<Rectangle>(3, 2));
+
     auto world = std::make_shared<World>("testWorldIntersectionConflictArea", time_step, road_network,
-                                         std::vector<std::shared_ptr<Obstacle>>{},
-                                         std::vector<std::shared_ptr<Obstacle>>{obs1}, 0.1);
+                                         std::vector<std::shared_ptr<Obstacle>>{}, std::vector{obs1, obs2}, 0.1);
 
     // reference path aligned with cartesian axes so that CCS coordinates are equal to cartesian coordinates
     geometry::EigenPolyline ref_path_one{{0, 0}, {10, 0}, {20, 0}, {30, 0}, {40, 0}, {50, 0}};
