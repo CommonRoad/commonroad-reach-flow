@@ -51,14 +51,19 @@ std::vector<BaseSet> CausesBrakingIntersectionPredicate::restrict_base_set_posit
         return {std::move(base_set)};
     }
 
+    std::cout << "before pos_with_offset" << '\n';
     auto pos_with_offset = get_position_with_offset(other_front.value().first, other_front.value().second,
                                                     distance_threshold, other_orientation.value());
     auto separating_line = get_line_from_orientation_and_position(other_orientation.value(), pos_with_offset.first,
                                                                   pos_with_offset.second);
     sets::Rectangle rect = base_set.position_rectangle();
     std::vector<geometry::EigenPolyline> triangle_mesh;
+    std::cout << "before convertRectangleToCartesianCoords"
+              << "\n";
     auto rect_in_carte_coord =
         ego_ccs->convertRectangleToCartesianCoords(rect.x_min, rect.x_max, rect.y_min, rect.y_max, triangle_mesh);
+    std::cout << "before get_segments_crossing_polygon_border"
+              << "\n";
     std::vector<sets::BoostSegment> interior_segments =
         separating_line.get_segments_crossing_polygon_border(rect_in_carte_coord);
     if (interior_segments.empty()) {
@@ -74,11 +79,15 @@ std::vector<BaseSet> CausesBrakingIntersectionPredicate::restrict_base_set_posit
     }
     std::vector<geometry::EigenPolyline> interior_polylines;
     interior_polylines.reserve(interior_segments.size());
+    std::cout << "before converting segments to ccs" << '\n';
     std::ranges::transform(interior_segments, std::back_inserter(interior_polylines),
                            [this, &ego_ccs](const auto &segment) {
                                return sets::conversion::convert_segment_to_ccs(segment, ego_length / 4.0, ego_ccs);
                            });
+
+    std::cout << "before constructing partitioned_rectangle" << '\n';
     sets::PartitionedRectangle partitioned_rectangle(rect, interior_polylines);
+    std::cout << "after constructing partitioned_rectangle" << '\n';
     bool is_other_front_on_right_side_of_polyline = is_point_on_right_side_of_segment(
         interior_segments[0], {other_front.value().first, other_front.value().second});
     std::vector<sets::Rectangle> boxes = is_other_front_on_right_side_of_polyline
