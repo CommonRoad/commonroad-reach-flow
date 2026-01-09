@@ -6,6 +6,7 @@
 #include "cr_reach_flow/sets/base_set.hpp"
 
 #include <gtest/gtest.h>
+#include <numbers>
 
 class CausesBrakingIntersectionPredicateTest : public testing::Test {
   protected:
@@ -14,6 +15,8 @@ class CausesBrakingIntersectionPredicateTest : public testing::Test {
     TestEnvironments test_envs;
 
     reach_flow::sets::BaseSet base_set{{0, 0, 30, 5}, {-3, 0, 3, 1}};
+    reach_flow::sets::BaseSet base_set_2parts{{1, 0, 8 * std::numbers::sqrt2, 5}, {-1, 0, 1, 1}};
+    reach_flow::sets::BaseSet base_set_3parts{{1, 0, 8 * std::numbers::sqrt2, 5}, {-1, 0, 1, 1}};
 };
 
 inline std::ostream &operator<<(std::ostream &os, const reach_flow::sets::BaseSet &baseset) {

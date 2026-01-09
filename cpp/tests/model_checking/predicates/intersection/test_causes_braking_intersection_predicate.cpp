@@ -30,3 +30,39 @@ TEST_F(CausesBrakingIntersectionPredicateTest, testest) {
         std::cout << s << std::endl;
     }
 }
+
+TEST_F(CausesBrakingIntersectionPredicateTest, two_parts) {
+    CausesBrakingIntersectionPredicate pred_pos(false, 100, 2.0, 2.5, 1.0);
+    std::cout << base_set_2parts << std::endl;
+    std::cout << ".............." << std::endl;
+    auto res_pos = pred_pos.restrict_base_set(0, base_set_2parts, test_envs.world_causes_braking_intersection_2parts,
+                                              test_envs.ccs_causes_braking_intersection_2parts);
+    for (auto s : res_pos) {
+        std::cout << s << std::endl;
+    }
+    std::cout << "--------------" << std::endl;
+    CausesBrakingIntersectionPredicate pred_neg(true, 100, 2.0, 2.5, 1.0);
+    auto res_neg = pred_neg.restrict_base_set(0, base_set_2parts, test_envs.world_causes_braking_intersection_2parts,
+                                              test_envs.ccs_causes_braking_intersection_2parts);
+    for (auto s : res_neg) {
+        std::cout << s << std::endl;
+    }
+}
+
+TEST_F(CausesBrakingIntersectionPredicateTest, three_parts) {
+    CausesBrakingIntersectionPredicate pred_pos(false, 100, 2.0, 2.5, 1.0);
+    std::cout << base_set_3parts << std::endl;
+    std::cout << ".............." << std::endl;
+    auto res_pos = pred_pos.restrict_base_set(0, base_set_3parts, test_envs.world_causes_braking_intersection_3parts,
+                                              test_envs.ccs_causes_braking_intersection_3parts);
+    for (auto s : res_pos) {
+        std::cout << s << std::endl;
+    }
+    std::cout << "--------------" << std::endl;
+    CausesBrakingIntersectionPredicate pred_neg(true, 100, 2.0, 2.5, 1.0);
+    auto res_neg = pred_neg.restrict_base_set(0, base_set_3parts, test_envs.world_causes_braking_intersection_3parts,
+                                              test_envs.ccs_causes_braking_intersection_3parts);
+    for (auto s : res_neg) {
+        std::cout << s << std::endl;
+    }
+}
