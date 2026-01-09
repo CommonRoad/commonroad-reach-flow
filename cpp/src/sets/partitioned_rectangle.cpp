@@ -363,15 +363,6 @@ Rectangle PartitionedRectangle::compute_AABB_for_region(const std::vector<Eigen:
     return Rectangle{min_x, min_y, max_x, max_y};
 }
 
-bool PartitionedRectangle::is_point_on_right_side_of_polyline(Eigen::Vector2d p) const {
-    const auto &polyline = interior_polylines[0];
-    const Eigen::Vector2d v_polyline_start_to_end = polyline[polyline.size() - 1] - polyline[0];
-    const Eigen::Vector2d v_polyline_start_to_p = p - polyline[0];
-    double cross_prod_res = v_polyline_start_to_end.x() * v_polyline_start_to_p.y() -
-                            v_polyline_start_to_end.y() * v_polyline_start_to_p.x();
-    return cross_prod_res < 0;
-}
-
 std::vector<Rectangle> PartitionedRectangle::get_AABBs_of_regions_on_right_side_of_polyline() const {
     std::vector<Rectangle> AABBs;
     for (size_t i_regions = 0; i_regions < regions.size(); ++i_regions) {
@@ -390,16 +381,4 @@ std::vector<Rectangle> PartitionedRectangle::get_AABBs_of_regions_on_left_side_o
         }
     }
     return AABBs;
-}
-
-std::vector<Rectangle> PartitionedRectangle::get_AABBs_of_regions_on_same_side_of_polyline_as_point(double x,
-                                                                                                    double y) const {
-    return is_point_on_right_side_of_polyline({x, y}) ? get_AABBs_of_regions_on_right_side_of_polyline()
-                                                      : get_AABBs_of_regions_on_left_side_of_polyline();
-}
-
-std::vector<Rectangle>
-PartitionedRectangle::get_AABBs_of_regions_on_opposite_side_of_polyline_as_point(double x, double y) const {
-    return is_point_on_right_side_of_polyline({x, y}) ? get_AABBs_of_regions_on_left_side_of_polyline()
-                                                      : get_AABBs_of_regions_on_right_side_of_polyline();
 }

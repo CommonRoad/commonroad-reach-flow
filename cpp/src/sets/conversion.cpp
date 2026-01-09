@@ -22,21 +22,21 @@ polygon_type conversion::convert_to_ccs(const polygon_type &polygon,
 geometry::EigenPolyline
 conversion::convert_segment_to_ccs(const BoostSegment &segment, double sample_dist,
                                    const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ccs) {
-    double dx = segment.first.x - segment.second.x;
-    double dy = segment.first.y - segment.second.y;
+    double dx = segment.second.x - segment.first.x;
+    double dy = segment.second.y - segment.first.y;
     const double dist = std::sqrt(dx * dx + dy * dy);
-    const size_t sample_num = static_cast<size_t>(sample_dist / dist) + 1;
+    const size_t sample_num = static_cast<size_t>(dist / sample_dist);
 
+    double dx_sample = dx / sample_num;
+    double dy_sample = dy / sample_num;
     geometry::EigenPolyline sample_points;
     sample_points.reserve(sample_num + 1);
     for (size_t i = 0; i < sample_num; i++) {
-        Eigen::Vector2d samplePoint{segment.first.x + i * dx, segment.first.y + i * dy};
+        Eigen::Vector2d samplePoint{segment.first.x + i * dx_sample, segment.first.y + i * dy_sample};
         sample_points.emplace_back(samplePoint);
     }
-    if (sample_points.back().x() != segment.second.x || sample_points.back().y() != segment.second.y) {
-        Eigen::Vector2d lastPoint{segment.second.x, segment.second.y};
-        sample_points.emplace_back(lastPoint);
-    }
+    Eigen::Vector2d lastPoint{segment.second.x, segment.second.y};
+    sample_points.emplace_back(lastPoint);
 
     return ccs->convertListOfPointsToCurvilinearCoords(sample_points, 4);
 }

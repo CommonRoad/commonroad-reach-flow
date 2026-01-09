@@ -59,9 +59,9 @@ std::vector<BaseSet> CausesBrakingIntersectionPredicate::restrict_base_set_posit
     std::vector<geometry::EigenPolyline> triangle_mesh;
     auto rect_in_carte_coord =
         ego_ccs->convertRectangleToCartesianCoords(rect.x_min, rect.x_max, rect.y_min, rect.y_max, triangle_mesh);
-    std::vector<sets::BoostSegment> interior_polylines_cartesian =
+    std::vector<sets::BoostSegment> interior_segments =
         separating_line.get_segments_crossing_polygon_border(rect_in_carte_coord);
-    if (interior_polylines_cartesian.empty()) {
+    if (interior_segments.empty()) {
         bool other_side =
             separating_line.is_point_on_negative_side(other_front.value().first, other_front.value().second);
         auto rect_left_bottom_corner = ego_ccs->convertToCartesianCoords(rect.x_min, rect.y_min);
@@ -73,14 +73,17 @@ std::vector<BaseSet> CausesBrakingIntersectionPredicate::restrict_base_set_posit
         return {};
     }
     std::vector<geometry::EigenPolyline> interior_polylines;
-    interior_polylines.reserve(interior_polylines_cartesian.size());
-    std::ranges::transform(interior_polylines_cartesian, std::back_inserter(interior_polylines),
+    interior_polylines.reserve(interior_segments.size());
+    std::ranges::transform(interior_segments, std::back_inserter(interior_polylines),
                            [this, &ego_ccs](const auto &segment) {
-                               return sets::conversion::convert_segment_to_ccs(segment, ego_length / 2.0, ego_ccs);
+                               return sets::conversion::convert_segment_to_ccs(segment, ego_length / 4.0, ego_ccs);
                            });
     sets::PartitionedRectangle partitioned_rectangle(rect, interior_polylines);
-    std::vector<sets::Rectangle> boxes = partitioned_rectangle.get_AABBs_of_regions_on_same_side_of_polyline_as_point(
-        other_front.value().first, other_front.value().second);
+    bool is_other_front_on_right_side_of_polyline = is_point_on_right_side_of_segment(
+        interior_segments[0], {other_front.value().first, other_front.value().second});
+    std::vector<sets::Rectangle> boxes = is_other_front_on_right_side_of_polyline
+                                             ? partitioned_rectangle.get_AABBs_of_regions_on_right_side_of_polyline()
+                                             : partitioned_rectangle.get_AABBs_of_regions_on_left_side_of_polyline();
     return base_set.clamp_to_inside_of_rectangles(boxes);
 }
 
@@ -119,9 +122,9 @@ std::vector<BaseSet> CausesBrakingIntersectionPredicate::restrict_base_set_negat
     std::vector<geometry::EigenPolyline> triangle_mesh;
     auto rect_in_carte_coord =
         ego_ccs->convertRectangleToCartesianCoords(rect.x_min, rect.x_max, rect.y_min, rect.y_max, triangle_mesh);
-    std::vector<sets::BoostSegment> interior_polylines_cartesian =
+    std::vector<sets::BoostSegment> interior_segments =
         separating_line.get_segments_crossing_polygon_border(rect_in_carte_coord);
-    if (interior_polylines_cartesian.empty()) {
+    if (interior_segments.empty()) {
         bool other_side =
             separating_line.is_point_on_negative_side(other_front.value().first, other_front.value().second);
         auto rect_left_bottom_corner = ego_ccs->convertToCartesianCoords(rect.x_min, rect.y_min);
@@ -133,15 +136,17 @@ std::vector<BaseSet> CausesBrakingIntersectionPredicate::restrict_base_set_negat
         return {std::move(base_set)};
     }
     std::vector<geometry::EigenPolyline> interior_polylines;
-    interior_polylines.reserve(interior_polylines_cartesian.size());
-    std::ranges::transform(interior_polylines_cartesian, std::back_inserter(interior_polylines),
+    interior_polylines.reserve(interior_segments.size());
+    std::ranges::transform(interior_segments, std::back_inserter(interior_polylines),
                            [this, &ego_ccs](const auto &segment) {
-                               return sets::conversion::convert_segment_to_ccs(segment, ego_length / 2.0, ego_ccs);
+                               return sets::conversion::convert_segment_to_ccs(segment, ego_length / 4.0, ego_ccs);
                            });
     sets::PartitionedRectangle partitioned_rectangle(rect, interior_polylines);
-    std::vector<sets::Rectangle> boxes =
-        partitioned_rectangle.get_AABBs_of_regions_on_opposite_side_of_polyline_as_point(other_front.value().first,
-                                                                                         other_front.value().second);
+    bool is_other_front_on_right_side_of_polyline = is_point_on_right_side_of_segment(
+        interior_segments[0], {other_front.value().first, other_front.value().second});
+    std::vector<sets::Rectangle> boxes = is_other_front_on_right_side_of_polyline
+                                             ? partitioned_rectangle.get_AABBs_of_regions_on_left_side_of_polyline()
+                                             : partitioned_rectangle.get_AABBs_of_regions_on_right_side_of_polyline();
     return base_set.clamp_to_inside_of_rectangles(boxes);
 }
 
@@ -217,4 +222,14 @@ reach_flow::sets::Line CausesBrakingIntersectionPredicate::get_line_from_orienta
     // cosine * x1 - cosine * x + sine * x2 - sine * y = 0
     // cosine * x1 + sine * x2 + (-cosine * x - sine * y) = 0
     return {cosine, sine, -(cosine * x + sine * y)};
+}
+
+bool CausesBrakingIntersectionPredicate::is_point_on_right_side_of_segment(const sets::BoostSegment &segment,
+                                                                           const Eigen::Vector2d &p) const {
+    const Eigen::Vector2d v_polyline_start_to_end = {segment.second.x - segment.first.x,
+                                                     segment.second.y - segment.first.y};
+    const Eigen::Vector2d v_polyline_start_to_p = {p.x() - segment.first.x, p.y() - segment.first.y};
+    double cross_prod_res = v_polyline_start_to_end.x() * v_polyline_start_to_p.y() -
+                            v_polyline_start_to_end.y() * v_polyline_start_to_p.x();
+    return cross_prod_res < 0;
 }

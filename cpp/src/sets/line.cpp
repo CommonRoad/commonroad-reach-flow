@@ -78,6 +78,7 @@ std::vector<BoostSegment> Line::get_segments_inside_polygon(const BoostPolygon &
                 segments_crossing_polygon.emplace_back(p_last, p_curr);
             }
         }
+        p_last = p_curr;
     }
     return segments_crossing_polygon;
 }

@@ -12,8 +12,8 @@ namespace reach_flow::sets {
 class PartitionedRectangle {
   public:
     PartitionedRectangle(const Rectangle &rectangle, const std::vector<geometry::EigenPolyline> &interior_polylines);
-    std::vector<Rectangle> get_AABBs_of_regions_on_same_side_of_polyline_as_point(double x, double y) const;
-    std::vector<Rectangle> get_AABBs_of_regions_on_opposite_side_of_polyline_as_point(double x, double y) const;
+    std::vector<Rectangle> get_AABBs_of_regions_on_right_side_of_polyline() const;
+    std::vector<Rectangle> get_AABBs_of_regions_on_left_side_of_polyline() const;
 
   private:
     const Rectangle &rectangle;
@@ -111,10 +111,5 @@ class PartitionedRectangle {
      * and then clamped to inside the rectangle.
      */
     Rectangle compute_AABB_for_region(const std::vector<Eigen::Vector2d> &region) const;
-
-    bool is_point_on_right_side_of_polyline(Eigen::Vector2d) const;
-
-    std::vector<Rectangle> get_AABBs_of_regions_on_right_side_of_polyline() const;
-    std::vector<Rectangle> get_AABBs_of_regions_on_left_side_of_polyline() const;
 };
 } // namespace reach_flow::sets

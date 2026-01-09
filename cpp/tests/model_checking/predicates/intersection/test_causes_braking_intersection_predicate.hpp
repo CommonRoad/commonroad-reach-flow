@@ -15,8 +15,10 @@ class CausesBrakingIntersectionPredicateTest : public testing::Test {
     TestEnvironments test_envs;
 
     reach_flow::sets::BaseSet base_set{{0, 0, 30, 5}, {-3, 0, 3, 1}};
-    reach_flow::sets::BaseSet base_set_2parts{{1, 0, 8 * std::numbers::sqrt2, 5}, {-1, 0, 1, 1}};
-    reach_flow::sets::BaseSet base_set_3parts{{1, 0, 8 * std::numbers::sqrt2, 5}, {-1, 0, 1, 1}};
+    reach_flow::sets::BaseSet base_set_2parts{{std::numbers::sqrt2, 0, 7 * std::numbers::sqrt2, 5},
+                                              {-std::numbers::sqrt2 / 2, 0, std::numbers::sqrt2 / 2, 1}};
+    reach_flow::sets::BaseSet base_set_3parts{{std::numbers::sqrt2, 0, 7 * std::numbers::sqrt2, 5},
+                                              {-std::numbers::sqrt2 / 2, 0, std::numbers::sqrt2 / 2, 1}};
 };
 
 inline std::ostream &operator<<(std::ostream &os, const reach_flow::sets::BaseSet &baseset) {

@@ -46,6 +46,9 @@ class CausesBrakingIntersectionPredicate : public RegionIndependentPredicate {
     restrict_base_set_negative(int step, reach_flow::sets::BaseSet base_set, const std::shared_ptr<World> &world,
                                const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs) const override;
 
+    [[nodiscard]] bool is_point_on_right_side_of_segment(const sets::BoostSegment &segment,
+                                                         const Eigen::Vector2d &p) const;
+
   public:
     /**
      * Constructor for behind obstacle predicate.
