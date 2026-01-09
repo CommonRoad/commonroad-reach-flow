@@ -19,7 +19,7 @@ MintermBaseSetSplitter::MintermBaseSetSplitter(std::shared_ptr<World> world,
                                                const SemanticSplitterParameters &params)
     : world(std::move(world)), ego_ccs(std::move(ego_ccs)),
       regionizer(this->world, this->ego_ccs, params.lanelet_inflation_radius, params.minimum_region_area,
-                 params.route_lanelet_ids),
+                 params.predicate_config.route_lanelet_ids),
       predicate_factory(params.predicate_config) {}
 
 std::vector<std::pair<Minterm, std::vector<BaseSet>>>

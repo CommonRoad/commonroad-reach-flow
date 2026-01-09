@@ -1,4 +1,4 @@
-#include "test_in_intersection_conflict_area_predicate.hpp"
+#include "test_ego_in_intersection_conflict_area_of_predicate.hpp"
 
 #include <commonroad_cpp/roadNetwork/road_network.h>
 
@@ -7,10 +7,10 @@ using reach_flow::layers::semantic::regions::Region;
 
 using reach_flow::sets::BaseSet;
 
-InIntersectionConflictAreaPredicateTest::InIntersectionConflictAreaPredicateTest()
-    : positive_pred(std::make_unique<InIntersectionConflictAreaPredicate>(
+EgoInIntersectionConflictAreaOfPredicateTest::EgoInIntersectionConflictAreaOfPredicateTest()
+    : positive_pred(std::make_unique<EgoInIntersectionConflictAreaOfPredicate>(
           false, TestEnvironments::intersection_conflict_area_id_obstacle)),
-      negative_pred(std::make_unique<InIntersectionConflictAreaPredicate>(
+      negative_pred(std::make_unique<EgoInIntersectionConflictAreaOfPredicate>(
           true, TestEnvironments::intersection_conflict_area_id_obstacle)),
       base_set_one{{0, 0, 30, 5}, {-3, 0, 3, 1}},
       region(std::make_shared<Region>(Region{
@@ -20,7 +20,7 @@ InIntersectionConflictAreaPredicateTest::InIntersectionConflictAreaPredicateTest
           polygon_type{{{1, 2}, {3, 2}, {3, 4}, {1, 4}}} // polygon irrelevant
       })) {}
 
-TEST_F(InIntersectionConflictAreaPredicateTest, Positive) {
+TEST_F(EgoInIntersectionConflictAreaOfPredicateTest, Positive) {
     auto restricted = positive_pred->restrict_base_set(TestEnvironments::time_step, base_set_one,
                                                        test_envs.world_intersection_conflict_area,
                                                        test_envs.ccs_intersection_conflict_area, region);
@@ -46,7 +46,7 @@ TEST_F(InIntersectionConflictAreaPredicateTest, Positive) {
     EXPECT_EQ(restricted_node.v_lat_max(), base_set_one.v_lat_max());
 }
 
-TEST_F(InIntersectionConflictAreaPredicateTest, Negative) {
+TEST_F(EgoInIntersectionConflictAreaOfPredicateTest, Negative) {
     auto restricted = negative_pred->restrict_base_set(TestEnvironments::time_step, base_set_one,
                                                        test_envs.world_intersection_conflict_area,
                                                        test_envs.ccs_intersection_conflict_area, region);
