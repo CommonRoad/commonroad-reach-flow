@@ -186,8 +186,7 @@ PartitionedRectangle::compute_next_links(const std::vector<vertex_type_alias> &v
      * BL] next1 = [1, 2, 3, 4, 5, 6, 7, None] next2 = [1, 5, 3, 4, None, 6, 7, None] with next1, vertices_on_border is
      * not yet split; with next2, it is split into two parts: TL-3-5-BR-BL and 3-TR-5
      */
-    std::vector<std::optional<size_t>> next;
-    next.reserve(vertices_on_border.size());
+    std::vector<std::optional<size_t>> next(vertices_on_border.size());
     for (size_t i = 0; i < vertices_on_border.size() - 1; ++i) {
         next[i] = i + 1;
     }
