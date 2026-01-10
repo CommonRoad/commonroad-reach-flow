@@ -13,8 +13,7 @@ PartitionedRectangle::PartitionedRectangle(const Rectangle &rectangle,
         return;
     }
 
-    std::cout << "before step 1"
-              << "\n";
+    std::cout << "before step 1" << std::endl;
     // step 1: collect intersection points
     std::vector<vertex_type_alias> intersection_points_on_top_edge;
     std::vector<vertex_type_alias> intersection_points_on_right_edge;
@@ -23,8 +22,7 @@ PartitionedRectangle::PartitionedRectangle(const Rectangle &rectangle,
     collect_intersection_points_on_each_edge(intersection_points_on_top_edge, intersection_points_on_right_edge,
                                              intersection_points_on_bottom_edge, intersection_points_on_left_edge);
 
-    std::cout << "before step 2"
-              << "\n";
+    std::cout << "before step 2" << std::endl;
     // step 2: prepare a list of vertices to be split
     sort_intersection_point_lists(intersection_points_on_top_edge, intersection_points_on_right_edge,
                                   intersection_points_on_bottom_edge, intersection_points_on_left_edge);
@@ -32,15 +30,13 @@ PartitionedRectangle::PartitionedRectangle(const Rectangle &rectangle,
         build_border_vertex_list(intersection_points_on_top_edge, intersection_points_on_right_edge,
                                  intersection_points_on_bottom_edge, intersection_points_on_left_edge);
 
-    std::cout << "before step 3"
-              << "\n";
+    std::cout << "before step 3" << std::endl;
     // step 3: split the list
     std::vector<std::optional<size_t>> next = compute_next_links(vertices_on_border);
     const std::vector<std::vector<vertex_type_alias>> regions_temp =
         collect_vertices_on_border_for_each_region(vertices_on_border, next);
 
-    std::cout << "before step 4"
-              << "\n";
+    std::cout << "before step 4" << std::endl;
     // step 4: get all vertices of each region
     const size_t n_regions = regions_temp.size();
     regions.reserve(n_regions);
