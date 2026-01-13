@@ -223,7 +223,7 @@ TestEnvironments::Environment TestEnvironments::setup_env_causes_intersection_co
                                          std::vector<std::shared_ptr<Obstacle>>{},
                                          std::vector<std::shared_ptr<Obstacle>>{obs1}, 0.1);
 
-    geometry::EigenPolyline ref_path{{8, 4}, {9, 3}, {10, 2}, {11, 1}, {12, 1}, {13, 2}, {14, 3}, {15, 4}, {16, 5}};
+    geometry::EigenPolyline ref_path{{8, 5}, {9, 4}, {10, 3}, {11, 2}, {12, 1}, {13, 2}, {14, 3}, {15, 4}, {16, 5}};
     auto ccs = std::make_shared<geometry::CurvilinearCoordinateSystem>(ref_path);
     return {world, ccs};
 }

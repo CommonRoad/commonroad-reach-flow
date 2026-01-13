@@ -28,16 +28,13 @@ CausesBrakingIntersectionPredicate::CausesBrakingIntersectionPredicate(bool nega
 std::vector<BaseSet> CausesBrakingIntersectionPredicate::restrict_base_set_positive(
     int step, reach_flow::sets::BaseSet base_set, const std::shared_ptr<World> &world,
     const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs) const {
-    std::cout << "in restrict_baseset_positive" << std::endl;
     auto other = world->findObstacle(obstacle_id);
-    std::cout << "found other" << std::endl;
 
     auto other_acceleration = get_obstacle_acceleration(step, other);
     if (!other_acceleration.has_value()) {
         spdlog::warn("No prediction for obstacle {} at step {}, cannot restrict reach node.", obstacle_id, step);
         return {std::move(base_set)};
     }
-    std::cout << "got other's acceleration" << std::endl;
 
     if (other_acceleration > acceleration_threshold) {
         // other is not braking -- ego is not causing braking
@@ -49,25 +46,20 @@ std::vector<BaseSet> CausesBrakingIntersectionPredicate::restrict_base_set_posit
         spdlog::warn("No prediction for obstacle {} at step {}, cannot restrict reach node.", obstacle_id, step);
         return {std::move(base_set)};
     }
-    std::cout << "got other's position" << std::endl;
     auto other_orientation = get_obstacle_global_orientation(step, other);
     if (!other_orientation.has_value()) {
         spdlog::warn("No prediction for obstacle {} at step {}, cannot restrict reach node.", obstacle_id, step);
         return {std::move(base_set)};
     }
-    std::cout << "got other's orientation" << std::endl;
 
-    std::cout << "before pos_with_offset" << std::endl;
     auto pos_with_offset = get_position_with_offset(other_front.value().first, other_front.value().second,
                                                     distance_threshold, other_orientation.value());
     auto separating_line = get_line_from_orientation_and_position(other_orientation.value(), pos_with_offset.first,
                                                                   pos_with_offset.second);
     sets::Rectangle rect = base_set.position_rectangle();
     std::vector<geometry::EigenPolyline> triangle_mesh;
-    std::cout << "before convertRectangleToCartesianCoords" << std::endl;
     auto rect_in_carte_coord =
         ego_ccs->convertRectangleToCartesianCoords(rect.x_min, rect.x_max, rect.y_min, rect.y_max, triangle_mesh);
-    std::cout << "before get_segments_crossing_polygon_border" << std::endl;
     std::vector<sets::BoostSegment> interior_segments =
         separating_line.get_segments_crossing_polygon_border(rect_in_carte_coord);
     if (interior_segments.empty()) {
@@ -83,15 +75,12 @@ std::vector<BaseSet> CausesBrakingIntersectionPredicate::restrict_base_set_posit
     }
     std::vector<geometry::EigenPolyline> interior_polylines;
     interior_polylines.reserve(interior_segments.size());
-    std::cout << "before converting segments to ccs" << std::endl;
     std::ranges::transform(interior_segments, std::back_inserter(interior_polylines),
                            [this, &ego_ccs](const auto &segment) {
                                return sets::conversion::convert_segment_to_ccs(segment, ego_length / 4.0, ego_ccs);
                            });
 
-    std::cout << "before constructing partitioned_rectangle" << std::endl;
     sets::PartitionedRectangle partitioned_rectangle(rect, interior_polylines);
-    std::cout << "after constructing partitioned_rectangle" << std::endl;
     bool is_other_front_on_right_side_of_polyline = is_point_on_right_side_of_segment(
         interior_segments[0], {other_front.value().first, other_front.value().second});
     std::vector<sets::Rectangle> boxes = is_other_front_on_right_side_of_polyline
@@ -104,9 +93,7 @@ std::vector<BaseSet> CausesBrakingIntersectionPredicate::restrict_base_set_posit
 std::vector<BaseSet> CausesBrakingIntersectionPredicate::restrict_base_set_negative(
     int step, reach_flow::sets::BaseSet base_set, const std::shared_ptr<World> &world,
     const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs) const {
-    std::cout << "in restrict_negative" << std::endl;
     auto other = world->findObstacle(obstacle_id);
-    std::cout << "found other" << std::endl;
 
     auto other_acceleration = get_obstacle_acceleration(step, other);
     if (!other_acceleration.has_value()) {
@@ -117,20 +104,17 @@ std::vector<BaseSet> CausesBrakingIntersectionPredicate::restrict_base_set_negat
         // other is not braking -- ego is not causing braking
         return {std::move(base_set)};
     }
-    std::cout << "got other's acceleration" << std::endl;
 
     auto other_front = get_obstacle_front_global_position(step, ego_ccs, other);
     if (!other_front.has_value()) {
         spdlog::warn("No prediction for obstacle {} at step {}, cannot restrict reach node.", obstacle_id, step);
         return {std::move(base_set)};
     }
-    std::cout << "got other front" << std::endl;
     auto other_orientation = get_obstacle_global_orientation(step, other);
     if (!other_orientation.has_value()) {
         spdlog::warn("No prediction for obstacle {} at step {}, cannot restrict reach node.", obstacle_id, step);
         return {std::move(base_set)};
     }
-    std::cout << "got other orientation" << std::endl;
 
     auto pos_with_offset = get_position_with_offset(other_front.value().first, other_front.value().second,
                                                     distance_threshold, other_orientation.value());

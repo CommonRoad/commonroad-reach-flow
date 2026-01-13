@@ -13,7 +13,6 @@ PartitionedRectangle::PartitionedRectangle(const Rectangle &rectangle,
         return;
     }
 
-    std::cout << "before step 1" << std::endl;
     // step 1: collect intersection points
     std::vector<vertex_type_alias> intersection_points_on_top_edge;
     std::vector<vertex_type_alias> intersection_points_on_right_edge;
@@ -22,7 +21,6 @@ PartitionedRectangle::PartitionedRectangle(const Rectangle &rectangle,
     collect_intersection_points_on_each_edge(intersection_points_on_top_edge, intersection_points_on_right_edge,
                                              intersection_points_on_bottom_edge, intersection_points_on_left_edge);
 
-    std::cout << "before step 2" << std::endl;
     // step 2: prepare a list of vertices to be split
     sort_intersection_point_lists(intersection_points_on_top_edge, intersection_points_on_right_edge,
                                   intersection_points_on_bottom_edge, intersection_points_on_left_edge);
@@ -30,13 +28,11 @@ PartitionedRectangle::PartitionedRectangle(const Rectangle &rectangle,
         build_border_vertex_list(intersection_points_on_top_edge, intersection_points_on_right_edge,
                                  intersection_points_on_bottom_edge, intersection_points_on_left_edge);
 
-    std::cout << "before step 3" << std::endl;
     // step 3: split the list
     std::vector<std::optional<size_t>> next = compute_next_links(vertices_on_border);
     const std::vector<std::vector<vertex_type_alias>> regions_temp =
         collect_vertices_on_border_for_each_region(vertices_on_border, next);
 
-    std::cout << "before step 4" << std::endl;
     // step 4: get all vertices of each region
     const size_t n_regions = regions_temp.size();
     regions.reserve(n_regions);
@@ -51,16 +47,12 @@ Eigen::Vector2d PartitionedRectangle::get_coordinates_of_vertex(const vertex_typ
         switch (std::get<Corner>(vertex)) {
         case TopLeft:
             return {rectangle.x_min, rectangle.y_min};
-            break;
         case TopRight:
             return {rectangle.x_max, rectangle.y_min};
-            break;
         case BottomRight:
             return {rectangle.x_max, rectangle.y_max};
-            break;
         case BottomLeft:
             return {rectangle.x_min, rectangle.y_max};
-            break;
         }
     } else {
         auto [idx_polyline, is_head_else_tail] = std::get<std::pair<size_t, bool>>(vertex);
@@ -75,7 +67,7 @@ void PartitionedRectangle::collect_intersection_points_on_each_edge(
     std::vector<vertex_type_alias> &out_intersection_points_on_bottom_edge,
     std::vector<vertex_type_alias> &out_intersection_points_on_left_edge) const {
     for (size_t i = 0; i < interior_polylines.size(); ++i) {
-        auto &interior_polyline = interior_polylines[i];
+        const auto &interior_polyline = interior_polylines[i];
         if (interior_polyline.size() < 2) {
             continue;
         }
@@ -190,14 +182,15 @@ PartitionedRectangle::compute_next_links(const std::vector<vertex_type_alias> &v
     for (size_t i = 0; i < vertices_on_border.size() - 1; ++i) {
         next[i] = i + 1;
     }
+    next.back() = std::nullopt;
 
     // splitting the polygon with each interior_polyline
     for (size_t idx_polyline = 0; idx_polyline < interior_polylines.size(); ++idx_polyline) {
         auto head_it = std::ranges::find(vertices_on_border, vertex_type_alias{std::pair{idx_polyline, true}});
         auto tail_it = std::ranges::find(vertices_on_border, vertex_type_alias{std::pair{idx_polyline, false}});
         if (head_it != vertices_on_border.end() && tail_it != vertices_on_border.end()) {
-            size_t head_idx = static_cast<size_t>(std::distance(vertices_on_border.begin(), head_it));
-            size_t tail_idx = static_cast<size_t>(std::distance(vertices_on_border.begin(), tail_it));
+            auto head_idx = static_cast<size_t>(std::distance(vertices_on_border.begin(), head_it));
+            auto tail_idx = static_cast<size_t>(std::distance(vertices_on_border.begin(), tail_it));
             const size_t smaller_index = std::min(head_idx, tail_idx);
             const size_t larger_index = std::max(head_idx, tail_idx);
             next[smaller_index] = larger_index + 1;
@@ -292,8 +285,8 @@ bool PartitionedRectangle::is_region_on_right_side_of_polyline(
         return false;
     }
 
-    auto *p1 = std::get_if<std::pair<size_t, bool>>(&vertices_of_region_on_border[0]);
-    auto *p2 = std::get_if<std::pair<size_t, bool>>(&vertices_of_region_on_border[1]);
+    const auto *p1 = std::get_if<std::pair<size_t, bool>>(&vertices_of_region_on_border[0]);
+    const auto *p2 = std::get_if<std::pair<size_t, bool>>(&vertices_of_region_on_border[1]);
     if (vertices_of_region_on_border.size() == 2) {
         // If a region has only two vertices on the border of the rectangle, it must have been split by
         // an interior polyline with both its start and its end on the same edge of the rectangle.
@@ -315,7 +308,7 @@ bool PartitionedRectangle::is_region_on_right_side_of_polyline(
     size_t idx_of_head = 0;
     size_t idx_of_tail = 0;
     for (size_t i = 0; i < vertices_of_region_on_border.size(); ++i) {
-        if (auto *vertex_on_border = std::get_if<std::pair<size_t, bool>>(&vertices_of_region_on_border[i])) {
+        if (const auto *vertex_on_border = std::get_if<std::pair<size_t, bool>>(&vertices_of_region_on_border[i])) {
             if (*vertex_on_border == std::pair{idx_interior_polyline_on_border, true}) {
                 idx_of_head = i;
             }
@@ -325,11 +318,8 @@ bool PartitionedRectangle::is_region_on_right_side_of_polyline(
         }
     }
 
-    if (idx_of_tail == idx_of_head + 1 ||
-        (idx_of_head == vertices_of_region_on_border.size() - 1 && idx_of_tail == 0)) {
-        return true;
-    }
-    return false;
+    return idx_of_tail == idx_of_head + 1 ||
+           (idx_of_head == vertices_of_region_on_border.size() - 1 && idx_of_tail == 0);
 }
 
 Rectangle PartitionedRectangle::compute_AABB_for_region(const std::vector<Eigen::Vector2d> &region) const {
@@ -363,7 +353,7 @@ Rectangle PartitionedRectangle::compute_AABB_for_region(const std::vector<Eigen:
         max_y = rectangle.y_max;
     }
 
-    return Rectangle{min_x, min_y, max_x, max_y};
+    return Rectangle{.x_min = min_x, .y_min = min_y, .x_max = max_x, .y_max = max_y};
 }
 
 std::vector<Rectangle> PartitionedRectangle::get_AABBs_of_regions_on_right_side_of_polyline() const {
