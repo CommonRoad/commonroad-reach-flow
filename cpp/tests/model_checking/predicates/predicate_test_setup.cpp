@@ -171,7 +171,7 @@ TestEnvironments::Environment TestEnvironments::setup_env_intersection_conflict_
 
     auto road_network = std::make_shared<RoadNetwork>(std::vector{ego_lane, obs_lane});
 
-    auto state_obs1 = std::make_shared<State>(time_step, 12, 5, 5, 0, -std::numbers::pi / 2);
+    auto state_obs1 = std::make_shared<State>(time_step, 12, 5, 5, -2, -std::numbers::pi / 2);
     auto obs1 = std::make_shared<Obstacle>();
     obs1->setId(intersection_conflict_area_id_obstacle);
     obs1->setObstacleRole(ObstacleRole::DYNAMIC);
