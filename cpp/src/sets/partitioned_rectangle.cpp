@@ -17,6 +17,11 @@ PartitionedRectangle::PartitionedRectangle(const Rectangle &rectangle,
         return;
     }
 
+    bboxes_of_interior_polylines.reserve(interior_polylines.size());
+    std::ranges::transform(
+        interior_polylines, std::back_inserter(bboxes_of_interior_polylines),
+        [this](const auto &interior_polyline) { return compute_AABB_for_polyline(interior_polyline); });
+
     // step 1: collect intersection points
     std::vector<vertex_type_alias> intersection_points_on_top_edge;
     std::vector<vertex_type_alias> intersection_points_on_right_edge;
@@ -40,7 +45,6 @@ PartitionedRectangle::PartitionedRectangle(const Rectangle &rectangle,
     // step 4: get all vertices of each region
     const size_t n_regions = regions_temp.size();
     regions.reserve(n_regions);
-    regions_on_right_side_of_polyline.reserve(n_regions);
     for (size_t i_region = 0; i_region < n_regions; ++i_region) {
         add_region_and_region_side_flag(regions_temp[i_region]);
     }
@@ -69,6 +73,11 @@ PartitionedRectangle::PartitionedRectangle(const Rectangle &rectangle, const geo
         return;
     }
 
+    bboxes_of_interior_polylines.reserve(interior_polylines.size());
+    std::ranges::transform(
+        interior_polylines, std::back_inserter(bboxes_of_interior_polylines),
+        [this](const auto &interior_polyline) { return compute_AABB_for_polyline(interior_polyline); });
+
     // TODO: duplicated code
     // step 2: prepare a list of vertices to be split
     sort_intersection_point_lists(intersection_points_on_top_edge, intersection_points_on_right_edge,
@@ -85,7 +94,6 @@ PartitionedRectangle::PartitionedRectangle(const Rectangle &rectangle, const geo
     // step 4: get all vertices of each region
     const size_t n_regions = regions_temp.size();
     regions.reserve(n_regions);
-    regions_on_right_side_of_polyline.reserve(n_regions);
     for (size_t i_region = 0; i_region < n_regions; ++i_region) {
         add_region_and_region_side_flag(regions_temp[i_region]);
     }
@@ -134,6 +142,21 @@ void PartitionedRectangle::rectangle_intersect_with_polyline(
             }
         }
     }
+}
+Rectangle PartitionedRectangle::compute_AABB_for_polyline(const std::span<const Eigen::Vector2d> &polyline) const {
+    Rectangle bbox;
+
+    auto min_x_it = std::ranges::min_element(polyline, [](auto const &p1, auto const &p2) { return p1.x() < p2.x(); });
+    bbox.x_min = min_x_it->x();
+
+    auto max_x_it = std::ranges::max_element(polyline, [](auto const &p1, auto const &p2) { return p1.x() < p2.x(); });
+    bbox.x_max = max_x_it->x();
+
+    auto min_y_it = std::ranges::min_element(polyline, [](auto const &p1, auto const &p2) { return p1.y() < p2.y(); });
+    bbox.y_min = min_y_it->y();
+
+    auto max_y_it = std::ranges::max_element(polyline, [](auto const &p1, auto const &p2) { return p1.y() < p2.y(); });
+    bbox.y_max = max_y_it->y();
 }
 
 Eigen::Vector2d PartitionedRectangle::get_coordinates_of_vertex(const vertex_type_alias &vertex) const {
@@ -328,34 +351,32 @@ PartitionedRectangle::collect_vertices_on_border_for_each_region(
 void PartitionedRectangle::add_region_and_region_side_flag(
     const std::vector<vertex_type_alias> &vertices_of_region_on_border) {
     VertexSet set_of_vertices_on_border(vertices_of_region_on_border.begin(), vertices_of_region_on_border.end());
-    std::vector<Eigen::Vector2d> region;
+    Region region;
 
     // first, add corners of the rectangle contained in the region
     if (set_of_vertices_on_border.contains(TopLeft)) {
-        region.emplace_back(rectangle.x_min, rectangle.y_max);
+        region.corners.emplace(TopLeft);
     }
     if (set_of_vertices_on_border.contains(TopRight)) {
-        region.emplace_back(rectangle.x_max, rectangle.y_max);
+        region.corners.emplace(TopRight);
     }
     if (set_of_vertices_on_border.contains(BottomRight)) {
-        region.emplace_back(rectangle.x_max, rectangle.y_min);
+        region.corners.emplace(BottomRight);
     }
     if (set_of_vertices_on_border.contains(BottomLeft)) {
-        region.emplace_back(rectangle.x_min, rectangle.y_min);
+        region.corners.emplace(BottomLeft);
     }
 
     size_t idx_interior_polyline_on_border = 0;
     bool found_interior_polyline_on_border = false;
 
     // secondly, for each interior polyline, if both of its start and end are in the region,
-    // add all points on the polyline into this region
+    // add the index of this polyline into this region
     for (size_t idx_polyline = 0; idx_polyline < interior_polylines.size(); ++idx_polyline) {
         vertex_type_alias head = vertex_type_alias{std::pair{idx_polyline, true}};
         vertex_type_alias tail = vertex_type_alias{std::pair{idx_polyline, false}};
         if (set_of_vertices_on_border.contains(head) && set_of_vertices_on_border.contains(tail)) {
-            for (auto p : interior_polylines[idx_polyline]) {
-                region.emplace_back(p);
-            }
+            region.interior_polyline_indices.emplace(idx_polyline);
             // storing the first interior polyline found for checking the polyline's orientation in this region
             if (!found_interior_polyline_on_border) {
                 found_interior_polyline_on_border = true;
@@ -367,10 +388,9 @@ void PartitionedRectangle::add_region_and_region_side_flag(
     if (!found_interior_polyline_on_border || vertices_of_region_on_border.size() < 2) {
         return;
     }
-    bool region_on_right_side =
+    region.is_region_on_right_side_of_polyline =
         is_region_on_right_side_of_polyline(vertices_of_region_on_border, idx_interior_polyline_on_border);
     regions.emplace_back(region);
-    regions_on_right_side_of_polyline.emplace_back(region_on_right_side);
 }
 
 bool PartitionedRectangle::is_region_on_right_side_of_polyline(
@@ -416,47 +436,24 @@ bool PartitionedRectangle::is_region_on_right_side_of_polyline(
            (idx_of_head == vertices_of_region_on_border.size() - 1 && idx_of_tail == 0);
 }
 
-Rectangle PartitionedRectangle::compute_AABB_for_region(const std::vector<Eigen::Vector2d> &region) const {
-    double min_x, min_y, max_x, max_y;
-
-    auto min_x_it = std::ranges::min_element(region, [](auto const &p1, auto const &p2) { return p1.x() < p2.x(); });
-    if (min_x_it != region.end()) {
-        min_x = std::max(min_x_it->x(), rectangle.x_min);
-    } else {
-        min_x = rectangle.x_min;
+Rectangle PartitionedRectangle::compute_AABB_for_region(const Region &region) const {
+    assert(bboxes_of_interior_polylines.size() == interior_polylines.size()); // TODO: restructure
+    assert(!bboxes_of_interior_polylines.empty());
+    Rectangle bbox_of_interior_polylines_in_region;
+    for (size_t interior_polyline_idx : region.interior_polyline_indices) {
+        bbox_of_interior_polylines_in_region.union_with_in_place(bboxes_of_interior_polylines[interior_polyline_idx]);
     }
 
-    auto min_y_it = std::ranges::min_element(region, [](auto const &p1, auto const &p2) { return p1.y() < p2.y(); });
-    if (min_y_it != region.end()) {
-        min_y = std::max(min_y_it->y(), rectangle.y_min);
-    } else {
-        min_y = rectangle.y_min;
-    }
-
-    auto max_x_it = std::ranges::max_element(region, [](auto const &p1, auto const &p2) { return p1.x() < p2.x(); });
-    if (max_x_it != region.end()) {
-        max_x = std::min(max_x_it->x(), rectangle.x_max);
-    } else {
-        max_x = rectangle.x_max;
-    }
-
-    auto max_y_it = std::ranges::max_element(region, [](auto const &p1, auto const &p2) { return p1.y() < p2.y(); });
-    if (max_y_it != region.end()) {
-        max_y = std::min(max_y_it->y(), rectangle.y_max);
-    } else {
-        max_y = rectangle.y_max;
-    }
-
-    return Rectangle{.x_min = min_x, .y_min = min_y, .x_max = max_x, .y_max = max_y};
+    return bbox_of_interior_polylines_in_region.intersect_with(rectangle);
 }
 
 // TODO: move everything out from the constructors
 
 std::vector<Rectangle> PartitionedRectangle::get_AABBs_of_regions_on_right_side_of_polyline() const {
     std::vector<Rectangle> AABBs;
-    for (size_t i_regions = 0; i_regions < regions.size(); ++i_regions) {
-        if (regions_on_right_side_of_polyline[i_regions]) {
-            AABBs.push_back(compute_AABB_for_region(regions[i_regions]));
+    for (const auto &region : regions) {
+        if (region.is_region_on_right_side_of_polyline) {
+            AABBs.push_back(compute_AABB_for_region(region));
         }
     }
     return AABBs;
@@ -464,9 +461,9 @@ std::vector<Rectangle> PartitionedRectangle::get_AABBs_of_regions_on_right_side_
 
 std::vector<Rectangle> PartitionedRectangle::get_AABBs_of_regions_on_left_side_of_polyline() const {
     std::vector<Rectangle> AABBs;
-    for (size_t i_regions = 0; i_regions < regions.size(); ++i_regions) {
-        if (!regions_on_right_side_of_polyline[i_regions]) {
-            AABBs.push_back(compute_AABB_for_region(regions[i_regions]));
+    for (const auto &region : regions) {
+        if (!region.is_region_on_right_side_of_polyline) {
+            AABBs.push_back(compute_AABB_for_region(region));
         }
     }
     return AABBs;

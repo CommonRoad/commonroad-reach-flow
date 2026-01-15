@@ -26,11 +26,8 @@ class PartitionedRectangle {
   private:
     const Rectangle &rectangle;
 
-    // TODO: regions = struct {corners, interior_polyline_indices, side_flag} to avoid copying contents of interior
-    // polylines
-    std::vector<std::vector<Eigen::Vector2d>> regions;
-    std::vector<bool> regions_on_right_side_of_polyline;
     std::vector<std::span<const Eigen::Vector2d>> interior_polylines;
+    std::vector<Rectangle> bboxes_of_interior_polylines;
 
     enum Corner { TopLeft, TopRight, BottomRight, BottomLeft };
     /**
@@ -56,6 +53,13 @@ class PartitionedRectangle {
     };
     using VertexSet = std::set<vertex_type_alias, VertexLess>;
     Eigen::Vector2d get_coordinates_of_vertex(const vertex_type_alias &vertex) const;
+
+    struct Region {
+        std::set<Corner> corners;
+        std::set<size_t> interior_polyline_indices;
+        bool is_region_on_right_side_of_polyline;
+    };
+    std::vector<Region> regions;
 
     /**
      * Computes an overapproximation of the parts of a polyline that lay within the rectangle
@@ -94,9 +98,9 @@ class PartitionedRectangle {
                                            std::vector<vertex_type_alias> &out_intersection_points_on_right_edge,
                                            std::vector<vertex_type_alias> &out_intersection_points_on_bottom_edge,
                                            std::vector<vertex_type_alias> &out_intersection_points_on_left_edge) const;
-    // TODO 1. intersect
-    // TODO 2. get sublists for each interior polyline as views of std::vector polyline
-    // TODO 3. adjust documentation
+    // TODO: adjust documentation
+
+    Rectangle compute_AABB_for_polyline(const std::span<const Eigen::Vector2d> &polyline) const;
 
     // collecting intersection points on each of the four edges of the rectangle, from interior_polylines
     void collect_intersection_points_on_each_edge(
@@ -162,7 +166,7 @@ class PartitionedRectangle {
      * AABB for a region is computed from all vertices belonging to the region,
      * and then clamped to inside the rectangle.
      */
-    Rectangle compute_AABB_for_region(const std::vector<Eigen::Vector2d> &region) const;
+    Rectangle compute_AABB_for_region(const Region &region) const;
 
     bool is_point_on_right_side_of_polyline(const geometry::EigenPolyline &polyline,
                                             const Eigen::Vector2d &point) const;

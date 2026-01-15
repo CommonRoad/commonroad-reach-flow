@@ -90,6 +90,31 @@ struct Rectangle {
      */
     [[nodiscard]] bool intersects(const std::shared_ptr<Shape> &shape) const;
 
+    [[nodiscard]] Rectangle intersect_with(const Rectangle &other) const {
+        if (!intersects(other)) {
+            return {x_min, y_min, x_min, y_min}; // an empty rectangle
+        }
+        return {.x_min = std::max(x_min, other.x_min),
+                .y_min = std::max(y_min, other.y_min),
+                .x_max = std::min(x_max, other.x_max),
+                .y_max = std::min(y_max, other.y_max)};
+    }
+
+    // (bounding box of) the union of this and another rectangle
+    void union_with_in_place(const Rectangle &other) {
+        if (x_min == x_max || y_min == y_max) {
+            x_min = other.x_min;
+            y_min = other.y_min;
+            x_max = other.x_max;
+            y_max = other.y_max;
+        } else {
+            x_min = std::min(x_min, other.x_min);
+            y_min = std::min(y_min, other.y_min);
+            x_max = std::max(x_max, other.x_max);
+            y_max = std::max(y_max, other.y_max);
+        }
+    }
+
     [[nodiscard]] bool contains(const Eigen::Vector2d &point) const {
         return x_min <= point.x() && x_max >= point.x() && y_min <= point.y() && y_max >= point.y();
     }
