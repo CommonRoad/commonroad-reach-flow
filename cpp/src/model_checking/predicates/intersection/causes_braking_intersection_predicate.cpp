@@ -44,92 +44,8 @@ std::vector<BaseSet> CausesBrakingIntersectionPredicate::restrict_base_set_posit
         return {};
     }
 
-    auto other_pos_in_ego_ccs = get_obstacle_position_in_curvilinear_coordinate(step, other, ego_ccs);
-    if (!other_pos_in_ego_ccs.has_value()) {
-        spdlog::warn("No prediction for obstacle {} at step {}, cannot restrict reach node.", obstacle_id, step);
-        return {std::move(base_set)};
-    }
-
-    sets::Rectangle rect = base_set.position_rectangle();
-
-    std::vector<sets::Rectangle> boxes;
-    if (approx_line_in_cartesian_coords) {
-        auto other_front = get_obstacle_front_global_position(step, other);
-        if (!other_front.has_value()) {
-            spdlog::warn("No prediction for obstacle {} at step {}, cannot restrict reach node.", obstacle_id, step);
-            return {std::move(base_set)};
-        }
-        auto other_orientation = get_obstacle_global_orientation(step, other);
-        if (!other_orientation.has_value()) {
-            spdlog::warn("No prediction for obstacle {} at step {}, cannot restrict reach node.", obstacle_id, step);
-            return {std::move(base_set)};
-        }
-
-        auto pos_with_offset = get_position_with_offset(other_front.value().first, other_front.value().second,
-                                                        distance_threshold, other_orientation.value());
-        auto separating_line = get_line_from_orientation_and_position(other_orientation.value(), pos_with_offset.first,
-                                                                      pos_with_offset.second);
-        std::vector<geometry::EigenPolyline> triangle_mesh;
-        auto rect_in_carte_coord =
-            ego_ccs->convertRectangleToCartesianCoords(rect.x_min, rect.x_max, rect.y_min, rect.y_max, triangle_mesh);
-        std::vector<sets::BoostSegment> interior_segments =
-            separating_line.get_segments_inside_polygon_border(rect_in_carte_coord);
-        if (interior_segments.empty()) {
-            bool other_side =
-                separating_line.is_point_on_negative_side(other_front.value().first, other_front.value().second);
-            auto rect_left_bottom_corner = ego_ccs->convertToCartesianCoords(rect.x_min, rect.y_min);
-            bool rect_side =
-                separating_line.is_point_on_negative_side(rect_left_bottom_corner.x(), rect_left_bottom_corner.y());
-            if (other_side == rect_side) {
-                return {std::move(base_set)};
-            }
-            return {};
-        }
-        std::vector<geometry::EigenPolyline> interior_polylines;
-        interior_polylines.reserve(interior_segments.size());
-        std::ranges::transform(
-            interior_segments, std::back_inserter(interior_polylines), [this, &ego_ccs](const auto &segment) {
-                return sets::conversion::convert_segment_to_ccs(segment, line_sample_distance, ego_ccs);
-            });
-
-        sets::RectangleSplitter rectangle_splitter(rect, interior_polylines);
-        boxes = rectangle_splitter.get_AABBs_of_regions_on_same_side_of_polyline_as_point(interior_polylines[0],
-                                                                                          other_pos_in_ego_ccs.value());
-    } else {
-        double other_front = get_obstacle_front(step, world, other);
-        auto other_orientation = get_obstacle_orientation(step, world, other);
-        if (!other_orientation.has_value()) {
-            spdlog::warn("No prediction for obstacle {} at step {}, cannot restrict reach node.", obstacle_id, step);
-            return {std::move(base_set)};
-        }
-        double other_lat = other->getLatPosition(world->getRoadNetwork(), step);
-        auto pos_with_offset =
-            get_position_with_offset(other_front, other_lat, distance_threshold, other_orientation.value());
-        auto separating_line = get_line_from_orientation_and_position(other_orientation.value(), pos_with_offset.first,
-                                                                      pos_with_offset.second);
-        auto other_ccs = get_obstacle_ccs(step, world, other);
-        auto segments =
-            separating_line.get_segments_inside_polygon_border(other_ccs->curvilinearProjectionDomainBorder());
-        std::vector<geometry::EigenPolyline> samples_per_segment;
-        samples_per_segment.reserve(segments.size());
-        std::ranges::transform(
-            segments, std::back_inserter(samples_per_segment), [this, &ego_ccs](const auto &segment) {
-                return sets::conversion::convert_segment_to_ccs(segment, line_sample_distance, ego_ccs);
-            });
-        geometry::EigenPolyline polyline_in_ego_ccs;
-        for (const auto &samples : samples_per_segment) {
-            for (const auto &point : samples) {
-                auto p_cartesian = other_ccs->convertToCartesianCoords(point.x(), point.y());
-                if (ego_ccs->cartesianPointInProjectionDomain(p_cartesian.x(), p_cartesian.y())) {
-                    polyline_in_ego_ccs.emplace_back(
-                        ego_ccs->convertToCurvilinearCoords(p_cartesian.x(), p_cartesian.y(), false));
-                }
-            }
-        }
-        sets::RectangleSplitter rectangle_splitter(rect, polyline_in_ego_ccs);
-        boxes = rectangle_splitter.get_AABBs_of_regions_on_same_side_of_polyline_as_point(polyline_in_ego_ccs,
-                                                                                          other_pos_in_ego_ccs.value());
-    }
+    sets::Rectangle rectangle = base_set.position_rectangle();
+    auto boxes = clamp_rectangle_according_to_distance_to_obstacle_front(rectangle, step, other, world, ego_ccs, true);
     return base_set.clamp_to_inside_of_rectangles(boxes);
 }
 
@@ -144,57 +60,14 @@ std::vector<BaseSet> CausesBrakingIntersectionPredicate::restrict_base_set_negat
         spdlog::warn("No prediction for obstacle {} at step {}, cannot restrict reach node.", obstacle_id, step);
         return {std::move(base_set)};
     }
+
     if (other_acceleration > acceleration_threshold) {
         // other is not braking -- ego is not causing braking
-        return {std::move(base_set)};
+        return {};
     }
 
-    auto other_front = get_obstacle_front_global_position(step, other);
-    if (!other_front.has_value()) {
-        spdlog::warn("No prediction for obstacle {} at step {}, cannot restrict reach node.", obstacle_id, step);
-        return {std::move(base_set)};
-    }
-    auto other_orientation = get_obstacle_global_orientation(step, other);
-    if (!other_orientation.has_value()) {
-        spdlog::warn("No prediction for obstacle {} at step {}, cannot restrict reach node.", obstacle_id, step);
-        return {std::move(base_set)};
-    }
-
-    auto other_pos_in_ego_ccs = get_obstacle_position_in_curvilinear_coordinate(step, other, ego_ccs);
-    if (!other_pos_in_ego_ccs.has_value()) {
-        spdlog::warn("No prediction for obstacle {} at step {}, cannot restrict reach node.", obstacle_id, step);
-        return {std::move(base_set)};
-    }
-    auto pos_with_offset = get_position_with_offset(other_front.value().first, other_front.value().second,
-                                                    distance_threshold, other_orientation.value());
-    auto separating_line = get_line_from_orientation_and_position(other_orientation.value(), pos_with_offset.first,
-                                                                  pos_with_offset.second);
-    sets::Rectangle rect = base_set.position_rectangle();
-    std::vector<geometry::EigenPolyline> triangle_mesh;
-    auto rect_in_carte_coord =
-        ego_ccs->convertRectangleToCartesianCoords(rect.x_min, rect.x_max, rect.y_min, rect.y_max, triangle_mesh);
-    std::vector<sets::BoostSegment> interior_segments =
-        separating_line.get_segments_inside_polygon_border(rect_in_carte_coord);
-    if (interior_segments.empty()) {
-        bool other_side =
-            separating_line.is_point_on_negative_side(other_front.value().first, other_front.value().second);
-        auto rect_left_bottom_corner = ego_ccs->convertToCartesianCoords(rect.x_min, rect.y_min);
-        bool rect_side =
-            separating_line.is_point_on_negative_side(rect_left_bottom_corner.x(), rect_left_bottom_corner.y());
-        if (other_side == rect_side) {
-            return {};
-        }
-        return {std::move(base_set)};
-    }
-    std::vector<geometry::EigenPolyline> interior_polylines;
-    interior_polylines.reserve(interior_segments.size());
-    std::ranges::transform(interior_segments, std::back_inserter(interior_polylines),
-                           [this, &ego_ccs](const auto &segment) {
-                               return sets::conversion::convert_segment_to_ccs(segment, line_sample_distance, ego_ccs);
-                           });
-    sets::RectangleSplitter rectangle_splitter(rect, interior_polylines);
-    std::vector<sets::Rectangle> boxes = rectangle_splitter.get_AABBs_of_regions_on_opposite_side_of_polyline_as_point(
-        interior_polylines[0], other_pos_in_ego_ccs.value());
+    sets::Rectangle rectangle = base_set.position_rectangle();
+    auto boxes = clamp_rectangle_according_to_distance_to_obstacle_front(rectangle, step, other, world, ego_ccs, false);
     return base_set.clamp_to_inside_of_rectangles(boxes);
 }
 
@@ -288,4 +161,92 @@ reach_flow::sets::Line CausesBrakingIntersectionPredicate::get_line_from_orienta
     // cosine * x1 - cosine * x + sine * x2 - sine * y = 0
     // cosine * x1 + sine * x2 + (-cosine * x - sine * y) = 0
     return {cosine, sine, -(cosine * x + sine * y)};
+}
+
+std::vector<reach_flow::sets::Rectangle>
+CausesBrakingIntersectionPredicate::clamp_rectangle_according_to_distance_to_obstacle_front(
+    const sets::Rectangle &rectangle, int step, const std::shared_ptr<Obstacle> &other,
+    const std::shared_ptr<World> &world, const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs,
+    bool take_near_side) const {
+    auto other_pos_in_ego_ccs = get_obstacle_position_in_curvilinear_coordinate(step, other, ego_ccs);
+    if (!other_pos_in_ego_ccs.has_value()) {
+        spdlog::warn("No prediction for obstacle {} at step {}, cannot restrict reach node.", obstacle_id, step);
+        return {rectangle};
+    }
+
+    if (approx_line_in_cartesian_coords) {
+        auto other_front = get_obstacle_front_global_position(step, other);
+        auto other_orientation = get_obstacle_global_orientation(step, other);
+        if (!other_front.has_value() || !other_orientation.has_value()) {
+            spdlog::warn("No prediction for obstacle {} at step {}, cannot restrict reach node.", obstacle_id, step);
+            return {rectangle};
+        }
+
+        auto pos_with_offset = get_position_with_offset(other_front.value().first, other_front.value().second,
+                                                        distance_threshold, other_orientation.value());
+        auto separating_line = get_line_from_orientation_and_position(other_orientation.value(), pos_with_offset.first,
+                                                                      pos_with_offset.second);
+        std::vector<geometry::EigenPolyline> triangle_mesh;
+        auto rect_in_carte_coord = ego_ccs->convertRectangleToCartesianCoords(
+            rectangle.x_min, rectangle.x_max, rectangle.y_min, rectangle.y_max, triangle_mesh);
+        std::vector<sets::BoostSegment> interior_segments =
+            separating_line.get_segments_inside_polygon_border(rect_in_carte_coord);
+        if (interior_segments.empty()) {
+            bool other_side =
+                separating_line.is_point_on_negative_side(other_front.value().first, other_front.value().second);
+            auto rect_left_bottom_corner = ego_ccs->convertToCartesianCoords(rectangle.x_min, rectangle.y_min);
+            bool rect_side =
+                separating_line.is_point_on_negative_side(rect_left_bottom_corner.x(), rect_left_bottom_corner.y());
+            if (other_side == rect_side) {
+                return std::vector{rectangle};
+            }
+            return {};
+        }
+        std::vector<geometry::EigenPolyline> interior_polylines;
+        interior_polylines.reserve(interior_segments.size());
+        std::ranges::transform(
+            interior_segments, std::back_inserter(interior_polylines), [this, &ego_ccs](const auto &segment) {
+                return sets::conversion::convert_segment_to_ccs(segment, line_sample_distance, ego_ccs);
+            });
+
+        sets::RectangleSplitter rectangle_splitter(rectangle, interior_polylines);
+        return rectangle_splitter.get_AABBs_of_regions_on_opposite_side_of_polyline_as_point(
+            interior_polylines[0], other_pos_in_ego_ccs.value());
+    } else {
+        double other_front = get_obstacle_front(step, world, other);
+        auto other_orientation = get_obstacle_orientation(step, world, other);
+        if (!other_orientation.has_value()) {
+            spdlog::warn("No prediction for obstacle {} at step {}, cannot restrict reach node.", obstacle_id, step);
+            return {rectangle};
+        }
+        double other_lat = other->getLatPosition(world->getRoadNetwork(), step);
+        auto pos_with_offset =
+            get_position_with_offset(other_front, other_lat, distance_threshold, other_orientation.value());
+        auto separating_line = get_line_from_orientation_and_position(other_orientation.value(), pos_with_offset.first,
+                                                                      pos_with_offset.second);
+        auto other_ccs = get_obstacle_ccs(step, world, other);
+        auto segments =
+            separating_line.get_segments_inside_polygon_border(other_ccs->curvilinearProjectionDomainBorder());
+        std::vector<geometry::EigenPolyline> samples_per_segment;
+        samples_per_segment.reserve(segments.size());
+        std::ranges::transform(
+            segments, std::back_inserter(samples_per_segment), [this, &ego_ccs](const auto &segment) {
+                return sets::conversion::convert_segment_to_ccs(segment, line_sample_distance, ego_ccs);
+            });
+        geometry::EigenPolyline polyline_in_ego_ccs;
+        for (const auto &samples : samples_per_segment) {
+            for (const auto &point : samples) {
+                auto p_cartesian = other_ccs->convertToCartesianCoords(point.x(), point.y());
+                // we filter out those points not in the projection domain of ego_ccs,
+                // this should not affect the splitting result, as long as the input baseset is completely within it.
+                if (ego_ccs->cartesianPointInProjectionDomain(p_cartesian.x(), p_cartesian.y())) {
+                    polyline_in_ego_ccs.emplace_back(
+                        ego_ccs->convertToCurvilinearCoords(p_cartesian.x(), p_cartesian.y(), false));
+                }
+            }
+        }
+        sets::RectangleSplitter rectangle_splitter(rectangle, polyline_in_ego_ccs);
+        return rectangle_splitter.get_AABBs_of_regions_on_opposite_side_of_polyline_as_point(
+            polyline_in_ego_ccs, other_pos_in_ego_ccs.value());
+    }
 }
