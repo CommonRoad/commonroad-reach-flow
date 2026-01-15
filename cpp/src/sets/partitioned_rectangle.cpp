@@ -130,7 +130,7 @@ void PartitionedRectangle::rectangle_intersect_with_polyline(
                 p_in = i - 1;
             }
 
-            vertex_type_alias vertex_out{std::pair{out_interior_polylines.size() - 1, !inside && point_inside}};
+            vertex_type_alias vertex_out{IntersectionPoint{out_interior_polylines.size() - 1, !inside && point_inside}};
             if (polyline[p_out].x() < rectangle.x_min && polyline[p_in].x() >= rectangle.x_min) {
                 out_intersection_points_on_left_edge.emplace_back(vertex_out);
             } else if (polyline[p_out].x() > rectangle.x_max && polyline[p_in].x() <= rectangle.x_max) {
@@ -172,7 +172,7 @@ Eigen::Vector2d PartitionedRectangle::get_coordinates_of_vertex(const vertex_typ
             return {rectangle.x_min, rectangle.y_max};
         }
     } else {
-        auto [idx_polyline, is_head_else_tail] = std::get<std::pair<size_t, bool>>(vertex);
+        auto [idx_polyline, is_head_else_tail] = std::get<IntersectionPoint>(vertex);
         size_t idx = is_head_else_tail ? 0 : interior_polylines[idx_polyline].size() - 1;
         return interior_polylines[idx_polyline][idx];
     }
@@ -192,7 +192,7 @@ void PartitionedRectangle::collect_intersection_points_on_each_edge(
         for (bool is_head_else_tail : {true, false}) {
             auto intersection_point =
                 is_head_else_tail ? interior_polyline[0] : interior_polyline[interior_polyline.size() - 1];
-            vertex_type_alias vertex{std::pair{i, is_head_else_tail}};
+            vertex_type_alias vertex{IntersectionPoint{i, is_head_else_tail}};
 
             double d_left = std::abs(intersection_point.x() - rectangle.x_min);
             double d_right = std::abs(intersection_point.x() - rectangle.x_max);
@@ -303,8 +303,8 @@ PartitionedRectangle::compute_next_links(const std::vector<vertex_type_alias> &v
 
     // splitting the polygon with each interior_polyline
     for (size_t idx_polyline = 0; idx_polyline < interior_polylines.size(); ++idx_polyline) {
-        auto head_it = std::ranges::find(vertices_on_border, vertex_type_alias{std::pair{idx_polyline, true}});
-        auto tail_it = std::ranges::find(vertices_on_border, vertex_type_alias{std::pair{idx_polyline, false}});
+        auto head_it = std::ranges::find(vertices_on_border, vertex_type_alias{IntersectionPoint{idx_polyline, true}});
+        auto tail_it = std::ranges::find(vertices_on_border, vertex_type_alias{IntersectionPoint{idx_polyline, false}});
         if (head_it != vertices_on_border.end() && tail_it != vertices_on_border.end()) {
             auto head_idx = static_cast<size_t>(std::distance(vertices_on_border.begin(), head_it));
             auto tail_idx = static_cast<size_t>(std::distance(vertices_on_border.begin(), tail_it));
@@ -373,8 +373,8 @@ void PartitionedRectangle::add_region_and_region_side_flag(
     // secondly, for each interior polyline, if both of its start and end are in the region,
     // add the index of this polyline into this region
     for (size_t idx_polyline = 0; idx_polyline < interior_polylines.size(); ++idx_polyline) {
-        vertex_type_alias head = vertex_type_alias{std::pair{idx_polyline, true}};
-        vertex_type_alias tail = vertex_type_alias{std::pair{idx_polyline, false}};
+        vertex_type_alias head = vertex_type_alias{IntersectionPoint{idx_polyline, true}};
+        vertex_type_alias tail = vertex_type_alias{IntersectionPoint{idx_polyline, false}};
         if (set_of_vertices_on_border.contains(head) && set_of_vertices_on_border.contains(tail)) {
             region.interior_polyline_indices.emplace(idx_polyline);
             // storing the first interior polyline found for checking the polyline's orientation in this region
@@ -399,8 +399,8 @@ bool PartitionedRectangle::is_region_on_right_side_of_polyline(
         return false;
     }
 
-    const auto *p1 = std::get_if<std::pair<size_t, bool>>(&vertices_of_region_on_border[0]);
-    const auto *p2 = std::get_if<std::pair<size_t, bool>>(&vertices_of_region_on_border[1]);
+    const auto *p1 = std::get_if<IntersectionPoint>(&vertices_of_region_on_border[0]);
+    const auto *p2 = std::get_if<IntersectionPoint>(&vertices_of_region_on_border[1]);
     if (vertices_of_region_on_border.size() == 2) {
         // If a region has only two vertices on the border of the rectangle, it must have been split by
         // an interior polyline with both its start and its end on the same edge of the rectangle.
@@ -412,8 +412,8 @@ bool PartitionedRectangle::is_region_on_right_side_of_polyline(
         // with p1->p2->q1->...->qn->p1 or p1->p2->r1->...->rn->p1 forming a cycle in clock-wise direction.
         // Thus, the region is on the right side of the polyline if the interior polyline starts with p2 and ends with
         // p1.
-        bool p1_is_tail = !p1->second;
-        bool p2_is_head = p2->second;
+        bool p1_is_tail = !p1->is_head_of_interior_polyline_else_tail;
+        bool p2_is_head = p2->is_head_of_interior_polyline_else_tail;
         return p2_is_head && p1_is_tail;
     }
 
@@ -422,11 +422,11 @@ bool PartitionedRectangle::is_region_on_right_side_of_polyline(
     size_t idx_of_head = 0;
     size_t idx_of_tail = 0;
     for (size_t i = 0; i < vertices_of_region_on_border.size(); ++i) {
-        if (const auto *vertex_on_border = std::get_if<std::pair<size_t, bool>>(&vertices_of_region_on_border[i])) {
-            if (*vertex_on_border == std::pair{idx_interior_polyline_on_border, true}) {
+        if (const auto *vertex_on_border = std::get_if<IntersectionPoint>(&vertices_of_region_on_border[i])) {
+            if (*vertex_on_border == IntersectionPoint{idx_interior_polyline_on_border, true}) {
                 idx_of_head = i;
             }
-            if (*vertex_on_border == std::pair{idx_interior_polyline_on_border, false}) {
+            if (*vertex_on_border == IntersectionPoint{idx_interior_polyline_on_border, false}) {
                 idx_of_tail = i;
             }
         }

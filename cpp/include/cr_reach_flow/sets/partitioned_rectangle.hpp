@@ -30,6 +30,15 @@ class PartitionedRectangle {
     std::vector<Rectangle> bboxes_of_interior_polylines;
 
     enum Corner { TopLeft, TopRight, BottomRight, BottomLeft };
+    struct IntersectionPoint {
+        size_t interior_polyline_idx;
+        bool is_head_of_interior_polyline_else_tail;
+        bool operator==(const IntersectionPoint &other) const {
+            return interior_polyline_idx == other.interior_polyline_idx &&
+                   is_head_of_interior_polyline_else_tail == other.is_head_of_interior_polyline_else_tail;
+        }
+    };
+
     /**
      * This type alias is used for representing the vertices of the different parts of the rectangle
      * divided by the polyline. It is an internal, temporary construct.
@@ -38,8 +47,7 @@ class PartitionedRectangle {
      * an interior polyline, and is represented with a pair (i, b), where i is the index of the interior polyline
      * in `interior_polylines` it is on, and b is true if it is the head of `interior_polylines[i]`, false if tail.
      */
-    // TODO: use a struct instead of pair to enhance readability
-    using vertex_type_alias = std::variant<Corner, std::pair<size_t, bool>>;
+    using vertex_type_alias = std::variant<Corner, IntersectionPoint>;
     struct VertexLess {
         bool operator()(const vertex_type_alias &p1, const vertex_type_alias &p2) const {
             if (p1.index() != p2.index()) {
@@ -48,7 +56,13 @@ class PartitionedRectangle {
             if (std::holds_alternative<Corner>(p1)) {
                 return std::get<Corner>(p1) < std::get<Corner>(p2);
             }
-            return std::get<std::pair<size_t, bool>>(p1) < std::get<std::pair<size_t, bool>>(p2);
+            IntersectionPoint intersect1 = std::get<IntersectionPoint>(p1);
+            IntersectionPoint intersect2 = std::get<IntersectionPoint>(p2);
+            if (intersect1.interior_polyline_idx != intersect2.interior_polyline_idx) {
+                return intersect1.interior_polyline_idx < intersect2.interior_polyline_idx;
+            }
+            return intersect1.is_head_of_interior_polyline_else_tail <
+                   intersect2.is_head_of_interior_polyline_else_tail;
         }
     };
     using VertexSet = std::set<vertex_type_alias, VertexLess>;
