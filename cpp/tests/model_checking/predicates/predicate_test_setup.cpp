@@ -171,7 +171,7 @@ TestEnvironments::Environment TestEnvironments::setup_env_intersection_conflict_
 
     auto road_network = std::make_shared<RoadNetwork>(std::vector{ego_lane, obs_lane});
 
-    auto state_obs1 = std::make_shared<State>(time_step, 12, 5, 5, -2, -std::numbers::pi / 2);
+    auto state_obs1 = std::make_shared<State>(time_step, 12, 5, 5, 0, -std::numbers::pi / 2);
     auto obs1 = std::make_shared<Obstacle>();
     obs1->setId(intersection_conflict_area_id_obstacle);
     obs1->setObstacleRole(ObstacleRole::DYNAMIC);
@@ -223,7 +223,8 @@ TestEnvironments::Environment TestEnvironments::setup_env_causes_intersection_co
                                          std::vector<std::shared_ptr<Obstacle>>{},
                                          std::vector<std::shared_ptr<Obstacle>>{obs1}, 0.1);
 
-    geometry::EigenPolyline ref_path{{8, 5}, {9, 4}, {10, 3}, {11, 2}, {12, 1}, {13, 2}, {14, 3}, {15, 4}, {16, 5}};
+    geometry::EigenPolyline ref_path{{8, -3}, {9, -2},  {10, -1}, {11, 0}, {12, 1},
+                                     {13, 0}, {14, -1}, {15, -2}, {16, -3}};
     auto ccs = std::make_shared<geometry::CurvilinearCoordinateSystem>(ref_path);
     return {world, ccs};
 }
@@ -260,7 +261,7 @@ TestEnvironments::Environment TestEnvironments::setup_env_causes_intersection_co
                                          std::vector<std::shared_ptr<Obstacle>>{},
                                          std::vector<std::shared_ptr<Obstacle>>{obs1}, 0.1);
 
-    geometry::EigenPolyline ref_path{{8, 3}, {9, 2}, {10, 1}, {11, 0}, {12, -1}, {13, 0}, {14, 1}, {15, 2}, {16, 3}};
+    geometry::EigenPolyline ref_path{{8, -1}, {9, 0}, {10, 1}, {11, 2}, {12, 3}, {13, 2}, {14, 1}, {15, 0}, {16, -1}};
     auto ccs = std::make_shared<geometry::CurvilinearCoordinateSystem>(ref_path);
     return {world, ccs};
 }

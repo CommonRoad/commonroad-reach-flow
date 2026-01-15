@@ -121,7 +121,7 @@ std::optional<Eigen::Vector2d> CausesBrakingIntersectionPredicate::get_obstacle_
 
     auto position_global = obstacle_state->get2DVertex();
     return ego_ccs->convertToCurvilinearCoords(position_global.x,
-                                               position_global.y); // may throw CartesianProjectionDomainError
+                                               position_global.y); // TODO: may throw CartesianProjectionDomainError
 }
 
 std::shared_ptr<geometry::CurvilinearCoordinateSystem>
@@ -197,10 +197,8 @@ CausesBrakingIntersectionPredicate::clamp_rectangle_according_to_distance_to_obs
             auto rect_left_bottom_corner = ego_ccs->convertToCartesianCoords(rectangle.x_min, rectangle.y_min);
             bool rect_side =
                 separating_line.is_point_on_negative_side(rect_left_bottom_corner.x(), rect_left_bottom_corner.y());
-            if (other_side == rect_side) {
-                return std::vector{rectangle};
-            }
-            return {};
+            bool rect_is_on_near_side = other_side == rect_side;
+            return rect_is_on_near_side == take_near_side ? std::vector{rectangle} : std::vector<sets::Rectangle>{};
         }
         std::vector<geometry::EigenPolyline> interior_polylines;
         interior_polylines.reserve(interior_segments.size());
@@ -210,8 +208,10 @@ CausesBrakingIntersectionPredicate::clamp_rectangle_according_to_distance_to_obs
             });
 
         sets::RectangleSplitter rectangle_splitter(rectangle, interior_polylines);
-        return rectangle_splitter.get_AABBs_of_regions_on_opposite_side_of_polyline_as_point(
-            interior_polylines[0], other_pos_in_ego_ccs.value());
+        return take_near_side ? rectangle_splitter.get_AABBs_of_regions_on_same_side_of_polyline_as_point(
+                                    interior_polylines[0], other_pos_in_ego_ccs.value())
+                              : rectangle_splitter.get_AABBs_of_regions_on_opposite_side_of_polyline_as_point(
+                                    interior_polylines[0], other_pos_in_ego_ccs.value());
     } else {
         double other_front = get_obstacle_front(step, world, other);
         auto other_orientation = get_obstacle_orientation(step, world, other);
@@ -227,6 +227,10 @@ CausesBrakingIntersectionPredicate::clamp_rectangle_according_to_distance_to_obs
         auto other_ccs = get_obstacle_ccs(step, world, other);
         auto segments =
             separating_line.get_segments_inside_polygon_border(other_ccs->curvilinearProjectionDomainBorder());
+        if (segments
+                .empty()) { // the separating line does not even lie in ego_ccs: ego is far enough from other's front
+            return take_near_side ? std::vector<sets::Rectangle>{} : std::vector{rectangle};
+        }
         std::vector<geometry::EigenPolyline> samples_per_segment;
         samples_per_segment.reserve(segments.size());
         std::ranges::transform(
@@ -246,7 +250,9 @@ CausesBrakingIntersectionPredicate::clamp_rectangle_according_to_distance_to_obs
             }
         }
         sets::RectangleSplitter rectangle_splitter(rectangle, polyline_in_ego_ccs);
-        return rectangle_splitter.get_AABBs_of_regions_on_opposite_side_of_polyline_as_point(
-            polyline_in_ego_ccs, other_pos_in_ego_ccs.value());
+        return take_near_side ? rectangle_splitter.get_AABBs_of_regions_on_same_side_of_polyline_as_point(
+                                    polyline_in_ego_ccs, other_pos_in_ego_ccs.value())
+                              : rectangle_splitter.get_AABBs_of_regions_on_opposite_side_of_polyline_as_point(
+                                    polyline_in_ego_ccs, other_pos_in_ego_ccs.value());
     }
 }
