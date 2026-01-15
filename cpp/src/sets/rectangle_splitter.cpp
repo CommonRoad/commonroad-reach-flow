@@ -13,7 +13,7 @@ RectangleSplitter::RectangleSplitter(const Rectangle &rectangle,
         interior_polylines.emplace_back(interior_polyline);
     }
     if (interior_polylines.empty()) {
-        spdlog::warn("No interior polyline, rectangle will not be partitioned.");
+        spdlog::warn("No interior polyline: result will be empty");
         return;
     }
 
@@ -31,16 +31,13 @@ RectangleSplitter::RectangleSplitter(const Rectangle &rectangle, const geometry:
     // step 1: get intersection points
     std::vector<std::pair<size_t, size_t>> interior_polyline_ranges;
     rectangle_intersect_with_polyline(polyline, interior_polyline_ranges);
+    sort_intersection_point_lists();
 
     interior_polylines.reserve(interior_polyline_ranges.size());
     for (const auto &[start_idx, end_idx] : interior_polyline_ranges) {
         assert(start_idx <= end_idx);
         assert(end_idx <= polyline.size());
         interior_polylines.emplace_back(polyline.data() + start_idx, end_idx - start_idx + 1);
-    }
-    if (interior_polylines.empty()) {
-        spdlog::warn("No interior polyline, rectangle will not be partitioned.");
-        return;
     }
 
     bboxes_of_interior_polylines.reserve(interior_polylines.size());
@@ -110,6 +107,7 @@ std::vector<RectangleSplitter::Region> RectangleSplitter::split_and_get_all_regi
 
     return regions;
 }
+
 Rectangle RectangleSplitter::compute_AABB_for_polyline(const std::span<const Eigen::Vector2d> &polyline) const {
     Rectangle bbox;
 
@@ -395,7 +393,7 @@ bool RectangleSplitter::is_region_on_right_side_of_polyline(
 }
 
 Rectangle RectangleSplitter::compute_AABB_for_region(const Region &region) const {
-    assert(bboxes_of_interior_polylines.size() == interior_polylines.size()); // TODO: restructure
+    assert(bboxes_of_interior_polylines.size() == interior_polylines.size());
     assert(!bboxes_of_interior_polylines.empty());
     Rectangle bbox_of_interior_polylines_in_region;
     for (size_t interior_polyline_idx : region.interior_polyline_indices) {
@@ -404,8 +402,6 @@ Rectangle RectangleSplitter::compute_AABB_for_region(const Region &region) const
 
     return bbox_of_interior_polylines_in_region.intersect_with(rectangle);
 }
-
-// TODO: move everything out from the constructors
 
 std::vector<Rectangle> RectangleSplitter::get_AABBs_of_regions_on_right_side_of_polyline() const {
     std::vector<Region> regions = split_and_get_all_regions();
@@ -429,7 +425,6 @@ std::vector<Rectangle> RectangleSplitter::get_AABBs_of_regions_on_left_side_of_p
     return AABBs;
 }
 
-// TODO: it only makes sense if we move everything out from the constructor!
 std::vector<Rectangle>
 RectangleSplitter::get_AABBs_of_regions_on_same_side_of_polyline_as_point(const geometry::EigenPolyline &polyline,
                                                                           const Eigen::Vector2d &point) const {

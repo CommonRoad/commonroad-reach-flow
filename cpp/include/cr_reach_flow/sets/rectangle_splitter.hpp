@@ -80,21 +80,15 @@ class RectangleSplitter {
     };
 
     /**
-     * Computes an overapproximation of the parts of a polyline that lay within the rectangle
+     * Computes an overapproximation of the parts of a polyline that lay within the rectangle, and store
+     * the intersection points on each edge of the rectangle (approximated with the nearest point on the polyline
+     * that lies outside the rectangle) in members `intersection_points_on_[XX]_edge`.
      * @param polyline The given polyline, assumed to start and end outside the rectangle
-     * @param out_interior_polylines Output parameter. Filled in with pairs, where each pair (i, j) with i <= j
+     * @param out_interior_polyline_ranges Output parameter. Filled in with pairs, where each pair (i, j) with i <= j
      * is the indices of the beginning and the ending point of a part within the rectangle.
      * The beginning point of a part is the point with the greatest index that lays outside the rectangle before the
      * part, and the ending point of a part is the point with the least index that lays outside the rectangle after the
      * part.
-     * @param out_intersection_points_on_top_edge Output parameter. Filled in with indices of the approximation of
-     * each intersection points on the top edge, i.e., the edge with maximum value for y.
-     * @param out_intersection_points_on_right_edge Output parameter. Filled in with indices of the approximation of
-     * each intersection points on the right edge, i.e., the edge with maximum value for x.
-     * @param out_intersection_points_on_bottom_edge Output parameter. Filled in with indices of the approximation of
-     * each intersection points on the bottom edge, i.e., the edge with minimum value for y.
-     * @param out_intersection_points_on_left_edge Output parameter. Filled in with indices of the approximation of
-     * each intersection points on the left edge, i.e., the edge with minimum value for x.
      * @par example
      * For a rectangle with x_min = y_min = 0 and y_max = y_max = 5, and the following polyline:
      * @verbatim
@@ -103,16 +97,15 @@ class RectangleSplitter {
      *  point in rectangle?  False    True    True    True    False    True    True    False
      *  edge crossed         left                             bottom                   right
      *
-     * the result of out_interior_polylines is [(0, 4), (4, 7)]
-     * the result of out_intersection_points_on_top_edge and is []
-     * the result of out_intersection_points_on_right_edge is [7]
-     * the result of out_intersection_points_on_bottom_edge is [4]
-     * the result of out_intersection_points_on_left_edge is [0]
+     * the result of out_interior_polyline_ranges is [(0, 4), (4, 7)]
+     * the result of intersection_points_on_top_edge and is []
+     * the result of intersection_points_on_right_edge is [7]
+     * the result of intersection_points_on_bottom_edge is [4]
+     * the result of intersection_points_on_left_edge is [0]
      * @endverbatim
      */
     void rectangle_intersect_with_polyline(const geometry::EigenPolyline &polyline,
                                            std::vector<std::pair<size_t, size_t>> &out_interior_polyline_ranges);
-    // TODO: adjust doc
 
     std::vector<Region> split_and_get_all_regions() const;
 
@@ -126,8 +119,7 @@ class RectangleSplitter {
     /**
      * Returns a list of all vertices on the border, sorted in clock-wise direction.
      * Additionally, intersection points are repeated once, making the list ready to be split.
-     * Input vectors are assumed to be sorted in clockwise direction -- should be called after
-     * sort_intersection_point_lists
+     * Input vectors are assumed to be sorted in clockwise direction
      */
     std::vector<vertex_type_alias> build_border_vertex_list() const;
 
@@ -159,12 +151,9 @@ class RectangleSplitter {
                                              size_t idx_interior_polyline_on_border) const;
 
     /**
-     * Build a region by collecting all its vertices (including those inside the rectangle), append it to `regions`,
-     * and record whether it lies on the right side of the polyline in `regions_on_right_side_of_polyline`.
-     *
-     * This function is used only during object construction.
+     * Build a region by collecting all its vertices (including those inside the rectangle),
+     * and computes whether it lies on the right side of the polyline.
      */
-    // TODO: doc
     Region compute_region(const std::vector<vertex_type_alias> &vertices_of_region_on_border) const;
 
     /**
