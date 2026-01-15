@@ -23,10 +23,10 @@ PartitionedRectangle::PartitionedRectangle(const Rectangle &rectangle,
         [this](const auto &interior_polyline) { return compute_AABB_for_polyline(interior_polyline); });
 
     // step 1: collect intersection points
-    std::vector<vertex_type_alias> intersection_points_on_top_edge;
-    std::vector<vertex_type_alias> intersection_points_on_right_edge;
-    std::vector<vertex_type_alias> intersection_points_on_bottom_edge;
-    std::vector<vertex_type_alias> intersection_points_on_left_edge;
+    std::vector<IntersectionPoint> intersection_points_on_top_edge;
+    std::vector<IntersectionPoint> intersection_points_on_right_edge;
+    std::vector<IntersectionPoint> intersection_points_on_bottom_edge;
+    std::vector<IntersectionPoint> intersection_points_on_left_edge;
     collect_intersection_points_on_each_edge(intersection_points_on_top_edge, intersection_points_on_right_edge,
                                              intersection_points_on_bottom_edge, intersection_points_on_left_edge);
 
@@ -54,10 +54,10 @@ PartitionedRectangle::PartitionedRectangle(const Rectangle &rectangle, const geo
     : rectangle(rectangle) {
     // step 1: get intersection points
     std::vector<std::pair<size_t, size_t>> interior_polyline_ranges;
-    std::vector<vertex_type_alias> intersection_points_on_top_edge;
-    std::vector<vertex_type_alias> intersection_points_on_right_edge;
-    std::vector<vertex_type_alias> intersection_points_on_bottom_edge;
-    std::vector<vertex_type_alias> intersection_points_on_left_edge;
+    std::vector<IntersectionPoint> intersection_points_on_top_edge;
+    std::vector<IntersectionPoint> intersection_points_on_right_edge;
+    std::vector<IntersectionPoint> intersection_points_on_bottom_edge;
+    std::vector<IntersectionPoint> intersection_points_on_left_edge;
     rectangle_intersect_with_polyline(polyline, interior_polyline_ranges, intersection_points_on_top_edge,
                                       intersection_points_on_right_edge, intersection_points_on_bottom_edge,
                                       intersection_points_on_left_edge);
@@ -101,10 +101,10 @@ PartitionedRectangle::PartitionedRectangle(const Rectangle &rectangle, const geo
 
 void PartitionedRectangle::rectangle_intersect_with_polyline(
     const geometry::EigenPolyline &polyline, std::vector<std::pair<size_t, size_t>> &out_interior_polylines,
-    std::vector<vertex_type_alias> &out_intersection_points_on_top_edge,
-    std::vector<vertex_type_alias> &out_intersection_points_on_right_edge,
-    std::vector<vertex_type_alias> &out_intersection_points_on_bottom_edge,
-    std::vector<vertex_type_alias> &out_intersection_points_on_left_edge) const {
+    std::vector<IntersectionPoint> &out_intersection_points_on_top_edge,
+    std::vector<IntersectionPoint> &out_intersection_points_on_right_edge,
+    std::vector<IntersectionPoint> &out_intersection_points_on_bottom_edge,
+    std::vector<IntersectionPoint> &out_intersection_points_on_left_edge) const {
     if (rectangle.contains(polyline.front()) || rectangle.contains(polyline.back())) {
         throw std::invalid_argument("Polyline must start and end outside the rectangle.");
     }
@@ -130,7 +130,7 @@ void PartitionedRectangle::rectangle_intersect_with_polyline(
                 p_in = i - 1;
             }
 
-            vertex_type_alias vertex_out{IntersectionPoint{out_interior_polylines.size() - 1, !inside && point_inside}};
+            IntersectionPoint vertex_out{out_interior_polylines.size() - 1, !inside && point_inside};
             if (polyline[p_out].x() < rectangle.x_min && polyline[p_in].x() >= rectangle.x_min) {
                 out_intersection_points_on_left_edge.emplace_back(vertex_out);
             } else if (polyline[p_out].x() > rectangle.x_max && polyline[p_in].x() <= rectangle.x_max) {
@@ -179,10 +179,10 @@ Eigen::Vector2d PartitionedRectangle::get_coordinates_of_vertex(const vertex_typ
 }
 
 void PartitionedRectangle::collect_intersection_points_on_each_edge(
-    std::vector<vertex_type_alias> &out_intersection_points_on_top_edge,
-    std::vector<vertex_type_alias> &out_intersection_points_on_right_edge,
-    std::vector<vertex_type_alias> &out_intersection_points_on_bottom_edge,
-    std::vector<vertex_type_alias> &out_intersection_points_on_left_edge) const {
+    std::vector<IntersectionPoint> &out_intersection_points_on_top_edge,
+    std::vector<IntersectionPoint> &out_intersection_points_on_right_edge,
+    std::vector<IntersectionPoint> &out_intersection_points_on_bottom_edge,
+    std::vector<IntersectionPoint> &out_intersection_points_on_left_edge) const {
     for (size_t i = 0; i < interior_polylines.size(); ++i) {
         const auto &interior_polyline = interior_polylines[i];
         if (interior_polyline.size() < 2) {
@@ -192,7 +192,7 @@ void PartitionedRectangle::collect_intersection_points_on_each_edge(
         for (bool is_head_else_tail : {true, false}) {
             auto intersection_point =
                 is_head_else_tail ? interior_polyline[0] : interior_polyline[interior_polyline.size() - 1];
-            vertex_type_alias vertex{IntersectionPoint{i, is_head_else_tail}};
+            IntersectionPoint intersection_vertex{i, is_head_else_tail};
 
             double d_left = std::abs(intersection_point.x() - rectangle.x_min);
             double d_right = std::abs(intersection_point.x() - rectangle.x_max);
@@ -201,7 +201,7 @@ void PartitionedRectangle::collect_intersection_points_on_each_edge(
 
             struct Candidate {
                 double dist;
-                std::vector<vertex_type_alias> *list;
+                std::vector<IntersectionPoint> *list;
             };
 
             std::array<Candidate, 4> c = {{{.dist = d_top, .list = &out_intersection_points_on_top_edge},
@@ -211,36 +211,36 @@ void PartitionedRectangle::collect_intersection_points_on_each_edge(
 
             auto *min_it = std::ranges::min_element(c, [](const auto &a, const auto &b) { return a.dist < b.dist; });
 
-            min_it->list->emplace_back(vertex);
+            min_it->list->emplace_back(intersection_vertex);
         }
     }
 }
 
 void PartitionedRectangle::sort_intersection_point_lists(
-    std::vector<vertex_type_alias> &intersection_points_on_top_edge,
-    std::vector<vertex_type_alias> &intersection_points_on_right_edge,
-    std::vector<vertex_type_alias> &intersection_points_on_bottom_edge,
-    std::vector<vertex_type_alias> &intersection_points_on_left_edge) const {
+    std::vector<IntersectionPoint> &intersection_points_on_top_edge,
+    std::vector<IntersectionPoint> &intersection_points_on_right_edge,
+    std::vector<IntersectionPoint> &intersection_points_on_bottom_edge,
+    std::vector<IntersectionPoint> &intersection_points_on_left_edge) const {
     // points on the top edge should be ordered from left to right, i.e., their x coords should be increasing
-    std::ranges::sort(intersection_points_on_top_edge, [this](vertex_type_alias &v1, vertex_type_alias &v2) {
+    std::ranges::sort(intersection_points_on_top_edge, [this](IntersectionPoint &v1, IntersectionPoint &v2) {
         auto p1 = get_coordinates_of_vertex(v1);
         auto p2 = get_coordinates_of_vertex(v2);
         return p1.x() < p2.x();
     });
     // points on the right edge should be ordered from top to bottom, i.e., their y coords should be decreasing
-    std::ranges::sort(intersection_points_on_right_edge, [this](vertex_type_alias &v1, vertex_type_alias &v2) {
+    std::ranges::sort(intersection_points_on_right_edge, [this](IntersectionPoint &v1, IntersectionPoint &v2) {
         auto p1 = get_coordinates_of_vertex(v1);
         auto p2 = get_coordinates_of_vertex(v2);
         return p1.y() > p2.y();
     });
     // points on the bottom edge should be ordered from right to left, i.e., their x coords should be decreasing
-    std::ranges::sort(intersection_points_on_bottom_edge, [this](vertex_type_alias &v1, vertex_type_alias &v2) {
+    std::ranges::sort(intersection_points_on_bottom_edge, [this](IntersectionPoint &v1, IntersectionPoint &v2) {
         auto p1 = get_coordinates_of_vertex(v1);
         auto p2 = get_coordinates_of_vertex(v2);
         return p1.x() > p2.x();
     });
     // points on the left edge should be ordered from bottom to top, i.e., their y coords should be increasing
-    std::ranges::sort(intersection_points_on_left_edge, [this](vertex_type_alias &v1, vertex_type_alias &v2) {
+    std::ranges::sort(intersection_points_on_left_edge, [this](IntersectionPoint &v1, IntersectionPoint &v2) {
         auto p1 = get_coordinates_of_vertex(v1);
         auto p2 = get_coordinates_of_vertex(v2);
         return p1.y() < p2.y();
@@ -248,10 +248,10 @@ void PartitionedRectangle::sort_intersection_point_lists(
 }
 
 std::vector<PartitionedRectangle::vertex_type_alias>
-PartitionedRectangle::build_border_vertex_list(std::vector<vertex_type_alias> &intersection_points_on_top_edge,
-                                               std::vector<vertex_type_alias> &intersection_points_on_right_edge,
-                                               std::vector<vertex_type_alias> &intersection_points_on_bottom_edge,
-                                               std::vector<vertex_type_alias> &intersection_points_on_left_edge) const {
+PartitionedRectangle::build_border_vertex_list(std::vector<IntersectionPoint> &intersection_points_on_top_edge,
+                                               std::vector<IntersectionPoint> &intersection_points_on_right_edge,
+                                               std::vector<IntersectionPoint> &intersection_points_on_bottom_edge,
+                                               std::vector<IntersectionPoint> &intersection_points_on_left_edge) const {
     /**
      * Constructing a vector with all vertices (including the 4 corners of the rectangle and all intersection points)
      * Points are ordered in clockwise direction

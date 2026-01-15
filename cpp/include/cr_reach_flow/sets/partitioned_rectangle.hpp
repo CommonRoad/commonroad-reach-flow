@@ -108,26 +108,25 @@ class PartitionedRectangle {
      */
     void rectangle_intersect_with_polyline(const geometry::EigenPolyline &polyline,
                                            std::vector<std::pair<size_t, size_t>> &out_interior_polylines,
-                                           std::vector<vertex_type_alias> &out_intersection_points_on_top_edge,
-                                           std::vector<vertex_type_alias> &out_intersection_points_on_right_edge,
-                                           std::vector<vertex_type_alias> &out_intersection_points_on_bottom_edge,
-                                           std::vector<vertex_type_alias> &out_intersection_points_on_left_edge) const;
-    // TODO: adjust documentation
+                                           std::vector<IntersectionPoint> &out_intersection_points_on_top_edge,
+                                           std::vector<IntersectionPoint> &out_intersection_points_on_right_edge,
+                                           std::vector<IntersectionPoint> &out_intersection_points_on_bottom_edge,
+                                           std::vector<IntersectionPoint> &out_intersection_points_on_left_edge) const;
 
     Rectangle compute_AABB_for_polyline(const std::span<const Eigen::Vector2d> &polyline) const;
 
     // collecting intersection points on each of the four edges of the rectangle, from interior_polylines
     void collect_intersection_points_on_each_edge(
-        std::vector<vertex_type_alias> &out_intersection_points_on_top_edge,
-        std::vector<vertex_type_alias> &out_intersection_points_on_right_edge,
-        std::vector<vertex_type_alias> &out_intersection_points_on_bottom_edge,
-        std::vector<vertex_type_alias> &out_intersection_points_on_left_edge) const;
+        std::vector<IntersectionPoint> &out_intersection_points_on_top_edge,
+        std::vector<IntersectionPoint> &out_intersection_points_on_right_edge,
+        std::vector<IntersectionPoint> &out_intersection_points_on_bottom_edge,
+        std::vector<IntersectionPoint> &out_intersection_points_on_left_edge) const;
 
     // sorting the intersection points, making sure they are ordered in clockwise direction
-    void sort_intersection_point_lists(std::vector<vertex_type_alias> &intersection_points_on_top_edge,
-                                       std::vector<vertex_type_alias> &intersection_points_on_right_edge,
-                                       std::vector<vertex_type_alias> &intersection_points_on_bottom_edge,
-                                       std::vector<vertex_type_alias> &intersection_points_on_left_edge) const;
+    void sort_intersection_point_lists(std::vector<IntersectionPoint> &intersection_points_on_top_edge,
+                                       std::vector<IntersectionPoint> &intersection_points_on_right_edge,
+                                       std::vector<IntersectionPoint> &intersection_points_on_bottom_edge,
+                                       std::vector<IntersectionPoint> &intersection_points_on_left_edge) const;
 
     /**
      * Returns a list of all vertices on the border, sorted in clock-wise direction.
@@ -136,10 +135,10 @@ class PartitionedRectangle {
      * sort_intersection_point_lists
      */
     std::vector<vertex_type_alias>
-    build_border_vertex_list(std::vector<vertex_type_alias> &intersection_points_on_top_edge,
-                             std::vector<vertex_type_alias> &intersection_points_on_right_edge,
-                             std::vector<vertex_type_alias> &intersection_points_on_bottom_edge,
-                             std::vector<vertex_type_alias> &intersection_points_on_left_edge) const;
+    build_border_vertex_list(std::vector<IntersectionPoint> &intersection_points_on_top_edge,
+                             std::vector<IntersectionPoint> &intersection_points_on_right_edge,
+                             std::vector<IntersectionPoint> &intersection_points_on_bottom_edge,
+                             std::vector<IntersectionPoint> &intersection_points_on_left_edge) const;
 
     /**
      * @returns "next" vector for "vertices_on_border", split by "interior_polylines"
