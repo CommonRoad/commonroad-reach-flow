@@ -38,6 +38,10 @@ struct TestEnvironments {
     std::shared_ptr<World> world_intersection_conflict_area;
     std::shared_ptr<geometry::CurvilinearCoordinateSystem> ccs_intersection_conflict_area;
 
+    static constexpr size_t causes_braking_intersection_2parts_id_ego_lane = 3;
+    static constexpr size_t causes_braking_intersection_2parts_id_obs_lane = 4;
+    static constexpr size_t causes_braking_intersection_3parts_id_ego_lane = 5;
+    static constexpr size_t causes_braking_intersection_3parts_id_obs_lane = 6;
     std::shared_ptr<World> world_causes_braking_intersection_2parts;
     std::shared_ptr<geometry::CurvilinearCoordinateSystem> ccs_causes_braking_intersection_2parts;
     std::shared_ptr<World> world_causes_braking_intersection_3parts;

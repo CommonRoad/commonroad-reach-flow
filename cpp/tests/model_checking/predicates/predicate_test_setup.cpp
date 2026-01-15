@@ -193,15 +193,15 @@ TestEnvironments::Environment TestEnvironments::setup_env_intersection_conflict_
 
 TestEnvironments::Environment TestEnvironments::setup_env_causes_intersection_conflict_area_2parts() {
     // Create two rectangular lanes for intersection
-    auto left_border_ego = std::vector<vertex>{{5, 10}, {12, 3}, {19, 10}};
-    auto right_border_ego = std::vector<vertex>{{5, 2}, {12, -5}, {19, 2}};
+    auto left_border_ego = std::vector<vertex>{{5, 2}, {12, 9}, {19, 2}};
+    auto right_border_ego = std::vector<vertex>{{5, -10}, {12, -3}, {19, -10}};
     auto ego_lane = std::make_shared<Lanelet>(
-        Lanelet{intersection_conflict_area_id_ego_lane, left_border_ego, right_border_ego, {}});
+        Lanelet{causes_braking_intersection_2parts_id_ego_lane, left_border_ego, right_border_ego, {}});
 
     auto left_border_obs = std::vector<vertex>{{14, 12}, {14, -12}};
     auto right_border_obs = std::vector<vertex>{{10, 12}, {10, -12}};
     auto obs_lane = std::make_shared<Lanelet>(
-        Lanelet{intersection_conflict_area_id_obs_lane, left_border_obs, right_border_obs, {}});
+        Lanelet{causes_braking_intersection_2parts_id_obs_lane, left_border_obs, right_border_obs, {}});
 
     // Set types
     ego_lane->addLaneletType(LaneletType::intersection);
@@ -209,7 +209,7 @@ TestEnvironments::Environment TestEnvironments::setup_env_causes_intersection_co
 
     auto road_network = std::make_shared<RoadNetwork>(std::vector{ego_lane, obs_lane});
 
-    auto state_obs1 = std::make_shared<State>(time_step, 12, 5, 5, -2, -std::numbers::pi / 2);
+    auto state_obs1 = std::make_shared<State>(time_step, 12, 12, 5, -2, -std::numbers::pi / 2);
     auto obs1 = std::make_shared<Obstacle>();
     obs1->setId(intersection_conflict_area_id_obstacle);
     obs1->setObstacleRole(ObstacleRole::DYNAMIC);
@@ -231,15 +231,15 @@ TestEnvironments::Environment TestEnvironments::setup_env_causes_intersection_co
 
 TestEnvironments::Environment TestEnvironments::setup_env_causes_intersection_conflict_area_3parts() {
     // Create two rectangular lanes for intersection
-    auto left_border_ego = std::vector<vertex>{{5, 10}, {12, 3}, {19, 10}};
-    auto right_border_ego = std::vector<vertex>{{5, 2}, {12, -5}, {19, 2}};
+    auto left_border_ego = std::vector<vertex>{{5, 2}, {12, 9}, {19, 2}};
+    auto right_border_ego = std::vector<vertex>{{5, -10}, {12, -3}, {19, -10}};
     auto ego_lane = std::make_shared<Lanelet>(
-        Lanelet{intersection_conflict_area_id_ego_lane, left_border_ego, right_border_ego, {}});
+        Lanelet{causes_braking_intersection_3parts_id_ego_lane, left_border_ego, right_border_ego, {}});
 
     auto left_border_obs = std::vector<vertex>{{14, 12}, {14, -12}};
     auto right_border_obs = std::vector<vertex>{{10, 12}, {10, -12}};
     auto obs_lane = std::make_shared<Lanelet>(
-        Lanelet{intersection_conflict_area_id_obs_lane, left_border_obs, right_border_obs, {}});
+        Lanelet{causes_braking_intersection_3parts_id_obs_lane, left_border_obs, right_border_obs, {}});
 
     // Set types
     ego_lane->addLaneletType(LaneletType::intersection);
@@ -247,7 +247,7 @@ TestEnvironments::Environment TestEnvironments::setup_env_causes_intersection_co
 
     auto road_network = std::make_shared<RoadNetwork>(std::vector{ego_lane, obs_lane});
 
-    auto state_obs1 = std::make_shared<State>(time_step, 12, 5, 5, -2, -std::numbers::pi / 2);
+    auto state_obs1 = std::make_shared<State>(time_step, 12, 12, 5, -2, -std::numbers::pi / 2);
     auto obs1 = std::make_shared<Obstacle>();
     obs1->setId(intersection_conflict_area_id_obstacle);
     obs1->setObstacleRole(ObstacleRole::DYNAMIC);

@@ -227,8 +227,7 @@ CausesBrakingIntersectionPredicate::clamp_rectangle_according_to_distance_to_obs
         auto other_ccs = get_obstacle_ccs(step, world, other);
         auto segments =
             separating_line.get_segments_inside_polygon_border(other_ccs->curvilinearProjectionDomainBorder());
-        if (segments
-                .empty()) { // the separating line does not even lie in ego_ccs: ego is far enough from other's front
+        if (segments.empty()) { // TODO
             return take_near_side ? std::vector<sets::Rectangle>{} : std::vector{rectangle};
         }
         std::vector<geometry::EigenPolyline> samples_per_segment;
