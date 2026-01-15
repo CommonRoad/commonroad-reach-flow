@@ -1,12 +1,12 @@
-#include "cr_reach_flow/sets/partitioned_rectangle.hpp"
+#include "cr_reach_flow/sets/rectangle_splitter.hpp"
 
 #include <algorithm>
 #include <spdlog/spdlog.h>
 
 using namespace reach_flow::sets;
 
-PartitionedRectangle::PartitionedRectangle(const Rectangle &rectangle,
-                                           const std::vector<geometry::EigenPolyline> &interior_polylines_data)
+RectangleSplitter::RectangleSplitter(const Rectangle &rectangle,
+                                     const std::vector<geometry::EigenPolyline> &interior_polylines_data)
     : rectangle(rectangle) {
     interior_polylines.reserve(interior_polylines_data.size());
     for (const auto &interior_polyline : interior_polylines_data) {
@@ -26,7 +26,7 @@ PartitionedRectangle::PartitionedRectangle(const Rectangle &rectangle,
     sort_intersection_point_lists();
 }
 
-PartitionedRectangle::PartitionedRectangle(const Rectangle &rectangle, const geometry::EigenPolyline &polyline)
+RectangleSplitter::RectangleSplitter(const Rectangle &rectangle, const geometry::EigenPolyline &polyline)
     : rectangle(rectangle) {
     // step 1: get intersection points
     std::vector<std::pair<size_t, size_t>> interior_polyline_ranges;
@@ -49,7 +49,7 @@ PartitionedRectangle::PartitionedRectangle(const Rectangle &rectangle, const geo
         [this](const auto &interior_polyline) { return compute_AABB_for_polyline(interior_polyline); });
 }
 
-void PartitionedRectangle::rectangle_intersect_with_polyline(
+void RectangleSplitter::rectangle_intersect_with_polyline(
     const geometry::EigenPolyline &polyline, std::vector<std::pair<size_t, size_t>> &out_interior_polyline_ranges) {
     if (rectangle.contains(polyline.front()) || rectangle.contains(polyline.back())) {
         throw std::invalid_argument("Polyline must start and end outside the rectangle.");
@@ -93,7 +93,7 @@ void PartitionedRectangle::rectangle_intersect_with_polyline(
         }
     }
 }
-std::vector<PartitionedRectangle::Region> PartitionedRectangle::split_and_get_all_regions() const {
+std::vector<RectangleSplitter::Region> RectangleSplitter::split_and_get_all_regions() const {
     std::vector<Region> regions;
 
     std::vector<vertex_type_alias> vertices_on_border = build_border_vertex_list();
@@ -110,7 +110,7 @@ std::vector<PartitionedRectangle::Region> PartitionedRectangle::split_and_get_al
 
     return regions;
 }
-Rectangle PartitionedRectangle::compute_AABB_for_polyline(const std::span<const Eigen::Vector2d> &polyline) const {
+Rectangle RectangleSplitter::compute_AABB_for_polyline(const std::span<const Eigen::Vector2d> &polyline) const {
     Rectangle bbox;
 
     auto min_x_it = std::ranges::min_element(polyline, [](auto const &p1, auto const &p2) { return p1.x() < p2.x(); });
@@ -124,9 +124,11 @@ Rectangle PartitionedRectangle::compute_AABB_for_polyline(const std::span<const 
 
     auto max_y_it = std::ranges::max_element(polyline, [](auto const &p1, auto const &p2) { return p1.y() < p2.y(); });
     bbox.y_max = max_y_it->y();
+
+    return bbox;
 }
 
-Eigen::Vector2d PartitionedRectangle::get_coordinates_of_vertex(const vertex_type_alias &vertex) const {
+Eigen::Vector2d RectangleSplitter::get_coordinates_of_vertex(const vertex_type_alias &vertex) const {
     if (vertex.index() == 0) {
         switch (std::get<Corner>(vertex)) {
         case TopLeft:
@@ -145,7 +147,7 @@ Eigen::Vector2d PartitionedRectangle::get_coordinates_of_vertex(const vertex_typ
     }
 }
 
-void PartitionedRectangle::collect_intersection_points_on_each_edge_from_interior_polylines() {
+void RectangleSplitter::collect_intersection_points_on_each_edge_from_interior_polylines() {
     for (size_t i = 0; i < interior_polylines.size(); ++i) {
         const auto &interior_polyline = interior_polylines[i];
         if (interior_polyline.size() < 2) {
@@ -179,7 +181,7 @@ void PartitionedRectangle::collect_intersection_points_on_each_edge_from_interio
     }
 }
 
-void PartitionedRectangle::sort_intersection_point_lists() {
+void RectangleSplitter::sort_intersection_point_lists() {
     // points on the top edge should be ordered from left to right, i.e., their x coords should be increasing
     std::ranges::sort(intersection_points_on_top_edge, [this](IntersectionPoint &v1, IntersectionPoint &v2) {
         auto p1 = get_coordinates_of_vertex(v1);
@@ -206,7 +208,7 @@ void PartitionedRectangle::sort_intersection_point_lists() {
     });
 }
 
-std::vector<PartitionedRectangle::vertex_type_alias> PartitionedRectangle::build_border_vertex_list() const {
+std::vector<RectangleSplitter::vertex_type_alias> RectangleSplitter::build_border_vertex_list() const {
     /**
      * Constructing a vector with all vertices (including the 4 corners of the rectangle and all intersection points)
      * Points are ordered in clockwise direction
@@ -243,7 +245,7 @@ std::vector<PartitionedRectangle::vertex_type_alias> PartitionedRectangle::build
 }
 
 std::vector<std::optional<size_t>>
-PartitionedRectangle::compute_next_links(const std::vector<vertex_type_alias> &vertices_on_border) const {
+RectangleSplitter::compute_next_links(const std::vector<vertex_type_alias> &vertices_on_border) const {
     /**
      * the vector next stores for each vertex on border the index (in vertices_on_border) of its next vertex on some
      * region example: (TL is short for TopLeft, TR TopRight, and so on) vertices_on_border = [TL, 3, 3, TR, 5, 5, BR,
@@ -273,9 +275,9 @@ PartitionedRectangle::compute_next_links(const std::vector<vertex_type_alias> &v
     return next;
 }
 
-std::vector<std::vector<PartitionedRectangle::vertex_type_alias>>
-PartitionedRectangle::collect_vertices_on_border_for_each_region(
-    const std::vector<vertex_type_alias> &vertices_on_border, const std::vector<std::optional<size_t>> &next) const {
+std::vector<std::vector<RectangleSplitter::vertex_type_alias>>
+RectangleSplitter::collect_vertices_on_border_for_each_region(const std::vector<vertex_type_alias> &vertices_on_border,
+                                                              const std::vector<std::optional<size_t>> &next) const {
     // the polyline does not cross itself, thus, with each time it crosses the rectangle
     // (creating one interior polyline), one of the regions is split into two, adding one new region
     // thus the number of regions is interior_polylines.size() + 1
@@ -303,8 +305,8 @@ PartitionedRectangle::collect_vertices_on_border_for_each_region(
     return regions_temp_representation;
 }
 
-PartitionedRectangle::Region
-PartitionedRectangle::compute_region(const std::vector<vertex_type_alias> &vertices_of_region_on_border) const {
+RectangleSplitter::Region
+RectangleSplitter::compute_region(const std::vector<vertex_type_alias> &vertices_of_region_on_border) const {
     VertexSet set_of_vertices_on_border(vertices_of_region_on_border.begin(), vertices_of_region_on_border.end());
     Region region;
 
@@ -349,7 +351,7 @@ PartitionedRectangle::compute_region(const std::vector<vertex_type_alias> &verti
     return region;
 }
 
-bool PartitionedRectangle::is_region_on_right_side_of_polyline(
+bool RectangleSplitter::is_region_on_right_side_of_polyline(
     const std::vector<vertex_type_alias> &vertices_of_region_on_border, size_t idx_interior_polyline_on_border) const {
     if (vertices_of_region_on_border.size() < 2) {
         return false;
@@ -392,7 +394,7 @@ bool PartitionedRectangle::is_region_on_right_side_of_polyline(
            (idx_of_head == vertices_of_region_on_border.size() - 1 && idx_of_tail == 0);
 }
 
-Rectangle PartitionedRectangle::compute_AABB_for_region(const Region &region) const {
+Rectangle RectangleSplitter::compute_AABB_for_region(const Region &region) const {
     assert(bboxes_of_interior_polylines.size() == interior_polylines.size()); // TODO: restructure
     assert(!bboxes_of_interior_polylines.empty());
     Rectangle bbox_of_interior_polylines_in_region;
@@ -405,7 +407,7 @@ Rectangle PartitionedRectangle::compute_AABB_for_region(const Region &region) co
 
 // TODO: move everything out from the constructors
 
-std::vector<Rectangle> PartitionedRectangle::get_AABBs_of_regions_on_right_side_of_polyline() const {
+std::vector<Rectangle> RectangleSplitter::get_AABBs_of_regions_on_right_side_of_polyline() const {
     std::vector<Region> regions = split_and_get_all_regions();
     std::vector<Rectangle> AABBs;
     for (const auto &region : regions) {
@@ -416,7 +418,7 @@ std::vector<Rectangle> PartitionedRectangle::get_AABBs_of_regions_on_right_side_
     return AABBs;
 }
 
-std::vector<Rectangle> PartitionedRectangle::get_AABBs_of_regions_on_left_side_of_polyline() const {
+std::vector<Rectangle> RectangleSplitter::get_AABBs_of_regions_on_left_side_of_polyline() const {
     std::vector<Region> regions = split_and_get_all_regions();
     std::vector<Rectangle> AABBs;
     for (const auto &region : regions) {
@@ -429,8 +431,8 @@ std::vector<Rectangle> PartitionedRectangle::get_AABBs_of_regions_on_left_side_o
 
 // TODO: it only makes sense if we move everything out from the constructor!
 std::vector<Rectangle>
-PartitionedRectangle::get_AABBs_of_regions_on_same_side_of_polyline_as_point(const geometry::EigenPolyline &polyline,
-                                                                             const Eigen::Vector2d &point) const {
+RectangleSplitter::get_AABBs_of_regions_on_same_side_of_polyline_as_point(const geometry::EigenPolyline &polyline,
+                                                                          const Eigen::Vector2d &point) const {
     bool point_on_right_side_of_polyline = is_point_on_right_side_of_polyline(polyline, point);
     if (interior_polylines.empty()) {
         bool rect_on_right_side_of_polyline =
@@ -442,8 +444,9 @@ PartitionedRectangle::get_AABBs_of_regions_on_same_side_of_polyline_as_point(con
                                            : get_AABBs_of_regions_on_left_side_of_polyline();
 }
 
-std::vector<Rectangle> PartitionedRectangle::get_AABBs_of_regions_on_opposite_side_of_polyline_as_point(
-    const geometry::EigenPolyline &polyline, const Eigen::Vector2d &point) const {
+std::vector<Rectangle>
+RectangleSplitter::get_AABBs_of_regions_on_opposite_side_of_polyline_as_point(const geometry::EigenPolyline &polyline,
+                                                                              const Eigen::Vector2d &point) const {
     bool point_on_right_side_of_polyline = is_point_on_right_side_of_polyline(polyline, point);
     if (interior_polylines.empty()) {
         bool rect_on_right_side_of_polyline =
@@ -455,8 +458,8 @@ std::vector<Rectangle> PartitionedRectangle::get_AABBs_of_regions_on_opposite_si
                                            : get_AABBs_of_regions_on_right_side_of_polyline();
 }
 
-bool PartitionedRectangle::is_point_on_right_side_of_polyline(const geometry::EigenPolyline &polyline,
-                                                              const Eigen::Vector2d &point) const {
+bool RectangleSplitter::is_point_on_right_side_of_polyline(const geometry::EigenPolyline &polyline,
+                                                           const Eigen::Vector2d &point) const {
     const Eigen::Vector2d v_polyline_start_to_end = polyline.back() - polyline.front();
     const Eigen::Vector2d v_polyline_start_to_point = point - polyline.front();
     double cross_prod_res = v_polyline_start_to_end.x() * v_polyline_start_to_point.y() -

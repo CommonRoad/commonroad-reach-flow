@@ -1,10 +1,10 @@
 #pragma once
 
-#include "cr_reach_flow/sets/partitioned_rectangle.hpp"
+#include "cr_reach_flow/sets/rectangle_splitter.hpp"
 
 #include <gtest/gtest.h>
 
-class PartitionedRectangleTest : public testing::Test {
+class RectangleSplitterTest : public testing::Test {
   protected:
     const reach_flow::sets::Rectangle rectangle{.x_min = 0, .y_min = 0, .x_max = 5, .y_max = 10};
     const geometry::EigenPolyline polyline_horizontal = {{-1, 5}, {2, 5}, {5, 5}, {8, 5}};
@@ -24,6 +24,6 @@ class PartitionedRectangleTest : public testing::Test {
                                                    &polyline_shared_vertex, &polyline_complex};
 };
 
-class RectanglePolylineIntersectTest : public PartitionedRectangleTest {};
+class RectanglePolylineIntersectTest : public RectangleSplitterTest {};
 
-class RectangleSplitWithPolylineTest : public PartitionedRectangleTest {};
+class RectangleSplitWithPolylineTest : public RectangleSplitterTest {};

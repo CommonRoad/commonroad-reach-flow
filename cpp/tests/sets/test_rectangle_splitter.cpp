@@ -1,4 +1,4 @@
-#include "test_partitioned_rectangle.hpp"
+#include "test_rectangle_splitter.hpp"
 
 #include <boost/geometry/geometries/geometries.hpp>
 #include <gmock/gmock.h>

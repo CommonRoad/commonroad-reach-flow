@@ -10,10 +10,10 @@
 #include "cr_reach_flow/sets/rectangle.hpp"
 
 namespace reach_flow::sets {
-class PartitionedRectangle {
+class RectangleSplitter {
   public:
-    PartitionedRectangle(const Rectangle &rectangle, const std::vector<geometry::EigenPolyline> &interior_polylines);
-    PartitionedRectangle(const Rectangle &rectangle, const geometry::EigenPolyline &polyline);
+    RectangleSplitter(const Rectangle &rectangle, const std::vector<geometry::EigenPolyline> &interior_polylines);
+    RectangleSplitter(const Rectangle &rectangle, const geometry::EigenPolyline &polyline);
     std::vector<Rectangle>
     get_AABBs_of_regions_on_same_side_of_polyline_as_point(const geometry::EigenPolyline &polyline,
                                                            const Eigen::Vector2d &point) const;

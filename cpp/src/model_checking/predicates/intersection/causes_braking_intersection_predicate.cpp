@@ -2,7 +2,7 @@
 
 #include "commonroad_cpp/obstacle/obstacle.h"
 #include "cr_reach_flow/sets/conversion.hpp"
-#include "cr_reach_flow/sets/partitioned_rectangle.hpp"
+#include "cr_reach_flow/sets/rectangle_splitter.hpp"
 
 #include <spdlog/spdlog.h>
 
@@ -46,7 +46,7 @@ std::vector<BaseSet> CausesBrakingIntersectionPredicate::restrict_base_set_posit
         spdlog::warn("No prediction for obstacle {} at step {}, cannot restrict reach node.", obstacle_id, step);
         return {std::move(base_set)};
     }
-    // TODO: check other's state before everything but check for every variable
+
     sets::Rectangle rect = base_set.position_rectangle();
 
     std::vector<sets::Rectangle> boxes;
@@ -89,12 +89,9 @@ std::vector<BaseSet> CausesBrakingIntersectionPredicate::restrict_base_set_posit
                 return sets::conversion::convert_segment_to_ccs(segment, LINE_SAMPLE_DISTANCE, ego_ccs);
             });
 
-        sets::PartitionedRectangle partitioned_rectangle(rect, interior_polylines);
-        bool is_other_front_on_right_side_of_polyline = is_point_on_right_side_of_segment(
-            interior_segments[0], {other_front.value().first, other_front.value().second});
-        boxes = is_other_front_on_right_side_of_polyline
-                    ? partitioned_rectangle.get_AABBs_of_regions_on_right_side_of_polyline()
-                    : partitioned_rectangle.get_AABBs_of_regions_on_left_side_of_polyline();
+        sets::RectangleSplitter rectangle_splitter(rect, interior_polylines);
+        boxes = rectangle_splitter.get_AABBs_of_regions_on_same_side_of_polyline_as_point(interior_polylines[0],
+                                                                                          other_pos_in_ego_ccs.value());
     } else {
         double other_front = get_obstacle_front(step, world, other);
         auto other_orientation = get_obstacle_orientation(step, world, other);
@@ -126,9 +123,9 @@ std::vector<BaseSet> CausesBrakingIntersectionPredicate::restrict_base_set_posit
                 }
             }
         }
-        sets::PartitionedRectangle partitioned_rectangle(rect, polyline_in_ego_ccs);
-        boxes = partitioned_rectangle.get_AABBs_of_regions_on_same_side_of_polyline_as_point(
-            polyline_in_ego_ccs, other_pos_in_ego_ccs.value());
+        sets::RectangleSplitter rectangle_splitter(rect, polyline_in_ego_ccs);
+        boxes = rectangle_splitter.get_AABBs_of_regions_on_same_side_of_polyline_as_point(polyline_in_ego_ccs,
+                                                                                          other_pos_in_ego_ccs.value());
     }
     return base_set.clamp_to_inside_of_rectangles(boxes);
 }
@@ -160,6 +157,11 @@ std::vector<BaseSet> CausesBrakingIntersectionPredicate::restrict_base_set_negat
         return {std::move(base_set)};
     }
 
+    auto other_pos_in_ego_ccs = get_obstacle_position_in_curvilinear_coordinate(step, other, ego_ccs);
+    if (!other_pos_in_ego_ccs.has_value()) {
+        spdlog::warn("No prediction for obstacle {} at step {}, cannot restrict reach node.", obstacle_id, step);
+        return {std::move(base_set)};
+    }
     auto pos_with_offset = get_position_with_offset(other_front.value().first, other_front.value().second,
                                                     distance_threshold, other_orientation.value());
     auto separating_line = get_line_from_orientation_and_position(other_orientation.value(), pos_with_offset.first,
@@ -187,12 +189,9 @@ std::vector<BaseSet> CausesBrakingIntersectionPredicate::restrict_base_set_negat
                            [this, &ego_ccs](const auto &segment) {
                                return sets::conversion::convert_segment_to_ccs(segment, LINE_SAMPLE_DISTANCE, ego_ccs);
                            });
-    sets::PartitionedRectangle partitioned_rectangle(rect, interior_polylines);
-    bool is_other_front_on_right_side_of_polyline = is_point_on_right_side_of_segment(
-        interior_segments[0], {other_front.value().first, other_front.value().second});
-    std::vector<sets::Rectangle> boxes = is_other_front_on_right_side_of_polyline
-                                             ? partitioned_rectangle.get_AABBs_of_regions_on_left_side_of_polyline()
-                                             : partitioned_rectangle.get_AABBs_of_regions_on_right_side_of_polyline();
+    sets::RectangleSplitter rectangle_splitter(rect, interior_polylines);
+    std::vector<sets::Rectangle> boxes = rectangle_splitter.get_AABBs_of_regions_on_opposite_side_of_polyline_as_point(
+        interior_polylines[0], other_pos_in_ego_ccs.value());
     return base_set.clamp_to_inside_of_rectangles(boxes);
 }
 
@@ -205,13 +204,7 @@ CausesBrakingIntersectionPredicate::get_obstacle_acceleration(int step,
     } catch (std::logic_error &e) {
         return std::nullopt;
     }
-    double acceleration;
-    try {
-        acceleration = obstacle_state->getAcceleration();
-    } catch (std::runtime_error &e) {
-        return std::nullopt;
-    }
-    return acceleration;
+    return obstacle->getAcceleration(step);
 }
 
 std::optional<double>
@@ -292,14 +285,4 @@ reach_flow::sets::Line CausesBrakingIntersectionPredicate::get_line_from_orienta
     // cosine * x1 - cosine * x + sine * x2 - sine * y = 0
     // cosine * x1 + sine * x2 + (-cosine * x - sine * y) = 0
     return {cosine, sine, -(cosine * x + sine * y)};
-}
-
-bool CausesBrakingIntersectionPredicate::is_point_on_right_side_of_segment(const sets::BoostSegment &segment,
-                                                                           const Eigen::Vector2d &p) const {
-    const Eigen::Vector2d v_polyline_start_to_end = {segment.second.x - segment.first.x,
-                                                     segment.second.y - segment.first.y};
-    const Eigen::Vector2d v_polyline_start_to_p = {p.x() - segment.first.x, p.y() - segment.first.y};
-    double cross_prod_res = v_polyline_start_to_end.x() * v_polyline_start_to_p.y() -
-                            v_polyline_start_to_end.y() * v_polyline_start_to_p.x();
-    return cross_prod_res < 0;
 }

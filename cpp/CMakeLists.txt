@@ -29,7 +29,7 @@ set(CR_REACH_FLOW_SRC_FILES
         src/sets/base_set.cpp
         src/sets/polygon.cpp
         src/sets/rectangle.cpp
-        src/sets/partitioned_rectangle.cpp
+        src/sets/rectangle_splitter.cpp
         src/sets/vertex.cpp
         src/sets/line.cpp
         src/sets/conversion.cpp
@@ -123,7 +123,7 @@ set(CR_REACH_FLOW_HDR_FILES
         include/cr_reach_flow/sets/base_set.hpp
         include/cr_reach_flow/sets/polygon.hpp
         include/cr_reach_flow/sets/rectangle.hpp
-        include/cr_reach_flow/sets/partitioned_rectangle.hpp
+        include/cr_reach_flow/sets/rectangle_splitter.hpp
         include/cr_reach_flow/sets/vertex.hpp
         include/cr_reach_flow/sets/line.hpp
         include/cr_reach_flow/sets/conversion.hpp
