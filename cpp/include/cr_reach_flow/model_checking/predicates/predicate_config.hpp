@@ -46,6 +46,15 @@ struct PredicateConfiguration {
     double causes_braking_acceleration_threshold{-1.0};
 
     /**
+     * Used in CausesBrakingIntersectionPredicate to indicate whether the separating line,
+     * which is used to determine if the distance is close enough to regard the ego vehicle as causing
+     * another vehicle to brake, is approximated as a line in the Cartesian coordinate system.
+     * Otherwise, the line is computed in the obstacle's curvilinear coordinate system.
+     */
+    bool approx_line_in_cartesian{true};
+    double line_sample_distance{0.5};
+
+    /**
      * Construct predicate configuration with all default values.
      */
     PredicateConfiguration() = default;

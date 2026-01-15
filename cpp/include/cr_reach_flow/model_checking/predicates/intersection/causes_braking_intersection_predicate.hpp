@@ -10,13 +10,12 @@ namespace reach_flow::model_checking::predicates::intersection {
  */
 class CausesBrakingIntersectionPredicate : public RegionIndependentPredicate {
   private:
-    const double LINE_SAMPLE_DISTANCE = 0.1;
-    static constexpr bool APPROX_LINE_IN_CARTESIAN_COORDS = true; // TODO: put this in where appropriate
-
     size_t obstacle_id;
     double ego_length;
     double distance_threshold;
     double acceleration_threshold;
+    double line_sample_distance;
+    bool approx_line_in_cartesian_coords;
 
     [[nodiscard]] std::optional<double> get_obstacle_acceleration(int step,
                                                                   const std::shared_ptr<Obstacle> &obstacle) const;
@@ -66,6 +65,7 @@ class CausesBrakingIntersectionPredicate : public RegionIndependentPredicate {
      * @param ego_length Length of the ego vehicle.
      */
     CausesBrakingIntersectionPredicate(bool negated, size_t obstacle_id, double ego_length, double distance_threshold,
-                                       double acceleration_threshold);
+                                       double acceleration_threshold, double line_sample_distance,
+                                       bool approx_line_in_cartesian_coords);
 };
 } // namespace reach_flow::model_checking::predicates::intersection

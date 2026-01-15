@@ -13,9 +13,12 @@ using reach_flow::sets::BaseSet;
 
 CausesBrakingIntersectionPredicate::CausesBrakingIntersectionPredicate(bool negated, size_t obstacle_id,
                                                                        double ego_length, double distance_threshold,
-                                                                       double acceleration_threshold)
+                                                                       double acceleration_threshold,
+                                                                       double line_sample_distance,
+                                                                       bool approx_line_in_cartesian_coords)
     : RegionIndependentPredicate(negated), obstacle_id(obstacle_id), ego_length(ego_length),
-      distance_threshold(distance_threshold), acceleration_threshold(acceleration_threshold) {
+      distance_threshold(distance_threshold), acceleration_threshold(acceleration_threshold),
+      line_sample_distance(line_sample_distance), approx_line_in_cartesian_coords(approx_line_in_cartesian_coords) {
     if (distance_threshold < 0) {
         spdlog::warn("Threshold for distance is negative, cannot restrict reach node.");
     }
@@ -50,7 +53,7 @@ std::vector<BaseSet> CausesBrakingIntersectionPredicate::restrict_base_set_posit
     sets::Rectangle rect = base_set.position_rectangle();
 
     std::vector<sets::Rectangle> boxes;
-    if (APPROX_LINE_IN_CARTESIAN_COORDS) {
+    if (approx_line_in_cartesian_coords) {
         auto other_front = get_obstacle_front_global_position(step, other);
         if (!other_front.has_value()) {
             spdlog::warn("No prediction for obstacle {} at step {}, cannot restrict reach node.", obstacle_id, step);
@@ -86,7 +89,7 @@ std::vector<BaseSet> CausesBrakingIntersectionPredicate::restrict_base_set_posit
         interior_polylines.reserve(interior_segments.size());
         std::ranges::transform(
             interior_segments, std::back_inserter(interior_polylines), [this, &ego_ccs](const auto &segment) {
-                return sets::conversion::convert_segment_to_ccs(segment, LINE_SAMPLE_DISTANCE, ego_ccs);
+                return sets::conversion::convert_segment_to_ccs(segment, line_sample_distance, ego_ccs);
             });
 
         sets::RectangleSplitter rectangle_splitter(rect, interior_polylines);
@@ -111,7 +114,7 @@ std::vector<BaseSet> CausesBrakingIntersectionPredicate::restrict_base_set_posit
         samples_per_segment.reserve(segments.size());
         std::ranges::transform(
             segments, std::back_inserter(samples_per_segment), [this, &ego_ccs](const auto &segment) {
-                return sets::conversion::convert_segment_to_ccs(segment, LINE_SAMPLE_DISTANCE, ego_ccs);
+                return sets::conversion::convert_segment_to_ccs(segment, line_sample_distance, ego_ccs);
             });
         geometry::EigenPolyline polyline_in_ego_ccs;
         for (const auto &samples : samples_per_segment) {
@@ -187,7 +190,7 @@ std::vector<BaseSet> CausesBrakingIntersectionPredicate::restrict_base_set_negat
     interior_polylines.reserve(interior_segments.size());
     std::ranges::transform(interior_segments, std::back_inserter(interior_polylines),
                            [this, &ego_ccs](const auto &segment) {
-                               return sets::conversion::convert_segment_to_ccs(segment, LINE_SAMPLE_DISTANCE, ego_ccs);
+                               return sets::conversion::convert_segment_to_ccs(segment, line_sample_distance, ego_ccs);
                            });
     sets::RectangleSplitter rectangle_splitter(rect, interior_polylines);
     std::vector<sets::Rectangle> boxes = rectangle_splitter.get_AABBs_of_regions_on_opposite_side_of_polyline_as_point(
