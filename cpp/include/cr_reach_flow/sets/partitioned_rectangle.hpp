@@ -3,6 +3,7 @@
 #include <boost/geometry.hpp>
 #include <optional>
 #include <set>
+#include <span>
 #include <variant>
 #include <vector>
 
@@ -12,15 +13,24 @@ namespace reach_flow::sets {
 class PartitionedRectangle {
   public:
     PartitionedRectangle(const Rectangle &rectangle, const std::vector<geometry::EigenPolyline> &interior_polylines);
+    PartitionedRectangle(const Rectangle &rectangle, const geometry::EigenPolyline &polyline);
+    std::vector<Rectangle>
+    get_AABBs_of_regions_on_same_side_of_polyline_as_point(const geometry::EigenPolyline &polyline,
+                                                           const Eigen::Vector2d &point) const;
+    std::vector<Rectangle>
+    get_AABBs_of_regions_on_opposite_side_of_polyline_as_point(const geometry::EigenPolyline &polyline,
+                                                               const Eigen::Vector2d &point) const;
     std::vector<Rectangle> get_AABBs_of_regions_on_right_side_of_polyline() const;
     std::vector<Rectangle> get_AABBs_of_regions_on_left_side_of_polyline() const;
 
   private:
     const Rectangle &rectangle;
-    const std::vector<geometry::EigenPolyline> &interior_polylines;
 
+    // TODO: regions = struct {corners, interior_polyline_indices, side_flag} to avoid copying contents of interior
+    // polylines
     std::vector<std::vector<Eigen::Vector2d>> regions;
     std::vector<bool> regions_on_right_side_of_polyline;
+    std::vector<std::span<const Eigen::Vector2d>> interior_polylines;
 
     enum Corner { TopLeft, TopRight, BottomRight, BottomLeft };
     /**
@@ -31,6 +41,7 @@ class PartitionedRectangle {
      * an interior polyline, and is represented with a pair (i, b), where i is the index of the interior polyline
      * in `interior_polylines` it is on, and b is true if it is the head of `interior_polylines[i]`, false if tail.
      */
+    // TODO: use a struct instead of pair to enhance readability
     using vertex_type_alias = std::variant<Corner, std::pair<size_t, bool>>;
     struct VertexLess {
         bool operator()(const vertex_type_alias &p1, const vertex_type_alias &p2) const {
@@ -45,6 +56,47 @@ class PartitionedRectangle {
     };
     using VertexSet = std::set<vertex_type_alias, VertexLess>;
     Eigen::Vector2d get_coordinates_of_vertex(const vertex_type_alias &vertex) const;
+
+    /**
+     * Computes an overapproximation of the parts of a polyline that lay within the rectangle
+     * @param polyline The given polyline, assumed to start and end outside the rectangle
+     * @param out_interior_polylines Output parameter. Filled in with pairs, where each pair (i, j) with i <= j
+     * is the indices of the beginning and the ending point of a part within the rectangle.
+     * The beginning point of a part is the point with the greatest index that lays outside the rectangle before the
+     * part, and the ending point of a part is the point with the least index that lays outside the rectangle after the
+     * part.
+     * @param out_intersection_points_on_top_edge Output parameter. Filled in with indices of the approximation of
+     * each intersection points on the top edge, i.e., the edge with maximum value for y.
+     * @param out_intersection_points_on_right_edge Output parameter. Filled in with indices of the approximation of
+     * each intersection points on the right edge, i.e., the edge with maximum value for x.
+     * @param out_intersection_points_on_bottom_edge Output parameter. Filled in with indices of the approximation of
+     * each intersection points on the bottom edge, i.e., the edge with minimum value for y.
+     * @param out_intersection_points_on_left_edge Output parameter. Filled in with indices of the approximation of
+     * each intersection points on the left edge, i.e., the edge with minimum value for x.
+     * @par example
+     * For a rectangle with x_min = y_min = 0 and y_max = y_max = 5, and the following polyline:
+     * @verbatim
+     *  index                0        1       2       3       4        5       6       7
+     *  points               (-1, 3)  (0, 2)  (1, 1)  (2, 0)  (3, -1)  (4, 0)  (5, 1)  (6, 2)
+     *  point in rectangle?  False    True    True    True    False    True    True    False
+     *  edge crossed         left                             bottom                   right
+     *
+     * the result of out_interior_polylines is [(0, 4), (4, 7)]
+     * the result of out_intersection_points_on_top_edge and is []
+     * the result of out_intersection_points_on_right_edge is [7]
+     * the result of out_intersection_points_on_bottom_edge is [4]
+     * the result of out_intersection_points_on_left_edge is [0]
+     * @endverbatim
+     */
+    void rectangle_intersect_with_polyline(const geometry::EigenPolyline &polyline,
+                                           std::vector<std::pair<size_t, size_t>> &out_interior_polylines,
+                                           std::vector<vertex_type_alias> &out_intersection_points_on_top_edge,
+                                           std::vector<vertex_type_alias> &out_intersection_points_on_right_edge,
+                                           std::vector<vertex_type_alias> &out_intersection_points_on_bottom_edge,
+                                           std::vector<vertex_type_alias> &out_intersection_points_on_left_edge) const;
+    // TODO 1. intersect
+    // TODO 2. get sublists for each interior polyline as views of std::vector polyline
+    // TODO 3. adjust documentation
 
     // collecting intersection points on each of the four edges of the rectangle, from interior_polylines
     void collect_intersection_points_on_each_edge(
@@ -111,5 +163,8 @@ class PartitionedRectangle {
      * and then clamped to inside the rectangle.
      */
     Rectangle compute_AABB_for_region(const std::vector<Eigen::Vector2d> &region) const;
+
+    bool is_point_on_right_side_of_polyline(const geometry::EigenPolyline &polyline,
+                                            const Eigen::Vector2d &point) const;
 };
 } // namespace reach_flow::sets

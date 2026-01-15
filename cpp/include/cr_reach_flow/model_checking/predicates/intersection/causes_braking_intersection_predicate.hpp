@@ -10,6 +10,9 @@ namespace reach_flow::model_checking::predicates::intersection {
  */
 class CausesBrakingIntersectionPredicate : public RegionIndependentPredicate {
   private:
+    const double LINE_SAMPLE_DISTANCE = 0.1;
+    static constexpr bool APPROX_LINE_IN_CARTESIAN_COORDS = true; // TODO: put this in where appropriate
+
     size_t obstacle_id;
     double ego_length;
     double distance_threshold;
@@ -19,15 +22,23 @@ class CausesBrakingIntersectionPredicate : public RegionIndependentPredicate {
                                                                   const std::shared_ptr<Obstacle> &obstacle) const;
 
     [[nodiscard]] std::optional<std::pair<double, double>>
-    get_obstacle_front_global_position(int step, const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs,
-                                       const std::shared_ptr<Obstacle> &obstacle) const;
+    get_obstacle_front_global_position(int step, const std::shared_ptr<Obstacle> &obstacle) const;
+
+    [[nodiscard]] double get_obstacle_front(int step, const std::shared_ptr<World> &world,
+                                            const std::shared_ptr<Obstacle> &obstacle) const;
 
     [[nodiscard]] std::optional<double>
     get_obstacle_global_orientation(int step, const std::shared_ptr<Obstacle> &obstacle) const;
 
+    [[nodiscard]] std::optional<double> get_obstacle_orientation(int step, const std::shared_ptr<World> &world,
+                                                                 const std::shared_ptr<Obstacle> &obstacle) const;
+
     [[nodiscard]] std::optional<Eigen::Vector2d> get_obstacle_position_in_curvilinear_coordinate(
         int step, const std::shared_ptr<Obstacle> &obstacle,
         const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs) const;
+
+    [[nodiscard]] std::shared_ptr<geometry::CurvilinearCoordinateSystem>
+    get_obstacle_ccs(int step, const std::shared_ptr<World> &world, const std::shared_ptr<Obstacle> &obstacle) const;
 
     // Returns the point (x', y') obtained by moving a distance `distance` from (x, y)
     // along the given orientation (in [rad]).

@@ -84,7 +84,7 @@ std::vector<BoostSegment> Line::get_segments_inside_polygon(const BoostPolygon &
 }
 
 std::vector<BoostSegment>
-Line::get_segments_crossing_polygon_border(const geometry::EigenPolyline &polygon_border) const {
+Line::get_segments_inside_polygon_border(const geometry::EigenPolyline &polygon_border) const {
     BoostPolygon polygon;
     polygon.outer().reserve(polygon_border.size());
     for (const auto &p : polygon_border) {
