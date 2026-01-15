@@ -39,6 +39,11 @@ class PartitionedRectangle {
         }
     };
 
+    std::vector<IntersectionPoint> intersection_points_on_top_edge;
+    std::vector<IntersectionPoint> intersection_points_on_right_edge;
+    std::vector<IntersectionPoint> intersection_points_on_bottom_edge;
+    std::vector<IntersectionPoint> intersection_points_on_left_edge;
+
     /**
      * This type alias is used for representing the vertices of the different parts of the rectangle
      * divided by the polyline. It is an internal, temporary construct.
@@ -73,7 +78,6 @@ class PartitionedRectangle {
         std::set<size_t> interior_polyline_indices;
         bool is_region_on_right_side_of_polyline;
     };
-    std::vector<Region> regions;
 
     /**
      * Computes an overapproximation of the parts of a polyline that lay within the rectangle
@@ -107,26 +111,17 @@ class PartitionedRectangle {
      * @endverbatim
      */
     void rectangle_intersect_with_polyline(const geometry::EigenPolyline &polyline,
-                                           std::vector<std::pair<size_t, size_t>> &out_interior_polylines,
-                                           std::vector<IntersectionPoint> &out_intersection_points_on_top_edge,
-                                           std::vector<IntersectionPoint> &out_intersection_points_on_right_edge,
-                                           std::vector<IntersectionPoint> &out_intersection_points_on_bottom_edge,
-                                           std::vector<IntersectionPoint> &out_intersection_points_on_left_edge) const;
+                                           std::vector<std::pair<size_t, size_t>> &out_interior_polyline_ranges);
+    // TODO: adjust doc
+
+    std::vector<Region> split_and_get_all_regions() const;
 
     Rectangle compute_AABB_for_polyline(const std::span<const Eigen::Vector2d> &polyline) const;
 
-    // collecting intersection points on each of the four edges of the rectangle, from interior_polylines
-    void collect_intersection_points_on_each_edge(
-        std::vector<IntersectionPoint> &out_intersection_points_on_top_edge,
-        std::vector<IntersectionPoint> &out_intersection_points_on_right_edge,
-        std::vector<IntersectionPoint> &out_intersection_points_on_bottom_edge,
-        std::vector<IntersectionPoint> &out_intersection_points_on_left_edge) const;
+    void collect_intersection_points_on_each_edge_from_interior_polylines();
 
     // sorting the intersection points, making sure they are ordered in clockwise direction
-    void sort_intersection_point_lists(std::vector<IntersectionPoint> &intersection_points_on_top_edge,
-                                       std::vector<IntersectionPoint> &intersection_points_on_right_edge,
-                                       std::vector<IntersectionPoint> &intersection_points_on_bottom_edge,
-                                       std::vector<IntersectionPoint> &intersection_points_on_left_edge) const;
+    void sort_intersection_point_lists();
 
     /**
      * Returns a list of all vertices on the border, sorted in clock-wise direction.
@@ -134,11 +129,7 @@ class PartitionedRectangle {
      * Input vectors are assumed to be sorted in clockwise direction -- should be called after
      * sort_intersection_point_lists
      */
-    std::vector<vertex_type_alias>
-    build_border_vertex_list(std::vector<IntersectionPoint> &intersection_points_on_top_edge,
-                             std::vector<IntersectionPoint> &intersection_points_on_right_edge,
-                             std::vector<IntersectionPoint> &intersection_points_on_bottom_edge,
-                             std::vector<IntersectionPoint> &intersection_points_on_left_edge) const;
+    std::vector<vertex_type_alias> build_border_vertex_list() const;
 
     /**
      * @returns "next" vector for "vertices_on_border", split by "interior_polylines"
@@ -173,7 +164,8 @@ class PartitionedRectangle {
      *
      * This function is used only during object construction.
      */
-    void add_region_and_region_side_flag(const std::vector<vertex_type_alias> &vertices_of_region_on_border);
+    // TODO: doc
+    Region compute_region(const std::vector<vertex_type_alias> &vertices_of_region_on_border) const;
 
     /**
      * AABB for a region is computed from all vertices belonging to the region,
