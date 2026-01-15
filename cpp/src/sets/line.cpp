@@ -48,8 +48,8 @@ bg::model::linestring<Vertex> Line::get_intersection_points_with_polygon(const B
         // bound it along y-axis
         double min_y = std::ranges::min(polygon.outer(), {}, &Vertex::y).y;
         double max_y = std::ranges::max(polygon.outer(), {}, &Vertex::y).y;
-        p1 = Vertex(min_y, get_x_from_y(min_y));
-        p2 = Vertex(max_y, get_x_from_y(max_y));
+        p1 = Vertex(get_x_from_y(min_y), min_y);
+        p2 = Vertex(get_x_from_y(max_y), max_y);
     }
     const bg::model::linestring<Vertex> segment_crossing_envelope_of_polygon = {p1, p2};
 
