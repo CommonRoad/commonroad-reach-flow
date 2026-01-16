@@ -395,7 +395,7 @@ bool RectangleSplitter::is_region_on_right_side_of_polyline(
 Rectangle RectangleSplitter::compute_AABB_for_region(const Region &region) const {
     assert(bboxes_of_interior_polylines.size() == interior_polylines.size());
     assert(!bboxes_of_interior_polylines.empty());
-    Rectangle bbox_of_region;
+    Rectangle bbox_of_region{0, 0, 0, 0};
     for (size_t interior_polyline_idx : region.interior_polyline_indices) {
         bbox_of_region.union_with_in_place(bboxes_of_interior_polylines[interior_polyline_idx]);
     }

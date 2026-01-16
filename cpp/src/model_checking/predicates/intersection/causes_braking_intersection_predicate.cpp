@@ -229,8 +229,9 @@ CausesBrakingIntersectionPredicate::clamp_rectangle_according_to_distance_to_obs
         // std::cout << other_ccs->convertToCartesianCoords(1, 0).transpose() << std::endl;
         auto segments_in_other_ccs =
             separating_line.get_segments_inside_polygon_border(other_ccs->curvilinearProjectionDomainBorder());
-        if (segments_in_other_ccs.empty()) { // TODO
-            return take_near_side ? std::vector<sets::Rectangle>{} : std::vector{rectangle};
+        if (segments_in_other_ccs.empty()) { // should not happen
+            spdlog::warn("No prediction for obstacle {} at step {}, cannot restrict reach node.", obstacle_id, step);
+            return {rectangle};
         }
         std::vector<geometry::EigenPolyline> samples_per_segment_in_other_ccs;
         samples_per_segment_in_other_ccs.reserve(segments_in_other_ccs.size());
