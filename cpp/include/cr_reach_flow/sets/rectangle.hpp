@@ -115,6 +115,13 @@ struct Rectangle {
         }
     }
 
+    void union_with_point_in_place(const Eigen::Vector2d &point) {
+        x_min = std::min(x_min, point.x());
+        y_min = std::min(y_min, point.y());
+        x_max = std::max(x_max, point.x());
+        y_max = std::max(y_max, point.y());
+    }
+
     [[nodiscard]] bool contains(const Eigen::Vector2d &point) const {
         return x_min <= point.x() && x_max >= point.x() && y_min <= point.y() && y_max >= point.y();
     }

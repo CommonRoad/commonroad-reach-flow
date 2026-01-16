@@ -63,7 +63,7 @@ std::vector<BaseSet> CausesBrakingIntersectionPredicate::restrict_base_set_negat
 
     if (other_acceleration > acceleration_threshold) {
         // other is not braking -- ego is not causing braking
-        return {};
+        return {std::move(base_set)};
     }
 
     sets::Rectangle rectangle = base_set.position_rectangle();
@@ -226,6 +226,7 @@ CausesBrakingIntersectionPredicate::clamp_rectangle_according_to_distance_to_obs
         auto separating_line = get_line_from_orientation_and_position(other_orientation.value(), pos_with_offset.first,
                                                                       pos_with_offset.second);
         auto other_ccs = get_obstacle_ccs(step, world, other);
+        // std::cout << other_ccs->convertToCartesianCoords(1, 0).transpose() << std::endl;
         auto segments_in_other_ccs =
             separating_line.get_segments_inside_polygon_border(other_ccs->curvilinearProjectionDomainBorder());
         if (segments_in_other_ccs.empty()) { // TODO

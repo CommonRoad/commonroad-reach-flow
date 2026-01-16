@@ -130,13 +130,13 @@ Eigen::Vector2d RectangleSplitter::get_coordinates_of_vertex(const vertex_type_a
     if (vertex.index() == 0) {
         switch (std::get<Corner>(vertex)) {
         case TopLeft:
-            return {rectangle.x_min, rectangle.y_min};
-        case TopRight:
-            return {rectangle.x_max, rectangle.y_min};
-        case BottomRight:
-            return {rectangle.x_max, rectangle.y_max};
-        case BottomLeft:
             return {rectangle.x_min, rectangle.y_max};
+        case TopRight:
+            return {rectangle.x_max, rectangle.y_max};
+        case BottomRight:
+            return {rectangle.x_max, rectangle.y_min};
+        case BottomLeft:
+            return {rectangle.x_min, rectangle.y_min};
         }
     } else {
         auto [idx_polyline, is_head_else_tail] = std::get<IntersectionPoint>(vertex);
@@ -395,12 +395,15 @@ bool RectangleSplitter::is_region_on_right_side_of_polyline(
 Rectangle RectangleSplitter::compute_AABB_for_region(const Region &region) const {
     assert(bboxes_of_interior_polylines.size() == interior_polylines.size());
     assert(!bboxes_of_interior_polylines.empty());
-    Rectangle bbox_of_interior_polylines_in_region;
+    Rectangle bbox_of_region;
     for (size_t interior_polyline_idx : region.interior_polyline_indices) {
-        bbox_of_interior_polylines_in_region.union_with_in_place(bboxes_of_interior_polylines[interior_polyline_idx]);
+        bbox_of_region.union_with_in_place(bboxes_of_interior_polylines[interior_polyline_idx]);
+    }
+    for (Corner corner : region.corners) {
+        bbox_of_region.union_with_point_in_place(get_coordinates_of_vertex({corner}));
     }
 
-    return bbox_of_interior_polylines_in_region.intersect_with(rectangle);
+    return bbox_of_region.intersect_with(rectangle);
 }
 
 std::vector<Rectangle> RectangleSplitter::get_AABBs_of_regions_on_right_side_of_polyline() const {
