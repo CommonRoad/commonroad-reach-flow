@@ -34,6 +34,7 @@ struct TestEnvironments {
     static constexpr size_t intersection_conflict_area_id_ego_lane = 1;
     static constexpr size_t intersection_conflict_area_id_obs_lane = 2;
     static constexpr size_t intersection_conflict_area_id_obstacle = 100;
+    static constexpr size_t causes_braking_intersection_id_obstacle = 200;
 
     std::shared_ptr<World> world_intersection_conflict_area;
     std::shared_ptr<geometry::CurvilinearCoordinateSystem> ccs_intersection_conflict_area;
@@ -42,16 +43,21 @@ struct TestEnvironments {
     static constexpr size_t causes_braking_intersection_2parts_id_obs_lane = 4;
     static constexpr size_t causes_braking_intersection_3parts_id_ego_lane = 5;
     static constexpr size_t causes_braking_intersection_3parts_id_obs_lane = 6;
+    static constexpr size_t causes_braking_intersection_simple_id_ego_lane = 7;
+    static constexpr size_t causes_braking_intersection_simple_id_obs_lane = 8;
     std::shared_ptr<World> world_causes_braking_intersection_2parts;
     std::shared_ptr<geometry::CurvilinearCoordinateSystem> ccs_causes_braking_intersection_2parts;
     std::shared_ptr<World> world_causes_braking_intersection_3parts;
     std::shared_ptr<geometry::CurvilinearCoordinateSystem> ccs_causes_braking_intersection_3parts;
+    std::shared_ptr<World> world_causes_braking_intersection_simple;
+    std::shared_ptr<geometry::CurvilinearCoordinateSystem> ccs_causes_braking_intersection_simple;
     TestEnvironments();
 
     static Environment setup_env_one();
     static Environment setup_env_two();
     static Environment setup_env_intersection_conflict_area();
     static Environment setup_env_cut_in();
-    static Environment setup_env_causes_intersection_conflict_area_2parts();
-    static Environment setup_env_causes_intersection_conflict_area_3parts();
+    static Environment setup_env_causes_braking_intersection_2parts();
+    static Environment setup_env_causes_braking_intersection_3parts();
+    static Environment setup_env_causes_braking_intersection_simple();
 };

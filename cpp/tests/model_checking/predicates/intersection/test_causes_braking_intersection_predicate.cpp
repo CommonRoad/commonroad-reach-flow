@@ -8,35 +8,32 @@ using namespace reach_flow::model_checking::predicates::intersection;
 
 using reach_flow::layers::semantic::regions::Region;
 
-CausesBrakingIntersectionPredicateTest::CausesBrakingIntersectionPredicateTest()
-    // : base_set{{0, 0, 20, 5}, {-3, 0, 3, 1}} This is problematic when converting the rectangle to CCS: s_lo = 0,
-    // Assertion `idx_slow == idx_fast' failed.
-    : base_set{{1, 0, 20, 5}, {-3, 0, 3, 1}} {}
-
 TEST_F(CausesBrakingIntersectionPredicateTest, testest) {
     std::cout << "test: no bends" << std::endl;
     std::cout << base_set << std::endl;
     std::cout << "......positive, cartesian........" << std::endl;
-    auto res_pos_cart = pos_pred_cartesian.restrict_base_set(0, base_set, test_envs.world_intersection_conflict_area,
-                                                             test_envs.ccs_intersection_conflict_area);
+    auto res_pos_cart =
+        pos_pred_cartesian.restrict_base_set(0, base_set, test_envs.world_causes_braking_intersection_simple,
+                                             test_envs.ccs_causes_braking_intersection_simple);
     for (auto s : res_pos_cart) {
         std::cout << s << std::endl;
     }
     std::cout << "......positive, ccs........" << std::endl;
-    auto res_pos_ccs = pos_pred_ccs.restrict_base_set(0, base_set, test_envs.world_intersection_conflict_area,
-                                                      test_envs.ccs_intersection_conflict_area);
+    auto res_pos_ccs = pos_pred_ccs.restrict_base_set(0, base_set, test_envs.world_causes_braking_intersection_simple,
+                                                      test_envs.ccs_causes_braking_intersection_simple);
     for (auto s : res_pos_ccs) {
         std::cout << s << std::endl;
     }
     std::cout << "......negative, cartesian........" << std::endl;
-    auto res_neg_cart = neg_pred_cartesian.restrict_base_set(0, base_set, test_envs.world_intersection_conflict_area,
-                                                             test_envs.ccs_intersection_conflict_area);
+    auto res_neg_cart =
+        neg_pred_cartesian.restrict_base_set(0, base_set, test_envs.world_causes_braking_intersection_simple,
+                                             test_envs.ccs_causes_braking_intersection_simple);
     for (auto s : res_neg_cart) {
         std::cout << s << std::endl;
     }
     std::cout << "......negative, ccs........" << std::endl;
-    auto res_neg_ccs = neg_pred_ccs.restrict_base_set(0, base_set, test_envs.world_intersection_conflict_area,
-                                                      test_envs.ccs_intersection_conflict_area);
+    auto res_neg_ccs = neg_pred_ccs.restrict_base_set(0, base_set, test_envs.world_causes_braking_intersection_simple,
+                                                      test_envs.ccs_causes_braking_intersection_simple);
     for (auto s : res_neg_ccs) {
         std::cout << s << std::endl;
     }

@@ -20,12 +20,15 @@ TestEnvironments::TestEnvironments() {
     auto [world4, ccs4] = setup_env_intersection_conflict_area();
     world_intersection_conflict_area = std::move(world4);
     ccs_intersection_conflict_area = std::move(ccs4);
-    auto [world5, ccs5] = setup_env_causes_intersection_conflict_area_2parts();
+    auto [world5, ccs5] = setup_env_causes_braking_intersection_2parts();
     world_causes_braking_intersection_2parts = std::move(world5);
     ccs_causes_braking_intersection_2parts = std::move(ccs5);
-    auto [world6, ccs6] = setup_env_causes_intersection_conflict_area_3parts();
+    auto [world6, ccs6] = setup_env_causes_braking_intersection_2parts();
     world_causes_braking_intersection_3parts = std::move(world6);
     ccs_causes_braking_intersection_3parts = std::move(ccs6);
+    auto [world7, ccs7] = setup_env_causes_braking_intersection_simple();
+    world_causes_braking_intersection_simple = std::move(world7);
+    ccs_causes_braking_intersection_simple = std::move(ccs7);
 }
 
 TestEnvironments::Environment TestEnvironments::setup_env_one() {
@@ -190,8 +193,7 @@ TestEnvironments::Environment TestEnvironments::setup_env_intersection_conflict_
     auto ccs = std::make_shared<geometry::CurvilinearCoordinateSystem>(ref_path_one);
     return {world, ccs};
 }
-
-TestEnvironments::Environment TestEnvironments::setup_env_causes_intersection_conflict_area_2parts() {
+TestEnvironments::Environment TestEnvironments::setup_env_causes_braking_intersection_2parts() {
     // Create two rectangular lanes for intersection
     auto left_border_ego = std::vector<vertex>{{5, 2}, {12, 9}, {19, 2}};
     auto right_border_ego = std::vector<vertex>{{5, -10}, {12, -3}, {19, -10}};
@@ -211,7 +213,7 @@ TestEnvironments::Environment TestEnvironments::setup_env_causes_intersection_co
 
     auto state_obs1 = std::make_shared<State>(time_step, 12, 12, 5, -2, -std::numbers::pi / 2);
     auto obs1 = std::make_shared<Obstacle>();
-    obs1->setId(intersection_conflict_area_id_obstacle);
+    obs1->setId(causes_braking_intersection_id_obstacle);
     obs1->setObstacleRole(ObstacleRole::DYNAMIC);
     obs1->setObstacleType(ObstacleType::car);
     obs1->setActuatorParameters(ActuatorParameters{50.8, 10.5});
@@ -219,7 +221,7 @@ TestEnvironments::Environment TestEnvironments::setup_env_causes_intersection_co
     obs1->setCurrentState(state_obs1);
     obs1->setGeoShape(std::make_unique<Rectangle>(3, 2));
 
-    auto world = std::make_shared<World>("testWorldIntersectionConflictArea", time_step, road_network,
+    auto world = std::make_shared<World>("testWorldCausesBrakingIntersection2Parts", time_step, road_network,
                                          std::vector<std::shared_ptr<Obstacle>>{},
                                          std::vector<std::shared_ptr<Obstacle>>{obs1}, 0.1);
 
@@ -229,7 +231,7 @@ TestEnvironments::Environment TestEnvironments::setup_env_causes_intersection_co
     return {world, ccs};
 }
 
-TestEnvironments::Environment TestEnvironments::setup_env_causes_intersection_conflict_area_3parts() {
+TestEnvironments::Environment TestEnvironments::setup_env_causes_braking_intersection_3parts() {
     // Create two rectangular lanes for intersection
     auto left_border_ego = std::vector<vertex>{{5, 2}, {12, 9}, {19, 2}};
     auto right_border_ego = std::vector<vertex>{{5, -10}, {12, -3}, {19, -10}};
@@ -249,7 +251,7 @@ TestEnvironments::Environment TestEnvironments::setup_env_causes_intersection_co
 
     auto state_obs1 = std::make_shared<State>(time_step, 12, 12, 5, -2, -std::numbers::pi / 2);
     auto obs1 = std::make_shared<Obstacle>();
-    obs1->setId(intersection_conflict_area_id_obstacle);
+    obs1->setId(causes_braking_intersection_id_obstacle);
     obs1->setObstacleRole(ObstacleRole::DYNAMIC);
     obs1->setObstacleType(ObstacleType::car);
     obs1->setActuatorParameters(ActuatorParameters{50.8, 10.5});
@@ -257,11 +259,49 @@ TestEnvironments::Environment TestEnvironments::setup_env_causes_intersection_co
     obs1->setCurrentState(state_obs1);
     obs1->setGeoShape(std::make_unique<Rectangle>(3, 2));
 
-    auto world = std::make_shared<World>("testWorldIntersectionConflictArea", time_step, road_network,
+    auto world = std::make_shared<World>("testWorldCausesBrakingIntersection3Parts", time_step, road_network,
                                          std::vector<std::shared_ptr<Obstacle>>{},
                                          std::vector<std::shared_ptr<Obstacle>>{obs1}, 0.1);
 
     geometry::EigenPolyline ref_path{{8, -1}, {9, 0}, {10, 1}, {11, 2}, {12, 3}, {13, 2}, {14, 1}, {15, 0}, {16, -1}};
     auto ccs = std::make_shared<geometry::CurvilinearCoordinateSystem>(ref_path);
+    return {world, ccs};
+}
+
+TestEnvironments::Environment TestEnvironments::setup_env_causes_braking_intersection_simple() {
+    // Create two rectangular lanes for intersection
+    auto left_border_ego = std::vector<vertex>{{0, 2}, {24, 2}};
+    auto right_border_ego = std::vector<vertex>{{0, -2}, {24, -2}};
+    auto ego_lane = std::make_shared<Lanelet>(
+        Lanelet{causes_braking_intersection_simple_id_ego_lane, left_border_ego, right_border_ego, {}});
+
+    auto left_border_obs = std::vector<vertex>{{14, 12}, {14, -12}};
+    auto right_border_obs = std::vector<vertex>{{10, 12}, {10, -12}};
+    auto obs_lane = std::make_shared<Lanelet>(
+        Lanelet{causes_braking_intersection_simple_id_obs_lane, left_border_obs, right_border_obs, {}});
+
+    // Set types
+    ego_lane->addLaneletType(LaneletType::intersection);
+    obs_lane->addLaneletType(LaneletType::intersection);
+
+    auto road_network = std::make_shared<RoadNetwork>(std::vector{ego_lane, obs_lane});
+
+    auto state_obs1 = std::make_shared<State>(time_step, 12, 12, 5, -2, -std::numbers::pi / 2);
+    auto obs1 = std::make_shared<Obstacle>();
+    obs1->setId(causes_braking_intersection_id_obstacle);
+    obs1->setObstacleRole(ObstacleRole::DYNAMIC);
+    obs1->setObstacleType(ObstacleType::car);
+    obs1->setActuatorParameters(ActuatorParameters{50.8, 10.5});
+    obs1->setSensorParameters(SensorParameters{250.0, 250.0});
+    obs1->setCurrentState(state_obs1);
+    obs1->setGeoShape(std::make_unique<Rectangle>(3, 2));
+
+    auto world = std::make_shared<World>("testWorldCausesBrakingIntersectionSimple", time_step, road_network,
+                                         std::vector<std::shared_ptr<Obstacle>>{},
+                                         std::vector<std::shared_ptr<Obstacle>>{obs1}, 0.1);
+
+    // reference path aligned with cartesian axes so that CCS coordinates are equal to cartesian coordinates
+    geometry::EigenPolyline ref_path_one{{0, 0}, {10, 0}, {20, 0}, {30, 0}, {40, 0}, {50, 0}};
+    auto ccs = std::make_shared<geometry::CurvilinearCoordinateSystem>(ref_path_one);
     return {world, ccs};
 }
