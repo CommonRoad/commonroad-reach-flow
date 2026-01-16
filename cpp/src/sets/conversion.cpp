@@ -19,9 +19,7 @@ polygon_type conversion::convert_to_ccs(const polygon_type &polygon,
     return ccs_polygon;
 }
 
-geometry::EigenPolyline
-conversion::convert_segment_to_ccs(const BoostSegment &segment, double sample_dist,
-                                   const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ccs) {
+geometry::EigenPolyline conversion::sample_segment(const BoostSegment &segment, double sample_dist) {
     double dx = segment.second.x - segment.first.x;
     double dy = segment.second.y - segment.first.y;
     const double dist = std::sqrt(dx * dx + dy * dy);
@@ -38,5 +36,5 @@ conversion::convert_segment_to_ccs(const BoostSegment &segment, double sample_di
     Eigen::Vector2d lastPoint{segment.second.x, segment.second.y};
     sample_points.emplace_back(lastPoint);
 
-    return ccs->convertListOfPointsToCurvilinearCoords(sample_points, 4);
+    return sample_points;
 }

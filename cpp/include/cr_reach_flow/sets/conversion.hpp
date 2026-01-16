@@ -17,14 +17,10 @@ namespace reach_flow::sets::conversion {
                                           const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ccs);
 
 /**
- * Convert a segment in cartesian coords to the given curvilinear coordinate system,
- * by equidistant sampling it within the projection domain.
+ * Sample a segment equidistantly.
  * @param segment The segment.
  * @param sample_dist The distance between adjacent sample points.
- * @param ccs The curvilinear coordinate system.
- * @return The list of converted sample points in curvilinear coords.
+ * @return The list of sampled points.
  */
-[[nodiscard]] geometry::EigenPolyline
-convert_segment_to_ccs(const BoostSegment &segment, double sample_dist,
-                       const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ccs);
+[[nodiscard]] geometry::EigenPolyline sample_segment(const BoostSegment &segment, double sample_dist);
 } // namespace reach_flow::sets::conversion

@@ -204,7 +204,8 @@ CausesBrakingIntersectionPredicate::clamp_rectangle_according_to_distance_to_obs
         interior_polylines.reserve(interior_segments.size());
         std::ranges::transform(
             interior_segments, std::back_inserter(interior_polylines), [this, &ego_ccs](const auto &segment) {
-                return sets::conversion::convert_segment_to_ccs(segment, line_sample_distance, ego_ccs);
+                const auto &sample_points = sets::conversion::sample_segment(segment, line_sample_distance);
+                return ego_ccs->convertListOfPointsToCurvilinearCoords(sample_points, 4);
             });
 
         sets::RectangleSplitter rectangle_splitter(rectangle, interior_polylines);
@@ -225,27 +226,33 @@ CausesBrakingIntersectionPredicate::clamp_rectangle_according_to_distance_to_obs
         auto separating_line = get_line_from_orientation_and_position(other_orientation.value(), pos_with_offset.first,
                                                                       pos_with_offset.second);
         auto other_ccs = get_obstacle_ccs(step, world, other);
-        auto segments =
+        auto segments_in_other_ccs =
             separating_line.get_segments_inside_polygon_border(other_ccs->curvilinearProjectionDomainBorder());
-        if (segments.empty()) { // TODO
+        if (segments_in_other_ccs.empty()) { // TODO
             return take_near_side ? std::vector<sets::Rectangle>{} : std::vector{rectangle};
         }
-        std::vector<geometry::EigenPolyline> samples_per_segment;
-        samples_per_segment.reserve(segments.size());
-        std::ranges::transform(
-            segments, std::back_inserter(samples_per_segment), [this, &ego_ccs](const auto &segment) {
-                return sets::conversion::convert_segment_to_ccs(segment, line_sample_distance, ego_ccs);
-            });
+        std::vector<geometry::EigenPolyline> samples_per_segment_in_other_ccs;
+        samples_per_segment_in_other_ccs.reserve(segments_in_other_ccs.size());
+        std::ranges::transform(segments_in_other_ccs, std::back_inserter(samples_per_segment_in_other_ccs),
+                               [this](const auto &segment_in_other_ccs) {
+                                   return sets::conversion::sample_segment(segment_in_other_ccs, line_sample_distance);
+                               });
         geometry::EigenPolyline polyline_in_ego_ccs;
-        for (const auto &samples : samples_per_segment) {
-            for (const auto &point : samples) {
-                auto p_cartesian = other_ccs->convertToCartesianCoords(point.x(), point.y());
+        for (const auto &samples_in_other_ccs : samples_per_segment_in_other_ccs) {
+            for (const auto &p_in_other_ccs : samples_in_other_ccs) {
+                auto p_cartesian = other_ccs->convertToCartesianCoords(p_in_other_ccs.x(), p_in_other_ccs.y());
+                std::cout << "coords in other's ccs: " << p_in_other_ccs.x() << ", " << p_in_other_ccs.y() << "\t";
+                std::cout << "coords in cartesian: " << p_cartesian.x() << ", " << p_cartesian.y() << "\t";
+                std::cout << ego_ccs->cartesianPointInProjectionDomain(p_cartesian.x(), p_cartesian.y()) << "\t";
                 // we filter out those points not in the projection domain of ego_ccs,
                 // this should not affect the splitting result, as long as the input baseset is completely within it.
                 if (ego_ccs->cartesianPointInProjectionDomain(p_cartesian.x(), p_cartesian.y())) {
                     polyline_in_ego_ccs.emplace_back(
                         ego_ccs->convertToCurvilinearCoords(p_cartesian.x(), p_cartesian.y(), false));
+                    std::cout
+                        << ego_ccs->convertToCurvilinearCoords(p_cartesian.x(), p_cartesian.y(), false).transpose();
                 }
+                std::cout << std::endl;
             }
         }
         sets::RectangleSplitter rectangle_splitter(rectangle, polyline_in_ego_ccs);

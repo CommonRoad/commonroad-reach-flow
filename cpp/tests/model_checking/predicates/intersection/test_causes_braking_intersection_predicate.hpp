@@ -22,10 +22,10 @@ class CausesBrakingIntersectionPredicateTest : public testing::Test {
     reach_flow::sets::BaseSet base_set_3parts{{std::numbers::sqrt2, 0, 7 * std::numbers::sqrt2, 5},
                                               {-std::numbers::sqrt2 / 2, 0, std::numbers::sqrt2 / 2, 1}};
 
-    CausesBrakingIntersectionPredicate pos_pred_cartesian{false, 100, 4.5, 9.5, -1, 0.5, true};
-    CausesBrakingIntersectionPredicate neg_pred_cartesian{true, 100, 4.5, 9.5, -1, 0.5, true};
-    CausesBrakingIntersectionPredicate pos_pred_ccs{false, 100, 4.5, 9.5, -1, 0.5, false};
-    CausesBrakingIntersectionPredicate neg_pred_ccs{true, 100, 4.5, 9.5, -1, 0.5, false};
+    CausesBrakingIntersectionPredicate pos_pred_cartesian{false, 100, 4.5, 9.5, -1, 1, true};
+    CausesBrakingIntersectionPredicate neg_pred_cartesian{true, 100, 4.5, 9.5, -1, 1, true};
+    CausesBrakingIntersectionPredicate pos_pred_ccs{false, 100, 4.5, 9.5, -1, 1, false};
+    CausesBrakingIntersectionPredicate neg_pred_ccs{true, 100, 4.5, 9.5, -1, 1, false};
 };
 
 inline std::ostream &operator<<(std::ostream &os, const reach_flow::sets::BaseSet &baseset) {
