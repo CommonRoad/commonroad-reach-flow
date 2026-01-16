@@ -23,7 +23,7 @@ TestEnvironments::TestEnvironments() {
     auto [world5, ccs5] = setup_env_causes_braking_intersection_2parts();
     world_causes_braking_intersection_2parts = std::move(world5);
     ccs_causes_braking_intersection_2parts = std::move(ccs5);
-    auto [world6, ccs6] = setup_env_causes_braking_intersection_2parts();
+    auto [world6, ccs6] = setup_env_causes_braking_intersection_3parts();
     world_causes_braking_intersection_3parts = std::move(world6);
     ccs_causes_braking_intersection_3parts = std::move(ccs6);
     auto [world7, ccs7] = setup_env_causes_braking_intersection_simple();
