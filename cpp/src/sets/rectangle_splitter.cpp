@@ -31,7 +31,6 @@ RectangleSplitter::RectangleSplitter(const Rectangle &rectangle, const geometry:
     // step 1: get intersection points
     std::vector<std::pair<size_t, size_t>> interior_polyline_ranges;
     rectangle_intersect_with_polyline(polyline, interior_polyline_ranges);
-    sort_intersection_point_lists();
 
     interior_polylines.reserve(interior_polyline_ranges.size());
     for (const auto &[start_idx, end_idx] : interior_polyline_ranges) {
@@ -39,6 +38,10 @@ RectangleSplitter::RectangleSplitter(const Rectangle &rectangle, const geometry:
         assert(end_idx <= polyline.size());
         interior_polylines.emplace_back(polyline.data() + start_idx, end_idx - start_idx + 1);
     }
+
+    // note that this action depends on the value in `interior_polylines`,
+    // and thus should only be performed after the initialization of `interior_polylines`
+    sort_intersection_point_lists();
 
     bboxes_of_interior_polylines.reserve(interior_polylines.size());
     std::ranges::transform(
@@ -60,7 +63,9 @@ void RectangleSplitter::rectangle_intersect_with_polyline(
         bool point_inside = rectangle.contains(polyline[i]);
         if (inside != point_inside) {
             size_t p_out, p_in;
-            if (!inside && point_inside) { // polyline "enters" rectangle
+            bool is_head_of_interior_polyline_else_tail = !inside && point_inside;
+            size_t cur_idx_interior_polyline = out_interior_polyline_ranges.size();
+            if (is_head_of_interior_polyline_else_tail) { // polyline "enters" rectangle
                 inside = true;
                 part_index.first = i - 1;
                 p_out = i - 1;
@@ -77,7 +82,7 @@ void RectangleSplitter::rectangle_intersect_with_polyline(
              * the approximation of the intersection point:
              * the nearest point on the polyline that lies outside the rectangle
              */
-            IntersectionPoint vertex_out{out_interior_polyline_ranges.size() - 1, !inside && point_inside};
+            IntersectionPoint vertex_out{cur_idx_interior_polyline, is_head_of_interior_polyline_else_tail};
             if (polyline[p_out].x() < rectangle.x_min && polyline[p_in].x() >= rectangle.x_min) {
                 intersection_points_on_left_edge.emplace_back(vertex_out);
             } else if (polyline[p_out].x() > rectangle.x_max && polyline[p_in].x() <= rectangle.x_max) {
@@ -90,6 +95,7 @@ void RectangleSplitter::rectangle_intersect_with_polyline(
         }
     }
 }
+
 std::vector<RectangleSplitter::Region> RectangleSplitter::split_and_get_all_regions() const {
     std::vector<Region> regions;
 
@@ -140,6 +146,7 @@ Eigen::Vector2d RectangleSplitter::get_coordinates_of_vertex(const vertex_type_a
         }
     } else {
         auto [idx_polyline, is_head_else_tail] = std::get<IntersectionPoint>(vertex);
+        assert(interior_polylines.size() > idx_polyline);
         size_t idx = is_head_else_tail ? 0 : interior_polylines[idx_polyline].size() - 1;
         return interior_polylines[idx_polyline][idx];
     }
