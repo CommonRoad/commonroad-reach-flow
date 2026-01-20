@@ -226,7 +226,16 @@ CausesBrakingIntersectionPredicate::clamp_rectangle_according_to_distance_to_obs
         auto separating_line = get_line_from_orientation_and_position(other_orientation.value(), pos_with_offset.first,
                                                                       pos_with_offset.second);
         auto other_ccs = get_obstacle_ccs(step, world, other);
-        // std::cout << other_ccs->convertToCartesianCoords(1, 0).transpose() << std::endl;
+        auto other_long = other->getLonPosition(world->getRoadNetwork(), step);
+        std::cout << other_long << ", " << other_lat << std::endl;
+        std::cout << other_ccs->convertToCurvilinearCoords(12, 12).transpose() << std::endl;
+        std::cout << other_ccs->convertToCartesianCoords(other_front, other_lat).transpose() << std::endl;
+        std::cout << other->getGeoShape().getLength() << std::endl;
+        std::cout << other->getGeoShape().getWidth() << std::endl;
+        std::cout << ego_ccs->convertToCartesianCoords(other_pos_in_ego_ccs->x(), other_pos_in_ego_ccs->y()).transpose()
+                  << std::endl;
+        std::cout << other->getCurrentState()->getXPosition() << ", " << other->getCurrentState()->getYPosition()
+                  << std::endl;
         auto segments_in_other_ccs =
             separating_line.get_segments_inside_polygon_border(other_ccs->curvilinearProjectionDomainBorder());
         if (segments_in_other_ccs.empty()) { // should not happen

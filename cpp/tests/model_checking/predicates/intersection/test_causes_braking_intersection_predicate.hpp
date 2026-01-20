@@ -24,8 +24,8 @@ class CausesBrakingIntersectionPredicateTest : public testing::Test {
 
     CausesBrakingIntersectionPredicate pos_pred_cartesian{false, 200, 4.5, 9.5, -1, 0.5, true};
     CausesBrakingIntersectionPredicate neg_pred_cartesian{true, 200, 4.5, 9.5, -1, 0.5, true};
-    CausesBrakingIntersectionPredicate pos_pred_ccs{false, 200, 4.5, 9.5, -1, 0.5, false};
-    CausesBrakingIntersectionPredicate neg_pred_ccs{true, 200, 4.5, 9.5, -1, 0.5, false};
+    CausesBrakingIntersectionPredicate pos_pred_ccs{false, 200, 4.5, 18.5, -1, 0.5, false};
+    CausesBrakingIntersectionPredicate neg_pred_ccs{true, 200, 4.5, 18.5, -1, 0.5, false};
 };
 
 inline std::ostream &operator<<(std::ostream &os, const reach_flow::sets::BaseSet &baseset) {
