@@ -9,10 +9,7 @@
 
 #include "cr_reach_flow/sets/rectangle.hpp"
 
-#include <gtest/gtest.h>
-
 namespace reach_flow::sets::rectangle_splitter {
-
 class RectangleSplitter {
   public:
     RectangleSplitter(const Rectangle &rectangle, const std::vector<geometry::EigenPolyline> &interior_polylines);
@@ -166,16 +163,7 @@ class RectangleSplitter {
     bool is_point_on_right_side_of_polyline(const geometry::EigenPolyline &polyline,
                                             const Eigen::Vector2d &point) const;
 
-    FRIEND_TEST(RectangleSplitterTest, Intersect_OutputIndicesValidAndOutside);
-    FRIEND_TEST(RectangleSplitterTest, Intersect_InteriorPolylineIndexOrder);
-    FRIEND_TEST(RectangleSplitterTest, Intersect_IntersectionPointsOnTopEdgeOnTopEdgeAndTightApprox);
-    FRIEND_TEST(RectangleSplitterTest, Intersect_IntersectionPointsOnRightEdgeOnRightEdgeAndTightApprox);
-    FRIEND_TEST(RectangleSplitterTest, Intersect_IntersectionPointsOnBottomEdgeOnBottomEdgeAndTightApprox);
-    FRIEND_TEST(RectangleSplitterTest, Intersect_IntersectionPointsOnLeftEdgeOnLeftEdgeAndTightApprox);
-    FRIEND_TEST(RectangleSplitterTest, Intersect_ListsOfIntersectionPointsDisjointAndMatchInteriorPolylines);
-    FRIEND_TEST(RectangleSplitterTest, Intersect_LengthInteriorPolyline);
-    FRIEND_TEST(RectangleSplitterTest, Intersect_InteriorPolylinesNotOverlapping);
-    FRIEND_TEST(RectangleSplitterTest, Split_Union_Eq_Orignal_Rectangle);
-    FRIEND_TEST(RectangleSplitterTest, Split_RegionWithinRectangle);
+    // if we have any macro pre-defined for tests only (in the pipeline), we could wrap this line with ifdef and endif
+    friend struct RectangleSplitterTestAccess;
 };
 } // namespace reach_flow::sets::rectangle_splitter

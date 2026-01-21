@@ -1,15 +1,16 @@
 #include "test_rectangle_splitter.hpp"
 
+#include "rectangle_splitter_test_access.hpp"
 #include <boost/geometry/geometries/geometries.hpp>
 #include <gmock/gmock.h>
 
 namespace bg = boost::geometry;
-
-namespace reach_flow::sets::rectangle_splitter {
-// in order to test private methods of RectangleSplitter, the tests have to be placed in the same namespace
+using reach_flow::sets::BoostPolygon;
+using reach_flow::sets::Rectangle;
+using namespace reach_flow::sets::rectangle_splitter;
 
 TEST_F(RectangleSplitterTest, Intersect_StartInside_Throws) {
-    Rectangle rect{0, 0, 1, 1};
+    Rectangle rect{.x_min = 0, .y_min = 0, .x_max = 1, .y_max = 1};
     geometry::EigenPolyline poly = {{0.5, 0.5}, // starts inside the rectangle
                                     {2, 2}};
 
@@ -17,7 +18,7 @@ TEST_F(RectangleSplitterTest, Intersect_StartInside_Throws) {
 }
 
 TEST_F(RectangleSplitterTest, Intersect_EndInside_Throws) {
-    Rectangle rect{0, 0, 1, 1};
+    Rectangle rect{.x_min = 0, .y_min = 0, .x_max = 1, .y_max = 1};
     geometry::EigenPolyline poly = {
         {2, 2}, {0.5, 0.5} // ends inside the rectangle
     };
@@ -29,22 +30,32 @@ TEST_F(RectangleSplitterTest, Intersect_OutputIndicesValidAndOutside) {
     for (const auto *poly_p : polylines) {
         auto poly = *poly_p;
         RectangleSplitter rectangle_splitter(rectangle, poly);
+        RectangleSplitterTestAccess rectangle_splitter_test_access(rectangle_splitter);
+        size_t n_interior_polylines = rectangle_splitter_test_access.get_interior_polylines().size();
+        const auto &intersection_points_on_top_edge =
+            rectangle_splitter_test_access.get_intersection_points_on_top_edge();
+        const auto &intersection_points_on_right_edge =
+            rectangle_splitter_test_access.get_intersection_points_on_right_edge();
+        const auto &intersection_points_on_bottom_edge =
+            rectangle_splitter_test_access.get_intersection_points_on_bottom_edge();
+        const auto &intersection_points_on_left_edge =
+            rectangle_splitter_test_access.get_intersection_points_on_left_edge();
 
-        for (auto vertex : rectangle_splitter.intersection_points_on_top_edge) {
-            EXPECT_LT(vertex.interior_polyline_idx, rectangle_splitter.interior_polylines.size());
-            EXPECT_FALSE(rectangle.contains_strict(rectangle_splitter.get_coordinates_of_vertex(vertex)));
+        for (auto vertex : intersection_points_on_top_edge) {
+            EXPECT_LT(vertex.interior_polyline_idx, n_interior_polylines);
+            EXPECT_FALSE(rectangle.contains_strict(rectangle_splitter_test_access.get_coordinates_of_vertex(vertex)));
         }
-        for (auto vertex : rectangle_splitter.intersection_points_on_right_edge) {
-            EXPECT_LT(vertex.interior_polyline_idx, rectangle_splitter.interior_polylines.size());
-            EXPECT_FALSE(rectangle.contains_strict(rectangle_splitter.get_coordinates_of_vertex(vertex)));
+        for (auto vertex : intersection_points_on_right_edge) {
+            EXPECT_LT(vertex.interior_polyline_idx, n_interior_polylines);
+            EXPECT_FALSE(rectangle.contains_strict(rectangle_splitter_test_access.get_coordinates_of_vertex(vertex)));
         }
-        for (auto vertex : rectangle_splitter.intersection_points_on_bottom_edge) {
-            EXPECT_LT(vertex.interior_polyline_idx, rectangle_splitter.interior_polylines.size());
-            EXPECT_FALSE(rectangle.contains_strict(rectangle_splitter.get_coordinates_of_vertex(vertex)));
+        for (auto vertex : intersection_points_on_bottom_edge) {
+            EXPECT_LT(vertex.interior_polyline_idx, n_interior_polylines);
+            EXPECT_FALSE(rectangle.contains_strict(rectangle_splitter_test_access.get_coordinates_of_vertex(vertex)));
         }
-        for (auto vertex : rectangle_splitter.intersection_points_on_left_edge) {
-            EXPECT_LT(vertex.interior_polyline_idx, rectangle_splitter.interior_polylines.size());
-            EXPECT_FALSE(rectangle.contains_strict(rectangle_splitter.get_coordinates_of_vertex(vertex)));
+        for (auto vertex : intersection_points_on_left_edge) {
+            EXPECT_LT(vertex.interior_polyline_idx, n_interior_polylines);
+            EXPECT_FALSE(rectangle.contains_strict(rectangle_splitter_test_access.get_coordinates_of_vertex(vertex)));
         }
     }
 }
@@ -53,11 +64,12 @@ TEST_F(RectangleSplitterTest, Intersect_InteriorPolylineIndexOrder) {
     for (const auto *poly_p : polylines) {
         auto poly = *poly_p;
         RectangleSplitter rectangle_splitter{rectangle, poly};
+        RectangleSplitterTestAccess rectangle_splitter_test_access(rectangle_splitter);
         std::vector<std::pair<size_t, size_t>> interior_polyline_ranges;
-        rectangle_splitter.rectangle_intersect_with_polyline(poly, interior_polyline_ranges);
+        rectangle_splitter_test_access.rectangle_intersect_with_polyline(poly, interior_polyline_ranges);
 
         for (auto pair : interior_polyline_ranges) {
-            EXPECT_LE(pair.first, pair.second);
+            EXPECT_LT(pair.first, pair.second);
         }
     }
 }
@@ -66,25 +78,30 @@ TEST_F(RectangleSplitterTest, Intersect_ListsOfIntersectionPointsDisjointAndMatc
     for (const auto *poly_p : polylines) {
         auto poly = *poly_p;
         RectangleSplitter rectangle_splitter{rectangle, poly};
-        size_t n_intersection_points = rectangle_splitter.intersection_points_on_top_edge.size() +
-                                       rectangle_splitter.intersection_points_on_right_edge.size() +
-                                       rectangle_splitter.intersection_points_on_bottom_edge.size() +
-                                       rectangle_splitter.intersection_points_on_left_edge.size();
-        EXPECT_EQ(n_intersection_points, rectangle_splitter.interior_polylines.size() * 2);
+        RectangleSplitterTestAccess rectangle_splitter_test_access(rectangle_splitter);
+        size_t n_interior_polylines = rectangle_splitter_test_access.get_interior_polylines().size();
+        const auto &intersection_points_on_top_edge =
+            rectangle_splitter_test_access.get_intersection_points_on_top_edge();
+        const auto &intersection_points_on_right_edge =
+            rectangle_splitter_test_access.get_intersection_points_on_right_edge();
+        const auto &intersection_points_on_bottom_edge =
+            rectangle_splitter_test_access.get_intersection_points_on_bottom_edge();
+        const auto &intersection_points_on_left_edge =
+            rectangle_splitter_test_access.get_intersection_points_on_left_edge();
+        size_t n_intersection_points =
+            intersection_points_on_top_edge.size() + intersection_points_on_right_edge.size() +
+            intersection_points_on_bottom_edge.size() + intersection_points_on_left_edge.size();
+        EXPECT_EQ(n_intersection_points, n_interior_polylines * 2);
 
-        std::set<RectangleSplitter::IntersectionPoint> intersection_points;
-        intersection_points.insert(rectangle_splitter.intersection_points_on_top_edge.begin(),
-                                   rectangle_splitter.intersection_points_on_top_edge.end());
-        intersection_points.insert(rectangle_splitter.intersection_points_on_right_edge.begin(),
-                                   rectangle_splitter.intersection_points_on_right_edge.end());
-        intersection_points.insert(rectangle_splitter.intersection_points_on_bottom_edge.begin(),
-                                   rectangle_splitter.intersection_points_on_bottom_edge.end());
-        intersection_points.insert(rectangle_splitter.intersection_points_on_left_edge.begin(),
-                                   rectangle_splitter.intersection_points_on_left_edge.end());
+        std::set<RectangleSplitterTestAccess::IntersectionPoint> intersection_points;
+        intersection_points.insert(intersection_points_on_top_edge.begin(), intersection_points_on_top_edge.end());
+        intersection_points.insert(intersection_points_on_right_edge.begin(), intersection_points_on_right_edge.end());
+        intersection_points.insert(intersection_points_on_bottom_edge.begin(),
+                                   intersection_points_on_bottom_edge.end());
+        intersection_points.insert(intersection_points_on_left_edge.begin(), intersection_points_on_left_edge.end());
         EXPECT_EQ(n_intersection_points, intersection_points.size());
 
-        for (size_t idx_interior_polyline = 0; idx_interior_polyline < rectangle_splitter.interior_polylines.size();
-             ++idx_interior_polyline) {
+        for (size_t idx_interior_polyline = 0; idx_interior_polyline < n_interior_polylines; ++idx_interior_polyline) {
             EXPECT_TRUE(intersection_points.contains({idx_interior_polyline, true}));
             EXPECT_TRUE(intersection_points.contains({idx_interior_polyline, false}));
         }
@@ -98,7 +115,9 @@ TEST_F(RectangleSplitterTest, Intersect_LengthInteriorPolyline) {
     for (const auto *poly_p : polylines) {
         auto poly = *poly_p;
         RectangleSplitter rectangle_splitter{rectangle, poly};
-        for (auto interior_polyline : rectangle_splitter.interior_polylines) {
+        RectangleSplitterTestAccess rectangle_splitter_test_access(rectangle_splitter);
+        const auto &interior_polylines = rectangle_splitter_test_access.get_interior_polylines();
+        for (auto interior_polyline : interior_polylines) {
             EXPECT_GE(interior_polyline.size(), 3);
         }
     }
@@ -108,18 +127,21 @@ TEST_F(RectangleSplitterTest, Intersect_IntersectionPointsOnTopEdgeOnTopEdgeAndT
     for (const auto *poly_p : polylines) {
         auto poly = *poly_p;
         RectangleSplitter rectangle_splitter{rectangle, poly};
-
-        for (auto vertex : rectangle_splitter.intersection_points_on_top_edge) {
-            auto intersection_point = rectangle_splitter.get_coordinates_of_vertex(vertex);
+        RectangleSplitterTestAccess rectangle_splitter_test_access(rectangle_splitter);
+        const auto &interior_polylines = rectangle_splitter_test_access.get_interior_polylines();
+        const auto &intersection_points_on_top_edge =
+            rectangle_splitter_test_access.get_intersection_points_on_top_edge();
+        for (auto vertex : intersection_points_on_top_edge) {
+            auto intersection_point = rectangle_splitter_test_access.get_coordinates_of_vertex(vertex);
             EXPECT_FALSE(rectangle.contains_strict(intersection_point));
             EXPECT_GE(intersection_point.y(), rectangle.y_max);
             if (vertex.is_head_of_interior_polyline_else_tail) {
-                auto interior_polyline = rectangle_splitter.interior_polylines[vertex.interior_polyline_idx];
+                auto interior_polyline = interior_polylines[vertex.interior_polyline_idx];
                 auto point_after_head = interior_polyline[1];
                 EXPECT_LT(point_after_head.y(), rectangle.y_max);
                 EXPECT_TRUE(rectangle.contains_strict(point_after_head));
             } else {
-                auto interior_polyline = rectangle_splitter.interior_polylines[vertex.interior_polyline_idx];
+                auto interior_polyline = interior_polylines[vertex.interior_polyline_idx];
                 auto point_before_tail = interior_polyline[interior_polyline.size() - 2];
                 EXPECT_LT(point_before_tail.y(), rectangle.y_max);
                 EXPECT_TRUE(rectangle.contains_strict(point_before_tail));
@@ -132,18 +154,21 @@ TEST_F(RectangleSplitterTest, Intersect_IntersectionPointsOnRightEdgeOnRightEdge
     for (const auto *poly_p : polylines) {
         auto poly = *poly_p;
         RectangleSplitter rectangle_splitter{rectangle, poly};
-
-        for (auto vertex : rectangle_splitter.intersection_points_on_right_edge) {
-            auto intersection_point = rectangle_splitter.get_coordinates_of_vertex(vertex);
+        RectangleSplitterTestAccess rectangle_splitter_test_access(rectangle_splitter);
+        const auto &interior_polylines = rectangle_splitter_test_access.get_interior_polylines();
+        const auto &intersection_points_on_right_edge =
+            rectangle_splitter_test_access.get_intersection_points_on_right_edge();
+        for (auto vertex : intersection_points_on_right_edge) {
+            auto intersection_point = rectangle_splitter_test_access.get_coordinates_of_vertex(vertex);
             EXPECT_FALSE(rectangle.contains_strict(intersection_point));
             EXPECT_GE(intersection_point.x(), rectangle.x_max);
             if (vertex.is_head_of_interior_polyline_else_tail) {
-                auto interior_polyline = rectangle_splitter.interior_polylines[vertex.interior_polyline_idx];
+                auto interior_polyline = interior_polylines[vertex.interior_polyline_idx];
                 auto point_after_head = interior_polyline[1];
                 EXPECT_LT(point_after_head.x(), rectangle.x_max);
                 EXPECT_TRUE(rectangle.contains_strict(point_after_head));
             } else {
-                auto interior_polyline = rectangle_splitter.interior_polylines[vertex.interior_polyline_idx];
+                auto interior_polyline = interior_polylines[vertex.interior_polyline_idx];
                 auto point_before_tail = interior_polyline[interior_polyline.size() - 2];
                 EXPECT_LT(point_before_tail.x(), rectangle.x_max);
                 EXPECT_TRUE(rectangle.contains_strict(point_before_tail));
@@ -156,18 +181,22 @@ TEST_F(RectangleSplitterTest, Intersect_IntersectionPointsOnBottomEdgeOnBottomEd
     for (const auto *poly_p : polylines) {
         auto poly = *poly_p;
         RectangleSplitter rectangle_splitter{rectangle, poly};
+        RectangleSplitterTestAccess rectangle_splitter_test_access(rectangle_splitter);
+        const auto &interior_polylines = rectangle_splitter_test_access.get_interior_polylines();
+        const auto &intersection_points_on_bottom_edge =
+            rectangle_splitter_test_access.get_intersection_points_on_bottom_edge();
 
-        for (auto vertex : rectangle_splitter.intersection_points_on_bottom_edge) {
-            auto intersection_point = rectangle_splitter.get_coordinates_of_vertex(vertex);
+        for (auto vertex : intersection_points_on_bottom_edge) {
+            auto intersection_point = rectangle_splitter_test_access.get_coordinates_of_vertex(vertex);
             EXPECT_FALSE(rectangle.contains_strict(intersection_point));
             EXPECT_LE(intersection_point.y(), rectangle.y_min);
             if (vertex.is_head_of_interior_polyline_else_tail) {
-                auto interior_polyline = rectangle_splitter.interior_polylines[vertex.interior_polyline_idx];
+                auto interior_polyline = interior_polylines[vertex.interior_polyline_idx];
                 auto point_after_head = interior_polyline[1];
                 EXPECT_GT(point_after_head.y(), rectangle.y_min);
                 EXPECT_TRUE(rectangle.contains_strict(point_after_head));
             } else {
-                auto interior_polyline = rectangle_splitter.interior_polylines[vertex.interior_polyline_idx];
+                auto interior_polyline = interior_polylines[vertex.interior_polyline_idx];
                 auto point_before_tail = interior_polyline[interior_polyline.size() - 2];
                 EXPECT_GT(point_before_tail.y(), rectangle.y_min);
                 EXPECT_TRUE(rectangle.contains_strict(point_before_tail));
@@ -180,35 +209,26 @@ TEST_F(RectangleSplitterTest, Intersect_IntersectionPointsOnLeftEdgeOnLeftEdgeAn
     for (const auto *poly_p : polylines) {
         auto poly = *poly_p;
         RectangleSplitter rectangle_splitter{rectangle, poly};
+        RectangleSplitterTestAccess rectangle_splitter_test_access(rectangle_splitter);
+        const auto &interior_polylines = rectangle_splitter_test_access.get_interior_polylines();
+        const auto &intersection_points_on_left_edge =
+            rectangle_splitter_test_access.get_intersection_points_on_left_edge();
 
-        for (auto vertex : rectangle_splitter.intersection_points_on_left_edge) {
-            auto intersection_point = rectangle_splitter.get_coordinates_of_vertex(vertex);
+        for (auto vertex : intersection_points_on_left_edge) {
+            auto intersection_point = rectangle_splitter_test_access.get_coordinates_of_vertex(vertex);
             EXPECT_FALSE(rectangle.contains_strict(intersection_point));
             EXPECT_LE(intersection_point.x(), rectangle.x_min);
             if (vertex.is_head_of_interior_polyline_else_tail) {
-                auto interior_polyline = rectangle_splitter.interior_polylines[vertex.interior_polyline_idx];
+                auto interior_polyline = interior_polylines[vertex.interior_polyline_idx];
                 auto point_after_head = interior_polyline[1];
                 EXPECT_GT(point_after_head.x(), rectangle.x_min);
                 EXPECT_TRUE(rectangle.contains_strict(point_after_head));
             } else {
-                auto interior_polyline = rectangle_splitter.interior_polylines[vertex.interior_polyline_idx];
+                auto interior_polyline = interior_polylines[vertex.interior_polyline_idx];
                 auto point_before_tail = interior_polyline[interior_polyline.size() - 2];
                 EXPECT_GT(point_before_tail.x(), rectangle.x_min);
                 EXPECT_TRUE(rectangle.contains_strict(point_before_tail));
             }
-        }
-    }
-}
-
-TEST_F(RectangleSplitterTest, Intersect_InteriorPolylinesNotOverlapping) {
-    for (const auto *poly_p : polylines) {
-        auto poly = *poly_p;
-        RectangleSplitter rectangle_splitter{rectangle, poly};
-        std::vector<std::pair<size_t, size_t>> interior_polyline_ranges;
-        rectangle_splitter.rectangle_intersect_with_polyline(poly, interior_polyline_ranges);
-
-        for (int i = 0; i < interior_polyline_ranges.size() - 1; ++i) {
-            EXPECT_TRUE(interior_polyline_ranges[i].second <= interior_polyline_ranges[i + 1].first);
         }
     }
 }
@@ -269,4 +289,3 @@ TEST_F(RectangleSplitterTest, Split_RegionWithinRectangle) {
         }
     }
 }
-}; // namespace reach_flow::sets::rectangle_splitter

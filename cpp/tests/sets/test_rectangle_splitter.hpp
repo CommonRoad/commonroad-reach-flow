@@ -1,15 +1,11 @@
 #pragma once
-
 #include "cr_reach_flow/sets/rectangle_splitter.hpp"
 
 #include <gtest/gtest.h>
 
-// in order to test private methods of RectangleSplitter, this class has to be placed in the same namespace
-namespace reach_flow::sets::rectangle_splitter {
-
 class RectangleSplitterTest : public testing::Test {
   protected:
-    const Rectangle rectangle{.x_min = 0, .y_min = 0, .x_max = 5, .y_max = 10};
+    const reach_flow::sets::Rectangle rectangle{.x_min = 0, .y_min = 0, .x_max = 5, .y_max = 10};
     const geometry::EigenPolyline polyline_horizontal = {{0, 5}, {2, 5}, {4, 5}, {8, 5}};
     const geometry::EigenPolyline polyline_vertical = {{3, 0}, {3, 2}, {3, 5}, {3, 8}, {3, 10}};
     const geometry::EigenPolyline polyline_diagonal = {{0, 0}, {1, 2}, {2, 4}, {3, 6}, {4, 8}, {6, 12}};
@@ -25,4 +21,5 @@ class RectangleSplitterTest : public testing::Test {
     const geometry::EigenPolyline *polylines[5] = {&polyline_horizontal, &polyline_vertical, &polyline_diagonal,
                                                    &polyline_shared_vertex, &polyline_complex};
 };
-} // namespace reach_flow::sets::rectangle_splitter
+
+#undef ENABLE_RECTANGLE_SPLITTER_TEST_ACCESS
