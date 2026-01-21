@@ -67,6 +67,7 @@ std::vector<BoostSegment> Line::get_segments_inside_polygon(const BoostPolygon &
         return segments_crossing_polygon;
     }
 
+    bool last_segment_inside = false;
     Vertex p_last = intersection_points_with_polygon[0];
     for (size_t i = 1; i < intersection_points_with_polygon.size(); i++) {
         Vertex p_curr = intersection_points_with_polygon[i];
@@ -74,9 +75,17 @@ std::vector<BoostSegment> Line::get_segments_inside_polygon(const BoostPolygon &
             // checking whether the segment from p_last to p_curr is within the polygon
             // by checking whether its midpoint is within
             Vertex p_mid{(p_curr.x + p_last.x) / 2.0, (p_curr.y + p_last.y) / 2.0};
-            if (bg::within(p_mid, polygon)) {
-                segments_crossing_polygon.emplace_back(p_last, p_curr);
+            bool curr_segment_inside = bg::within(p_mid, polygon);
+            if (curr_segment_inside) {
+                if (!last_segment_inside || segments_crossing_polygon.empty()) {
+                    segments_crossing_polygon.emplace_back(p_last, p_curr);
+                } else { // last segment was also inside ==> combine the two segments
+                    auto segment = segments_crossing_polygon.back();
+                    segments_crossing_polygon.pop_back();
+                    segments_crossing_polygon.emplace_back(segment.first, p_curr);
+                }
             }
+            last_segment_inside = curr_segment_inside;
         }
         p_last = p_curr;
     }
@@ -88,7 +97,7 @@ Line::get_segments_inside_polygon_border(const geometry::EigenPolyline &polygon_
     BoostPolygon polygon;
     polygon.outer().reserve(polygon_border.size());
     for (const auto &p : polygon_border) {
-        polygon.outer().push_back(Vertex{p.x(), p.y()});
+        polygon.outer().emplace_back(Vertex{p.x(), p.y()});
     }
 
     return get_segments_inside_polygon(polygon);

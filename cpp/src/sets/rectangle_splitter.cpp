@@ -64,8 +64,7 @@ void RectangleSplitter::rectangle_intersect_with_polyline(
              * do not count this point as intersection point
              * considerations:
              * case (a):
-             * 1. boost intersection behaves this way;
-             * 2. the rectangle will still be split there, only the results will be more over-approximated
+             * the rectangle will still be split there, only the results will be more over-approximated
              * case (b):
              * we will lose a tiny region on one of the two sides of the polyline, but:
              * 1. its size is so little that it is neglectable
