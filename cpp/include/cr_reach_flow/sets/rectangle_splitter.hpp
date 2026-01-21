@@ -9,7 +9,10 @@
 
 #include "cr_reach_flow/sets/rectangle.hpp"
 
-namespace reach_flow::sets {
+#include <gtest/gtest.h>
+
+namespace reach_flow::sets::rectangle_splitter {
+
 class RectangleSplitter {
   public:
     RectangleSplitter(const Rectangle &rectangle, const std::vector<geometry::EigenPolyline> &interior_polylines);
@@ -37,6 +40,8 @@ class RectangleSplitter {
             return interior_polyline_idx == other.interior_polyline_idx &&
                    is_head_of_interior_polyline_else_tail == other.is_head_of_interior_polyline_else_tail;
         }
+
+        auto operator<=>(const IntersectionPoint &) const = default;
     };
 
     std::vector<IntersectionPoint> intersection_points_on_top_edge;
@@ -61,13 +66,7 @@ class RectangleSplitter {
             if (std::holds_alternative<Corner>(p1)) {
                 return std::get<Corner>(p1) < std::get<Corner>(p2);
             }
-            IntersectionPoint intersect1 = std::get<IntersectionPoint>(p1);
-            IntersectionPoint intersect2 = std::get<IntersectionPoint>(p2);
-            if (intersect1.interior_polyline_idx != intersect2.interior_polyline_idx) {
-                return intersect1.interior_polyline_idx < intersect2.interior_polyline_idx;
-            }
-            return intersect1.is_head_of_interior_polyline_else_tail <
-                   intersect2.is_head_of_interior_polyline_else_tail;
+            return std::get<IntersectionPoint>(p1) < std::get<IntersectionPoint>(p2);
         }
     };
     using VertexSet = std::set<vertex_type_alias, VertexLess>;
@@ -82,20 +81,22 @@ class RectangleSplitter {
     /**
      * Computes an overapproximation of the parts of a polyline that lay within the rectangle, and store
      * the intersection points on each edge of the rectangle (approximated with the nearest point on the polyline
-     * that lies outside the rectangle) in members `intersection_points_on_[XX]_edge`.
-     * @param polyline The given polyline, assumed to start and end outside the rectangle
+     * that lies on the border of the rectangle or outside the rectangle) in members `intersection_points_on_[XX]_edge`.
+     * @param polyline The given polyline,
+     * assumed to start and end outside the rectangle or on the border of the rectangle
      * @param out_interior_polyline_ranges Output parameter. Filled in with pairs, where each pair (i, j) with i <= j
      * is the indices of the beginning and the ending point of a part within the rectangle.
-     * The beginning point of a part is the point with the greatest index that lays outside the rectangle before the
-     * part, and the ending point of a part is the point with the least index that lays outside the rectangle after the
-     * part.
+     * The beginning point of a part is the point with the greatest index that
+     * lays outside the rectangle or on the borderbefore the part,
+     * and the ending point of a part is the point with the least index that
+     * lays outside the rectangle or on the border after the part.
      * @par example
-     * For a rectangle with x_min = y_min = 0 and y_max = y_max = 5, and the following polyline:
+     * For a rectangle with x_min = y_min = -1 and y_max = y_max = 6, and the following polyline:
      * @verbatim
-     *  index                0        1       2       3       4        5       6       7
-     *  points               (-1, 3)  (0, 2)  (1, 1)  (2, 0)  (3, -1)  (4, 0)  (5, 1)  (6, 2)
-     *  point in rectangle?  False    True    True    True    False    True    True    False
-     *  edge crossed         left                             bottom                   right
+     *  index                         0        1       2       3       4        5       6       7
+     *  points                        (-1, 3)  (0, 2)  (1, 1)  (2, 0)  (3, -1)  (4, 0)  (5, 1)  (6, 2)
+     *  point strictly in rectangle?  False    True    True    True    False    True    True    False
+     *  edge crossed                  left                             bottom                   right
      *
      * the result of out_interior_polyline_ranges is [(0, 4), (4, 7)]
      * the result of intersection_points_on_top_edge and is []
@@ -164,5 +165,17 @@ class RectangleSplitter {
 
     bool is_point_on_right_side_of_polyline(const geometry::EigenPolyline &polyline,
                                             const Eigen::Vector2d &point) const;
+
+    FRIEND_TEST(RectangleSplitterTest, Intersect_OutputIndicesValidAndOutside);
+    FRIEND_TEST(RectangleSplitterTest, Intersect_InteriorPolylineIndexOrder);
+    FRIEND_TEST(RectangleSplitterTest, Intersect_IntersectionPointsOnTopEdgeOnTopEdgeAndTightApprox);
+    FRIEND_TEST(RectangleSplitterTest, Intersect_IntersectionPointsOnRightEdgeOnRightEdgeAndTightApprox);
+    FRIEND_TEST(RectangleSplitterTest, Intersect_IntersectionPointsOnBottomEdgeOnBottomEdgeAndTightApprox);
+    FRIEND_TEST(RectangleSplitterTest, Intersect_IntersectionPointsOnLeftEdgeOnLeftEdgeAndTightApprox);
+    FRIEND_TEST(RectangleSplitterTest, Intersect_ListsOfIntersectionPointsDisjointAndMatchInteriorPolylines);
+    FRIEND_TEST(RectangleSplitterTest, Intersect_LengthInteriorPolyline);
+    FRIEND_TEST(RectangleSplitterTest, Intersect_InteriorPolylinesNotOverlapping);
+    FRIEND_TEST(RectangleSplitterTest, Split_Union_Eq_Orignal_Rectangle);
+    FRIEND_TEST(RectangleSplitterTest, Split_RegionWithinRectangle);
 };
-} // namespace reach_flow::sets
+} // namespace reach_flow::sets::rectangle_splitter

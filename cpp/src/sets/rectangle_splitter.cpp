@@ -4,6 +4,7 @@
 #include <spdlog/spdlog.h>
 
 using namespace reach_flow::sets;
+using namespace reach_flow::sets::rectangle_splitter;
 
 RectangleSplitter::RectangleSplitter(const Rectangle &rectangle,
                                      const std::vector<geometry::EigenPolyline> &interior_polylines_data)
@@ -51,17 +52,35 @@ RectangleSplitter::RectangleSplitter(const Rectangle &rectangle, const geometry:
 
 void RectangleSplitter::rectangle_intersect_with_polyline(
     const geometry::EigenPolyline &polyline, std::vector<std::pair<size_t, size_t>> &out_interior_polyline_ranges) {
-    if (rectangle.contains(polyline.front()) || rectangle.contains(polyline.back())) {
+    if (rectangle.contains_strict(polyline.front()) || rectangle.contains_strict(polyline.back())) {
         throw std::invalid_argument("Polyline must start and end outside the rectangle.");
     }
 
     bool inside = false;
     std::pair<size_t, size_t> part_index{0, 0};
 
-    // the 0-th point is skipped -- it is assumed to be outside the rectangle
+    // the 0-th point is skipped -- it is assumed to be outside the rectangle or on the border
     for (size_t i = 1; i < polyline.size(); ++i) {
-        bool point_inside = rectangle.contains(polyline[i]);
+        bool point_inside = rectangle.contains_strict(polyline[i]);
         if (inside != point_inside) {
+            /**
+             * if an intersection point is shared by two segments, i.e.,
+             * (a) the polyline touches the border of the rectangle from inside, or
+             * (b) the polyline enters the rectangle slightly (only one sample point),
+             * do not count this point as intersection point
+             * considerations:
+             * case (a):
+             * 1. boost intersection behaves this way;
+             * 2. the rectangle will still be split there, only the results will be more over-approximated
+             * case (b):
+             * we will lose a tiny region on one of the two sides of the polyline, but:
+             * 1. its size is so little that it is neglectable
+             * 2. it is very close to the unwanted side, so that in practice, it will not be a preferrable set
+             */
+            if (i < polyline.size() - 1 && inside == rectangle.contains_strict(polyline[i + 1])) {
+                continue;
+            }
+
             size_t p_out, p_in;
             bool is_head_of_interior_polyline_else_tail = !inside && point_inside;
             size_t cur_idx_interior_polyline = out_interior_polyline_ranges.size();
@@ -80,16 +99,16 @@ void RectangleSplitter::rectangle_intersect_with_polyline(
 
             /**
              * the approximation of the intersection point:
-             * the nearest point on the polyline that lies outside the rectangle
+             * the nearest point on the polyline that lies outside the rectangle or on the border
              */
             IntersectionPoint vertex_out{cur_idx_interior_polyline, is_head_of_interior_polyline_else_tail};
-            if (polyline[p_out].x() < rectangle.x_min && polyline[p_in].x() >= rectangle.x_min) {
+            if (polyline[p_out].x() <= rectangle.x_min && polyline[p_in].x() > rectangle.x_min) {
                 intersection_points_on_left_edge.emplace_back(vertex_out);
-            } else if (polyline[p_out].x() > rectangle.x_max && polyline[p_in].x() <= rectangle.x_max) {
+            } else if (polyline[p_out].x() >= rectangle.x_max && polyline[p_in].x() < rectangle.x_max) {
                 intersection_points_on_right_edge.emplace_back(vertex_out);
-            } else if (polyline[p_out].y() < rectangle.y_min && polyline[p_in].y() >= rectangle.y_min) {
+            } else if (polyline[p_out].y() <= rectangle.y_min && polyline[p_in].y() > rectangle.y_min) {
                 intersection_points_on_bottom_edge.emplace_back(vertex_out);
-            } else if (polyline[p_out].y() > rectangle.y_max && polyline[p_in].y() <= rectangle.y_max) {
+            } else if (polyline[p_out].y() >= rectangle.y_max && polyline[p_in].y() < rectangle.y_max) {
                 intersection_points_on_top_edge.emplace_back(vertex_out);
             }
         }
@@ -134,6 +153,7 @@ Rectangle RectangleSplitter::compute_AABB_for_polyline(const std::span<const Eig
 
 Eigen::Vector2d RectangleSplitter::get_coordinates_of_vertex(const vertex_type_alias &vertex) const {
     if (vertex.index() == 0) {
+        assert(std::get<Corner>(vertex) < 4);
         switch (std::get<Corner>(vertex)) {
         case TopLeft:
             return {rectangle.x_min, rectangle.y_max};
@@ -348,7 +368,16 @@ RectangleSplitter::compute_region(const std::vector<vertex_type_alias> &vertices
     }
 
     if (!found_interior_polyline_on_border || vertices_of_region_on_border.size() < 2) {
-        throw std::logic_error("PartitionedRectangle::compute_region()");
+        /**
+         * This could happen e.g. when two intersection point on the top/bottom edge have the same x coordinate
+         * (or left/right, same y coordinate). In such case, `build_border_vertex_list` and `build_next_links`
+         * can behave unexpectedly.
+         * We do not handle this case because this is rare in practice (but I cannot prove that it's impossible),
+         * and it's very tricky and computively expensive to do so.
+         * An example: rectangle{x_min=y_min=0, x_max=ymax=10}, and
+         * polyline{(5, 11), (8, 8), (11, 7), (8, 5), (11, 6), (12, 7), (9, 9), (5, 12)}
+         */
+        throw std::logic_error("PartitionedRectangle::compute_region(): results of vertices on border is unexpected");
     }
     region.is_region_on_right_side_of_polyline =
         is_region_on_right_side_of_polyline(vertices_of_region_on_border, idx_interior_polyline_on_border);

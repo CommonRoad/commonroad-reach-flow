@@ -45,7 +45,13 @@ std::vector<BaseSet> CausesBrakingIntersectionPredicate::restrict_base_set_posit
     }
 
     sets::Rectangle rectangle = base_set.position_rectangle();
-    auto boxes = clamp_rectangle_according_to_distance_to_obstacle_front(rectangle, step, other, world, ego_ccs, true);
+    std::vector<sets::Rectangle> boxes;
+    try {
+        boxes = clamp_rectangle_according_to_distance_to_obstacle_front(rectangle, step, other, world, ego_ccs, true);
+    } catch (std::logic_error &e) {
+        spdlog::warn("RectangleSplitter failed, cannot restrict reach node.");
+        return {std::move(base_set)};
+    }
     return base_set.clamp_to_inside_of_rectangles(boxes);
 }
 
@@ -67,7 +73,13 @@ std::vector<BaseSet> CausesBrakingIntersectionPredicate::restrict_base_set_negat
     }
 
     sets::Rectangle rectangle = base_set.position_rectangle();
-    auto boxes = clamp_rectangle_according_to_distance_to_obstacle_front(rectangle, step, other, world, ego_ccs, false);
+    std::vector<sets::Rectangle> boxes;
+    try {
+        boxes = clamp_rectangle_according_to_distance_to_obstacle_front(rectangle, step, other, world, ego_ccs, false);
+    } catch (std::logic_error &e) {
+        spdlog::warn("RectangleSplitter failed, cannot restrict reach node.");
+        return {std::move(base_set)};
+    }
     return base_set.clamp_to_inside_of_rectangles(boxes);
 }
 
@@ -208,7 +220,7 @@ CausesBrakingIntersectionPredicate::clamp_rectangle_according_to_distance_to_obs
                 return ego_ccs->convertListOfPointsToCurvilinearCoords(sample_points, 4);
             });
 
-        sets::RectangleSplitter rectangle_splitter(rectangle, interior_polylines);
+        sets::rectangle_splitter::RectangleSplitter rectangle_splitter(rectangle, interior_polylines);
         return take_near_side ? rectangle_splitter.get_AABBs_of_regions_on_same_side_of_polyline_as_point(
                                     interior_polylines[0], other_pos_in_ego_ccs.value())
                               : rectangle_splitter.get_AABBs_of_regions_on_opposite_side_of_polyline_as_point(
@@ -266,7 +278,7 @@ CausesBrakingIntersectionPredicate::clamp_rectangle_according_to_distance_to_obs
                 std::cout << std::endl;
             }
         }
-        sets::RectangleSplitter rectangle_splitter(rectangle, polyline_in_ego_ccs);
+        sets::rectangle_splitter::RectangleSplitter rectangle_splitter(rectangle, polyline_in_ego_ccs);
         return take_near_side ? rectangle_splitter.get_AABBs_of_regions_on_same_side_of_polyline_as_point(
                                     polyline_in_ego_ccs, other_pos_in_ego_ccs.value())
                               : rectangle_splitter.get_AABBs_of_regions_on_opposite_side_of_polyline_as_point(
