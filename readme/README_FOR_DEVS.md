@@ -36,7 +36,7 @@ uv sync -v --no-build-isolation-package cr_reach_flow
 Sometimes, it can be necessary to force a reinstallation of the package:
 
 ```bash
-uv sync -v --no-build-isolation-package cr_reach_flow --force-reinstall-package cr_reach_flow
+uv sync -v --no-build-isolation-package cr_reach_flow --reinstall-package cr_reach_flow
 ```
 
 
@@ -66,7 +66,7 @@ pip install -v --no-build-isolation -e .
 
 Note that this is considered experimental by `scikit-build-core` and is subject to change.
 For more information, please see
-the [documentation](https://scikit-build-core.readthedocs.io/en/latest/configuration.html#editable-installs)
+the [documentation](https://scikit-build-core.readthedocs.io/en/latest/configuration/index.html#editable-installs)
 of `scikit-build-core`.
 Flags:
 
@@ -77,6 +77,12 @@ Flags:
 ## Debugging the C++ Code
 
 1. Install the package in editable mode using a Debug build:
+
+```bash
+uv sync -v --no-build-isolation-package cr_reach_flow --config-settings-package cr_reach_flow:cmake.build-type="Debug"
+```
+
+Or, without `uv`:
 
 ```bash
 pip install -v --no-build-isolation --config-settings=editable.rebuild=true --config-settings=cmake.build-type="Debug" -e .

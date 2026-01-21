@@ -9,6 +9,7 @@
 #include <nanobind/stl/shared_ptr.h>
 #include <nanobind/stl/string.h>
 #include <nanobind/stl/tuple.h>
+#include <nanobind/stl/unordered_set.h>
 #include <nanobind/stl/vector.h>
 
 namespace nb = nanobind;
@@ -57,5 +58,6 @@ void export_model_checking(nb::module_ &module) {
         .def_rw("ego_reaction_time", &PredicateConfiguration::ego_reaction_time)
         .def_rw("ego_deceleration", &PredicateConfiguration::ego_deceleration)
         .def_rw("v_so", &PredicateConfiguration::v_so)
-        .def_rw("v_err", &PredicateConfiguration::v_err);
+        .def_rw("v_err", &PredicateConfiguration::v_err)
+        .def_rw("route_lanelet_ids", &PredicateConfiguration::route_lanelet_ids);
 }

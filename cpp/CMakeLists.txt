@@ -21,6 +21,7 @@ set(CR_REACH_FLOW_SRC_FILES
 
         src/model_checking/finite_automaton.cpp
         src/model_checking/spot_helper.cpp
+        src/model_checking/intersection_lanelet.cpp
 
         src/nodes/collision_reach_node.cpp
         src/nodes/semantic_reach_node.cpp
@@ -99,6 +100,7 @@ set(CR_REACH_FLOW_HDR_FILES
         include/cr_reach_flow/model_checking/finite_automaton.hpp
         include/cr_reach_flow/model_checking/minterm.hpp
         include/cr_reach_flow/model_checking/spot_helper.hpp
+        include/cr_reach_flow/model_checking/intersection_lanelet.hpp
 
         include/cr_reach_flow/nodes/collision_reach_node.hpp
         include/cr_reach_flow/nodes/semantic_reach_node.hpp
@@ -146,7 +148,8 @@ set(CR_REACH_FLOW_PREDICATES_SRC_FILES
 
         src/model_checking/predicates/position/behind_obstacle_predicate.cpp
         src/model_checking/predicates/position/in_front_of_obstacle_predicate.cpp
-        src/model_checking/predicates/position/in_intersection_conflict_area_predicate.cpp
+        src/model_checking/predicates/position/ego_in_intersection_conflict_area_of_predicate.cpp
+        src/model_checking/predicates/position/in_intersection_conflict_area_of_ego_predicate.cpp
         src/model_checking/predicates/position/in_lanelet_predicate.cpp
         src/model_checking/predicates/position/in_same_lane_predicate.cpp
         src/model_checking/predicates/position/left_of_obstacle_predicate.cpp
@@ -177,7 +180,8 @@ set(CR_REACH_FLOW_PREDICATES_HDR_FILES
 
         include/cr_reach_flow/model_checking/predicates/position/behind_obstacle_predicate.hpp
         include/cr_reach_flow/model_checking/predicates/position/in_front_of_obstacle_predicate.hpp
-        include/cr_reach_flow/model_checking/predicates/position/in_intersection_conflict_area_predicate.hpp
+        include/cr_reach_flow/model_checking/predicates/position/ego_in_intersection_conflict_area_of_predicate.hpp
+        include/cr_reach_flow/model_checking/predicates/position/in_intersection_conflict_area_of_ego_predicate.hpp
         include/cr_reach_flow/model_checking/predicates/position/in_lanelet_predicate.hpp
         include/cr_reach_flow/model_checking/predicates/position/in_same_lane_predicate.hpp
         include/cr_reach_flow/model_checking/predicates/position/left_of_obstacle_predicate.hpp

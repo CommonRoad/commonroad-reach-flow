@@ -34,6 +34,7 @@ struct TestEnvironments {
     static constexpr size_t intersection_conflict_area_id_ego_lane = 1;
     static constexpr size_t intersection_conflict_area_id_obs_lane = 2;
     static constexpr size_t intersection_conflict_area_id_obstacle = 100;
+    static constexpr size_t intersection_conflict_area_id_obstacle_intersecting = 101;
     static constexpr size_t causes_braking_intersection_id_obstacle = 200;
 
     std::shared_ptr<World> world_intersection_conflict_area;
@@ -55,6 +56,7 @@ struct TestEnvironments {
 
     static Environment setup_env_one();
     static Environment setup_env_two();
+    static Environment setup_env_cut_in();
     static Environment setup_env_intersection_conflict_area();
     static Environment setup_env_cut_in();
     static Environment setup_env_causes_braking_intersection_2parts();

@@ -55,6 +55,11 @@ struct PredicateConfiguration {
     double line_sample_distance{0.5};
 
     /**
+     * vector of lanelet ids the reference path contains along the route
+     */
+    std::unordered_set<size_t> route_lanelet_ids;
+
+    /**
      * Construct predicate configuration with all default values.
      */
     PredicateConfiguration() = default;
