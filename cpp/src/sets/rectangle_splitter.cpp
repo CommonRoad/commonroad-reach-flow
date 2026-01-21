@@ -13,15 +13,10 @@ RectangleSplitter::RectangleSplitter(const Rectangle &rectangle,
     for (const auto &interior_polyline : interior_polylines_data) {
         interior_polylines.emplace_back(interior_polyline);
     }
-    if (interior_polylines.empty()) {
-        spdlog::warn("No interior polyline: result will be empty");
-        return;
-    }
 
     bboxes_of_interior_polylines.reserve(interior_polylines.size());
-    std::ranges::transform(
-        interior_polylines, std::back_inserter(bboxes_of_interior_polylines),
-        [this](const auto &interior_polyline) { return compute_AABB_for_polyline(interior_polyline); });
+    std::ranges::transform(interior_polylines, std::back_inserter(bboxes_of_interior_polylines),
+                           [](const auto &interior_polyline) { return compute_AABB_for_polyline(interior_polyline); });
 
     collect_intersection_points_on_each_edge_from_interior_polylines();
     sort_intersection_point_lists();
@@ -45,9 +40,8 @@ RectangleSplitter::RectangleSplitter(const Rectangle &rectangle, const geometry:
     sort_intersection_point_lists();
 
     bboxes_of_interior_polylines.reserve(interior_polylines.size());
-    std::ranges::transform(
-        interior_polylines, std::back_inserter(bboxes_of_interior_polylines),
-        [this](const auto &interior_polyline) { return compute_AABB_for_polyline(interior_polyline); });
+    std::ranges::transform(interior_polylines, std::back_inserter(bboxes_of_interior_polylines),
+                           [](const auto &interior_polyline) { return compute_AABB_for_polyline(interior_polyline); });
 }
 
 void RectangleSplitter::rectangle_intersect_with_polyline(
@@ -133,7 +127,7 @@ std::vector<RectangleSplitter::Region> RectangleSplitter::split_and_get_all_regi
     return regions;
 }
 
-Rectangle RectangleSplitter::compute_AABB_for_polyline(const std::span<const Eigen::Vector2d> &polyline) const {
+Rectangle RectangleSplitter::compute_AABB_for_polyline(const std::span<const Eigen::Vector2d> &polyline) {
     Rectangle bbox;
 
     auto min_x_it = std::ranges::min_element(polyline, [](auto const &p1, auto const &p2) { return p1.x() < p2.x(); });
@@ -386,7 +380,7 @@ RectangleSplitter::compute_region(const std::vector<vertex_type_alias> &vertices
 }
 
 bool RectangleSplitter::is_region_on_right_side_of_polyline(
-    const std::vector<vertex_type_alias> &vertices_of_region_on_border, size_t idx_interior_polyline_on_border) const {
+    const std::vector<vertex_type_alias> &vertices_of_region_on_border, size_t idx_interior_polyline_on_border) {
     if (vertices_of_region_on_border.size() < 2) {
         return false;
     }
@@ -493,7 +487,7 @@ RectangleSplitter::get_AABBs_of_regions_on_opposite_side_of_polyline_as_point(co
 }
 
 bool RectangleSplitter::is_point_on_right_side_of_polyline(const geometry::EigenPolyline &polyline,
-                                                           const Eigen::Vector2d &point) const {
+                                                           const Eigen::Vector2d &point) {
     const Eigen::Vector2d v_polyline_start_to_end = polyline.back() - polyline.front();
     const Eigen::Vector2d v_polyline_start_to_point = point - polyline.front();
     double cross_prod_res = v_polyline_start_to_end.x() * v_polyline_start_to_point.y() -

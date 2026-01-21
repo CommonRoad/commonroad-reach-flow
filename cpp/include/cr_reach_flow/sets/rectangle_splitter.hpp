@@ -107,7 +107,7 @@ class RectangleSplitter {
 
     std::vector<Region> split_and_get_all_regions() const;
 
-    Rectangle compute_AABB_for_polyline(const std::span<const Eigen::Vector2d> &polyline) const;
+    static Rectangle compute_AABB_for_polyline(const std::span<const Eigen::Vector2d> &polyline);
 
     void collect_intersection_points_on_each_edge_from_interior_polylines();
 
@@ -145,8 +145,8 @@ class RectangleSplitter {
      * Assumption: if found_interior_polyline_on_border is true, both the head and the tail of
      * `interior_polylines[idx_interior_polyline_on_border]` are contained in vertices_on_border.
      */
-    bool is_region_on_right_side_of_polyline(const std::vector<vertex_type_alias> &vertices_of_region_on_border,
-                                             size_t idx_interior_polyline_on_border) const;
+    static bool is_region_on_right_side_of_polyline(const std::vector<vertex_type_alias> &vertices_of_region_on_border,
+                                                    size_t idx_interior_polyline_on_border);
 
     /**
      * Build a region by collecting all its vertices (including those inside the rectangle),
@@ -160,8 +160,8 @@ class RectangleSplitter {
      */
     Rectangle compute_AABB_for_region(const Region &region) const;
 
-    bool is_point_on_right_side_of_polyline(const geometry::EigenPolyline &polyline,
-                                            const Eigen::Vector2d &point) const;
+    static bool is_point_on_right_side_of_polyline(const geometry::EigenPolyline &polyline,
+                                                   const Eigen::Vector2d &point);
 
     // if we have any macro pre-defined for tests only (in the pipeline), we could wrap this line with ifdef and endif
     friend struct RectangleSplitterTestAccess;

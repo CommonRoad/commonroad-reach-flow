@@ -9,6 +9,62 @@ using reach_flow::sets::BoostPolygon;
 using reach_flow::sets::Rectangle;
 using namespace reach_flow::sets::rectangle_splitter;
 
+TEST_F(RectangleSplitterTest, FromInteriorPolylines_ListOfInteriorPolylinesEmpty_Throws) {
+    RectangleSplitter rectangle_splitter{rectangle, std::vector<geometry::EigenPolyline>{}};
+    EXPECT_THROW(rectangle_splitter.get_AABBs_of_regions_on_left_side_of_polyline(), std::logic_error);
+    EXPECT_THROW(rectangle_splitter.get_AABBs_of_regions_on_right_side_of_polyline(), std::logic_error);
+}
+
+TEST_F(RectangleSplitterTest, compute_AABB_for_polyline_ResultCorrect) {
+    geometry::EigenPolyline poly{{-5, 0}, {5, 0}, {0, -5}, {0, 5}};
+    const auto &rect = RectangleSplitterTestAccess::compute_AABB_for_polyline(poly);
+    EXPECT_DOUBLE_EQ(rect.x_min, -5);
+    EXPECT_DOUBLE_EQ(rect.y_min, -5);
+    EXPECT_DOUBLE_EQ(rect.x_max, 5);
+    EXPECT_DOUBLE_EQ(rect.x_max, 5);
+}
+
+TEST_F(RectangleSplitterTest, FromInteriorPolylines_IntersectionPointsOnWhichEdgeCorrect) {
+    const double NOISE = 1e-4;
+    Eigen::Vector2d p1{3 + NOISE, 10 - NOISE}; // top
+    Eigen::Vector2d p2{-1, 4};                 // left
+    Eigen::Vector2d p3{0 - NOISE, 0 + NOISE};  // left or bottom
+    Eigen::Vector2d p4{5 + NOISE, 10 + NOISE}; // right or top
+    Eigen::Vector2d p5{5 + NOISE, 8 - NOISE};  // right
+    Eigen::Vector2d p6{4, -0.5};               // bottom
+    std::vector<geometry::EigenPolyline> polys{{p1, p2}, {p3, p4}, {p5, p6}};
+    RectangleSplitter rectangle_splitter{rectangle, polys};
+    RectangleSplitterTestAccess rectangle_splitter_test_access(rectangle_splitter);
+    const auto &intersection_points_on_top_edge = rectangle_splitter_test_access.get_intersection_points_on_top_edge();
+    const auto &intersection_points_on_right_edge =
+        rectangle_splitter_test_access.get_intersection_points_on_right_edge();
+    const auto &intersection_points_on_bottom_edge =
+        rectangle_splitter_test_access.get_intersection_points_on_bottom_edge();
+    const auto &intersection_points_on_left_edge =
+        rectangle_splitter_test_access.get_intersection_points_on_left_edge();
+    std::set<RectangleSplitterTestAccess::IntersectionPoint> set_intersection_points_on_top_edge;
+    set_intersection_points_on_top_edge.insert(intersection_points_on_top_edge.begin(),
+                                               intersection_points_on_top_edge.end());
+    std::set<RectangleSplitterTestAccess::IntersectionPoint> set_intersection_points_on_right_edge;
+    set_intersection_points_on_right_edge.insert(intersection_points_on_right_edge.begin(),
+                                                 intersection_points_on_right_edge.end());
+    std::set<RectangleSplitterTestAccess::IntersectionPoint> set_intersection_points_on_bottom_edge;
+    set_intersection_points_on_bottom_edge.insert(intersection_points_on_bottom_edge.begin(),
+                                                  intersection_points_on_bottom_edge.end());
+    std::set<RectangleSplitterTestAccess::IntersectionPoint> set_intersection_points_on_left_edge;
+    set_intersection_points_on_left_edge.insert(intersection_points_on_left_edge.begin(),
+                                                intersection_points_on_left_edge.end());
+
+    EXPECT_TRUE(set_intersection_points_on_top_edge.contains({0, true}));
+    EXPECT_TRUE(set_intersection_points_on_left_edge.contains({0, false}));
+    EXPECT_TRUE(set_intersection_points_on_left_edge.contains({1, true}) ||
+                set_intersection_points_on_bottom_edge.contains({1, true}));
+    EXPECT_TRUE(set_intersection_points_on_right_edge.contains({1, false}) ||
+                set_intersection_points_on_top_edge.contains({1, false}));
+    EXPECT_TRUE(set_intersection_points_on_right_edge.contains({2, true}));
+    EXPECT_TRUE(set_intersection_points_on_bottom_edge.contains({2, false}));
+}
+
 TEST_F(RectangleSplitterTest, Intersect_StartInside_Throws) {
     Rectangle rect{.x_min = 0, .y_min = 0, .x_max = 1, .y_max = 1};
     geometry::EigenPolyline poly = {{0.5, 0.5}, // starts inside the rectangle
@@ -233,7 +289,7 @@ TEST_F(RectangleSplitterTest, Intersect_IntersectionPointsOnLeftEdgeOnLeftEdgeAn
     }
 }
 
-TEST_F(RectangleSplitterTest, Split_Union_Eq_Orignal_Rectangle) {
+TEST_F(RectangleSplitterTest, FromPolyline_Split_Union_Eq_Orignal_Rectangle) {
     for (const auto *poly_p : polylines) {
         auto poly = *poly_p;
         RectangleSplitter rectangle_splitter{rectangle, poly};
@@ -272,10 +328,67 @@ TEST_F(RectangleSplitterTest, Split_Union_Eq_Orignal_Rectangle) {
     }
 }
 
-TEST_F(RectangleSplitterTest, Split_RegionWithinRectangle) {
+TEST_F(RectangleSplitterTest, FromPolyline_Split_RegionWithinRectangle) {
     for (const auto *poly_p : polylines) {
         auto poly = *poly_p;
         RectangleSplitter rectangle_splitter{rectangle, poly};
+        auto rects_left = rectangle_splitter.get_AABBs_of_regions_on_left_side_of_polyline();
+        auto rects_right = rectangle_splitter.get_AABBs_of_regions_on_right_side_of_polyline();
+
+        for (auto rect : rects_left) {
+            EXPECT_TRUE(rect.x_min >= rectangle.x_min && rect.x_max <= rectangle.x_max &&
+                        rect.y_min >= rectangle.y_min && rect.y_max <= rectangle.y_max);
+        }
+        for (auto rect : rects_right) {
+            EXPECT_TRUE(rect.x_min >= rectangle.x_min && rect.x_max <= rectangle.x_max &&
+                        rect.y_min >= rectangle.y_min && rect.y_max <= rectangle.y_max);
+        }
+    }
+}
+
+TEST_F(RectangleSplitterTest, FromInteriorPolylines_Split_Union_Eq_Orignal_Rectangle) {
+    for (const auto *polys : interior_polylines_list) {
+        auto interior_polylines = *polys;
+        RectangleSplitter rectangle_splitter{rectangle, interior_polylines};
+        auto rects_left = rectangle_splitter.get_AABBs_of_regions_on_left_side_of_polyline();
+        auto rects_right = rectangle_splitter.get_AABBs_of_regions_on_right_side_of_polyline();
+
+        bg::model::multi_polygon<BoostPolygon> union_res;
+        for (auto rect : rects_left) {
+            bg::model::multi_polygon<BoostPolygon> tmp;
+            bg::union_(union_res, rect, tmp);
+            union_res = std::move(tmp);
+        }
+        for (auto rect : rects_right) {
+            bg::model::multi_polygon<BoostPolygon> tmp;
+            bg::union_(union_res, rect, tmp);
+            union_res = std::move(tmp);
+        }
+        BoostPolygon rectangle_poly_rep{{{rectangle.x_max, rectangle.y_min},
+                                         {rectangle.x_max, rectangle.y_max},
+                                         {rectangle.x_min, rectangle.y_max},
+                                         {rectangle.x_min, rectangle.y_min}}};
+
+        bool union_eq_orig_rect = bg::equals(union_res, rectangle_poly_rep);
+        // If the geometries are not strictly equal (e.g. due to numerical precision issues),
+        // compute the symmetric difference between the union result and the original rectangle.
+        // If the area of the difference is negligible (less than 1% of the rectangle area),
+        // treat the geometries as equivalent.
+        const double diff_area_threshold = bg::area(rectangle) / 100.0;
+        if (!union_eq_orig_rect) {
+            bg::model::multi_polygon<BoostPolygon> diff1, diff2;
+            bg::difference(union_res, rectangle_poly_rep, diff1);
+            bg::difference(rectangle_poly_rep, union_res, diff2);
+            union_eq_orig_rect = bg::area(diff1) <= diff_area_threshold && bg::area(diff2) <= diff_area_threshold;
+        }
+        EXPECT_TRUE(union_eq_orig_rect);
+    }
+}
+
+TEST_F(RectangleSplitterTest, FromInteriorPolylines_Split_RegionWithinRectangle) {
+    for (const auto *polys : interior_polylines_list) {
+        auto interior_polylines = *polys;
+        RectangleSplitter rectangle_splitter{rectangle, interior_polylines};
         auto rects_left = rectangle_splitter.get_AABBs_of_regions_on_left_side_of_polyline();
         auto rects_right = rectangle_splitter.get_AABBs_of_regions_on_right_side_of_polyline();
 

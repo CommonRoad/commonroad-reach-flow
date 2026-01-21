@@ -24,5 +24,9 @@ struct RectangleSplitterTestAccess {
     auto get_coordinates_of_vertex(IntersectionPoint vertex) const {
         return rectangle_splitter.get_coordinates_of_vertex(vertex);
     }
+
+    static auto compute_AABB_for_polyline(const std::span<const Eigen::Vector2d> &polyline) {
+        return RectangleSplitter::compute_AABB_for_polyline(polyline);
+    }
 };
 } // namespace reach_flow::sets::rectangle_splitter
