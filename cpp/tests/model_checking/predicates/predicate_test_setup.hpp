@@ -58,7 +58,6 @@ struct TestEnvironments {
     static Environment setup_env_two();
     static Environment setup_env_cut_in();
     static Environment setup_env_intersection_conflict_area();
-    static Environment setup_env_cut_in();
     static Environment setup_env_causes_braking_intersection_2parts();
     static Environment setup_env_causes_braking_intersection_3parts();
     static Environment setup_env_causes_braking_intersection_simple();
