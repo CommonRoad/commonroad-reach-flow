@@ -49,7 +49,12 @@ class CausesBrakingIntersectionPredicate : public RegionIndependentPredicate {
     [[nodiscard]] reach_flow::sets::Line get_line_from_orientation_and_position(double orientation, double x,
                                                                                 double y) const;
 
-    [[nodiscard]] std::vector<sets::Rectangle> clamp_rectangle_according_to_distance_to_obstacle_front(
+    [[nodiscard]] std::vector<sets::Rectangle> clamp_rectangle_according_to_distance_to_obstacle_front_global(
+        const sets::Rectangle &rectangle, int step, const std::shared_ptr<Obstacle> &other,
+        const std::shared_ptr<World> &world, const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs,
+        bool take_near_side) const;
+
+    [[nodiscard]] std::vector<sets::Rectangle> clamp_rectangle_according_to_distance_to_obstacle_front_in_obstacle_ccs(
         const sets::Rectangle &rectangle, int step, const std::shared_ptr<Obstacle> &other,
         const std::shared_ptr<World> &world, const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs,
         bool take_near_side) const;
