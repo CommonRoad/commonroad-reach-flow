@@ -29,7 +29,7 @@ double Line::get_x_from_y(double y) const {
     }
     return (-c - b * y) / a;
 }
-bool Line::is_point_on_negative_side(double x, double y) const { return a * x + b * y < 0; }
+bool Line::is_point_on_negative_side(double x, double y) const { return a * x + b * y + c < 0; }
 
 bg::model::linestring<Vertex> Line::get_intersection_points_with_polygon(const BoostPolygon &polygon) const {
     bg::model::linestring<Vertex> intersection_points;
