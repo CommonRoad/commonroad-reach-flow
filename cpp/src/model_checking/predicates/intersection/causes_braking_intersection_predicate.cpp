@@ -60,7 +60,9 @@ std::vector<BaseSet> CausesBrakingIntersectionPredicate::restrict_base_set_posit
             return {std::move(base_set)};
         }
     } catch (std::logic_error &e) {
-        spdlog::warn("RectangleSplitter failed, cannot restrict reach node.");
+        spdlog::warn(
+            "CausesBrakingIntersectionPredicate failed at time step {} for obstacle {}, cannot restrict reach node.",
+            step, obstacle_id);
         return {std::move(base_set)};
     }
     return base_set.clamp_to_inside_of_rectangles(boxes);
@@ -99,7 +101,9 @@ std::vector<BaseSet> CausesBrakingIntersectionPredicate::restrict_base_set_negat
             return {std::move(base_set)};
         }
     } catch (std::logic_error &e) {
-        spdlog::warn("RectangleSplitter failed, cannot restrict reach node.");
+        spdlog::warn(
+            "CausesBrakingIntersectionPredicate failed at time step {} for obstacle {}, cannot restrict reach node.",
+            step, obstacle_id);
         return {std::move(base_set)};
     }
     return base_set.clamp_to_inside_of_rectangles(boxes);

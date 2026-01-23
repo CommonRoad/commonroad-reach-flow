@@ -23,13 +23,13 @@ geometry::EigenPolyline conversion::sample_segment(const BoostSegment &segment, 
     double dx = segment.second.x - segment.first.x;
     double dy = segment.second.y - segment.first.y;
     const double dist = std::sqrt(dx * dx + dy * dy);
-    const size_t sample_num = static_cast<size_t>(dist / sample_dist);
+    const int sample_num = static_cast<int>(dist / sample_dist);
 
     double dx_sample = dx / sample_num;
     double dy_sample = dy / sample_num;
     geometry::EigenPolyline sample_points;
-    sample_points.reserve(sample_num + 1);
-    for (size_t i = 0; i < sample_num; i++) {
+    sample_points.reserve(static_cast<size_t>(sample_num + 1));
+    for (int i = 0; i < sample_num; i++) {
         Eigen::Vector2d samplePoint{segment.first.x + i * dx_sample, segment.first.y + i * dy_sample};
         sample_points.emplace_back(samplePoint);
     }

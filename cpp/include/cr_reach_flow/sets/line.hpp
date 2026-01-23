@@ -33,6 +33,10 @@ class Line {
     double get_x_from_y(double y) const;
     bool is_point_on_negative_side(double x, double y) const;
 
+    double get_a() const { return a; }
+    double get_b() const { return b; }
+    double get_c() const { return c; }
+
   private:
     double a;
     double b;
