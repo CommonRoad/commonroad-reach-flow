@@ -9,6 +9,10 @@ using namespace reach_flow::sets::rectangle_splitter;
 RectangleSplitter::RectangleSplitter(const Rectangle &rectangle,
                                      const std::vector<geometry::EigenPolyline> &interior_polylines_data)
     : rectangle(rectangle) {
+    if (interior_polylines_data.empty()) {
+        throw std::invalid_argument("Empty interior polylines");
+    }
+
     interior_polylines.reserve(interior_polylines_data.size());
     for (const auto &interior_polyline : interior_polylines_data) {
         interior_polylines.emplace_back(interior_polyline);
@@ -62,40 +66,33 @@ void RectangleSplitter::rectangle_intersect_with_polyline(
         throw std::invalid_argument("Polyline must start and end outside the rectangle.");
     }
 
-    bool inside = false;
+    bool is_inside = false;
     std::pair<size_t, size_t> part_index{0, 0};
 
     // the 0-th point is skipped -- it is assumed to be outside the rectangle or on the border
     for (size_t i = 1; i < polyline.size(); ++i) {
-        bool point_inside = rectangle.contains_strict(polyline[i]);
-        if (inside != point_inside) {
+        bool is_point_inside = rectangle.contains_strict(polyline[i]);
+        if (is_inside != is_point_inside) {
             /**
-             * if an intersection point is shared by two segments, i.e.,
-             * (a) the polyline touches the border of the rectangle from inside, or
-             * (b) the polyline enters the rectangle slightly (only one sample point),
-             * do not count this point as intersection point
-             * considerations:
-             * case (a):
+             * If both the last and the next point is inside, but only the current point is outside, i.e.,
+             * the polyline touches the border of the rectangle from inside,
+             * do not count this point as intersection point.
              * the rectangle will still be split there, only the results will be more over-approximated
-             * case (b):
-             * we will lose a tiny region on one of the two sides of the polyline, but:
-             * 1. its size is so little that it is neglectable
-             * 2. it is very close to the unwanted side, so that in practice, it will not be a preferrable set
              */
-            if (i < polyline.size() - 1 && inside == rectangle.contains_strict(polyline[i + 1])) {
+            if (!is_point_inside && i < polyline.size() - 1 && rectangle.contains_strict(polyline[i + 1])) {
                 continue;
             }
 
             size_t p_out, p_in;
-            bool is_head_of_interior_polyline_else_tail = !inside && point_inside;
+            bool is_head_of_interior_polyline_else_tail = !is_inside && is_point_inside;
             size_t cur_idx_interior_polyline = out_interior_polyline_ranges.size();
             if (is_head_of_interior_polyline_else_tail) { // polyline "enters" rectangle
-                inside = true;
+                is_inside = true;
                 part_index.first = i - 1;
                 p_out = i - 1;
                 p_in = i;
             } else { // polyline "leaves" rectangle
-                inside = false;
+                is_inside = false;
                 part_index.second = i;
                 out_interior_polyline_ranges.emplace_back(part_index);
                 p_out = i;
@@ -371,6 +368,8 @@ RectangleSplitter::compute_region(const std::vector<vertex_type_alias> &vertices
      * A segment on the border of the rectangle in the region can be found from two consecutive IntersectionPoint's
      * in the list of vertices_of_region_on_border, which are not belong to the same interior polyline.
      * (Otherwise, the region goes through the interior polyline, instead of the segment on rectangle's border.)
+     * Special case: when the region contains only one interior polyline and no corners, representing point is taken
+     * as the middle point of its head and tail, although they belong to the same interior polyline.
      * For a region not going through corners of the rectangle, such segment must exist,
      * because otherwise it implies that the polyline is self-crossing.
      */
@@ -378,13 +377,15 @@ RectangleSplitter::compute_region(const std::vector<vertex_type_alias> &vertices
         const auto last_vertex = vertices_of_region_on_border[0];
         for (size_t i = 1; i < vertices_of_region_on_border.size(); ++i) {
             const auto &curr_vertex = vertices_of_region_on_border[i];
-            if (last_vertex.index() > 1 && curr_vertex.index() > 1) { // both are intersection points
+            if (last_vertex.index() > 0 && curr_vertex.index() > 0) { // both are intersection points
                 IntersectionPoint last_point = std::get<IntersectionPoint>(last_vertex);
                 IntersectionPoint curr_point = std::get<IntersectionPoint>(curr_vertex);
-                if (last_point.interior_polyline_idx != curr_point.interior_polyline_idx) {
+                if (last_point.interior_polyline_idx != curr_point.interior_polyline_idx ||
+                    region.interior_polyline_indices.size() == 1) {
                     auto coord_of_last_point = get_coordinates_of_vertex(last_vertex);
                     auto coord_of_curr_point = get_coordinates_of_vertex(curr_vertex);
                     region.representing_point = (coord_of_last_point + coord_of_curr_point) / 2.0;
+                    found_representing_point = true;
                     break;
                 }
             }
@@ -419,7 +420,7 @@ std::string RectangleSplitter::get_info_string() const {
         for (const auto &p : poly) {
             oss << p.transpose() << " -> ";
         }
-        oss << '\n';
+        oss << "(end)\n";
     }
 
     return oss.str();

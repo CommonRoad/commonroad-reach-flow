@@ -10,9 +10,7 @@ using reach_flow::sets::Rectangle;
 using namespace reach_flow::sets::rectangle_splitter;
 
 TEST_F(RectangleSplitterTest, FromInteriorPolylines_ListOfInteriorPolylinesEmpty_Throws) {
-    RectangleSplitter rectangle_splitter{rectangle, std::vector<geometry::EigenPolyline>{}};
-    EXPECT_THROW(rectangle_splitter.split_and_get_AABB_and_representing_point_of_all_regions(), std::logic_error);
-    EXPECT_THROW(rectangle_splitter.split_and_get_AABB_and_representing_point_of_all_regions(), std::logic_error);
+    EXPECT_THROW(RectangleSplitter(rectangle, std::vector<geometry::EigenPolyline>{}), std::invalid_argument);
 }
 
 TEST_F(RectangleSplitterTest, compute_AABB_for_polyline_ResultCorrect) {
