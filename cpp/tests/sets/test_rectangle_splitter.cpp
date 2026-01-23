@@ -11,8 +11,18 @@ using reach_flow::sets::BoostPolygon;
 using reach_flow::sets::Rectangle;
 using namespace reach_flow::sets::rectangle_splitter;
 
-TEST_F(RectangleSplitterTest, FromInteriorPolylines_ListOfInteriorPolylinesEmpty_Throws) {
-    EXPECT_THROW(RectangleSplitter(rectangle, std::vector<geometry::EigenPolyline>{}), std::invalid_argument);
+TEST_F(RectangleSplitterTest, FromInteriorPolylines_ListOfInteriorPolylinesEmpty) {
+    RectangleSplitter rectangle_splitter{rectangle, std::vector<geometry::EigenPolyline>{}};
+    const auto res = rectangle_splitter.split_and_get_AABB_and_representing_point_of_all_regions();
+    EXPECT_EQ(res.size(), 1);
+    EXPECT_EQ(res[0].first, rectangle);
+}
+
+TEST_F(RectangleSplitterTest, FromPolyline_PolylineEmpty) {
+    RectangleSplitter rectangle_splitter{rectangle, geometry::EigenPolyline{}};
+    const auto res = rectangle_splitter.split_and_get_AABB_and_representing_point_of_all_regions();
+    EXPECT_EQ(res.size(), 1);
+    EXPECT_EQ(res[0].first, rectangle);
 }
 
 TEST_F(RectangleSplitterTest, compute_AABB_for_polyline_ResultCorrect) {

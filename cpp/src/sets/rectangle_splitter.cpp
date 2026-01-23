@@ -9,10 +9,6 @@ using namespace reach_flow::sets::rectangle_splitter;
 RectangleSplitter::RectangleSplitter(const Rectangle &rectangle,
                                      const std::vector<geometry::EigenPolyline> &interior_polylines_data)
     : rectangle(rectangle) {
-    if (interior_polylines_data.empty()) {
-        throw std::invalid_argument("Empty interior polylines");
-    }
-
     interior_polylines.reserve(interior_polylines_data.size());
     for (const auto &interior_polyline : interior_polylines_data) {
         interior_polylines.emplace_back(interior_polyline);
@@ -62,6 +58,10 @@ RectangleSplitter::split_and_get_AABB_and_representing_point_of_all_regions() co
 
 void RectangleSplitter::rectangle_intersect_with_polyline(
     const geometry::EigenPolyline &polyline, std::vector<std::pair<size_t, size_t>> &out_interior_polyline_ranges) {
+    if (polyline.empty()) {
+        return;
+    }
+
     if (rectangle.contains_strict(polyline.front()) || rectangle.contains_strict(polyline.back())) {
         throw std::invalid_argument("Polyline must start and end outside the rectangle.");
     }
@@ -400,7 +400,6 @@ RectangleSplitter::compute_region(const std::vector<vertex_type_alias> &vertices
 
 Rectangle RectangleSplitter::compute_AABB_for_region(const Region &region) const {
     assert(bboxes_of_interior_polylines.size() == interior_polylines.size());
-    assert(!bboxes_of_interior_polylines.empty());
     Rectangle bbox_of_region{0, 0, 0, 0};
     for (size_t interior_polyline_idx : region.interior_polyline_indices) {
         bbox_of_region.union_with_in_place(bboxes_of_interior_polylines[interior_polyline_idx]);

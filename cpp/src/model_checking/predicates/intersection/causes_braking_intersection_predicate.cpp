@@ -263,13 +263,6 @@ CausesBrakingIntersectionPredicate::clamp_rectangle_according_to_distance_to_obs
         rectangle.x_min, rectangle.x_max, rectangle.y_min, rectangle.y_max, triangle_mesh);
     std::vector<sets::BoostSegment> interior_segments =
         separating_line.get_segments_inside_polygon_border(rect_in_carte_coord);
-    if (interior_segments.empty()) {
-        auto rect_left_bottom_corner = ego_ccs->convertToCartesianCoords(rectangle.x_min, rectangle.y_min);
-        bool is_rect_on_negative_side =
-            separating_line.is_point_on_negative_side(rect_left_bottom_corner.x(), rect_left_bottom_corner.y());
-        bool is_rect_on_near_side = is_rect_on_negative_side == is_obstacle_on_negative_side;
-        return take_near_side == is_rect_on_near_side ? std::vector{rectangle} : std::vector<sets::Rectangle>{};
-    }
 
     std::vector<geometry::EigenPolyline> interior_polylines;
     interior_polylines.reserve(interior_segments.size());
