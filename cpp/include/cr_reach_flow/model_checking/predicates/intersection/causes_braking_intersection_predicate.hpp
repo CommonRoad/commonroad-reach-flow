@@ -33,10 +33,6 @@ class CausesBrakingIntersectionPredicate : public RegionIndependentPredicate {
     [[nodiscard]] std::optional<double> get_obstacle_orientation(int step, const std::shared_ptr<World> &world,
                                                                  const std::shared_ptr<Obstacle> &obstacle) const;
 
-    [[nodiscard]] std::optional<Eigen::Vector2d> get_obstacle_position_in_curvilinear_coordinate(
-        int step, const std::shared_ptr<Obstacle> &obstacle,
-        const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs) const;
-
     [[nodiscard]] std::shared_ptr<geometry::CurvilinearCoordinateSystem>
     get_obstacle_ccs(int step, const std::shared_ptr<World> &world, const std::shared_ptr<Obstacle> &obstacle) const;
 

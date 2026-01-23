@@ -44,12 +44,6 @@ std::vector<BaseSet> CausesBrakingIntersectionPredicate::restrict_base_set_posit
         return {};
     }
 
-    auto other_pos_in_ego_ccs = get_obstacle_position_in_curvilinear_coordinate(step, other, ego_ccs);
-    if (!other_pos_in_ego_ccs.has_value()) {
-        // TODO: is the following inference correct?
-        // other is so far away that it is not in the projection domain of ego_ccs
-        return {std::move(base_set)};
-    }
     sets::Rectangle rectangle = base_set.position_rectangle();
     std::vector<sets::Rectangle> boxes;
     if (approx_line_in_cartesian_coords) {
@@ -107,12 +101,6 @@ std::vector<BaseSet> CausesBrakingIntersectionPredicate::restrict_base_set_negat
         return {std::move(base_set)};
     }
 
-    auto other_pos_in_ego_ccs = get_obstacle_position_in_curvilinear_coordinate(step, other, ego_ccs);
-    if (!other_pos_in_ego_ccs.has_value()) {
-        // TODO: is the following inference correct?
-        // other is so far away that it is not in the projection domain of ego_ccs
-        return {std::move(base_set)};
-    }
     sets::Rectangle rectangle = base_set.position_rectangle();
     std::vector<sets::Rectangle> boxes;
     if (approx_line_in_cartesian_coords) {
@@ -189,21 +177,6 @@ CausesBrakingIntersectionPredicate::get_obstacle_orientation(int step, const std
     }
 
     return orientation;
-}
-
-std::optional<Eigen::Vector2d> CausesBrakingIntersectionPredicate::get_obstacle_position_in_curvilinear_coordinate(
-    int step, const std::shared_ptr<Obstacle> &obstacle,
-    const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs) const {
-    std::shared_ptr<State> obstacle_state;
-    try {
-        obstacle_state = obstacle->getStateByTimeStep(step);
-    } catch (std::logic_error &e) {
-        return std::nullopt;
-    }
-
-    auto position_global = obstacle_state->get2DVertex();
-    return ego_ccs->convertToCurvilinearCoords(position_global.x,
-                                               position_global.y); // TODO: may throw CartesianProjectionDomainError
 }
 
 std::shared_ptr<geometry::CurvilinearCoordinateSystem>
