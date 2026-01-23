@@ -70,17 +70,16 @@ std::vector<BaseSet> CausesBrakingIntersectionPredicate::restrict_base_set_posit
             return {std::move(base_set)};
         }
     } else {
-        double other_front = get_obstacle_front(step, world, other);
-        double other_lat = other->getLatPosition(world->getRoadNetwork(), step);
+        auto other_front_pos = get_obstacle_front(step, world, other);
         auto other_orientation = get_obstacle_orientation(step, world, other);
-        if (!other_orientation.has_value()) {
+        if (!other_orientation.has_value() || !other_front_pos.has_value()) {
             spdlog::warn("No prediction for obstacle {} at step {}, cannot restrict reach node.", obstacle_id, step);
             return {std::move(base_set)};
         }
         auto other_ccs = get_obstacle_ccs(step, world, other);
         try {
             boxes = clamp_rectangle_according_to_distance_to_obstacle_front_in_obstacle_ccs(
-                rectangle, {other_front, other_lat}, other_orientation.value(), ego_ccs, other_ccs, true);
+                rectangle, other_front_pos.value(), other_orientation.value(), ego_ccs, other_ccs, true);
         } catch (std::logic_error &e) {
             spdlog::warn("CausesBrakingIntersectionPredicate failed at time step {} for obstacle {}, cannot restrict "
                          "reach node.",
@@ -134,8 +133,7 @@ std::vector<BaseSet> CausesBrakingIntersectionPredicate::restrict_base_set_negat
             return {std::move(base_set)};
         }
     } else {
-        double other_front = get_obstacle_front(step, world, other);
-        double other_lat = other->getLatPosition(world->getRoadNetwork(), step);
+        auto other_front_pos = get_obstacle_front(step, world, other);
         auto other_orientation = get_obstacle_orientation(step, world, other);
         if (!other_orientation.has_value()) {
             spdlog::warn("No prediction for obstacle {} at step {}, cannot restrict reach node.", obstacle_id, step);
@@ -144,7 +142,7 @@ std::vector<BaseSet> CausesBrakingIntersectionPredicate::restrict_base_set_negat
         auto other_ccs = get_obstacle_ccs(step, world, other);
         try {
             boxes = clamp_rectangle_according_to_distance_to_obstacle_front_in_obstacle_ccs(
-                rectangle, {other_front, other_lat}, other_orientation.value(), ego_ccs, other_ccs, false);
+                rectangle, other_front_pos.value(), other_orientation.value(), ego_ccs, other_ccs, false);
         } catch (std::logic_error &e) {
             spdlog::warn("CausesBrakingIntersectionPredicate failed at time step {} for obstacle {}, cannot restrict "
                          "reach node.",
@@ -223,9 +221,17 @@ std::optional<std::pair<double, double>> CausesBrakingIntersectionPredicate::get
     return std::pair{front_pos[0], front_pos[1]};
 }
 
-double CausesBrakingIntersectionPredicate::get_obstacle_front(int step, const std::shared_ptr<World> &world,
-                                                              const std::shared_ptr<Obstacle> &obstacle) const {
-    return obstacle->frontS(world->getRoadNetwork(), step);
+std::optional<std::pair<double, double>>
+CausesBrakingIntersectionPredicate::get_obstacle_front(int step, const std::shared_ptr<World> &world,
+                                                       const std::shared_ptr<Obstacle> &obstacle) const {
+    auto front_global_pos = get_obstacle_front_global_position(step, obstacle);
+    if (front_global_pos == std::nullopt) {
+        return std::nullopt;
+    }
+    auto obstacle_ccs = get_obstacle_ccs(step, world, obstacle);
+    auto front_pos =
+        obstacle_ccs->convertToCurvilinearCoords(front_global_pos.value().first, front_global_pos.value().second);
+    return std::pair{front_pos[0], front_pos[1]};
 }
 
 std::pair<double, double> CausesBrakingIntersectionPredicate::get_position_with_offset(double x, double y,
@@ -249,7 +255,7 @@ reach_flow::sets::Line CausesBrakingIntersectionPredicate::get_line_from_orienta
 
 std::vector<reach_flow::sets::Rectangle>
 CausesBrakingIntersectionPredicate::clamp_rectangle_according_to_distance_to_obstacle_front_global(
-    const sets::Rectangle &rectangle, std::pair<double, double> obstacle_front, double obstacle_orientation,
+    const sets::Rectangle &rectangle, const std::pair<double, double> &obstacle_front, double obstacle_orientation,
     const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs, bool take_near_side) const {
     auto pos_with_offset =
         get_position_with_offset(obstacle_front.first, obstacle_front.second, distance_threshold, obstacle_orientation);
@@ -290,7 +296,7 @@ CausesBrakingIntersectionPredicate::clamp_rectangle_according_to_distance_to_obs
 
 std::vector<reach_flow::sets::Rectangle>
 CausesBrakingIntersectionPredicate::clamp_rectangle_according_to_distance_to_obstacle_front_in_obstacle_ccs(
-    const sets::Rectangle &rectangle, std::pair<double, double> obstacle_front, double obstacle_orientation,
+    const sets::Rectangle &rectangle, const std::pair<double, double> &obstacle_front, double obstacle_orientation,
     const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs,
     const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &obstacle_ccs, bool take_near_side) const {
     auto pos_with_offset =

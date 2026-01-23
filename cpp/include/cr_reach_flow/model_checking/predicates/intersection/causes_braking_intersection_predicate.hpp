@@ -24,8 +24,8 @@ class CausesBrakingIntersectionPredicate : public RegionIndependentPredicate {
     [[nodiscard]] std::optional<std::pair<double, double>>
     get_obstacle_front_global_position(int step, const std::shared_ptr<Obstacle> &obstacle) const;
 
-    [[nodiscard]] double get_obstacle_front(int step, const std::shared_ptr<World> &world,
-                                            const std::shared_ptr<Obstacle> &obstacle) const;
+    [[nodiscard]] std::optional<std::pair<double, double>>
+    get_obstacle_front(int step, const std::shared_ptr<World> &world, const std::shared_ptr<Obstacle> &obstacle) const;
 
     [[nodiscard]] std::optional<double>
     get_obstacle_global_orientation(int step, const std::shared_ptr<Obstacle> &obstacle) const;
@@ -49,11 +49,11 @@ class CausesBrakingIntersectionPredicate : public RegionIndependentPredicate {
     [[nodiscard]] sets::Line get_line_from_orientation_and_position(double orientation, double x, double y) const;
 
     [[nodiscard]] std::vector<sets::Rectangle> clamp_rectangle_according_to_distance_to_obstacle_front_global(
-        const sets::Rectangle &rectangle, std::pair<double, double> obstacle_front, double obstacle_orientation,
+        const sets::Rectangle &rectangle, const std::pair<double, double> &obstacle_front, double obstacle_orientation,
         const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs, bool take_near_side) const;
 
     [[nodiscard]] std::vector<sets::Rectangle> clamp_rectangle_according_to_distance_to_obstacle_front_in_obstacle_ccs(
-        const sets::Rectangle &rectangle, std::pair<double, double> obstacle_front, double obstacle_orientation,
+        const sets::Rectangle &rectangle, const std::pair<double, double> &obstacle_front, double obstacle_orientation,
         const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs,
         const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &obstacle_ccs, bool take_near_side) const;
 
