@@ -270,6 +270,7 @@ CausesBrakingIntersectionPredicate::clamp_rectangle_according_to_distance_to_obs
         bool is_rect_on_near_side = is_rect_on_negative_side == is_obstacle_on_negative_side;
         return take_near_side == is_rect_on_near_side ? std::vector{rectangle} : std::vector<sets::Rectangle>{};
     }
+
     std::vector<geometry::EigenPolyline> interior_polylines;
     interior_polylines.reserve(interior_segments.size());
     std::ranges::transform(
