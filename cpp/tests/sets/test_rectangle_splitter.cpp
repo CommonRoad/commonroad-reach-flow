@@ -2,6 +2,8 @@
 
 #include "rectangle_splitter_test_access.hpp"
 #include <boost/geometry/geometries/geometries.hpp>
+#include <ranges>
+
 #include <gmock/gmock.h>
 
 namespace bg = boost::geometry;
