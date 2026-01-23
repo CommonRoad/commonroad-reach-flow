@@ -14,14 +14,7 @@ class RectangleSplitter {
   public:
     RectangleSplitter(const Rectangle &rectangle, const std::vector<geometry::EigenPolyline> &interior_polylines);
     RectangleSplitter(const Rectangle &rectangle, const geometry::EigenPolyline &polyline);
-    std::vector<Rectangle>
-    get_AABBs_of_regions_on_same_side_of_polyline_as_point(const geometry::EigenPolyline &polyline,
-                                                           const Eigen::Vector2d &point) const;
-    std::vector<Rectangle>
-    get_AABBs_of_regions_on_opposite_side_of_polyline_as_point(const geometry::EigenPolyline &polyline,
-                                                               const Eigen::Vector2d &point) const;
-    std::vector<Rectangle> get_AABBs_of_regions_on_right_side_of_polyline() const;
-    std::vector<Rectangle> get_AABBs_of_regions_on_left_side_of_polyline() const;
+    std::vector<std::pair<Rectangle, Eigen::Vector2d>> split_and_get_AABB_and_representing_point_of_all_regions() const;
 
   private:
     const Rectangle &rectangle;
@@ -72,7 +65,7 @@ class RectangleSplitter {
     struct Region {
         std::set<Corner> corners;
         std::set<size_t> interior_polyline_indices;
-        bool is_region_on_right_side_of_polyline;
+        Eigen::Vector2d representing_point; // this point is within the region, not only its bounding box
     };
 
     /**
@@ -139,16 +132,6 @@ class RectangleSplitter {
                                                const std::vector<std::optional<size_t>> &next) const;
 
     /**
-     * test whether a region is on the right side of the polyline `interior_polylines[idx_interior_polyline_on_border]`,
-     * i.e., given any point p in the region, the cycle p->polyline[0]->polyline[1]->...->polyline[polyline.size() - 1]
-     * runs clock-wisely
-     * Assumption: if found_interior_polyline_on_border is true, both the head and the tail of
-     * `interior_polylines[idx_interior_polyline_on_border]` are contained in vertices_on_border.
-     */
-    static bool is_region_on_right_side_of_polyline(const std::vector<vertex_type_alias> &vertices_of_region_on_border,
-                                                    size_t idx_interior_polyline_on_border);
-
-    /**
      * Build a region by collecting all its vertices (including those inside the rectangle),
      * and computes whether it lies on the right side of the polyline.
      */
@@ -160,10 +143,9 @@ class RectangleSplitter {
      */
     Rectangle compute_AABB_for_region(const Region &region) const;
 
-    static bool is_point_on_right_side_of_polyline(const geometry::EigenPolyline &polyline,
-                                                   const Eigen::Vector2d &point);
-
     // if we have any macro pre-defined for tests only (in the pipeline), we could wrap this line with ifdef and endif
     friend struct RectangleSplitterTestAccess;
+
+    std::string get_info_string() const;
 };
 } // namespace reach_flow::sets::rectangle_splitter

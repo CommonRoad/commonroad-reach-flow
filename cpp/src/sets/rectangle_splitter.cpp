@@ -44,6 +44,18 @@ RectangleSplitter::RectangleSplitter(const Rectangle &rectangle, const geometry:
                            [](const auto &interior_polyline) { return compute_AABB_for_polyline(interior_polyline); });
 }
 
+std::vector<std::pair<Rectangle, Eigen::Vector2d>>
+RectangleSplitter::split_and_get_AABB_and_representing_point_of_all_regions() const {
+    const auto &regions = split_and_get_all_regions();
+    std::vector<std::pair<Rectangle, Eigen::Vector2d>> bbox_and_rep_point_of_regions;
+    bbox_and_rep_point_of_regions.reserve(regions.size());
+    for (const auto &region : regions) {
+        bbox_and_rep_point_of_regions.emplace_back(
+            std::pair{compute_AABB_for_region(region), region.representing_point});
+    }
+    return bbox_and_rep_point_of_regions;
+}
+
 void RectangleSplitter::rectangle_intersect_with_polyline(
     const geometry::EigenPolyline &polyline, std::vector<std::pair<size_t, size_t>> &out_interior_polyline_ranges) {
     if (rectangle.contains_strict(polyline.front()) || rectangle.contains_strict(polyline.back())) {
@@ -325,25 +337,24 @@ RectangleSplitter::collect_vertices_on_border_for_each_region(const std::vector<
 
 RectangleSplitter::Region
 RectangleSplitter::compute_region(const std::vector<vertex_type_alias> &vertices_of_region_on_border) const {
+    if (vertices_of_region_on_border.empty()) {
+        throw std::logic_error("An empty region is generated in RectangleSplitter\n" + get_info_string());
+    }
+
     VertexSet set_of_vertices_on_border(vertices_of_region_on_border.begin(), vertices_of_region_on_border.end());
     Region region;
+    bool found_representing_point = false;
 
     // first, add corners of the rectangle contained in the region
-    if (set_of_vertices_on_border.contains(TopLeft)) {
-        region.corners.emplace(TopLeft);
+    for (auto corner : {TopLeft, TopRight, BottomRight, BottomLeft}) {
+        if (set_of_vertices_on_border.contains(corner)) {
+            region.corners.emplace(corner);
+            if (!found_representing_point) {
+                region.representing_point = get_coordinates_of_vertex(corner);
+                found_representing_point = true;
+            }
+        }
     }
-    if (set_of_vertices_on_border.contains(TopRight)) {
-        region.corners.emplace(TopRight);
-    }
-    if (set_of_vertices_on_border.contains(BottomRight)) {
-        region.corners.emplace(BottomRight);
-    }
-    if (set_of_vertices_on_border.contains(BottomLeft)) {
-        region.corners.emplace(BottomLeft);
-    }
-
-    size_t idx_interior_polyline_on_border = 0;
-    bool found_interior_polyline_on_border = false;
 
     // secondly, for each interior polyline, if both of its start and end are in the region,
     // add the index of this polyline into this region
@@ -352,73 +363,38 @@ RectangleSplitter::compute_region(const std::vector<vertex_type_alias> &vertices
         vertex_type_alias tail = vertex_type_alias{IntersectionPoint{idx_polyline, false}};
         if (set_of_vertices_on_border.contains(head) && set_of_vertices_on_border.contains(tail)) {
             region.interior_polyline_indices.emplace(idx_polyline);
-            // storing the first interior polyline found for checking the polyline's orientation in this region
-            if (!found_interior_polyline_on_border) {
-                found_interior_polyline_on_border = true;
-                idx_interior_polyline_on_border = idx_polyline;
-            }
         }
     }
 
-    if (!found_interior_polyline_on_border || vertices_of_region_on_border.size() < 2) {
-        /**
-         * This could happen e.g. when two intersection point on the top/bottom edge have the same x coordinate
-         * (or left/right, same y coordinate). In such case, `build_border_vertex_list` and `build_next_links`
-         * can behave unexpectedly.
-         * We do not handle this case because this is rare in practice (but I cannot prove that it's impossible),
-         * and it's very tricky and computively expensive to do so.
-         * An example: rectangle{x_min=y_min=0, x_max=ymax=10}, and
-         * polyline{(5, 11), (8, 8), (11, 7), (8, 5), (11, 6), (12, 7), (9, 9), (5, 12)}
-         */
-        throw std::logic_error("PartitionedRectangle::compute_region(): results of vertices on border is unexpected");
+    /* If none of the corners is in this region, we find a point on the border of the rectangle within this region
+     * as its representing point.
+     * A segment on the border of the rectangle in the region can be found from two consecutive IntersectionPoint's
+     * in the list of vertices_of_region_on_border, which are not belong to the same interior polyline.
+     * (Otherwise, the region goes through the interior polyline, instead of the segment on rectangle's border.)
+     * For a region not going through corners of the rectangle, such segment must exist,
+     * because otherwise it implies that the polyline is self-crossing.
+     */
+    if (!found_representing_point) {
+        const auto last_vertex = vertices_of_region_on_border[0];
+        for (size_t i = 1; i < vertices_of_region_on_border.size(); ++i) {
+            const auto &curr_vertex = vertices_of_region_on_border[i];
+            if (last_vertex.index() > 1 && curr_vertex.index() > 1) { // both are intersection points
+                IntersectionPoint last_point = std::get<IntersectionPoint>(last_vertex);
+                IntersectionPoint curr_point = std::get<IntersectionPoint>(curr_vertex);
+                if (last_point.interior_polyline_idx != curr_point.interior_polyline_idx) {
+                    auto coord_of_last_point = get_coordinates_of_vertex(last_vertex);
+                    auto coord_of_curr_point = get_coordinates_of_vertex(curr_vertex);
+                    region.representing_point = (coord_of_last_point + coord_of_curr_point) / 2.0;
+                    break;
+                }
+            }
+        }
     }
-    region.is_region_on_right_side_of_polyline =
-        is_region_on_right_side_of_polyline(vertices_of_region_on_border, idx_interior_polyline_on_border);
+    if (!found_representing_point) {
+        throw std::logic_error("An invalid region is generated in RectangleSplitter\n" + get_info_string());
+    }
 
     return region;
-}
-
-bool RectangleSplitter::is_region_on_right_side_of_polyline(
-    const std::vector<vertex_type_alias> &vertices_of_region_on_border, size_t idx_interior_polyline_on_border) {
-    if (vertices_of_region_on_border.size() < 2) {
-        return false;
-    }
-
-    const auto *p1 = std::get_if<IntersectionPoint>(&vertices_of_region_on_border[0]);
-    const auto *p2 = std::get_if<IntersectionPoint>(&vertices_of_region_on_border[1]);
-    if (vertices_of_region_on_border.size() == 2) {
-        // If a region has only two vertices on the border of the rectangle, it must have been split by
-        // an interior polyline with both its start and its end on the same edge of the rectangle.
-        // In such cases, vertices_on_border obtained from the splitting algorithm represents the edge on the rectangle,
-        // not the interior polyline.
-        // e.g., a region represented with vertices_on_border = [p1, p2], with the corresponding interior polyline
-        // [p1, q1, ..., qn, p2] or [p2, r1, ..., rn, p1], the region would be represented as
-        // p1-p2-q1-...-qn or p1-p2-r1-...-rn, respectively, for example as a boost polygon,
-        // with p1->p2->q1->...->qn->p1 or p1->p2->r1->...->rn->p1 forming a cycle in clock-wise direction.
-        // Thus, the region is on the right side of the polyline if the interior polyline starts with p2 and ends with
-        // p1.
-        bool p1_is_tail = !p1->is_head_of_interior_polyline_else_tail;
-        bool p2_is_head = p2->is_head_of_interior_polyline_else_tail;
-        return p2_is_head && p1_is_tail;
-    }
-
-    // otherwise, when an interior polyline presenting in the list of vertices on border of the region, it represents
-    // the interior polyline itself, with vertices between the start and the end omitted.
-    size_t idx_of_head = 0;
-    size_t idx_of_tail = 0;
-    for (size_t i = 0; i < vertices_of_region_on_border.size(); ++i) {
-        if (const auto *vertex_on_border = std::get_if<IntersectionPoint>(&vertices_of_region_on_border[i])) {
-            if (*vertex_on_border == IntersectionPoint{idx_interior_polyline_on_border, true}) {
-                idx_of_head = i;
-            }
-            if (*vertex_on_border == IntersectionPoint{idx_interior_polyline_on_border, false}) {
-                idx_of_tail = i;
-            }
-        }
-    }
-
-    return idx_of_tail == idx_of_head + 1 ||
-           (idx_of_head == vertices_of_region_on_border.size() - 1 && idx_of_tail == 0);
 }
 
 Rectangle RectangleSplitter::compute_AABB_for_region(const Region &region) const {
@@ -435,61 +411,16 @@ Rectangle RectangleSplitter::compute_AABB_for_region(const Region &region) const
     return bbox_of_region.intersect_with(rectangle);
 }
 
-std::vector<Rectangle> RectangleSplitter::get_AABBs_of_regions_on_right_side_of_polyline() const {
-    std::vector<Region> regions = split_and_get_all_regions();
-    std::vector<Rectangle> AABBs;
-    for (const auto &region : regions) {
-        if (region.is_region_on_right_side_of_polyline) {
-            AABBs.push_back(compute_AABB_for_region(region));
+std::string RectangleSplitter::get_info_string() const {
+    std::ostringstream oss;
+    oss << "Rectangle: " << rectangle << '\n';
+    oss << "interior_polylines: " << '\n';
+    for (const auto poly : interior_polylines) {
+        for (const auto &p : poly) {
+            oss << p.transpose() << " -> ";
         }
+        oss << '\n';
     }
-    return AABBs;
-}
 
-std::vector<Rectangle> RectangleSplitter::get_AABBs_of_regions_on_left_side_of_polyline() const {
-    std::vector<Region> regions = split_and_get_all_regions();
-    std::vector<Rectangle> AABBs;
-    for (const auto &region : regions) {
-        if (!region.is_region_on_right_side_of_polyline) {
-            AABBs.push_back(compute_AABB_for_region(region));
-        }
-    }
-    return AABBs;
-}
-
-std::vector<Rectangle>
-RectangleSplitter::get_AABBs_of_regions_on_same_side_of_polyline_as_point(const geometry::EigenPolyline &polyline,
-                                                                          const Eigen::Vector2d &point) const {
-    bool point_on_right_side_of_polyline = is_point_on_right_side_of_polyline(polyline, point);
-    if (interior_polylines.empty()) {
-        bool rect_on_right_side_of_polyline =
-            is_point_on_right_side_of_polyline(polyline, {rectangle.x_min, rectangle.y_min});
-        return point_on_right_side_of_polyline == rect_on_right_side_of_polyline ? std::vector{rectangle}
-                                                                                 : std::vector<Rectangle>{};
-    }
-    return point_on_right_side_of_polyline ? get_AABBs_of_regions_on_right_side_of_polyline()
-                                           : get_AABBs_of_regions_on_left_side_of_polyline();
-}
-
-std::vector<Rectangle>
-RectangleSplitter::get_AABBs_of_regions_on_opposite_side_of_polyline_as_point(const geometry::EigenPolyline &polyline,
-                                                                              const Eigen::Vector2d &point) const {
-    bool point_on_right_side_of_polyline = is_point_on_right_side_of_polyline(polyline, point);
-    if (interior_polylines.empty()) {
-        bool rect_on_right_side_of_polyline =
-            is_point_on_right_side_of_polyline(polyline, {rectangle.x_min, rectangle.y_min});
-        return point_on_right_side_of_polyline == rect_on_right_side_of_polyline ? std::vector<Rectangle>{}
-                                                                                 : std::vector{rectangle};
-    }
-    return point_on_right_side_of_polyline ? get_AABBs_of_regions_on_left_side_of_polyline()
-                                           : get_AABBs_of_regions_on_right_side_of_polyline();
-}
-
-bool RectangleSplitter::is_point_on_right_side_of_polyline(const geometry::EigenPolyline &polyline,
-                                                           const Eigen::Vector2d &point) {
-    const Eigen::Vector2d v_polyline_start_to_end = polyline.back() - polyline.front();
-    const Eigen::Vector2d v_polyline_start_to_point = point - polyline.front();
-    double cross_prod_res = v_polyline_start_to_end.x() * v_polyline_start_to_point.y() -
-                            v_polyline_start_to_end.y() * v_polyline_start_to_point.x();
-    return cross_prod_res < 0;
+    return oss.str();
 }

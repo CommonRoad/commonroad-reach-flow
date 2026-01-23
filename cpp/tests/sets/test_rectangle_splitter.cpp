@@ -11,8 +11,8 @@ using namespace reach_flow::sets::rectangle_splitter;
 
 TEST_F(RectangleSplitterTest, FromInteriorPolylines_ListOfInteriorPolylinesEmpty_Throws) {
     RectangleSplitter rectangle_splitter{rectangle, std::vector<geometry::EigenPolyline>{}};
-    EXPECT_THROW(rectangle_splitter.get_AABBs_of_regions_on_left_side_of_polyline(), std::logic_error);
-    EXPECT_THROW(rectangle_splitter.get_AABBs_of_regions_on_right_side_of_polyline(), std::logic_error);
+    EXPECT_THROW(rectangle_splitter.split_and_get_AABB_and_representing_point_of_all_regions(), std::logic_error);
+    EXPECT_THROW(rectangle_splitter.split_and_get_AABB_and_representing_point_of_all_regions(), std::logic_error);
 }
 
 TEST_F(RectangleSplitterTest, compute_AABB_for_polyline_ResultCorrect) {
@@ -293,16 +293,10 @@ TEST_F(RectangleSplitterTest, FromPolyline_Split_Union_Eq_Orignal_Rectangle) {
     for (const auto *poly_p : polylines) {
         auto poly = *poly_p;
         RectangleSplitter rectangle_splitter{rectangle, poly};
-        auto rects_left = rectangle_splitter.get_AABBs_of_regions_on_left_side_of_polyline();
-        auto rects_right = rectangle_splitter.get_AABBs_of_regions_on_right_side_of_polyline();
+        auto rects_and_repr_points = rectangle_splitter.split_and_get_AABB_and_representing_point_of_all_regions();
 
         bg::model::multi_polygon<BoostPolygon> union_res;
-        for (auto rect : rects_left) {
-            bg::model::multi_polygon<BoostPolygon> tmp;
-            bg::union_(union_res, rect, tmp);
-            union_res = std::move(tmp);
-        }
-        for (auto rect : rects_right) {
+        for (auto rect : rects_and_repr_points | std::views::keys) {
             bg::model::multi_polygon<BoostPolygon> tmp;
             bg::union_(union_res, rect, tmp);
             union_res = std::move(tmp);
@@ -332,34 +326,23 @@ TEST_F(RectangleSplitterTest, FromPolyline_Split_RegionWithinRectangle) {
     for (const auto *poly_p : polylines) {
         auto poly = *poly_p;
         RectangleSplitter rectangle_splitter{rectangle, poly};
-        auto rects_left = rectangle_splitter.get_AABBs_of_regions_on_left_side_of_polyline();
-        auto rects_right = rectangle_splitter.get_AABBs_of_regions_on_right_side_of_polyline();
+        auto rects_and_repr_points = rectangle_splitter.split_and_get_AABB_and_representing_point_of_all_regions();
 
-        for (auto rect : rects_left) {
-            EXPECT_TRUE(rect.x_min >= rectangle.x_min && rect.x_max <= rectangle.x_max &&
-                        rect.y_min >= rectangle.y_min && rect.y_max <= rectangle.y_max);
-        }
-        for (auto rect : rects_right) {
+        for (auto rect : rects_and_repr_points | std::views::keys) {
             EXPECT_TRUE(rect.x_min >= rectangle.x_min && rect.x_max <= rectangle.x_max &&
                         rect.y_min >= rectangle.y_min && rect.y_max <= rectangle.y_max);
         }
     }
 }
 
-TEST_F(RectangleSplitterTest, FromInteriorPolylines_Split_Union_Eq_Orignal_Rectangle) {
+TEST_F(RectangleSplitterTest, FromInteriorPolylines_Union_Eq_Orignal_Rectangle) {
     for (const auto *polys : interior_polylines_list) {
         auto interior_polylines = *polys;
         RectangleSplitter rectangle_splitter{rectangle, interior_polylines};
-        auto rects_left = rectangle_splitter.get_AABBs_of_regions_on_left_side_of_polyline();
-        auto rects_right = rectangle_splitter.get_AABBs_of_regions_on_right_side_of_polyline();
+        auto rects_and_repr_points = rectangle_splitter.split_and_get_AABB_and_representing_point_of_all_regions();
 
         bg::model::multi_polygon<BoostPolygon> union_res;
-        for (auto rect : rects_left) {
-            bg::model::multi_polygon<BoostPolygon> tmp;
-            bg::union_(union_res, rect, tmp);
-            union_res = std::move(tmp);
-        }
-        for (auto rect : rects_right) {
+        for (auto rect : rects_and_repr_points | std::views::keys) {
             bg::model::multi_polygon<BoostPolygon> tmp;
             bg::union_(union_res, rect, tmp);
             union_res = std::move(tmp);
@@ -385,18 +368,13 @@ TEST_F(RectangleSplitterTest, FromInteriorPolylines_Split_Union_Eq_Orignal_Recta
     }
 }
 
-TEST_F(RectangleSplitterTest, FromInteriorPolylines_Split_RegionWithinRectangle) {
+TEST_F(RectangleSplitterTest, FromInteriorPolylines_RegionWithinRectangle) {
     for (const auto *polys : interior_polylines_list) {
         auto interior_polylines = *polys;
         RectangleSplitter rectangle_splitter{rectangle, interior_polylines};
-        auto rects_left = rectangle_splitter.get_AABBs_of_regions_on_left_side_of_polyline();
-        auto rects_right = rectangle_splitter.get_AABBs_of_regions_on_right_side_of_polyline();
+        auto rects_and_repr_points = rectangle_splitter.split_and_get_AABB_and_representing_point_of_all_regions();
 
-        for (auto rect : rects_left) {
-            EXPECT_TRUE(rect.x_min >= rectangle.x_min && rect.x_max <= rectangle.x_max &&
-                        rect.y_min >= rectangle.y_min && rect.y_max <= rectangle.y_max);
-        }
-        for (auto rect : rects_right) {
+        for (auto rect : rects_and_repr_points | std::views::keys) {
             EXPECT_TRUE(rect.x_min >= rectangle.x_min && rect.x_max <= rectangle.x_max &&
                         rect.y_min >= rectangle.y_min && rect.y_max <= rectangle.y_max);
         }
