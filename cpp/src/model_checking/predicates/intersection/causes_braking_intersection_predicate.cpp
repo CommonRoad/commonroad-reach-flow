@@ -150,7 +150,7 @@ CausesBrakingIntersectionPredicate::get_obstacle_acceleration(int step,
     } catch (std::logic_error &e) {
         return std::nullopt;
     }
-    return obstacle->getAcceleration(step);
+    return obstacle_state->getAcceleration();
 }
 
 std::optional<double>
@@ -172,7 +172,11 @@ CausesBrakingIntersectionPredicate::get_obstacle_orientation(int step, const std
     double orientation;
     try {
         orientation = obstacle->getCurvilinearOrientation(world->getRoadNetwork(), step);
-    } catch (const std::exception &e) { // TODO: is this ok? do we need to catch all exceptions here?
+    } catch (const std::exception &e) {
+        // here I have to catch everything, because in Obstacle::getCurvilinearOrientation, std::logic_error thrown
+        // in Obstacle::getStateByTimeStep is caught, and then std::runtime_error is thrown...
+        // I considered to call Obstacle::getStateByTimeStep once beforehand, but since it will not be used,
+        // it will probably be ignored due to compiler optimization.
         return std::nullopt;
     }
 
@@ -187,7 +191,12 @@ CausesBrakingIntersectionPredicate::get_obstacle_ccs(int step, const std::shared
 
 std::optional<std::pair<double, double>> CausesBrakingIntersectionPredicate::get_obstacle_front_global_position(
     int step, const std::shared_ptr<Obstacle> &obstacle) const {
-    auto front_pos = obstacle->getFrontXYCoordinates(step);
+    std::vector<double> front_pos;
+    try {
+        front_pos = obstacle->getFrontXYCoordinates(step);
+    } catch (std::logic_error &e) {
+        return std::nullopt;
+    }
     if (front_pos.size() < 2) {
         return std::nullopt;
     }
