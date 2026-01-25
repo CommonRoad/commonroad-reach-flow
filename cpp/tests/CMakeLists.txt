@@ -72,6 +72,7 @@ set(CR_REACH_FLOW_TEST_SRC_FILES
         post_processors/pruning/test_semantic_final_state_pruner.cpp
 
         sets/test_base_set.cpp
+        sets/test_conversion.cpp
         sets/test_polygon.cpp
         sets/test_rectangle.cpp
         sets/test_rectangle_splitter.cpp
