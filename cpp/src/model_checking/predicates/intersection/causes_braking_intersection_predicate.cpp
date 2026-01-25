@@ -206,14 +206,14 @@ std::optional<std::pair<double, double>> CausesBrakingIntersectionPredicate::get
 std::optional<std::pair<double, double>>
 CausesBrakingIntersectionPredicate::get_obstacle_front(int step, const std::shared_ptr<World> &world,
                                                        const std::shared_ptr<Obstacle> &obstacle) const {
-    auto front_global_pos = get_obstacle_front_global_position(step, obstacle);
-    if (front_global_pos == std::nullopt) {
+    double lon, lat;
+    try {
+        lon = obstacle->frontS(world->getRoadNetwork(), step);
+        lat = obstacle->getLatPosition(world->getRoadNetwork(), step);
+    } catch (std::logic_error &e) {
         return std::nullopt;
     }
-    auto obstacle_ccs = get_obstacle_ccs(step, world, obstacle);
-    auto front_pos =
-        obstacle_ccs->convertToCurvilinearCoords(front_global_pos.value().first, front_global_pos.value().second);
-    return std::pair{front_pos[0], front_pos[1]};
+    return std::pair{lon, lat};
 }
 
 std::pair<double, double> CausesBrakingIntersectionPredicate::get_position_with_offset(double x, double y,
@@ -246,9 +246,7 @@ CausesBrakingIntersectionPredicate::clamp_rectangle_according_to_distance_to_obs
     bool is_obstacle_on_negative_side =
         separating_line.is_point_on_negative_side(obstacle_front.first, obstacle_front.second);
 
-    std::vector<geometry::EigenPolyline> triangle_mesh;
-    auto rect_in_carte_coord = ego_ccs->convertRectangleToCartesianCoords(
-        rectangle.x_min, rectangle.x_max, rectangle.y_min, rectangle.y_max, triangle_mesh);
+    auto rect_in_carte_coord = sets::conversion::convert_rectangle_to_cartesian(ego_ccs, rectangle);
     std::vector<sets::BoostSegment> interior_segments =
         separating_line.get_segments_inside_polygon_border(rect_in_carte_coord);
 
@@ -257,7 +255,7 @@ CausesBrakingIntersectionPredicate::clamp_rectangle_according_to_distance_to_obs
     std::ranges::transform(
         interior_segments, std::back_inserter(interior_polylines), [this, &ego_ccs](const auto &segment) {
             const auto &sample_points = sets::conversion::sample_segment(segment, line_sample_distance);
-            return ego_ccs->convertListOfPointsToCurvilinearCoords(sample_points, 4);
+            return sets::conversion::convert_list_of_points_to_curvilinear(ego_ccs, sample_points);
         });
 
     sets::rectangle_splitter::RectangleSplitter rectangle_splitter(rectangle, interior_polylines);
@@ -265,7 +263,7 @@ CausesBrakingIntersectionPredicate::clamp_rectangle_according_to_distance_to_obs
         rectangle_splitter.split_and_get_AABB_and_representing_point_of_all_regions();
     std::vector<sets::Rectangle> result;
     for (const auto &[bbox, repr_point] : bbox_and_repr_point_of_regions) {
-        const auto repr_point_cartesian = ego_ccs->convertToCartesianCoords(repr_point.x(), repr_point.y());
+        const auto repr_point_cartesian = sets::conversion::convert_point_to_cartesian(ego_ccs, repr_point);
         bool is_region_on_negative_side =
             separating_line.is_point_on_negative_side(repr_point_cartesian.x(), repr_point_cartesian.y());
         bool is_region_on_near_side = is_obstacle_on_negative_side == is_region_on_negative_side;
@@ -302,12 +300,12 @@ CausesBrakingIntersectionPredicate::clamp_rectangle_according_to_distance_to_obs
     geometry::EigenPolyline polyline_in_ego_ccs;
     for (const auto &samples_in_obstacle_ccs : samples_per_segment_in_obstacle_ccs) {
         for (const auto &p_in_obstacle_ccs : samples_in_obstacle_ccs) {
-            auto p_cartesian = obstacle_ccs->convertToCartesianCoords(p_in_obstacle_ccs.x(), p_in_obstacle_ccs.y());
+            auto p_cartesian = sets::conversion::convert_point_to_cartesian(obstacle_ccs, p_in_obstacle_ccs);
             // we filter out those points not in the projection domain of ego_ccs,
             // this should not affect the splitting result, as long as the input baseset is completely within it.
             if (ego_ccs->cartesianPointInProjectionDomain(p_cartesian.x(), p_cartesian.y())) {
-                polyline_in_ego_ccs.emplace_back(
-                    ego_ccs->convertToCurvilinearCoords(p_cartesian.x(), p_cartesian.y(), false));
+                const auto &p_in_ego_ccs = sets::conversion::convert_point_to_curvilinear(ego_ccs, p_cartesian, false);
+                polyline_in_ego_ccs.emplace_back(p_in_ego_ccs);
             }
         }
     }
@@ -317,9 +315,9 @@ CausesBrakingIntersectionPredicate::clamp_rectangle_according_to_distance_to_obs
         rectangle_splitter.split_and_get_AABB_and_representing_point_of_all_regions();
     std::vector<sets::Rectangle> result;
     for (const auto &[bbox, repr_point] : bbox_and_repr_point_of_regions) {
-        const auto repr_point_cartesian = ego_ccs->convertToCartesianCoords(repr_point.x(), repr_point.y());
+        const auto repr_point_cartesian = sets::conversion::convert_point_to_cartesian(ego_ccs, repr_point);
         const auto repr_point_in_obstacle_ccs =
-            obstacle_ccs->convertToCurvilinearCoords(repr_point_cartesian.x(), repr_point_cartesian.y());
+            sets::conversion::convert_point_to_curvilinear(obstacle_ccs, repr_point_cartesian);
         bool is_region_on_negative_side =
             separating_line.is_point_on_negative_side(repr_point_in_obstacle_ccs.x(), repr_point_in_obstacle_ccs.y());
         bool is_region_on_near_side = is_obstacle_on_negative_side == is_region_on_negative_side;
