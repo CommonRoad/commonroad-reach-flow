@@ -53,8 +53,8 @@ convert_rectangle_to_cartesian(const std::shared_ptr<geometry::CurvilinearCoordi
  * @param point a point given in Cartesian coords
  */
 [[nodiscard]] Eigen::Vector2d
-convert_point_to_curvilinear(const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ccs, Eigen::Vector2d point,
-                             bool check_proj_domain = true);
+convert_point_to_curvilinear(const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ccs,
+                             const Eigen::Vector2d &point, bool check_proj_domain = true);
 
 /**
  * Transforms a point from curvilinear coords to Cartesian coords.
@@ -63,8 +63,8 @@ convert_point_to_curvilinear(const std::shared_ptr<geometry::CurvilinearCoordina
  * i.e., the longitudinal coordinate is w.r.t. the original reference path, but not the extended one
  */
 [[nodiscard]] Eigen::Vector2d
-convert_point_to_cartesian(const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ccs, Eigen::Vector2d point,
-                           bool check_proj_domain = true);
+convert_point_to_cartesian(const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ccs,
+                           const Eigen::Vector2d &point, bool check_proj_domain = true);
 
 /**
  * Transforms a list of point points from Cartesian coords to curvilinear coords. Results are corrected,
@@ -74,7 +74,7 @@ convert_point_to_cartesian(const std::shared_ptr<geometry::CurvilinearCoordinate
  */
 [[nodiscard]] geometry::EigenPolyline
 convert_list_of_points_to_curvilinear(const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ccs,
-                                      geometry::EigenPolyline points);
+                                      const geometry::EigenPolyline &points);
 
 /**
  * Transforms a list of points from curvilinear coords to Cartesian coords.
@@ -84,5 +84,5 @@ convert_list_of_points_to_curvilinear(const std::shared_ptr<geometry::Curvilinea
  */
 [[nodiscard]] geometry::EigenPolyline
 convert_list_of_points_to_cartesian(const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ccs,
-                                    geometry::EigenPolyline points);
+                                    const geometry::EigenPolyline &points);
 } // namespace reach_flow::sets::conversion
