@@ -10,7 +10,7 @@ polygon_type conversion::convert_to_ccs(const polygon_type &polygon,
             outer_polyline.emplace_back(vertex.x(), vertex.y());
         }
     }
-    // TODO: use convert_list_of_points_to_curvilinear instead (? I'm not 100% certain)
+    // TODO: see environment-model#140, commonroad-clcs#21
     auto ccs_polyline = ccs->convertListOfPointsToCurvilinearCoords(outer_polyline, 4);
     polygon_type ccs_polygon;
     ccs_polygon.outer().reserve(ccs_polyline.size());
@@ -40,6 +40,18 @@ geometry::EigenPolyline conversion::sample_segment(const BoostSegment &segment, 
     return sample_points;
 }
 
+double conversion::align_longitude_with_environment(const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ccs,
+                                                    double lon) {
+    const auto lon_correction = numAdditionalSegmentsCCS * ccs->eps2();
+    return lon - lon_correction;
+}
+
+double conversion::align_longitude_with_clcs(const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ccs,
+                                             double lon) {
+    const auto lon_correction = numAdditionalSegmentsCCS * ccs->eps2();
+    return lon + lon_correction;
+}
+
 geometry::EigenPolyline
 conversion::convert_rectangle_to_cartesian(const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ccs,
                                            const Rectangle &rectangle) {
@@ -50,6 +62,7 @@ conversion::convert_rectangle_to_cartesian(const std::shared_ptr<geometry::Curvi
                                        .y_max = rectangle.y_max};
 
     // TODO: once `CurvilinearCoordinateSystem` provides a method without computing a triangle mesh, use it instead
+    // see commonroad-clcs#21
     std::vector<geometry::EigenPolyline> triangle_mesh;
     auto rect_in_carte_coord = ccs->convertRectangleToCartesianCoords(
         rectangle_for_conversion.x_min, rectangle_for_conversion.x_max, rectangle_for_conversion.y_min,

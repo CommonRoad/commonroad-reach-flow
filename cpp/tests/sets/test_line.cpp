@@ -142,3 +142,27 @@ TEST(LineAndPolygon, SegmentsCrossPolygonResultCorrect) {
     res_set.insert(res.begin(), res.end());
     EXPECT_EQ(res_set, expected_segments);
 }
+
+TEST(LineConstruction, ConstructFromPointAndNormalVertical) {
+    Line line{{0, 0}, {1, 0}}; // a vertical line through the origin
+    EXPECT_NE(line.get_a(), 0);
+    EXPECT_EQ(line.get_b(), 0);
+    EXPECT_EQ(line.get_c(), 0);
+}
+
+TEST(LineConstruction, ConstructFromPointAndNormalHorizontal) {
+    Line line{{0, 0}, {0, 1}}; // a horizontal line through the origin
+    EXPECT_EQ(line.get_a(), 0);
+    EXPECT_NE(line.get_b(), 0);
+    EXPECT_EQ(line.get_c(), 0);
+}
+
+TEST(LineConstruction, ConstructFromPointAndNormalDiagonal) {
+    Line line{{0, 0}, {1, 1}}; // y = -x
+    // point (0, 0) is on the line
+    EXPECT_EQ(line.get_a() * 0 + line.get_b() * 0 + line.get_c(), 0);
+    // point (1, -1) is on the line
+    EXPECT_EQ(line.get_a() * 1 + line.get_b() * (-1) + line.get_c(), 0);
+    // point (-1, 1) is on the line
+    EXPECT_EQ(line.get_a() * (-1) + line.get_b() * 1 + line.get_c(), 0);
+}

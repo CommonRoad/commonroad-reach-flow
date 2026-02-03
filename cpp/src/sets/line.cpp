@@ -12,6 +12,16 @@ Line::Line(double a, double b, double c) : a(a), b(b), c(c) {
     }
 }
 
+Line::Line(Eigen::Vector2d point, Eigen::Vector2d normal) {
+    // the vector ((x, y) - point) is vertical to the vector normal
+    // iff dot product of (x - point.x, y - point.y) and normal is equal to 0
+    // iff normal.x * (x - point.x) + normal.y * (y - point.y) = 0
+    // iff normal.x * x + normal.y * y - (normal.x * point.x + normal.y * point.y) = 0
+    a = normal.x();
+    b = normal.y();
+    c = -(normal.x() * point.x() + normal.y() * point.y());
+}
+
 double Line::get_y_from_x(double x) const {
     // ax + by + c = 0
     // y = (-c - ax) / b
@@ -29,7 +39,8 @@ double Line::get_x_from_y(double y) const {
     }
     return (-c - b * y) / a;
 }
-bool Line::is_point_on_negative_side(double x, double y) const { return a * x + b * y + c < 0; }
+
+bool Line::is_point_on_negative_side(Eigen::Vector2d point) const { return a * point.x() + b * point.y() + c < 0; }
 
 bg::model::linestring<Vertex> Line::get_intersection_points_with_polygon(const BoostPolygon &polygon) const {
     bg::model::linestring<Vertex> intersection_points;

@@ -29,14 +29,13 @@ namespace reach_flow::sets::conversion {
  * The following static methods performs conversion between CCS and Cartesian coords, while taking care of
  * the additional segments at the beginning of the reference path of that CCS
  * (methods from `geometry::CurvilinearCoordinateSystem` do not)
- * See https://gitlab.lrz.de/cps/commonroad/environment-model/-/issues/140
- * TODO: Is this the best place for these methods? Maybe move them elsewhere.
- * I'm even thinking that `geometry::CurvilinearCoordinateSystem` should provide such member methods...
+ * TODO: see environment-model#140, commonroad-clcs#21
  */
 
 constexpr static size_t numAdditionalSegmentsCCS{3}; // number of additional segments added at beginning to CCS
 constexpr static int num_omp_threads{4};
 /**
+ * TODO: see environment-model#140, commonroad-clcs#21
  * Transforms a rectangle in curvilinear coords to Cartesian coords.
  * @param ccs a curvilinear coordinating system
  * @param rectangle a rectangle given in `ccs`, but x_min and x_max are corrected
@@ -46,7 +45,18 @@ constexpr static int num_omp_threads{4};
 convert_rectangle_to_cartesian(const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ccs,
                                const Rectangle &rectangle);
 
+// TODO: see environment-model#140, commonroad-clcs#21
+// subtract the longitude of the additional segments
+[[nodiscard]] double align_longitude_with_environment(const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ccs,
+                                                      double lon);
+
+// TODO: see environment-model#140, commonroad-clcs#21
+// add the longitude of the additional segments
+[[nodiscard]] double align_longitude_with_clcs(const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ccs,
+                                               double lon);
+
 /**
+ * TODO: see environment-model#140, commonroad-clcs#21
  * Transforms a point from Cartesian coords to curvilinear coords. Result is corrected,
  * i.e., the longitudinal coordinate is w.r.t. the original reference path, but not the extended one
  * @param ccs a curvilinear coordinating system
@@ -57,6 +67,7 @@ convert_point_to_curvilinear(const std::shared_ptr<geometry::CurvilinearCoordina
                              const Eigen::Vector2d &point, bool check_proj_domain = true);
 
 /**
+ * TODO: see environment-model#140, commonroad-clcs#21
  * Transforms a point from curvilinear coords to Cartesian coords.
  * @param ccs a curvilinear coordinating system
  * @param point a point given in curvilinear coords with longitudinal position corrected,
@@ -67,6 +78,7 @@ convert_point_to_cartesian(const std::shared_ptr<geometry::CurvilinearCoordinate
                            const Eigen::Vector2d &point, bool check_proj_domain = true);
 
 /**
+ * TODO: see environment-model#140, commonroad-clcs#21
  * Transforms a list of point points from Cartesian coords to curvilinear coords. Results are corrected,
  * i.e., the longitudinal coordinates are w.r.t. the original reference path, but not the extended one
  * @param ccs a curvilinear coordinating system
@@ -77,6 +89,7 @@ convert_list_of_points_to_curvilinear(const std::shared_ptr<geometry::Curvilinea
                                       const geometry::EigenPolyline &points);
 
 /**
+ * TODO: see environment-model#140, commonroad-clcs#21
  * Transforms a list of points from curvilinear coords to Cartesian coords.
  * @param ccs a curvilinear coordinating system
  * @param points a list of points given in curvilinear coords with longitudinal position corrected,

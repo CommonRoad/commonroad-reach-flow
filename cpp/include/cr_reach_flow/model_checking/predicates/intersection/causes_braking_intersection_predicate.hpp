@@ -16,42 +16,25 @@ class CausesBrakingIntersectionPredicate : public RegionIndependentPredicate {
     double distance_threshold;
     double acceleration_threshold;
     double line_sample_distance;
-    bool approx_line_in_cartesian_coords;
 
-    [[nodiscard]] std::optional<double> get_obstacle_acceleration(int step,
-                                                                  const std::shared_ptr<Obstacle> &obstacle) const;
+    static std::optional<double> get_obstacle_acceleration(int step, const std::shared_ptr<Obstacle> &obstacle);
 
-    [[nodiscard]] std::optional<std::pair<double, double>>
+    [[nodiscard]] std::optional<Eigen::Vector2d>
     get_obstacle_front_global_position(int step, const std::shared_ptr<Obstacle> &obstacle) const;
 
-    [[nodiscard]] std::optional<std::pair<double, double>>
-    get_obstacle_front(int step, const std::shared_ptr<World> &world, const std::shared_ptr<Obstacle> &obstacle) const;
+    // returns the front longitude of obstacle in its own ccs
+    [[nodiscard]] std::optional<double> get_obstacle_front(int step, const std::shared_ptr<World> &world,
+                                                           const std::shared_ptr<Obstacle> &obstacle) const;
 
-    [[nodiscard]] std::optional<double>
-    get_obstacle_global_orientation(int step, const std::shared_ptr<Obstacle> &obstacle) const;
+    static std::shared_ptr<geometry::CurvilinearCoordinateSystem>
+    get_obstacle_ccs(int step, const std::shared_ptr<World> &world, const std::shared_ptr<Obstacle> &obstacle);
 
-    [[nodiscard]] std::optional<double> get_obstacle_orientation(int step, const std::shared_ptr<World> &world,
-                                                                 const std::shared_ptr<Obstacle> &obstacle) const;
+    [[nodiscard]] sets::Line get_separating_line_according_to_obstacle_front(
+        const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &obstacle_ccs, double obstacle_front) const;
 
-    [[nodiscard]] std::shared_ptr<geometry::CurvilinearCoordinateSystem>
-    get_obstacle_ccs(int step, const std::shared_ptr<World> &world, const std::shared_ptr<Obstacle> &obstacle) const;
-
-    // Returns the point (x', y') obtained by moving a distance `distance` from (x, y)
-    // along the given orientation (in [rad]).
-    [[nodiscard]] std::pair<double, double> get_position_with_offset(double x, double y, double distance,
-                                                                     double orientation) const;
-
-    // returns a line that is orthogonal to the orientation (in [rad]) and passes through point (x, y)
-    [[nodiscard]] sets::Line get_line_from_orientation_and_position(double orientation, double x, double y) const;
-
-    [[nodiscard]] std::vector<sets::Rectangle> clamp_rectangle_according_to_distance_to_obstacle_front_global(
-        const sets::Rectangle &rectangle, const std::pair<double, double> &obstacle_front, double obstacle_orientation,
-        const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs, bool take_near_side) const;
-
-    [[nodiscard]] std::vector<sets::Rectangle> clamp_rectangle_according_to_distance_to_obstacle_front_in_obstacle_ccs(
-        const sets::Rectangle &rectangle, const std::pair<double, double> &obstacle_front, double obstacle_orientation,
-        const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs,
-        const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &obstacle_ccs, bool take_near_side) const;
+    [[nodiscard]] std::vector<sets::Rectangle> split_rectangle_with_line_and_get_regions_on_one_side(
+        const sets::Rectangle &rectangle, const sets::Line &separating_line,
+        const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs, bool take_negative_side) const;
 
     [[nodiscard]] std::vector<sets::BaseSet>
     restrict_base_set_positive(int step, sets::BaseSet base_set, const std::shared_ptr<World> &world,

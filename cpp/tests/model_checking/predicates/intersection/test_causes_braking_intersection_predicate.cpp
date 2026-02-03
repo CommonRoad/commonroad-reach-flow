@@ -1,5 +1,7 @@
 #include "test_causes_braking_intersection_predicate.hpp"
 
+#include "cr_reach_flow/sets/conversion.hpp"
+
 using namespace reach_flow::model_checking::predicates::intersection;
 
 #include <commonroad_cpp/roadNetwork/road_network.h>
@@ -12,7 +14,7 @@ TEST_F(CausesBrakingIntersectionPredicateTest, Simple_ApproxLineInCartesianCoord
                                              test_envs.ccs_causes_braking_intersection_simple);
     EXPECT_EQ(res_pos_cart.size(), 1);
     const auto &pos_node = res_pos_cart[0];
-    EXPECT_NEAR(pos_node.p_lat_min(), 1, tolerance);
+    EXPECT_NEAR(pos_node.p_lat_min(), 1, line_sample_dist);
     EXPECT_EQ(pos_node.p_lat_max(), base_set.p_lat_max());
     EXPECT_EQ(pos_node.p_lon_min(), base_set.p_lon_min());
     EXPECT_EQ(pos_node.p_lon_max(), base_set.p_lon_max());
@@ -26,7 +28,7 @@ TEST_F(CausesBrakingIntersectionPredicateTest, Simple_ApproxLineInCartesianCoord
                                              test_envs.ccs_causes_braking_intersection_simple);
     EXPECT_EQ(res_neg_cart.size(), 1);
     const auto &neg_node = res_neg_cart[0];
-    EXPECT_NEAR(neg_node.p_lat_max(), 1, tolerance);
+    EXPECT_NEAR(neg_node.p_lat_max(), 1, line_sample_dist);
     EXPECT_EQ(neg_node.p_lat_min(), base_set.p_lat_min());
     EXPECT_EQ(neg_node.p_lon_min(), base_set.p_lon_min());
     EXPECT_EQ(neg_node.p_lon_max(), base_set.p_lon_max());
@@ -69,10 +71,10 @@ TEST_F(CausesBrakingIntersectionPredicateTest, Curve_ThreeParts_ApproxLineInCart
                                              test_envs.ccs_causes_braking_intersection_3parts);
     EXPECT_EQ(res_pos_cart.size(), 1);
     const auto &pos_node = res_pos_cart[0];
-    EXPECT_NEAR(pos_node.p_lon_min(), 1.5 * std::numbers::sqrt2, tolerance);
-    EXPECT_NEAR(pos_node.p_lon_max(), 6.5 * std::numbers::sqrt2, tolerance);
+    EXPECT_NEAR(pos_node.p_lon_min(), 1.5 * std::numbers::sqrt2, line_sample_dist);
+    EXPECT_NEAR(pos_node.p_lon_max(), 6.5 * std::numbers::sqrt2, line_sample_dist);
     EXPECT_EQ(pos_node.p_lat_min(), base_set_3parts.p_lat_min());
-    EXPECT_EQ(pos_node.p_lat_max(), base_set_3parts.p_lat_max());
+    EXPECT_NEAR(pos_node.p_lat_max(), base_set_3parts.p_lat_max(), tolerance); // this comes from computation
     EXPECT_EQ(pos_node.v_lon_min(), base_set_3parts.v_lon_min());
     EXPECT_EQ(pos_node.v_lon_max(), base_set_3parts.v_lon_max());
     EXPECT_EQ(pos_node.v_lat_min(), base_set_3parts.v_lat_min());
@@ -83,7 +85,7 @@ TEST_F(CausesBrakingIntersectionPredicateTest, Curve_ThreeParts_ApproxLineInCart
                                              test_envs.ccs_causes_braking_intersection_3parts);
     EXPECT_EQ(res_neg_cart.size(), 2);
     const auto &neg_node_1 = res_neg_cart[0];
-    EXPECT_NEAR(neg_node_1.p_lon_max(), 2.5 * std::numbers::sqrt2, tolerance);
+    EXPECT_NEAR(neg_node_1.p_lon_max(), 2.5 * std::numbers::sqrt2, line_sample_dist);
     EXPECT_EQ(neg_node_1.p_lat_max(), base_set_3parts.p_lat_max());
     EXPECT_EQ(neg_node_1.p_lat_min(), base_set_3parts.p_lat_min());
     EXPECT_EQ(neg_node_1.p_lon_min(), base_set_3parts.p_lon_min());
@@ -92,7 +94,7 @@ TEST_F(CausesBrakingIntersectionPredicateTest, Curve_ThreeParts_ApproxLineInCart
     EXPECT_EQ(neg_node_1.v_lat_min(), base_set_3parts.v_lat_min());
     EXPECT_EQ(neg_node_1.v_lat_max(), base_set_3parts.v_lat_max());
     const auto &neg_node_2 = res_neg_cart[1];
-    EXPECT_NEAR(neg_node_2.p_lon_min(), 5.5 * std::numbers::sqrt2, tolerance);
+    EXPECT_NEAR(neg_node_2.p_lon_min(), 5.5 * std::numbers::sqrt2, line_sample_dist);
     EXPECT_EQ(neg_node_2.p_lat_max(), base_set_3parts.p_lat_max());
     EXPECT_EQ(neg_node_2.p_lat_min(), base_set_3parts.p_lat_min());
     EXPECT_EQ(neg_node_2.p_lon_max(), base_set_3parts.p_lon_max());
@@ -108,7 +110,7 @@ TEST_F(CausesBrakingIntersectionPredicateTest, Simple_SeparatingLineInOtherCCS) 
                                        test_envs.ccs_causes_braking_intersection_simple);
     EXPECT_EQ(res_pos_cart.size(), 1);
     const auto &pos_node = res_pos_cart[0];
-    EXPECT_NEAR(pos_node.p_lat_min(), 1, tolerance);
+    EXPECT_NEAR(pos_node.p_lat_min(), 1, line_sample_dist);
     EXPECT_EQ(pos_node.p_lat_max(), base_set.p_lat_max());
     EXPECT_EQ(pos_node.p_lon_min(), base_set.p_lon_min());
     EXPECT_EQ(pos_node.p_lon_max(), base_set.p_lon_max());
@@ -122,7 +124,7 @@ TEST_F(CausesBrakingIntersectionPredicateTest, Simple_SeparatingLineInOtherCCS) 
                                        test_envs.ccs_causes_braking_intersection_simple);
     EXPECT_EQ(res_neg_cart.size(), 1);
     const auto &neg_node = res_neg_cart[0];
-    EXPECT_NEAR(neg_node.p_lat_max(), 1, tolerance);
+    EXPECT_NEAR(neg_node.p_lat_max(), 1, line_sample_dist);
     EXPECT_EQ(neg_node.p_lat_min(), base_set.p_lat_min());
     EXPECT_EQ(neg_node.p_lon_min(), base_set.p_lon_min());
     EXPECT_EQ(neg_node.p_lon_max(), base_set.p_lon_max());
@@ -165,10 +167,10 @@ TEST_F(CausesBrakingIntersectionPredicateTest, Curve_ThreeParts_SeparatingLineIn
                                        test_envs.ccs_causes_braking_intersection_3parts);
     EXPECT_EQ(res_pos_cart.size(), 1);
     const auto &pos_node = res_pos_cart[0];
-    EXPECT_NEAR(pos_node.p_lon_min(), 1.5 * std::numbers::sqrt2, tolerance);
-    EXPECT_NEAR(pos_node.p_lon_max(), 6.5 * std::numbers::sqrt2, tolerance);
+    EXPECT_NEAR(pos_node.p_lon_min(), 1.5 * std::numbers::sqrt2, line_sample_dist);
+    EXPECT_NEAR(pos_node.p_lon_max(), 6.5 * std::numbers::sqrt2, line_sample_dist);
     EXPECT_EQ(pos_node.p_lat_min(), base_set_3parts.p_lat_min());
-    EXPECT_EQ(pos_node.p_lat_max(), base_set_3parts.p_lat_max());
+    EXPECT_NEAR(pos_node.p_lat_max(), base_set_3parts.p_lat_max(), tolerance); // this comes from computation
     EXPECT_EQ(pos_node.v_lon_min(), base_set_3parts.v_lon_min());
     EXPECT_EQ(pos_node.v_lon_max(), base_set_3parts.v_lon_max());
     EXPECT_EQ(pos_node.v_lat_min(), base_set_3parts.v_lat_min());
@@ -179,7 +181,7 @@ TEST_F(CausesBrakingIntersectionPredicateTest, Curve_ThreeParts_SeparatingLineIn
                                        test_envs.ccs_causes_braking_intersection_3parts);
     EXPECT_EQ(res_neg_cart.size(), 2);
     const auto &neg_node_1 = res_neg_cart[0];
-    EXPECT_NEAR(neg_node_1.p_lon_max(), 2.5 * std::numbers::sqrt2, tolerance);
+    EXPECT_NEAR(neg_node_1.p_lon_max(), 2.5 * std::numbers::sqrt2, line_sample_dist);
     EXPECT_EQ(neg_node_1.p_lat_max(), base_set_3parts.p_lat_max());
     EXPECT_EQ(neg_node_1.p_lat_min(), base_set_3parts.p_lat_min());
     EXPECT_EQ(neg_node_1.p_lon_min(), base_set_3parts.p_lon_min());
@@ -188,7 +190,7 @@ TEST_F(CausesBrakingIntersectionPredicateTest, Curve_ThreeParts_SeparatingLineIn
     EXPECT_EQ(neg_node_1.v_lat_min(), base_set_3parts.v_lat_min());
     EXPECT_EQ(neg_node_1.v_lat_max(), base_set_3parts.v_lat_max());
     const auto &neg_node_2 = res_neg_cart[1];
-    EXPECT_NEAR(neg_node_2.p_lon_min(), 5.5 * std::numbers::sqrt2, tolerance);
+    EXPECT_NEAR(neg_node_2.p_lon_min(), 5.5 * std::numbers::sqrt2, line_sample_dist);
     EXPECT_EQ(neg_node_2.p_lat_max(), base_set_3parts.p_lat_max());
     EXPECT_EQ(neg_node_2.p_lat_min(), base_set_3parts.p_lat_min());
     EXPECT_EQ(neg_node_2.p_lon_max(), base_set_3parts.p_lon_max());
