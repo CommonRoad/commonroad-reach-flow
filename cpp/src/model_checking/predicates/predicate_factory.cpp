@@ -1,6 +1,8 @@
 #include "cr_reach_flow/model_checking/predicates/predicate_factory.hpp"
 
+#include <commonroad_cpp/auxiliaryDefs/regulatory_elements.h>
 #include <commonroad_cpp/predicates/lane/on_lanelet_with_type_predicate.h>
+#include <commonroad_cpp/roadNetwork/regulatoryElements/regulatory_elements_utils.h>
 
 #include <algorithm>
 
@@ -26,6 +28,9 @@ constexpr std::string_view cut_in = "CutIn_V";
 constexpr std::string_view drives_faster = "DrivesFaster_V";
 constexpr std::string_view slightly_higher_speed = "SlightlyHigherSpeed_V";
 constexpr std::string_view reverses = "Reverses";
+constexpr std::string_view ego_has_priority = "EgoHasPriority_V";
+constexpr std::string_view ego_turning_direction = "EgoTurningDirection_";
+constexpr std::string_view turning_direction = "TurningDirection_V";
 
 std::unique_ptr<Predicate> PredicateFactory::predicate_from_proposition(const std::string &proposition,
                                                                         bool negated) const {
@@ -136,6 +141,56 @@ std::unique_ptr<Predicate> PredicateFactory::predicate_from_proposition(const st
         return make_reverses_predicate(negated);
     }
 
+    // ego has priority predicate
+    if (proposition.starts_with(ego_has_priority)) {
+        auto rest = proposition.substr(ego_has_priority.size());
+
+        const auto first_underscore_position = rest.find('_');
+        if (first_underscore_position == std::string_view::npos) {
+            throw std::logic_error("Invalid EgoHasPriority predicate format");
+        }
+
+        const auto obstacle_id{static_cast<size_t>(std::stoi(std::string(rest.substr(0, first_underscore_position))))};
+
+        auto directions = rest.substr(first_underscore_position + 1);
+
+        const auto second_underscore_position = directions.find('_');
+        if (second_underscore_position == std::string_view::npos)
+            throw std::logic_error("Invalid EgoHasPriority predicate format");
+
+        const auto ego_direction = std::string(directions.substr(0, second_underscore_position));
+        const auto obstacle_direction = std::string(directions.substr(second_underscore_position + 1));
+
+        const auto ego_dir = regulatory_elements_utils::matchDirections(ego_direction);
+        const auto obstacle_dir = regulatory_elements_utils::matchDirections(obstacle_direction);
+
+        return make_ego_has_priority_predicate(negated, obstacle_id, ego_dir, obstacle_dir);
+    }
+
+    // ego turning direction predicate
+    if (proposition.starts_with(ego_turning_direction)) {
+        auto direction = proposition.substr(ego_turning_direction.size());
+        const auto ego_dir = regulatory_elements_utils::matchDirections(direction);
+        return make_ego_turning_direction_predicate(negated, ego_dir);
+    }
+
+    // turning direction predicate
+    if (proposition.starts_with(turning_direction)) {
+        auto rest = proposition.substr(turning_direction.size());
+
+        const auto first_underscore_position = rest.find('_');
+        if (first_underscore_position == std::string_view::npos) {
+            throw std::logic_error("Invalid TurningDirection predicate format");
+        }
+
+        const auto obstacle_id{static_cast<size_t>(std::stoi(std::string(rest.substr(0, first_underscore_position))))};
+
+        auto direction = rest.substr(first_underscore_position + 1);
+        const auto obstacle_dir = regulatory_elements_utils::matchDirections(direction);
+
+        return make_turning_direction_predicate(negated, obstacle_id, obstacle_dir);
+    }
+
     throw std::invalid_argument("Unknown proposition: " + proposition);
 }
 
@@ -231,4 +286,20 @@ PredicateFactory::make_slightly_higher_speed_predicate(bool negated, size_t obst
 
 std::unique_ptr<velocity::ReversesPredicate> PredicateFactory::make_reverses_predicate(bool negated) const {
     return std::make_unique<velocity::ReversesPredicate>(negated, config.v_err);
+}
+
+std::unique_ptr<priority::EgoHasPriorityPredicate>
+PredicateFactory::make_ego_has_priority_predicate(bool negated, size_t obstacle_id, Direction ego_dir,
+                                                  Direction obstacle_dir) const {
+    return std::make_unique<priority::EgoHasPriorityPredicate>(negated, obstacle_id, ego_dir, obstacle_dir);
+}
+
+std::unique_ptr<priority::EgoTurningDirectionPredicate>
+PredicateFactory::make_ego_turning_direction_predicate(bool negated, Direction ego_dir) const {
+    return std::make_unique<priority::EgoTurningDirectionPredicate>(negated, ego_dir, config.route_lanelet_ids);
+}
+
+std::unique_ptr<priority::TurningDirectionPredicate>
+PredicateFactory::make_turning_direction_predicate(bool negated, size_t obstacle_id, Direction obstacle_dir) const {
+    return std::make_unique<priority::TurningDirectionPredicate>(negated, obstacle_id, obstacle_dir);
 }

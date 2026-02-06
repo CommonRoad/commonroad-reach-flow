@@ -154,6 +154,10 @@ set(CR_REACH_FLOW_PREDICATES_SRC_FILES
         src/model_checking/predicates/position/on_main_carriageway_right_lane_predicate.cpp
         src/model_checking/predicates/position/right_of_obstacle_predicate.cpp
 
+        src/model_checking/predicates/priority/ego_has_priority_predicate.cpp
+        src/model_checking/predicates/priority/ego_turning_direction_predicate.cpp
+        src/model_checking/predicates/priority/turning_direction_predicate.cpp
+
         src/model_checking/predicates/velocity/drives_faster_predicate.cpp
         src/model_checking/predicates/velocity/slightly_higher_speed_predicate.cpp
         src/model_checking/predicates/velocity/reverses_predicate.cpp
@@ -183,6 +187,10 @@ set(CR_REACH_FLOW_PREDICATES_HDR_FILES
         include/cr_reach_flow/model_checking/predicates/position/on_main_carriageway_left_lane_predicate.hpp
         include/cr_reach_flow/model_checking/predicates/position/on_main_carriageway_right_lane_predicate.hpp
         include/cr_reach_flow/model_checking/predicates/position/right_of_obstacle_predicate.hpp
+
+        include/cr_reach_flow/model_checking/predicates/priority/ego_has_priority_predicate.hpp
+        include/cr_reach_flow/model_checking/predicates/priority/ego_turning_direction_predicate.hpp
+        include/cr_reach_flow/model_checking/predicates/priority/turning_direction_predicate.hpp
 
         include/cr_reach_flow/model_checking/predicates/velocity/drives_faster_predicate.hpp
         include/cr_reach_flow/model_checking/predicates/velocity/slightly_higher_speed_predicate.hpp

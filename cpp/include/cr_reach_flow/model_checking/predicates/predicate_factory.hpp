@@ -16,6 +16,9 @@
 #include "cr_reach_flow/model_checking/predicates/position/right_of_obstacle_predicate.hpp"
 #include "cr_reach_flow/model_checking/predicates/predicate.hpp"
 #include "cr_reach_flow/model_checking/predicates/predicate_config.hpp"
+#include "cr_reach_flow/model_checking/predicates/priority/ego_has_priority_predicate.hpp"
+#include "cr_reach_flow/model_checking/predicates/priority/ego_turning_direction_predicate.hpp"
+#include "cr_reach_flow/model_checking/predicates/priority/turning_direction_predicate.hpp"
 #include "cr_reach_flow/model_checking/predicates/velocity/drives_faster_predicate.hpp"
 #include "cr_reach_flow/model_checking/predicates/velocity/reverses_predicate.hpp"
 #include "cr_reach_flow/model_checking/predicates/velocity/slightly_higher_speed_predicate.hpp"
@@ -217,5 +220,38 @@ class PredicateFactory {
      * @return The created predicate.
      */
     [[nodiscard]] std::unique_ptr<velocity::ReversesPredicate> make_reverses_predicate(bool negated) const;
+
+    /**
+     * Create an ego has priority predicate using the factory's configuration.
+     *
+     * @param negated Whether the predicate is negated.
+     * @param obstacle_id ID of the obstacle.
+     * @param ego_dir Direction of ego vehicle
+     * @param obstacle_dir Direction of obstacle
+     * @return The created predicate.
+     */
+    [[nodiscard]] std::unique_ptr<priority::EgoHasPriorityPredicate>
+    make_ego_has_priority_predicate(bool negated, size_t obstacle_id, Direction ego_dir, Direction obstacle_dir) const;
+
+    /**
+     * Create an ego turning direction predicate using the factory's configuration.
+     *
+     * @param negated Whether the predicate is negated.
+     * @param ego_dir Direction of ego vehicle
+     * @return The created predicate.
+     */
+    [[nodiscard]] std::unique_ptr<priority::EgoTurningDirectionPredicate>
+    make_ego_turning_direction_predicate(bool negated, Direction ego_dir) const;
+
+    /**
+     * Create a turning direction predicate using the factory's configuration.
+     *
+     * @param negated Whether the predicate is negated.
+     * @param obstacle_id ID of the obstacle
+     * @param obstacle_dir Direction of obstacle
+     * @return The created predicate.
+     */
+    [[nodiscard]] std::unique_ptr<priority::TurningDirectionPredicate>
+    make_turning_direction_predicate(bool negated, size_t obstacle_id, Direction obstacle_dir) const;
 };
 } // namespace reach_flow::model_checking::predicates

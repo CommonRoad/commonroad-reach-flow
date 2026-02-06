@@ -3,7 +3,6 @@
 #include <commonroad_cpp/roadNetwork/road_network.h>
 
 using namespace reach_flow::model_checking::predicates::position;
-using reach_flow::layers::semantic::regions::Region;
 
 using reach_flow::sets::BaseSet;
 
