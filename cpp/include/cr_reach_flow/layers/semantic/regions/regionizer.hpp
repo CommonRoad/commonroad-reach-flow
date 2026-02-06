@@ -32,10 +32,10 @@ class Regionizer {
     static std::vector<std::shared_ptr<Region>>
     initialize(const std::shared_ptr<World> &world,
                const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs, double inflation_radius,
-               double minimal_area, const std::unordered_set<size_t> &route_lanelet_ids);
+               double minimal_area, const std::vector<size_t> &route_lanelet_ids);
 
     static std::vector<LaneletPolygon> get_relevant_lanelets(const std::shared_ptr<World> &world,
-                                                             const std::unordered_set<size_t> &route_lanelet_ids);
+                                                             const std::vector<size_t> &route_lanelet_ids);
 
     /**
      * Enlarge a polygon by a given margin.
@@ -79,7 +79,7 @@ class Regionizer {
      */
     Regionizer(const std::shared_ptr<World> &world,
                const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs, double inflation_radius = 0.8,
-               double minimal_area = 0.01, const std::unordered_set<size_t> &route_lanelet_ids = {});
+               double minimal_area = 0.01, const std::vector<size_t> &route_lanelet_ids = {});
 
     /**
      * Get the lanelet regions.

@@ -14,13 +14,13 @@ using reach_flow::sets::BaseSet;
 
 Regionizer::Regionizer(const std::shared_ptr<World> &world,
                        const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs, double inflation_radius,
-                       double minimal_area, const std::unordered_set<size_t> &route_lanelet_ids)
+                       double minimal_area, const std::vector<size_t> &route_lanelet_ids)
     : regions(initialize(world, ego_ccs, inflation_radius, minimal_area, route_lanelet_ids)) {}
 
 std::vector<std::shared_ptr<Region>>
 Regionizer::initialize(const std::shared_ptr<World> &world,
                        const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs, double inflation_radius,
-                       double minimal_area, const std::unordered_set<size_t> &route_lanelet_ids) {
+                       double minimal_area, const std::vector<size_t> &route_lanelet_ids) {
     auto lanelet_polygons = get_relevant_lanelets(world, route_lanelet_ids);
     // Inflate according to ego shape
     auto inflated_lanelet_polygons =
@@ -73,8 +73,7 @@ Regionizer::initialize(const std::shared_ptr<World> &world,
 }
 
 std::vector<Regionizer::LaneletPolygon>
-Regionizer::get_relevant_lanelets(const std::shared_ptr<World> &world,
-                                  const std::unordered_set<size_t> &route_lanelet_ids) {
+Regionizer::get_relevant_lanelets(const std::shared_ptr<World> &world, const std::vector<size_t> &route_lanelet_ids) {
     if (route_lanelet_ids.empty()) {
         auto lanelet_polygons =
             world->getRoadNetwork()->getLaneletNetwork() | std::views::transform([](const auto &lanelet) {
@@ -82,8 +81,10 @@ Regionizer::get_relevant_lanelets(const std::shared_ptr<World> &world,
             });
         return {lanelet_polygons.begin(), lanelet_polygons.end()};
     }
+
+    std::unordered_set<size_t> set_route_lanelet_ids(route_lanelet_ids.begin(), route_lanelet_ids.end());
     auto route_lanelets = world->getRoadNetwork()->getLaneletNetwork() | std::views::filter([&](const auto &lanelet) {
-                              return route_lanelet_ids.contains(lanelet->getId());
+                              return set_route_lanelet_ids.contains(lanelet->getId());
                           });
 
     // Add all lanelets that are adjacent to route lanelets

@@ -10,7 +10,7 @@ namespace reach_flow::model_checking::predicates::position {
 class InIntersectionConflictAreaOfEgoPredicate : public RegionIndependentPredicate {
   private:
     size_t obstacle_id;
-    std::unordered_set<size_t> route_lanelet_ids;
+    std::vector<size_t> route_lanelet_ids;
 
     [[nodiscard]] std::vector<sets::BaseSet>
     restrict_base_set_positive(int step, sets::BaseSet base_set, const std::shared_ptr<World> &world,
@@ -24,14 +24,10 @@ class InIntersectionConflictAreaOfEgoPredicate : public RegionIndependentPredica
      * Creates vector of all the lanelets with type intersection on the route of the ego vehicle
 
      * @param world World
-     * @param ego_ccs curvilinear coordinate system
      * @return The vector of lanelets
      */
-    [[nodiscard]] std::vector<std::shared_ptr<Lanelet>> get_ego_lanelets_from_route_type_intersection(
-        const std::shared_ptr<World> &world,
-        const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs) const;
-
-    [[nodiscard]] bg::model::linestring<point_type> eigenToLineString(const geometry::EigenPolyline &poly) const;
+    [[nodiscard]] std::vector<std::shared_ptr<Lanelet>>
+    get_ego_lanelets_from_route_type_intersection(const std::shared_ptr<World> &world) const;
 
   public:
     /**
@@ -41,7 +37,6 @@ class InIntersectionConflictAreaOfEgoPredicate : public RegionIndependentPredica
      * @param obstacle_id ID of the obstacle vehicle that is in the intersection area of ego vehicle
      * @param route_lanelet_ids Lanelet IDs along the route of ego vehicle
      */
-    InIntersectionConflictAreaOfEgoPredicate(bool negated, size_t obstacle_id,
-                                             std::unordered_set<size_t> route_lanelet_ids);
+    InIntersectionConflictAreaOfEgoPredicate(bool negated, size_t obstacle_id, std::vector<size_t> route_lanelet_ids);
 };
 } // namespace reach_flow::model_checking::predicates::position
