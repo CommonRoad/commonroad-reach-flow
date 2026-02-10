@@ -24,10 +24,8 @@ class CausesBrakingIntersectionPredicateTest : public testing::Test {
     static constexpr double tolerance = 1e-5; // less than the default value for eps2 in CLCS
 
     // the separating line is y=1
-    CausesBrakingIntersectionPredicate pos_pred_cartesian{false, 200, 4.5, 9.5, -1, line_sample_dist, true};
-    CausesBrakingIntersectionPredicate neg_pred_cartesian{true, 200, 4.5, 9.5, -1, line_sample_dist, true};
-    CausesBrakingIntersectionPredicate pos_pred_ccs{false, 200, 4.5, 9.5, -1, line_sample_dist, false};
-    CausesBrakingIntersectionPredicate neg_pred_ccs{true, 200, 4.5, 9.5, -1, line_sample_dist, false};
+    CausesBrakingIntersectionPredicate pos_pred{false, 200, 4.5, 9.5, -1, line_sample_dist};
+    CausesBrakingIntersectionPredicate neg_pred{true, 200, 4.5, 9.5, -1, line_sample_dist};
 };
 
 inline std::ostream &operator<<(std::ostream &os, const reach_flow::sets::BaseSet &baseset) {

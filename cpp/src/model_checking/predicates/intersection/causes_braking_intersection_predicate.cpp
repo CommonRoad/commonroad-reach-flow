@@ -14,8 +14,7 @@ using reach_flow::sets::BaseSet;
 CausesBrakingIntersectionPredicate::CausesBrakingIntersectionPredicate(bool negated, size_t obstacle_id,
                                                                        double ego_length, double distance_threshold,
                                                                        double acceleration_threshold,
-                                                                       double line_sample_distance,
-                                                                       bool approx_line_in_cartesian_coords)
+                                                                       double line_sample_distance)
     : RegionIndependentPredicate(negated), obstacle_id(obstacle_id), ego_length(ego_length),
       distance_threshold(distance_threshold), acceleration_threshold(acceleration_threshold),
       line_sample_distance(line_sample_distance) {
@@ -92,7 +91,7 @@ std::vector<BaseSet> CausesBrakingIntersectionPredicate::restrict_base_set_negat
 
     if (other_acceleration > acceleration_threshold) {
         // other is not braking -- ego is not causing braking
-        return {};
+        return {std::move(base_set)};
     }
 
     auto other_front_global = get_obstacle_front_global_position(step, other);

@@ -53,7 +53,6 @@ class CausesBrakingIntersectionPredicate : public RegionIndependentPredicate {
      * @param ego_length Length of the ego vehicle.
      */
     CausesBrakingIntersectionPredicate(bool negated, size_t obstacle_id, double ego_length, double distance_threshold,
-                                       double acceleration_threshold, double line_sample_distance,
-                                       bool approx_line_in_cartesian_coords);
+                                       double acceleration_threshold, double line_sample_distance);
 };
 } // namespace reach_flow::model_checking::predicates::intersection
