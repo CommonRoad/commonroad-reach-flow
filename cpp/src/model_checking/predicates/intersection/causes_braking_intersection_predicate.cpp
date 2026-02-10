@@ -69,8 +69,8 @@ std::vector<BaseSet> CausesBrakingIntersectionPredicate::restrict_base_set_posit
                                                                       is_other_front_on_negative_side);
     } catch (std::logic_error &e) {
         spdlog::warn("CausesBrakingIntersectionPredicate failed at time step {} for obstacle {}, cannot restrict "
-                     "reach node.",
-                     step, obstacle_id);
+                     "reach node.\n{}",
+                     step, obstacle_id, e.what());
         return {std::move(base_set)};
     }
 
@@ -120,8 +120,8 @@ std::vector<BaseSet> CausesBrakingIntersectionPredicate::restrict_base_set_negat
                                                                       !is_other_front_on_negative_side);
     } catch (std::logic_error &e) {
         spdlog::warn("CausesBrakingIntersectionPredicate failed at time step {} for obstacle {}, cannot restrict "
-                     "reach node.",
-                     step, obstacle_id);
+                     "reach node.\n{}",
+                     step, obstacle_id, e.what());
         return {std::move(base_set)};
     }
 

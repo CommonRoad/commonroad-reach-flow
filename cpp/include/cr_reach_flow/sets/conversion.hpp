@@ -21,7 +21,7 @@ namespace reach_flow::sets::conversion {
  * Sample a segment equidistantly.
  * @param segment The segment.
  * @param sample_dist The distance between adjacent sample points.
- * @return The list of sampled points.
+ * @return The list of sampled points. Both endpoints of the segment are always included.
  */
 [[nodiscard]] geometry::EigenPolyline sample_segment(const BoostSegment &segment, double sample_dist);
 

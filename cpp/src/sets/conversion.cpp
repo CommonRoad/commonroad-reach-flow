@@ -30,7 +30,8 @@ geometry::EigenPolyline conversion::sample_segment(const BoostSegment &segment, 
     double dy_sample = dy / sample_num;
     geometry::EigenPolyline sample_points;
     sample_points.reserve(static_cast<size_t>(sample_num + 1));
-    for (int i = 0; i < sample_num; i++) {
+    sample_points.emplace_back(segment.first.x, segment.first.y);
+    for (int i = 1; i < sample_num; i++) {
         Eigen::Vector2d samplePoint{segment.first.x + i * dx_sample, segment.first.y + i * dy_sample};
         sample_points.emplace_back(samplePoint);
     }

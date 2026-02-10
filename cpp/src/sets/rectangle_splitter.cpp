@@ -11,6 +11,9 @@ RectangleSplitter::RectangleSplitter(const Rectangle &rectangle,
     : rectangle(rectangle) {
     interior_polylines.reserve(interior_polylines_data.size());
     for (const auto &interior_polyline : interior_polylines_data) {
+        if (interior_polyline.size() <= 1) { // an interior polyline should always contain at least two endpoints
+            continue;
+        }
         interior_polylines.emplace_back(interior_polyline);
     }
 
@@ -136,6 +139,7 @@ std::vector<RectangleSplitter::Region> RectangleSplitter::split_and_get_all_regi
 }
 
 Rectangle RectangleSplitter::compute_AABB_for_polyline(const std::span<const Eigen::Vector2d> &polyline) {
+    assert(!polyline.empty());
     Rectangle bbox;
 
     auto min_x_it = std::ranges::min_element(polyline, [](auto const &p1, auto const &p2) { return p1.x() < p2.x(); });
@@ -165,6 +169,8 @@ Eigen::Vector2d RectangleSplitter::get_coordinates_of_vertex(const vertex_type_a
             return {rectangle.x_max, rectangle.y_min};
         case BottomLeft:
             return {rectangle.x_min, rectangle.y_min};
+        default:
+            throw std::invalid_argument("Invalid vertex type");
         }
     } else {
         auto [idx_polyline, is_head_else_tail] = std::get<IntersectionPoint>(vertex);
