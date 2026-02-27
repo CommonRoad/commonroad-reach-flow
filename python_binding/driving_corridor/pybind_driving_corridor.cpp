@@ -15,6 +15,7 @@
 #include <nanobind/stl/optional.h>
 #include <nanobind/stl/pair.h>
 #include <nanobind/stl/shared_ptr.h>
+#include <nanobind/stl/unordered_set.h>
 #include <nanobind/stl/vector.h>
 
 namespace nb = nanobind;
@@ -81,11 +82,10 @@ template <typename T> void export_reach_node_cost(nb::module_ &module, const cha
 }
 
 template <typename T, std::totally_ordered U>
-void export_connected_component_cost(py::module &module, const char *name) {
-    py::class_<cost_functions::connected_component::ConnectedComponentCost<T, U>,
-               std::shared_ptr<cost_functions::connected_component::ConnectedComponentCost<T, U>>,
-               PyConnectedComponentCost<T, U>>(module, name)
-        .def(py::init<>())
+void export_connected_component_cost(nb::module_ &module, const char *name) {
+    nb::class_<cost_functions::connected_component::ConnectedComponentCost<T, U>, PyConnectedComponentCost<T, U>>(
+        module, name)
+        .def(nb::init<>())
         .def("compute_cost", &cost_functions::connected_component::ConnectedComponentCost<T, U>::compute_cost,
              "conn_comp"_a, "time_step"_a);
 }
