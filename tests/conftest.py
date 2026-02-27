@@ -36,4 +36,4 @@ def _load_scenario_from_file(
 
 @pytest.fixture
 def zam_merge_scenario() -> Tuple[Scenario, PlanningProblem, CurvilinearCoordinateSystem]:
-    return _load_scenario_from_file(_PROJECT_DIR / "scenarios/ZAM_Merge-1_1_T-1.xml")
+    return _load_scenario_from_file(_PROJECT_DIR / "scenarios/original/ZAM_Merge-1_1_T-1.xml")
