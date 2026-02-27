@@ -63,7 +63,7 @@ class Runner:
         self.splitter_params.minimum_region_area = 0.01
         self.splitter_params.lanelet_inflation_radius = self.inflation_radius
         # read scenario
-        scenario_path = "scenarios/ZAM_Merge-1_1_T-1.xml"
+        scenario_path = "scenarios/original/ZAM_Merge-1_1_T-1.xml"
         # scenario_path = "scenarios/ZAM_Yield-1_1_T-1.xml"
         # scenario_path = "scenarios/USA_US101-6_1_T-1.xml"
         # scenario_path = "scenarios/ZAM_Tutorial-1_2_T-1.xml"
@@ -178,8 +178,8 @@ class Runner:
 
         return graph
 
-    @staticmethod
     def extract_corridors(
+        self,
         reach_graph: core.graphs.DynamicReachGraph,
     ) -> List[core.driving_corridor.DynamicDrivingCorridor]:
         tic = time.perf_counter()
@@ -241,7 +241,7 @@ class Runner:
                 assert (
                     len(seen_vertices) == 1
                 ), "All reach graph nodes at a step in a driving corridor belong to the same connected component"
-            draw_with_slider(step_start, step_end, scenario, planning_problem, corridor.reach_graph, clcs)
+            self.draw_with_slider(corridor.reach_graph)
             sns.scatterplot(
                 y=reach_graph_dataframe["ReachNode_id"],
                 x=reach_graph_dataframe["Timestep"],
@@ -253,7 +253,7 @@ class Runner:
             #     marker="X",
             # )
             plt.show()
-            return driving_corridors
+        return driving_corridors
 
     def draw_with_slider(
         self,
