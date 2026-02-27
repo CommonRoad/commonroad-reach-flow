@@ -32,15 +32,15 @@ gdb -ex r --args python3 -m commonroad-reach-flow.IRL.IRL_main
 ### Data-flow for IRL training
 The data-flow for training the IRL model is shown in the following diagram.
 
-** Generate training data **
-└── otf_extraction.py ***run this script***
-   └── otf_extraction.identify_driving_corridors *Method for iterating through all XML files(scenarios) at a location*
-      ├── *Reachability analysis and Corridor Generation on the scenario*
-      └── expert_trajectories.save_conncomp_graph_as_dataframe(component_graph, driving_corridors, scenario_name)
-         ├── *Method to save connectedComponents graphs as Dataframes stored as CSV files*
-         ├── expert_trajectories.decide_expert_trajectory(ConnCompGraphDF)
-         │  └── *Determines the expert driving corridor among available driving corridors*
-         └── *Driving Corridor is saved as a CSV file. Driving Corridor contains expert driving corridor information*
+** Generate training data **<br>
+└── otf_extraction.py ***run this script***<br>
+   └── otf_extraction.identify_driving_corridors *Method for iterating through all XML files(scenarios) at a location*<br>
+      ├── *Reachability analysis and Corridor Generation on the scenario*<br>
+      └── expert_trajectories.save_conncomp_graph_as_dataframe(component_graph, driving_corridors, scenario_name)<br>
+         ├── *Method to save connectedComponents graphs as Dataframes stored as CSV files*<br>
+         ├── expert_trajectories.decide_expert_trajectory(ConnCompGraphDF)<br>
+         │  └── *Determines the expert driving corridor among available driving corridors*<br>
+         └── *Driving Corridor is saved as a CSV file. Driving Corridor contains expert driving corridor information*<br>
 
 ** Train the IRL reward function **
 └── IRL_main.py ***run this script***
