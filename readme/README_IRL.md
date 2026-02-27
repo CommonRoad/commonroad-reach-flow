@@ -42,26 +42,26 @@ The data-flow for training the IRL model is shown in the following diagram.
          │  └── *Determines the expert driving corridor among available driving corridors*<br>
          └── *Driving Corridor is saved as a CSV file. Driving Corridor contains expert driving corridor information*<br>
 
-** Train the IRL reward function **
-└── IRL_main.py ***run this script***
-   ├── *Initialize or load the IRL NN. Then handles training epochs, generating MDP envs per scenario, sending the MDP envs to the IRL agent*
-   ├── **Training loop**
-   │  ├── cr_mdp.ReachGraphMDP(scenario_filepath) *Create the MDP environment, per scenario*
-   │  ├── value_itertation.ValueIterationAgent(env) *Create Expert agent*
-   │  ├── expert_trajectories.generate_demonstrations(expert_agent, env, n_trajectories) *Generate expert demonstrations*
-   │  ├── IRL_agent.MaximumEntropyDeepIRL(env, demonstrations, reward_net, optimizer, iterations).train() *Train the IRL reward network*
-   │  └── *Repeated for all scenarios in the training set*
-   ├── **Validation loop**
-   │  ├── reward_net.eval() *Change to evaluation mode during Validation*
-   │  ├── cr_mdp.ReachGraphMDP(scenario_filepath) *Create the MDP environment, per scenario*
-   │  ├── IRL_agent.MaximumEntropyDeepIRL(env, demonstrations, reward_net, optimizer, iterations).validate() *Validate the IRL reward network*
-   │  ├── MaximumEntropyDeepIRL.save_network_checkpoint(epoch) *Save the model checkpoint*
-   │  └── *Repeated for all scenarios in the validation set*
-   └── **Test loop**
-      ├── reward_net.eval() *Change to evaluation mode during Test*
-      ├── cr_mdp.ReachGraphMDP(scenario_filepath) *Create the MDP environment, per scenario*
-      ├── IRL_agent.MaximumEntropyDeepIRL(env, demonstrations, reward_net, optimizer, iterations).validate() *Reuse the validation method*
-      └── *Repeated for all scenarios in the Test set*
+** Train the IRL reward function **<br>
+└── IRL_main.py ***run this script***<br>
+   ├── *Initialize or load the IRL NN. Then handles training epochs, generating MDP envs per scenario, sending the MDP envs to the IRL agent*<br>
+   ├── **Training loop**<br>
+   │  ├── cr_mdp.ReachGraphMDP(scenario_filepath) *Create the MDP environment, per scenario*<br>
+   │  ├── value_itertation.ValueIterationAgent(env) *Create Expert agent*<br>
+   │  ├── expert_trajectories.generate_demonstrations(expert_agent, env, n_trajectories) *Generate expert demonstrations*<br>
+   │  ├── IRL_agent.MaximumEntropyDeepIRL(env, demonstrations, reward_net, optimizer, iterations).train() *Train the IRL reward network*<br>
+   │  └── *Repeated for all scenarios in the training set*<br>
+   ├── **Validation loop**<br>
+   │  ├── reward_net.eval() *Change to evaluation mode during Validation*<br>
+   │  ├── cr_mdp.ReachGraphMDP(scenario_filepath) *Create the MDP environment, per scenario*<br>
+   │  ├── IRL_agent.MaximumEntropyDeepIRL(env, demonstrations, reward_net, optimizer, iterations).validate() *Validate the IRL reward network*<br>
+   │  ├── MaximumEntropyDeepIRL.save_network_checkpoint(epoch) *Save the model checkpoint*<br>
+   │  └── *Repeated for all scenarios in the validation set*<br>
+   └── **Test loop**<br>
+      ├── reward_net.eval() *Change to evaluation mode during Test*<br>
+      ├── cr_mdp.ReachGraphMDP(scenario_filepath) *Create the MDP environment, per scenario*<br>
+      ├── IRL_agent.MaximumEntropyDeepIRL(env, demonstrations, reward_net, optimizer, iterations).validate() *Reuse the validation method*<br>
+      └── *Repeated for all scenarios in the Test set*<br>
 
 
 ### Simplified Software Structure of the files modified in this branch
@@ -73,76 +73,76 @@ otf_extraction.py has been modified to iterate over all scenarios in the dataset
 A more complete software structure is shown in the file simplified_software_structure.txt.
 Here it is annotated with some comments.
 
-├── data
-│  ├── cost_graphs
-│  │  └── *Early illustrations of the costs calculated by a manually defined cost function*
-│  ├── networks
-│  │  └── *Collection of pre-trained networks*
-│  ├── plots
-│  │  └── *Assortment of plots, primarely used for understanding.*
-│  └── trajectories
-│     ├── *Collection of all the CSV used in the experiments.*
-│     └── dataframes
-│        ├── csv
-│        │  ├── *All CSV files*
-│        │  └── (Total: 16739 files)
-│        ├── csv_reachgraph
-│        │  ├── *CSV files containing the reachability graph of the trajectories, not used for learning (redundant).*
-│        │  └── (Total: 16739 files)
-│        ├── csv_test
-│        │  ├── *Test CSV files*
-│        │  └── (Total: 1675 files)
-│        ├── csv_train
-│        │  ├── *Train CSV files*
-│        │  └── (Total: 11717 files)
-│        └── csv_val
-│           ├── *Validation CSV files*
-│           └── (Total: 3347 files)
-├── IRL
-│  ├── *Folder containing the code for the IRL implementation*
-│  ├── environmets
-│  │  ├── base_mdp.py
-│  │  │  └── *A simple Markov Decision Process (MDP) environment. Used as the base for the cr_mdp environment used in learning*
-│  │  └── cr_mdp.py
-│  │     └── *A Environment script for handling the adaption of CR ConnCompGraphs into Gymnasium envs*
-│  ├── expert_trajectories.py
-│  │  └── *Methods for handling the expert trajectories, generate expert demonstrations, save ConnCompGraphs as CSV, and deciding the expert driving corridor*
-│  ├── IRL_agent.py
-│  │  └── *The IRL agent implementation, includes the script for training on a single scenario*
-│  ├── IRL_main.py
-│  │  └── *The main IRL handler, initiates the IRL and expert agents, and handles the training loop*
-│  ├── transformer_net.py
-│  │  └── *Script where the transformer network is defined*
-│  └── value_iteration.py
-│     └── *Approximate value iteration implementation, used to compute policy from rewards*
-├── main.py
-├── otf_extraction.py
-├── runs
-│  ├── *Collection of the runs collected during training* (Used in TensorBoard)
-│  ├── CSV_generation
-│  │  └── *Log of conversion of the scenarios to CSV*
-│  └── Transformer_IRL
-│     └── *Training run log*
-├── scenarios
-│  ├── highD_converted
-│  │  └── *HighD scenarios converted to xml*
-│  └── original
-│     └── *Original scenarios included in commonroad-reach-flow*
-├── temp.py
-│  └── *Temp file used for various purposes during development, now contains a plot used in the final presentation*
-└── utils
-   ├── *Utiliation methods, used for different purposes during development*
-   ├── *Mostly not relevant to the IRL implementation, handle_dataset.py is used to do the train-test-val split*
-   ├── config.py
-   │  └── *Configuration file for the IRL implementation*
-   ├── handle_dataset.py
-   │  └── *Conducts the train-test-val split, and can identify unconverted scenarios by comparing two directories*
-   ├── verbose_info.py
-   │  └── *Contains several methods which are not used for IRL training, but was used during development for understanding*
-   ├── visualize_costs.py
-   │  └── *Offers the CostVisualizer class, which can be used in otf_extraction to add calculated cost to an networkx Graph for visualization purposes*
-   └── visualize_graph.py
-      └── *Creates a visualization of the ConnCompGraph from a CSV file contain scenario information*
+├── data<br>
+│  ├── cost_graphs<br>
+│  │  └── *Early illustrations of the costs calculated by a manually defined cost function*<br>
+│  ├── networks<br>
+│  │  └── *Collection of pre-trained networks*<br>
+│  ├── plots<br>
+│  │  └── *Assortment of plots, primarely used for understanding.*<br>
+│  └── trajectories<br>
+│     ├── *Collection of all the CSV used in the experiments.*<br>
+│     └── dataframes<br>
+│        ├── csv<br>
+│        │  ├── *All CSV files*<br>
+│        │  └── (Total: 16739 files)<br>
+│        ├── csv_reachgraph<br>
+│        │  ├── *CSV files containing the reachability graph of the trajectories, not used for learning (redundant).*<br>
+│        │  └── (Total: 16739 files)<br>
+│        ├── csv_test<br>
+│        │  ├── *Test CSV files*<br>
+│        │  └── (Total: 1675 files)<br>
+│        ├── csv_train<br>
+│        │  ├── *Train CSV files*<br>
+│        │  └── (Total: 11717 files)<br>
+│        └── csv_val<br>
+│           ├── *Validation CSV files*<br>
+│           └── (Total: 3347 files)<br>
+├── IRL<br>
+│  ├── *Folder containing the code for the IRL implementation*<br>
+│  ├── environmets<br>
+│  │  ├── base_mdp.py<br>
+│  │  │  └── *A simple Markov Decision Process (MDP) environment. Used as the base for the cr_mdp environment used in learning*<br>
+│  │  └── cr_mdp.py<br>
+│  │     └── *A Environment script for handling the adaption of CR ConnCompGraphs into Gymnasium envs*<br>
+│  ├── expert_trajectories.py<br>
+│  │  └── *Methods for handling the expert trajectories, generate expert demonstrations, save ConnCompGraphs as CSV, and deciding the expert driving corridor*<br>
+│  ├── IRL_agent.py<br>
+│  │  └── *The IRL agent implementation, includes the script for training on a single scenario*<br>
+│  ├── IRL_main.py<br>
+│  │  └── *The main IRL handler, initiates the IRL and expert agents, and handles the training loop*<br>
+│  ├── transformer_net.py<br>
+│  │  └── *Script where the transformer network is defined*<br>
+│  └── value_iteration.py<br>
+│     └── *Approximate value iteration implementation, used to compute policy from rewards*<br>
+├── main.py<br>
+├── otf_extraction.py<br>
+├── runs<br>
+│  ├── *Collection of the runs collected during training* (Used in TensorBoard)<br>
+│  ├── CSV_generation<br>
+│  │  └── *Log of conversion of the scenarios to CSV*<br>
+│  └── Transformer_IRL<br>
+│     └── *Training run log*<br>
+├── scenarios<br>
+│  ├── highD_converted<br>
+│  │  └── *HighD scenarios converted to xml*<br>
+│  └── original<br>
+│     └── *Original scenarios included in commonroad-reach-flow*<br>
+├── temp.py<br>
+│  └── *Temp file used for various purposes during development, now contains a plot used in the final presentation*<br>
+└── utils<br>
+   ├── *Utiliation methods, used for different purposes during development*<br>
+   ├── *Mostly not relevant to the IRL implementation, handle_dataset.py is used to do the train-test-val split*<br>
+   ├── config.py<br>
+   │  └── *Configuration file for the IRL implementation*<br>
+   ├── handle_dataset.py<br>
+   │  └── *Conducts the train-test-val split, and can identify unconverted scenarios by comparing two directories*<br>
+   ├── verbose_info.py<br>
+   │  └── *Contains several methods which are not used for IRL training, but was used during development for understanding*<br>
+   ├── visualize_costs.py<br>
+   │  └── *Offers the CostVisualizer class, which can be used in otf_extraction to add calculated cost to an networkx Graph for visualization purposes*<br>
+   └── visualize_graph.py<br>
+      └── *Creates a visualization of the ConnCompGraph from a CSV file contain scenario information*<br>
 
 
 ### Nice-to-have features
