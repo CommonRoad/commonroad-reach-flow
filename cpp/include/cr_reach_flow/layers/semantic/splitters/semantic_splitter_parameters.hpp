@@ -10,7 +10,5 @@ struct SemanticSplitterParameters {
     double lanelet_inflation_radius{0.8};
 
     reach_flow::model_checking::predicates::PredicateConfiguration predicate_config;
-
-    std::unordered_set<size_t> route_lanelet_ids;
 };
 } // namespace reach_flow::layers::semantic::splitters

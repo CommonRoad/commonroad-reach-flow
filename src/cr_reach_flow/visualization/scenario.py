@@ -7,7 +7,8 @@ from commonroad.planning.planning_problem import PlanningProblem
 from commonroad.scenario.scenario import Scenario
 from commonroad.visualization.draw_params import MPDrawParams, ShapeParams
 from commonroad.visualization.mp_renderer import MPRenderer
-from commonroad_dc.pycrccosy import CurvilinearCoordinateSystem
+from commonroad_clcs import pycrccosy
+from commonroad_clcs.pycrccosy import CurvilinearCoordinateSystem
 from matplotlib import pyplot as plt
 from matplotlib.axes import Axes
 from matplotlib.widgets import Slider
@@ -86,7 +87,7 @@ def draw_with_regions(
     scenario.draw(rnd)
     planning_problem.draw(rnd)
 
-    # draw reions
+    # draw regions
     colors = sns.color_palette("deep")
     color_idx = 0
     for region in regions:
@@ -115,7 +116,7 @@ def convert_to_cartesian_polygons(
         vertex3 = CLCS.convert_to_cartesian_coords(p_lon_max, p_lat_max)
         vertex4 = CLCS.convert_to_cartesian_coords(p_lon_min, p_lat_max)
 
-    except ValueError:
+    except (pycrccosy.CurvilinearProjectionDomainLongitudinalError, pycrccosy.CurvilinearProjectionDomainLateralError):
         return []
 
     else:
@@ -123,7 +124,7 @@ def convert_to_cartesian_polygons(
         vector_p_lon_max = vertex2 - vertex3
         unit_vector_1 = vector_p_lon_min / np.linalg.norm(vector_p_lon_min)
         unit_vector_2 = vector_p_lon_max / np.linalg.norm(vector_p_lon_max)
-        dot_product = np.dot(unit_vector_1, unit_vector_2)
+        dot_product = np.clip(np.dot(unit_vector_1, unit_vector_2), -1, 1)
         angle = np.arccos(dot_product)
 
         if split_wrt_angle and np.abs(angle) > 0.2:

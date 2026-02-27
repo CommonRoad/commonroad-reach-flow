@@ -5,8 +5,8 @@
 using namespace reach_flow::driving_corridor::cost_functions::connected_component;
 
 TrapStateCostTest::TrapStateCostTest()
-    : automaton(
-          std::make_shared<reach_flow::model_checking::FiniteAutomaton>(std::vector<std::string>{"G a", "G b"}, true)),
+    : automaton(std::make_shared<reach_flow::model_checking::FiniteAutomaton>(
+          std::vector<std::string>{"F a & G b", "F b & G a"}, true)),
       trap_state_cost(automaton, final_time_step) {
     reach_nodes.node11->set_current_automaton_states({zero_trapped_zero_accepting});
     reach_nodes.node12->set_current_automaton_states({one_trapped});

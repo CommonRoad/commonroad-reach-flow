@@ -5,7 +5,7 @@
 using namespace reach_flow::sets;
 
 TEST_F(BaseSetTest, ConvexUnion) {
-    auto base_set_2 = BaseSet(Polygon{-1, 3, 6, 16}, Polygon{8, -4, 14, 4});
+    auto base_set_2 = BaseSet(ReachPolygon{-1, 3, 6, 16}, ReachPolygon{8, -4, 14, 4});
     auto unified = BaseSet::convex_union({base_set, base_set_2});
     EXPECT_EQ(unified.position_rectangle(), Rectangle(-1, 7, 6, 15));
     EXPECT_EQ(unified.lon_polygon().bounding_box(), Rectangle(-1, 0, 6, 16));
@@ -16,34 +16,34 @@ TEST_F(BaseSetTest, PositionRectangle) { EXPECT_EQ(base_set.position_rectangle()
 
 TEST_F(BaseSetTest, Intersects) {
     EXPECT_TRUE(base_set.intersects(base_set));
-    EXPECT_TRUE(base_set.intersects(BaseSet{Polygon{0, 0, 5, 5}, Polygon{10, 0, 15, 5}}));
-    EXPECT_TRUE(base_set.intersects(BaseSet{Polygon{0, 0, 5, 5}, Polygon{10, 0, 16, 5}}));
-    EXPECT_TRUE(base_set.intersects(BaseSet{Polygon{5, 0, 10, 5}, Polygon{10, 0, 15, 5}}));
-    EXPECT_TRUE(base_set.intersects(BaseSet{Polygon{5, 0, 10, 5}, Polygon{15, 0, 20, 5}}));
+    EXPECT_TRUE(base_set.intersects(BaseSet{ReachPolygon{0, 0, 5, 5}, ReachPolygon{10, 0, 15, 5}}));
+    EXPECT_TRUE(base_set.intersects(BaseSet{ReachPolygon{0, 0, 5, 5}, ReachPolygon{10, 0, 16, 5}}));
+    EXPECT_TRUE(base_set.intersects(BaseSet{ReachPolygon{5, 0, 10, 5}, ReachPolygon{10, 0, 15, 5}}));
+    EXPECT_TRUE(base_set.intersects(BaseSet{ReachPolygon{5, 0, 10, 5}, ReachPolygon{15, 0, 20, 5}}));
 
-    EXPECT_FALSE(base_set.intersects(BaseSet{Polygon{6, 0, 10, 5}, Polygon{10, 0, 15, 5}}));
-    EXPECT_FALSE(base_set.intersects(BaseSet{Polygon{0, 0, 5, 5}, Polygon{16, 0, 20, 5}}));
+    EXPECT_FALSE(base_set.intersects(BaseSet{ReachPolygon{6, 0, 10, 5}, ReachPolygon{10, 0, 15, 5}}));
+    EXPECT_FALSE(base_set.intersects(BaseSet{ReachPolygon{0, 0, 5, 5}, ReachPolygon{16, 0, 20, 5}}));
 }
 
 TEST_F(BaseSetTest, InteriorIntersects) {
     EXPECT_TRUE(base_set.interior_intersects(base_set));
-    EXPECT_TRUE(base_set.interior_intersects(BaseSet{Polygon{0, 0, 5, 5}, Polygon{10, 0, 15, 5}}));
-    EXPECT_TRUE(base_set.interior_intersects(BaseSet{Polygon{0, 0, 5, 5}, Polygon{10, 0, 16, 5}}));
+    EXPECT_TRUE(base_set.interior_intersects(BaseSet{ReachPolygon{0, 0, 5, 5}, ReachPolygon{10, 0, 15, 5}}));
+    EXPECT_TRUE(base_set.interior_intersects(BaseSet{ReachPolygon{0, 0, 5, 5}, ReachPolygon{10, 0, 16, 5}}));
 
-    EXPECT_FALSE(base_set.interior_intersects(BaseSet{Polygon{5, 0, 10, 5}, Polygon{10, 0, 15, 5}}));
-    EXPECT_FALSE(base_set.interior_intersects(BaseSet{Polygon{5, 0, 10, 5}, Polygon{15, 0, 20, 5}}));
-    EXPECT_FALSE(base_set.interior_intersects(BaseSet{Polygon{6, 0, 10, 5}, Polygon{10, 0, 15, 5}}));
-    EXPECT_FALSE(base_set.interior_intersects(BaseSet{Polygon{0, 0, 5, 5}, Polygon{16, 0, 20, 5}}));
+    EXPECT_FALSE(base_set.interior_intersects(BaseSet{ReachPolygon{5, 0, 10, 5}, ReachPolygon{10, 0, 15, 5}}));
+    EXPECT_FALSE(base_set.interior_intersects(BaseSet{ReachPolygon{5, 0, 10, 5}, ReachPolygon{15, 0, 20, 5}}));
+    EXPECT_FALSE(base_set.interior_intersects(BaseSet{ReachPolygon{6, 0, 10, 5}, ReachPolygon{10, 0, 15, 5}}));
+    EXPECT_FALSE(base_set.interior_intersects(BaseSet{ReachPolygon{0, 0, 5, 5}, ReachPolygon{16, 0, 20, 5}}));
 }
 
 TEST_F(BaseSetTest, ContainsBaseSet) {
     EXPECT_TRUE(base_set.contains(base_set));
-    EXPECT_TRUE(base_set.contains(BaseSet{Polygon{0, 0, 5, 5}, Polygon{10, 0, 15, 5}}));
+    EXPECT_TRUE(base_set.contains(BaseSet{ReachPolygon{0, 0, 5, 5}, ReachPolygon{10, 0, 15, 5}}));
 
-    EXPECT_FALSE(base_set.contains(BaseSet{Polygon{5, 0, 10, 5}, Polygon{10, 0, 15, 5}}));
-    EXPECT_FALSE(base_set.contains(BaseSet{Polygon{0, 0, 5, 5}, Polygon{10, 0, 16, 5}}));
-    EXPECT_FALSE(base_set.contains(BaseSet{Polygon{6, 0, 10, 5}, Polygon{10, 0, 15, 5}}));
-    EXPECT_FALSE(base_set.contains(BaseSet{Polygon{0, 0, 5, 5}, Polygon{16, 0, 20, 5}}));
+    EXPECT_FALSE(base_set.contains(BaseSet{ReachPolygon{5, 0, 10, 5}, ReachPolygon{10, 0, 15, 5}}));
+    EXPECT_FALSE(base_set.contains(BaseSet{ReachPolygon{0, 0, 5, 5}, ReachPolygon{10, 0, 16, 5}}));
+    EXPECT_FALSE(base_set.contains(BaseSet{ReachPolygon{6, 0, 10, 5}, ReachPolygon{10, 0, 15, 5}}));
+    EXPECT_FALSE(base_set.contains(BaseSet{ReachPolygon{0, 0, 5, 5}, ReachPolygon{16, 0, 20, 5}}));
 }
 
 TEST_F(BaseSetTest, ContainsPoint) {

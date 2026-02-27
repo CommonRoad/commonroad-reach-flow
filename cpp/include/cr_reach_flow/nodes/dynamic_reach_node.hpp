@@ -24,8 +24,8 @@ class DynamicReachNode {
   private:
     std::optional<sets::BaseSet> set;
     std::optional<std::unordered_set<size_t>> parent_ids;
-    std::optional<model_checking::StateSet> source_states;
-    std::optional<model_checking::StateSet> target_states;
+    std::optional<model_checking::AutStateSet> source_states;
+    std::optional<model_checking::AutStateSet> target_states;
 
     static std::shared_ptr<layers::Layer<DynamicReachNode>> default_repartitioner;
 
@@ -42,8 +42,8 @@ class DynamicReachNode {
      */
     explicit DynamicReachNode(std::optional<sets::BaseSet> set = std::nullopt,
                               std::optional<std::unordered_set<size_t>> parent_ids = std::nullopt,
-                              std::optional<model_checking::StateSet> source_states = std::nullopt,
-                              std::optional<model_checking::StateSet> target_states = std::nullopt);
+                              std::optional<model_checking::AutStateSet> source_states = std::nullopt,
+                              std::optional<model_checking::AutStateSet> target_states = std::nullopt);
 
     /**
      * Create a new reach node with the given set.
@@ -106,14 +106,14 @@ class DynamicReachNode {
      *
      * @return The current specification automaton states of this node.
      */
-    [[nodiscard]] const model_checking::StateSet &get_current_automaton_states() const;
+    [[nodiscard]] const model_checking::AutStateSet &get_current_automaton_states() const;
 
     /**
      * Set the current specification automaton states of this node.
      *
      * @param new_states The new specification automaton states.
      */
-    void set_current_automaton_states(model_checking::StateSet new_states);
+    void set_current_automaton_states(model_checking::AutStateSet new_states);
 
     /**
      * Create a copy of this node with the given set and automaton states.
@@ -124,7 +124,7 @@ class DynamicReachNode {
      * @param new_states The new automaton states to use.
      * @return The copied node with the new set and automaton states.
      */
-    [[nodiscard]] DynamicReachNode transition_to(sets::BaseSet new_set, model_checking::StateSet new_states) const;
+    [[nodiscard]] DynamicReachNode transition_to(sets::BaseSet new_set, model_checking::AutStateSet new_states) const;
 
     /**
      * Get the hash code for the annotation with the given index.

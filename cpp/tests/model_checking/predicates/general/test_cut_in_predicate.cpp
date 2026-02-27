@@ -12,12 +12,13 @@ CutInPredicateTest::CutInPredicateTest()
       positive_pred_not_cutting(std::make_unique<CutInPredicate>(false, TestEnvironments::cut_in_id_obs_not_cutting)),
       negative_pred_not_cutting(std::make_unique<CutInPredicate>(true, TestEnvironments::cut_in_id_obs_not_cutting)),
       base_set{{12, 0, 18, 5}, {0, 0, 4, 1}},
-      region(std::make_shared<Region>(
-          Region{{{TestEnvironments::cut_in_id_l,
-                   test_envs.world_two->getRoadNetwork()->findLaneletById(TestEnvironments::cut_in_id_l)},
-                  {TestEnvironments::cut_in_id_r,
-                   test_envs.world_two->getRoadNetwork()->findLaneletById(TestEnvironments::cut_in_id_r)}},
-                 polygon_type{{{1, 2}, {3, 2}, {3, 4}, {1, 4}}}})) {}
+      region(std::make_shared<Region>(Region{
+          {{TestEnvironments::cut_in_id_l,
+            test_envs.world_cut_in->getRoadNetwork()->findLaneletById(TestEnvironments::cut_in_id_l)},
+           {TestEnvironments::cut_in_id_r,
+            test_envs.world_cut_in->getRoadNetwork()->findLaneletById(TestEnvironments::cut_in_id_r)}},
+          polygon_type{{{1, 2}, {3, 2}, {3, 4}, {1, 4}}} // polygon irrelevant
+      })) {}
 
 TEST_F(CutInPredicateTest, Positive) {
     const auto restricted = positive_pred_not_cutting->restrict_base_set(

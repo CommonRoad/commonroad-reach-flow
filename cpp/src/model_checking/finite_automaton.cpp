@@ -12,7 +12,7 @@
 
 using namespace reach_flow::model_checking;
 
-using reach_flow::model_checking::State;
+using reach_flow::model_checking::AutState;
 
 FiniteAutomaton::FiniteAutomaton(const std::vector<std::string> &ltlf_formulas, bool complete, int mode)
     : bdict(spot::make_bdd_dict()), complete(complete) {
@@ -33,6 +33,7 @@ FiniteAutomaton::FiniteAutomaton(const std::vector<std::string> &ltlf_formulas, 
                    });
 
     auto trans{get_translator()};
+    auto post{get_postprocessor()};
 
     switch (mode) {
     case 1: {
@@ -42,19 +43,18 @@ FiniteAutomaton::FiniteAutomaton(const std::vector<std::string> &ltlf_formulas, 
                             [&trans](const spot::twa_graph_ptr &acc, const spot::formula &formula) {
                                 return spot::product(acc, trans.run(formula));
                             });
-        spot_automata = {spot::to_finite(product_automaton)};
+        spot_automata = {post.run(spot::to_finite(product_automaton))};
         break;
     }
     case 2: {
         auto conjunction = spot::formula::And(std::move(spot_formulas));
-        spot_automata = {spot::to_finite(trans.run(conjunction))};
+        spot_automata = {post.run(spot::to_finite(trans.run(conjunction)))};
         break;
     }
     case 3: {
         spot_automata.reserve(spot_formulas.size());
         for (const auto &formula : spot_formulas) {
-            auto automaton = trans.run(formula);
-            spot_automata.emplace_back(spot::to_finite(automaton));
+            spot_automata.emplace_back(post.run(spot::to_finite(trans.run(formula))));
         }
         break;
     }
@@ -74,14 +74,14 @@ FiniteAutomaton::FiniteAutomaton(const std::vector<std::string> &ltlf_formulas, 
     }
 }
 
-State FiniteAutomaton::initial_state() const {
+AutState FiniteAutomaton::initial_state() const {
     auto init_states =
         spot_automata | std::views::transform([](const auto &automaton) { return automaton->get_init_state_number(); });
     return {init_states.begin(), init_states.end()};
 }
 
 void FiniteAutomaton::compute_edge_product(const std::vector<std::unordered_map<SpotState, bdd>> &out_edges,
-                                           State &partial_product_state, StateMap<bdd> &map_state_to_conditions,
+                                           AutState &partial_product_state, AutStateMap<bdd> &map_state_to_conditions,
                                            bdd cond) {
     // BASE CASE: an edge from each automaton has been chosen
     if (partial_product_state.size() == out_edges.size()) {
@@ -107,9 +107,9 @@ void FiniteAutomaton::compute_edge_product(const std::vector<std::unordered_map<
     }
 }
 
-const std::vector<std::pair<Minterm, State>> &FiniteAutomaton::transitions_from(const StateSet &states) {
+const std::vector<std::pair<Minterm, AutState>> &FiniteAutomaton::transitions_from(const AutStateSet &states) {
     if (!transitions_cache.contains(states)) {
-        StateMap<bdd> map_state_to_conditions{};
+        AutStateMap<bdd> map_state_to_conditions{};
         for (const auto &state : states) {
             std::vector<std::unordered_map<SpotState, bdd>> out_edges;
             out_edges.resize(spot_automata.size());
@@ -124,11 +124,11 @@ const std::vector<std::pair<Minterm, State>> &FiniteAutomaton::transitions_from(
                 }
             }
 
-            State product_state{};
+            AutState product_state{};
             compute_edge_product(out_edges, product_state, map_state_to_conditions);
         }
 
-        std::vector<std::pair<Minterm, State>> result{};
+        std::vector<std::pair<Minterm, AutState>> result{};
         for (auto &[dst_state, condition] : map_state_to_conditions) {
             auto minterms_to_dst = edge_condition_to_minterms(std::move(condition));
             for (auto &minterm : minterms_to_dst) {
@@ -141,9 +141,9 @@ const std::vector<std::pair<Minterm, State>> &FiniteAutomaton::transitions_from(
     return transitions_cache.at(states);
 }
 
-const MintermMap<StateSet> &FiniteAutomaton::multi_transitions_from(const StateSet &states) {
+const MintermMap<AutStateSet> &FiniteAutomaton::multi_transitions_from(const AutStateSet &states) {
     if (!multi_transitions_cache.contains(states)) {
-        MintermMap<StateSet> minterm_to_dst_states{};
+        MintermMap<AutStateSet> minterm_to_dst_states{};
         for (const auto &[minterm, dst_state] : transitions_from(states)) {
             minterm_to_dst_states[minterm].emplace(dst_state);
         }
@@ -152,7 +152,7 @@ const MintermMap<StateSet> &FiniteAutomaton::multi_transitions_from(const StateS
     return multi_transitions_cache.at(states);
 }
 
-bool FiniteAutomaton::is_accepting_state(const State &state) const {
+bool FiniteAutomaton::is_accepting_state(const AutState &state) const {
     for (size_t i = 0; i < spot_automata.size(); ++i) {
         if (!spot_automata[i]->state_is_accepting(state[i])) {
             return false;
@@ -161,7 +161,7 @@ bool FiniteAutomaton::is_accepting_state(const State &state) const {
     return true;
 }
 
-size_t FiniteAutomaton::num_accepting(const State &state) const {
+size_t FiniteAutomaton::num_accepting(const AutState &state) const {
     size_t accepting = 0;
     for (size_t i = 0; i < spot_automata.size(); ++i) {
         if (spot_automata[i]->state_is_accepting(state[i])) {
@@ -171,7 +171,7 @@ size_t FiniteAutomaton::num_accepting(const State &state) const {
     return accepting;
 }
 
-size_t FiniteAutomaton::num_trapped(const State &state) const {
+size_t FiniteAutomaton::num_trapped(const AutState &state) const {
     size_t trapped = 0;
     for (size_t i = 0; i < spot_automata.size(); ++i) {
         if (trap_states[i].contains(state[i])) {
@@ -195,12 +195,23 @@ spot::translator FiniteAutomaton::get_translator() const {
     options.set("simul", 0);
     spot::translator trans{bdict, &options};
     trans.set_type(spot::postprocessor::Buchi);
+    trans.set_pref(spot::postprocessor::SBAcc | spot::postprocessor::Small);
+    return trans;
+}
+
+spot::postprocessor FiniteAutomaton::get_postprocessor() const {
+    spot::option_map options{};
+    // disable simulation based reductions to speed up translation
+    // see https://spot.lre.epita.fr/man/spot-x.7.html
+    options.set("simul", 0);
+    spot::postprocessor post{&options};
+    post.set_type(spot::postprocessor::Buchi);
     auto pref = spot::postprocessor::SBAcc | spot::postprocessor::Small;
-    if (complete) {
+    if (this->complete) {
         pref |= spot::postprocessor::Complete;
     }
-    trans.set_pref(pref);
-    return trans;
+    post.set_pref(pref);
+    return post;
 }
 
 std::unordered_set<SpotState> FiniteAutomaton::trapped_states(const spot::twa_graph_ptr &automaton) {

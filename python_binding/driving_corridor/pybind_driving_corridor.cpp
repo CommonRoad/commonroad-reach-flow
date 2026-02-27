@@ -12,8 +12,13 @@
 #include "cr_reach_flow/nodes/dynamic_reach_node.hpp"
 #include "cr_reach_flow/nodes/semantic_reach_node.hpp"
 
-#include <pybind11/stl.h>
+#include <nanobind/stl/optional.h>
+#include <nanobind/stl/pair.h>
+#include <nanobind/stl/shared_ptr.h>
+#include <nanobind/stl/vector.h>
 
+namespace nb = nanobind;
+using namespace nanobind::literals;
 using namespace reach_flow::driving_corridor;
 
 using reach_flow::graphs::ReachGraph;
@@ -21,33 +26,32 @@ using reach_flow::nodes::CollisionReachNode;
 using reach_flow::nodes::DynamicReachNode;
 using reach_flow::nodes::SemanticReachNode;
 
-template <typename T> void export_driving_corridor(py::module &module, const char *name) {
-    py::class_<DrivingCorridor<T>, std::shared_ptr<DrivingCorridor<T>>>(module, name)
-        .def(py::init<ReachGraph<T>>(), py::arg("reach_graph"))
-        .def_property_readonly("reach_graph", &DrivingCorridor<T>::get_reach_graph)
-        .def("get_nodes_at_step", &DrivingCorridor<T>::get_nodes_at_step, py::arg("time_step"));
+template <typename T> void export_driving_corridor(nb::module_ &module, const char *name) {
+    nb::class_<DrivingCorridor<T>>(module, name)
+        .def(nb::init<ReachGraph<T>>(), "reach_graph"_a)
+        .def_prop_ro("reach_graph", &DrivingCorridor<T>::get_reach_graph)
+        .def("get_nodes_at_step", &DrivingCorridor<T>::get_nodes_at_step, "time_step"_a);
 }
 
-template <typename D, typename T> void export_driving_corridor_extractor(py::module &module, const char *name) {
-    py::class_<D, std::shared_ptr<D>>(module, name)
-        .def(py::init<std::optional<
+template <typename D, typename T> void export_driving_corridor_extractor(nb::module_ &module, const char *name) {
+    nb::class_<D>(module, name)
+        .def(nb::init<std::optional<
                  std::shared_ptr<cost_functions::connected_component::ConnectedComponentCost<T, double>>>>(),
-             py::arg("cost_functions") = std::nullopt)
-        .def("extract", &D::extract, py::arg("component_graph"),
-             py::arg("max_corridors") = std::numeric_limits<int>::max())
-        .def("extract_with_costs", &D::extract_with_costs, py::arg("component_graph"),
-             py::arg("max_corridors") = std::numeric_limits<int>::max());
+             "cost_functions"_a = nb::none())
+        .def("extract", &D::extract, "component_graph"_a, "max_corridors"_a = std::numeric_limits<int>::max())
+        .def("extract_with_costs", &D::extract_with_costs, "component_graph"_a,
+             "max_corridors"_a = std::numeric_limits<int>::max());
 }
 
-template <typename T> void export_regular_driving_corridor_extractor(py::module &module, const char *name) {
+template <typename T> void export_regular_driving_corridor_extractor(nb::module_ &module, const char *name) {
     export_driving_corridor_extractor<DrivingCorridorExtractor<T>, T>(module, name);
 }
 
-template <typename T> void export_filtering_driving_corridor_extractor(py::module &module, const char *name) {
+template <typename T> void export_filtering_driving_corridor_extractor(nb::module_ &module, const char *name) {
     export_driving_corridor_extractor<FilteringDrivingCorridorExtractor<T>, T>(module, name);
 }
 
-void export_driving_corridor(py::module &module) {
+void export_driving_corridor(nb::module_ &module) {
     auto driving_corridor =
         module.def_submodule("driving_corridor", "Classes related to driving corridors and their extraction.");
 
@@ -70,11 +74,10 @@ void export_driving_corridor(py::module &module) {
                                                                    "SemanticFilteringDrivingCorridorExtractor");
 }
 
-template <typename T> void export_reach_node_cost(py::module &module, const char *name) {
-    py::class_<cost_functions::reach_node::ReachNodeCost<T>,
-               std::shared_ptr<cost_functions::reach_node::ReachNodeCost<T>>>(module, name)
-        .def("compute_cost", &cost_functions::reach_node::ReachNodeCost<T>::compute_cost, py::arg("reach_node"),
-             py::arg("time_step"));
+template <typename T> void export_reach_node_cost(nb::module_ &module, const char *name) {
+    nb::class_<cost_functions::reach_node::ReachNodeCost<T>>(module, name)
+        .def("compute_cost", &cost_functions::reach_node::ReachNodeCost<T>::compute_cost, "reach_node"_a,
+             "time_step"_a);
 }
 
 template <typename T, std::totally_ordered U>
@@ -84,30 +87,30 @@ void export_connected_component_cost(py::module &module, const char *name) {
                PyConnectedComponentCost<T, U>>(module, name)
         .def(py::init<>())
         .def("compute_cost", &cost_functions::connected_component::ConnectedComponentCost<T, U>::compute_cost,
-             py::arg("conn_comp"), py::arg("time_step"));
+             "conn_comp"_a, "time_step"_a);
 }
 
-template <typename T> void export_cost_factory(py::module &module, const char *name) {
-    py::class_<cost_functions::CostFactory<T>, std::shared_ptr<cost_functions::CostFactory<T>>>(module, name)
+template <typename T> void export_cost_factory(nb::module_ &module, const char *name) {
+    nb::class_<cost_functions::CostFactory<T>>(module, name)
         .def_static("make_mean_v_lon_cost", &cost_functions::CostFactory<T>::make_mean_v_lon_cost)
-        .def_static("make_cached_cost", &cost_functions::CostFactory<T>::make_cached_cost, py::arg("inner"))
-        .def_static("make_sum_cost", &cost_functions::CostFactory<T>::make_sum_cost, py::arg("reach_node_cost"))
+        .def_static("make_cached_cost", &cost_functions::CostFactory<T>::make_cached_cost, "inner"_a)
+        .def_static("make_sum_cost", &cost_functions::CostFactory<T>::make_sum_cost, "reach_node_cost"_a)
         .def_static("make_neg_exp_sum_cost", &cost_functions::CostFactory<T>::make_neg_exp_sum_cost,
-                    py::arg("reach_node_cost"), py::arg("weight") = 1.0)
+                    "reach_node_cost"_a, "weight"_a = 1.0)
         .def_static("make_weighted_mean_cost", &cost_functions::CostFactory<T>::make_weighted_mean_cost,
-                    py::arg("reach_node_cost"))
-        .def_static("make_area_cost", &cost_functions::CostFactory<T>::make_area_cost, py::arg("weight") = 1.0,
-                    py::arg("overlap_free") = false)
-        .def_static("make_predictive_cost", &cost_functions::CostFactory<T>::make_predictive_cost, py::arg("inner"),
-                    py::arg("component_graph_prev_cycle"), py::arg("time_step_offset") = 1,
-                    py::arg("cost_clamp") = cost_functions::connected_component::PredictiveCost<T>::DEFAULT_CLAMP,
-                    py::arg("minimal_intersection_area") =
+                    "reach_node_cost"_a)
+        .def_static("make_area_cost", &cost_functions::CostFactory<T>::make_area_cost, "weight"_a = 1.0,
+                    "overlap_free"_a = false)
+        .def_static("make_predictive_cost", &cost_functions::CostFactory<T>::make_predictive_cost, "inner"_a,
+                    "component_graph_prev_cycle"_a, "time_step_offset"_a = 1,
+                    "cost_clamp"_a = cost_functions::connected_component::PredictiveCost<T>::DEFAULT_CLAMP,
+                    "minimal_intersection_area"_a =
                         cost_functions::connected_component::PredictiveCost<T>::DEFAULT_AREA)
         .def_static("make_weighted_sum_cost", &cost_functions::CostFactory<T>::make_weighted_sum_cost,
-                    py::arg("weighted_cost_functions"));
+                    "weighted_cost_functions"_a);
 }
 
-void export_cost_functions(py::module &module) {
+void export_cost_functions(nb::module_ &module) {
     auto cost_functions = module.def_submodule("cost_functions", "cost functions for driving corridors.");
 
     export_reach_node_cost<CollisionReachNode>(cost_functions, "CollisionReachNodeCost");

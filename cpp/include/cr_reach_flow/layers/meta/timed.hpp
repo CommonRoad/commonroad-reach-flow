@@ -33,9 +33,7 @@ template <typename T> class Timed : public Layer<T> {
      *
      * @return The accumulated execution time in seconds.
      */
-    auto get_execution_time_s() const {
-        return std::chrono::duration_cast<std::chrono::duration<long double>>(execution_time).count();
-    }
+    auto get_execution_time_s() const { return std::chrono::duration<long double>(execution_time).count(); }
 
     /**
      * Reset the accumulated execution time.

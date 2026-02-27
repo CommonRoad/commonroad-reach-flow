@@ -3,32 +3,23 @@
 REGISTRY=gitlab.lrz.de:5005
 IMAGE_BASE=$REGISTRY/cps/commonroad/commonroad-reach-flow
 
-function build_and_push_docker { # image tag
-  docker build -t $1:$2 .
-  docker push $1:$2
-  docker tag $1:$2 $1:latest
-  docker push $1:latest
-}
-
 # Update this when creating a new version of the image
 TAG=1.1
+
+function build_and_push_docker { # image tag
+  FULL_IMAGE=${IMAGE_BASE}/$1
+  docker build --build-arg BASE_IMAGE=$1 -t ${FULL_IMAGE}:${TAG} .
+  docker push ${FULL_IMAGE}:${TAG}
+  docker tag ${FULL_IMAGE}:${TAG} ${FULL_IMAGE}:latest
+  docker push ${FULL_IMAGE}:latest
+}
 
 echo "Login with your LRZ GitLab credentials"
 docker login $REGISTRY
 
-# image for CI builds
-cd ci
-build_and_push_docker $IMAGE_BASE/ci $TAG
-
-# images for cibuildwheel
-cd ../wheel
-for image in *; do
-  cd $image
-  build_and_push_docker $IMAGE_BASE/$image $TAG
-  cd ..
+# build and push the images
+for BASE_IMAGE in ci-base ci-clang ci-gcc; do
+  build_and_push_docker $BASE_IMAGE
 done
-
-# restore working directory
-cd ..
 
 docker logout $REGISTRY

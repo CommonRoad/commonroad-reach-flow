@@ -3,11 +3,13 @@
 #include "cr_reach_flow/sets/polygon.hpp"
 #include "cr_reach_flow/sets/rectangle.hpp"
 
+namespace bg = boost::geometry;
+
 namespace reach_flow::sets {
 class BaseSet {
   private:
-    Polygon polygon_lon;
-    Polygon polygon_lat;
+    ReachPolygon polygon_lon;
+    ReachPolygon polygon_lat;
 
     /// Check whether it is necessary to perform a halfspace intersection given current and target bounds.
     /// @param current current bound of the polygon
@@ -23,7 +25,7 @@ class BaseSet {
 
     BaseSet() = default;
 
-    BaseSet(Polygon polygon_lon, Polygon polygon_lat);
+    BaseSet(ReachPolygon polygon_lon, ReachPolygon polygon_lat);
 
     /**
      * Compute the convex union (union then convex hull) of the given base sets.
@@ -95,13 +97,13 @@ class BaseSet {
 
     // Getters
 
-    [[nodiscard]] Polygon &lon_polygon() { return polygon_lon; };
+    [[nodiscard]] ReachPolygon &lon_polygon() { return polygon_lon; };
 
-    [[nodiscard]] const Polygon &lon_polygon() const { return polygon_lon; };
+    [[nodiscard]] const ReachPolygon &lon_polygon() const { return polygon_lon; };
 
-    [[nodiscard]] Polygon &lat_polygon() { return polygon_lat; };
+    [[nodiscard]] ReachPolygon &lat_polygon() { return polygon_lat; };
 
-    [[nodiscard]] const Polygon &lat_polygon() const { return polygon_lat; };
+    [[nodiscard]] const ReachPolygon &lat_polygon() const { return polygon_lat; };
 
     [[nodiscard]] Rectangle position_rectangle() const;
 
@@ -142,5 +144,12 @@ class BaseSet {
     void clamp_v_lat_min(double min_value);
 
     void clamp_v_lat_max(double max_value);
+
+    // Clamp position box
+
+    void clamp_to_inside_of_box(bg::model::box<bg::model::d2::point_xy<double>> box);
+
+    [[nodiscard]] static std::vector<BaseSet>
+    clamp_to_outside_of_box(BaseSet base_set, bg::model::box<bg::model::d2::point_xy<double>> box);
 };
 } // namespace reach_flow::sets

@@ -2,6 +2,7 @@
 
 #include "commonroad_cpp/roadNetwork/lanelet/lanelet.h"
 #include "commonroad_cpp/roadNetwork/road_network.h"
+#include "cr_reach_flow/sets/conversion.hpp"
 
 #include <ranges>
 
@@ -13,13 +14,13 @@ using reach_flow::sets::BaseSet;
 
 Regionizer::Regionizer(const std::shared_ptr<World> &world,
                        const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs, double inflation_radius,
-                       double minimal_area, const std::unordered_set<size_t> &route_lanelet_ids)
+                       double minimal_area, const std::vector<size_t> &route_lanelet_ids)
     : regions(initialize(world, ego_ccs, inflation_radius, minimal_area, route_lanelet_ids)) {}
 
 std::vector<std::shared_ptr<Region>>
 Regionizer::initialize(const std::shared_ptr<World> &world,
                        const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs, double inflation_radius,
-                       double minimal_area, const std::unordered_set<size_t> &route_lanelet_ids) {
+                       double minimal_area, const std::vector<size_t> &route_lanelet_ids) {
     auto lanelet_polygons = get_relevant_lanelets(world, route_lanelet_ids);
     // Inflate according to ego shape
     auto inflated_lanelet_polygons =
@@ -36,10 +37,10 @@ Regionizer::initialize(const std::shared_ptr<World> &world,
                                     });
                                 });
     // Convert to ego CCS
-    auto ccs_polygons_ =
-        convertible_polygons | std::views::transform([&](const auto &lanelet_polygon) {
-            return LaneletPolygon{lanelet_polygon.lanelet_id, convert_to_ccs(lanelet_polygon.polygon, ego_ccs)};
-        });
+    auto ccs_polygons_ = convertible_polygons | std::views::transform([&](const auto &lanelet_polygon) {
+                             return LaneletPolygon{lanelet_polygon.lanelet_id,
+                                                   sets::conversion::convert_to_ccs(lanelet_polygon.polygon, ego_ccs)};
+                         });
     std::vector<LaneletPolygon> ccs_polygons{ccs_polygons_.begin(), ccs_polygons_.end()};
 
     // Compute clusters of intersecting polygons
@@ -58,13 +59,13 @@ Regionizer::initialize(const std::shared_ptr<World> &world,
     // Create regions by separating multi polygon into single polygons
     std::vector<std::shared_ptr<Region>> regions;
     regions.reserve(multi_regions.size());
-    for (auto &[lanelet_ids, multi_polygon] : multi_regions) {
+    for (auto &region : multi_regions) {
         auto lanelets_ =
             world->getRoadNetwork()->getLaneletNetwork() |
-            std::views::filter([&lanelet_ids](const auto &lanelet) { return lanelet_ids.contains(lanelet->getId()); }) |
+            std::views::filter([&region](const auto &lanelet) { return region.first.contains(lanelet->getId()); }) |
             std::views::transform([](const auto &lanelet) { return std::make_pair(lanelet->getId(), lanelet); });
         std::unordered_map<size_t, std::shared_ptr<Lanelet>> lanelets{lanelets_.begin(), lanelets_.end()};
-        for (auto &polygon : multi_polygon) {
+        for (auto &polygon : region.second) {
             regions.emplace_back(std::make_shared<Region>(lanelets, std::move(polygon)));
         }
     }
@@ -72,8 +73,7 @@ Regionizer::initialize(const std::shared_ptr<World> &world,
 }
 
 std::vector<Regionizer::LaneletPolygon>
-Regionizer::get_relevant_lanelets(const std::shared_ptr<World> &world,
-                                  const std::unordered_set<size_t> &route_lanelet_ids) {
+Regionizer::get_relevant_lanelets(const std::shared_ptr<World> &world, const std::vector<size_t> &route_lanelet_ids) {
     if (route_lanelet_ids.empty()) {
         auto lanelet_polygons =
             world->getRoadNetwork()->getLaneletNetwork() | std::views::transform([](const auto &lanelet) {
@@ -81,8 +81,10 @@ Regionizer::get_relevant_lanelets(const std::shared_ptr<World> &world,
             });
         return {lanelet_polygons.begin(), lanelet_polygons.end()};
     }
+
+    std::unordered_set<size_t> set_route_lanelet_ids(route_lanelet_ids.begin(), route_lanelet_ids.end());
     auto route_lanelets = world->getRoadNetwork()->getLaneletNetwork() | std::views::filter([&](const auto &lanelet) {
-                              return route_lanelet_ids.contains(lanelet->getId());
+                              return set_route_lanelet_ids.contains(lanelet->getId());
                           });
 
     // Add all lanelets that are adjacent to route lanelets
@@ -135,23 +137,6 @@ polygon_type Regionizer::inflate_polygon(const polygon_type &polygon, const doub
     return multi_polygon_output[0];
 }
 
-polygon_type Regionizer::convert_to_ccs(const polygon_type &polygon,
-                                        const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ccs) {
-    geometry::EigenPolyline outer_polyline;
-    for (const auto &vertex : polygon.outer()) {
-        if (ccs->cartesianPointInProjectionDomain(vertex.x(), vertex.y())) {
-            outer_polyline.emplace_back(vertex.x(), vertex.y());
-        }
-    }
-    auto ccs_polyline = ccs->convertListOfPointsToCurvilinearCoords(outer_polyline, 4);
-    polygon_type ccs_polygon;
-    ccs_polygon.outer().reserve(ccs_polyline.size());
-    for (const auto &point : ccs_polyline) {
-        ccs_polygon.outer().emplace_back(point.x(), point.y());
-    }
-    return ccs_polygon;
-}
-
 std::vector<std::unordered_set<size_t>>
 Regionizer::cluster_polygons(const std::vector<Regionizer::LaneletPolygon> &polygons) {
     std::vector<std::unordered_set<size_t>> clusters;
@@ -195,6 +180,7 @@ Regionizer::cluster_polygons(const std::vector<Regionizer::LaneletPolygon> &poly
     return active_clusters;
 }
 
+namespace {
 /**
  * Generate the immediate supersets of a given set.
  *
@@ -203,9 +189,11 @@ Regionizer::cluster_polygons(const std::vector<Regionizer::LaneletPolygon> &poly
  * @param max_idx The maximum index into the full set of elements in cur_set
  * @param supersets Output vector of pairs of supersets and the maximum index of the last element added to the superset
  */
-void generate_supersets(const std::set<size_t> &cur_set, const std::vector<size_t> &full_set, size_t max_idx,
-                        std::vector<std::pair<std::set<size_t>, size_t>> &supersets) {
-    for (size_t i = max_idx + 1; i < full_set.size(); ++i) {
+void generate_supersets(const std::set<size_t> &cur_set, const std::vector<size_t> &full_set,
+                        std::optional<size_t> max_idx,
+                        std::vector<std::pair<std::set<size_t>, std::optional<size_t>>> &supersets) {
+    const size_t max_idx_value = max_idx.has_value() ? *max_idx + 1 : 0;
+    for (size_t i = max_idx_value; i < full_set.size(); ++i) {
         auto next = cur_set;
         next.insert(full_set[i]);
         supersets.emplace_back(next, i);
@@ -219,10 +207,10 @@ void generate_supersets(const std::set<size_t> &cur_set, const std::vector<size_
  * @param func The function to apply to each subset. If the function returns false, the subset is not further processed.
  */
 template <typename Func> void iterate_powerset(const std::vector<size_t> &full_set, Func func) {
-    std::vector<std::pair<std::set<size_t>, size_t>> subsets{{{}, -1}};
+    std::vector<std::pair<std::set<size_t>, std::optional<size_t>>> subsets{{{}, std::nullopt}};
     // In every iteration, the cardinality of the subsets increases by one
     while (!subsets.empty()) {
-        std::vector<std::pair<std::set<size_t>, size_t>> new_subsets;
+        std::vector<std::pair<std::set<size_t>, std::optional<size_t>>> new_subsets;
         for (const auto &[subset, max_idx] : subsets) {
             // Apply the function to the subset and only generate supersets if the function returns true
             if (func(subset)) {
@@ -259,6 +247,7 @@ auto immediate_subsets(const std::set<size_t> &set) {
 template <typename Geometry> bool is_almost_empty(const Geometry &geometry, double minimal_area) {
     return bg::is_empty(geometry) || bg::area(geometry) < minimal_area;
 }
+} // namespace
 
 void Regionizer::create_multi_regions_from_cluster(
     const std::unordered_set<size_t> &cluster, double minimal_area,

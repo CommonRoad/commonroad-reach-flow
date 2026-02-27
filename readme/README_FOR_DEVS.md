@@ -23,13 +23,34 @@ pre-commit run --all-files
 
 ## Editable Install (experimental)
 
-1. Install the C++ dependencies as described [above](#third-party-dependencies).
+### With `uv`
+
+1. Install the C++ dependencies as described in the [README](../README.md#third-party-dependencies).
+
+2. Install the package without build isolation
+
+```bash
+uv sync -v --no-build-isolation-package cr_reach_flow
+```
+
+Sometimes, it can be necessary to force a reinstallation of the package:
+
+```bash
+uv sync -v --no-build-isolation-package cr_reach_flow --reinstall-package cr_reach_flow
+```
+
+
+### Without `uv`
+
+1. Install the C++ dependencies as described in the [README](../README.md#third-party-dependencies).
 
 2. Install the Python build dependencies (required to make `--no-build-isolation` work in the next step):
 
 ```bash
-pip install -r requirements_build.txt
+pip install --group build
 ```
+The `--group` option is only available with `pip>=25.1`.
+Otherwise, install the dependencies from the `build` group manually as listed in [`pyproject.toml`](../pyproject.toml).
 
 Also consider installing `ninja` to speed up the build process by parallelizing the compilation of C++ files:
 
@@ -40,24 +61,28 @@ pip install ninja
 3. Build the package and install it in editable mode with automatic rebuilds.
 
 ```bash
-pip install -v --no-build-isolation --config-settings=editable.rebuild=true -e .
+pip install -v --no-build-isolation -e .
 ```
 
 Note that this is considered experimental by `scikit-build-core` and is subject to change.
 For more information, please see
-the [documentation](https://scikit-build-core.readthedocs.io/en/latest/configuration.html#editable-installs)
+the [documentation](https://scikit-build-core.readthedocs.io/en/latest/configuration/index.html#editable-installs)
 of `scikit-build-core`.
 Flags:
 
 - `-v` (verbose) prints information about the build progress
 - `--no-build-isolation` disables build isolation, which means the build runs in your local environment
-- `--config-settings=editable.rebuild=true` enables automatic rebuilds when the source code changes (see the caveats in
-  the documentation of `scikit-build-core`)
 - `-e` (editable) installs the package in editable mode
 
 ## Debugging the C++ Code
 
 1. Install the package in editable mode using a Debug build:
+
+```bash
+uv sync -v --no-build-isolation-package cr_reach_flow --config-settings-package cr_reach_flow:cmake.build-type="Debug"
+```
+
+Or, without `uv`:
 
 ```bash
 pip install -v --no-build-isolation --config-settings=editable.rebuild=true --config-settings=cmake.build-type="Debug" -e .
@@ -85,3 +110,14 @@ CLion will now just use your manual debug installation with automatic rebuilds e
 > It also appears that breakpoints are not recognized if you start debugging immediately after changing the code.
 > In this case, restarting the debugging session should help.
 > If all else fails, uninstalling and reinstalling the package also seems to fix the breakpoint recognition.
+
+## Building the Python Bindings Manually
+
+For development purposes it can be convenient to set up your IDE to build the Python bindings without invoking `pip`.
+To this end, you need to manually enable the Python bindings by passing `-DCR_REACH_FLOW_BUILD_PYTHON_BINDINGS=ON`
+when configuring the CMake project.
+If you do so, it is also necessary to install the Python build dependencies as described above.
+Finally, you need to point CMake to the correct Python `site-packages` directory by specifying
+`-DCMAKE_PREFIX_PATH=/path/to/site-packages` when configuring the CMake project.
+If you are using a Conda environment, this path is typically `${CONDA_PREFIX}/lib/python3.10/site-packages`.
+Note that the Python version may vary depending on your setup.

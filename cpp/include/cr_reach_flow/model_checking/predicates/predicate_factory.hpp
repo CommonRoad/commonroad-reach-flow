@@ -4,7 +4,9 @@
 #include "cr_reach_flow/model_checking/predicates/ego_independent/ego_independent_predicate.hpp"
 #include "cr_reach_flow/model_checking/predicates/general/cut_in_predicate.hpp"
 #include "cr_reach_flow/model_checking/predicates/position/behind_obstacle_predicate.hpp"
+#include "cr_reach_flow/model_checking/predicates/position/ego_in_intersection_conflict_area_of_predicate.hpp"
 #include "cr_reach_flow/model_checking/predicates/position/in_front_of_obstacle_predicate.hpp"
+#include "cr_reach_flow/model_checking/predicates/position/in_intersection_conflict_area_of_ego_predicate.hpp"
 #include "cr_reach_flow/model_checking/predicates/position/in_lanelet_predicate.hpp"
 #include "cr_reach_flow/model_checking/predicates/position/in_same_lane_predicate.hpp"
 #include "cr_reach_flow/model_checking/predicates/position/left_of_obstacle_predicate.hpp"
@@ -14,6 +16,12 @@
 #include "cr_reach_flow/model_checking/predicates/position/right_of_obstacle_predicate.hpp"
 #include "cr_reach_flow/model_checking/predicates/predicate.hpp"
 #include "cr_reach_flow/model_checking/predicates/predicate_config.hpp"
+#include "cr_reach_flow/model_checking/predicates/priority/ego_has_priority_predicate.hpp"
+#include "cr_reach_flow/model_checking/predicates/priority/ego_turning_direction_predicate.hpp"
+#include "cr_reach_flow/model_checking/predicates/priority/turning_direction_predicate.hpp"
+#include "cr_reach_flow/model_checking/predicates/velocity/drives_faster_predicate.hpp"
+#include "cr_reach_flow/model_checking/predicates/velocity/reverses_predicate.hpp"
+#include "cr_reach_flow/model_checking/predicates/velocity/slightly_higher_speed_predicate.hpp"
 
 #include <memory>
 
@@ -157,6 +165,26 @@ class PredicateFactory {
     make_other_on_lanelet_with_type_predicate(bool negated, size_t obstacle_id, LaneletType lanelet_type);
 
     /**
+     * Create an in intersection area predicate using the factory's configuration.
+     *
+     * @param negated Whether the predicate is negated.
+     * @param obstacle_id ID of the obstacle.
+     * @return The created predicate.
+     */
+    [[nodiscard]] std::unique_ptr<position::EgoInIntersectionConflictAreaOfPredicate>
+    make_ego_in_intersection_conflict_area_of_predicate(bool negated, size_t obstacle_id) const;
+
+    /**
+     * Create an in intersection area predicate using the factory's configuration.
+     *
+     * @param negated Whether the predicate is negated.
+     * @param obstacle_id ID of the obstacle.
+     * @return The created predicate.
+     */
+    [[nodiscard]] std::unique_ptr<position::InIntersectionConflictAreaOfEgoPredicate>
+    make_in_intersection_conflict_area_of_ego_predicate(bool negated, size_t obstacle_id) const;
+
+    /**
      * Create a cut in predicate using the factory's configuration.
      *
      * @param negated Whether the predicate is negated.
@@ -165,5 +193,65 @@ class PredicateFactory {
      */
     [[nodiscard]] static std::unique_ptr<general::CutInPredicate> make_cut_in_predicate(bool negated,
                                                                                         size_t obstacle_id);
+    /**
+     * Create a drives faster predicate using the factory's configuration.
+     *
+     * @param negated Whether the predicate is negated.
+     * @param obstacle_id ID of the obstacle.
+     * @return The created predicate.
+     */
+    [[nodiscard]] static std::unique_ptr<velocity::DrivesFasterPredicate>
+    make_drives_faster_predicate(bool negated, size_t obstacle_id);
+
+    /**
+     * Create a slightly higher speed predicate using the factory's configuration.
+     *
+     * @param negated Whether the predicate is negated.
+     * @param obstacle_id ID of the obstacle.
+     * @return The created predicate.
+     */
+    [[nodiscard]] std::unique_ptr<velocity::SlightlyHigherSpeedPredicate>
+    make_slightly_higher_speed_predicate(bool negated, size_t obstacle_id) const;
+
+    /**
+     * Create a reverses speed predicate using the factory's configuration.
+     *
+     * @param negated Whether the predicate is negated.
+     * @return The created predicate.
+     */
+    [[nodiscard]] std::unique_ptr<velocity::ReversesPredicate> make_reverses_predicate(bool negated) const;
+
+    /**
+     * Create an ego has priority predicate using the factory's configuration.
+     *
+     * @param negated Whether the predicate is negated.
+     * @param obstacle_id ID of the obstacle.
+     * @param ego_dir Direction of ego vehicle
+     * @param obstacle_dir Direction of obstacle
+     * @return The created predicate.
+     */
+    [[nodiscard]] std::unique_ptr<priority::EgoHasPriorityPredicate>
+    make_ego_has_priority_predicate(bool negated, size_t obstacle_id, Direction ego_dir, Direction obstacle_dir) const;
+
+    /**
+     * Create an ego turning direction predicate using the factory's configuration.
+     *
+     * @param negated Whether the predicate is negated.
+     * @param ego_dir Direction of ego vehicle
+     * @return The created predicate.
+     */
+    [[nodiscard]] std::unique_ptr<priority::EgoTurningDirectionPredicate>
+    make_ego_turning_direction_predicate(bool negated, Direction ego_dir) const;
+
+    /**
+     * Create a turning direction predicate using the factory's configuration.
+     *
+     * @param negated Whether the predicate is negated.
+     * @param obstacle_id ID of the obstacle
+     * @param obstacle_dir Direction of obstacle
+     * @return The created predicate.
+     */
+    [[nodiscard]] std::unique_ptr<priority::TurningDirectionPredicate>
+    make_turning_direction_predicate(bool negated, size_t obstacle_id, Direction obstacle_dir) const;
 };
 } // namespace reach_flow::model_checking::predicates

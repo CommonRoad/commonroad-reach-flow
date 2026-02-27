@@ -10,7 +10,12 @@
 
 class SemanticSplitterTest : public testing::Test {
   protected:
+    static inline const reach_flow::model_checking::AutState init_state{0};
+    static inline const reach_flow::model_checking::AutState succ_state{0};
+
     SemanticSplitterTest();
+
+    void SetUp() override;
 
     TestEnvironments test_envs;
 

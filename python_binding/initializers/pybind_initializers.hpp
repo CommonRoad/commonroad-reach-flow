@@ -1,9 +1,7 @@
 #pragma once
 
-#include <pybind11/pybind11.h>
+#include <nanobind/nanobind.h>
 
-namespace py = pybind11;
+void export_initializers(nanobind::module_ &module);
 
-void export_initializers(py::module &module);
-
-void export_base_set_initializers(py::module &module);
+void export_base_set_initializers(nanobind::module_ &module);

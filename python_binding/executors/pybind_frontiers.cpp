@@ -6,39 +6,42 @@
 #include "cr_reach_flow/nodes/dynamic_reach_node.hpp"
 #include "cr_reach_flow/nodes/semantic_reach_node.hpp"
 
+#include <nanobind/stl/shared_ptr.h>
+
+namespace nb = nanobind;
+using namespace nanobind::literals;
 using namespace reach_flow::executors::frontiers;
 
 using reach_flow::nodes::CollisionReachNode;
 using reach_flow::nodes::DynamicReachNode;
 using reach_flow::nodes::SemanticReachNode;
 
-template <typename T> auto export_frontier(py::module &module, const char *name) {
-    return py::class_<Frontier<T>, std::shared_ptr<Frontier<T>>>(module, name)
-        .def_property_readonly("size", &Frontier<T>::size);
+template <typename T> auto export_frontier(nb::module_ &module, const char *name) {
+    return nb::class_<Frontier<T>>(module, name).def_prop_ro("size", &Frontier<T>::size);
 }
 
-template <typename T> auto export_frontier_factory(py::module &module, const char *name) {
-    auto factory = py::class_<FrontierFactory<T>>(module, name);
+template <typename T> auto export_frontier_factory(nb::module_ &module, const char *name) {
+    auto factory = nb::class_<FrontierFactory<T>>(module, name);
     factory.def_static("make_breadth_first_search_frontier", &FrontierFactory<T>::make_breadth_first_search_frontier)
         .def_static("make_speedy_search_frontier", &FrontierFactory<T>::template make_speedy_search_frontier<double>,
-                    py::arg("drivability_cost"))
+                    "drivability_cost"_a)
         .def_static("make_uniform_cost_search_frontier", &FrontierFactory<T>::make_uniform_cost_search_frontier,
-                    py::arg("drivability_cost"))
+                    "drivability_cost"_a)
         .def_static("make_a_star_search_frontier", &FrontierFactory<T>::make_a_star_search_frontier,
-                    py::arg("drivability_cost"), py::arg("drivability_heuristic"))
+                    "drivability_cost"_a, "drivability_heuristic"_a)
         .def_static("make_greedy_best_first_search_frontier",
                     &FrontierFactory<T>::template make_greedy_best_first_search_frontier<double>,
-                    py::arg("drivability_heuristic"));
+                    "drivability_heuristic"_a);
     if constexpr (reach_flow::nodes::concepts::SemanticSplittable<T>) {
         factory.def_static("make_min_violation_speedy_search_frontier",
                            &FrontierFactory<T>::template make_min_violation_speedy_search_frontier<double>,
-                           py::arg("drivability_cost"), py::arg("automaton"), py::arg("final_time_step"));
+                           "drivability_cost"_a, "automaton"_a, "final_time_step"_a);
     }
 
     return factory;
 }
 
-void export_frontiers(py::module &module) {
+void export_frontiers(nb::module_ &module) {
     auto frontiers = module.def_submodule("frontiers", "Frontiers for reachability analysis.");
 
     export_frontier<DynamicReachNode>(frontiers, "DynamicFrontier");

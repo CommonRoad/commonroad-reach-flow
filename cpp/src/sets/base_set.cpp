@@ -4,7 +4,7 @@
 
 using namespace reach_flow::sets;
 
-BaseSet::BaseSet(Polygon polygon_lon, Polygon polygon_lat)
+BaseSet::BaseSet(ReachPolygon polygon_lon, ReachPolygon polygon_lat)
     : polygon_lon(std::move(polygon_lon)), polygon_lat(std::move(polygon_lat)) {}
 
 Rectangle BaseSet::position_rectangle() const {
@@ -16,17 +16,17 @@ BaseSet BaseSet::convex_union(std::vector<BaseSet> sets) {
         return {};
     }
 
-    std::vector<Polygon> lon_polygons;
+    std::vector<ReachPolygon> lon_polygons;
     lon_polygons.reserve(sets.size());
     std::ranges::move(sets | std::views::transform([](const BaseSet &set) { return set.polygon_lon; }),
                       std::back_inserter(lon_polygons));
 
-    std::vector<Polygon> lat_polygons;
+    std::vector<ReachPolygon> lat_polygons;
     lat_polygons.reserve(sets.size());
     std::ranges::move(sets | std::views::transform([](const BaseSet &set) { return set.polygon_lat; }),
                       std::back_inserter(lat_polygons));
 
-    return {Polygon::convex_union(lon_polygons), Polygon::convex_union(lat_polygons)};
+    return {ReachPolygon::convex_union(lon_polygons), ReachPolygon::convex_union(lat_polygons)};
 }
 
 bool BaseSet::approx_equal(const BaseSet &other, double epsilon) const {
@@ -95,4 +95,32 @@ void BaseSet::clamp_v_lat_max(double max_value) {
     if (_is_halfspace_intersection_necessary(v_lat_max(), max_value, true)) {
         polygon_lat.intersect_halfspace(0, 1, max_value);
     }
+}
+
+void BaseSet::clamp_to_inside_of_box(bg::model::box<bg::model::d2::point_xy<double>> box) {
+    clamp_p_lon_min(box.min_corner().x());
+    clamp_p_lon_max(box.max_corner().x());
+    clamp_p_lat_min(box.min_corner().y());
+    clamp_p_lat_max(box.max_corner().y());
+}
+
+std::vector<BaseSet> BaseSet::clamp_to_outside_of_box(BaseSet base_set,
+                                                      bg::model::box<bg::model::d2::point_xy<double>> box) {
+    BaseSet base_set2 = base_set;
+    BaseSet base_set3 = base_set;
+
+    base_set.clamp_p_lon_max(box.min_corner().x());
+    base_set2.clamp_p_lon_min(box.max_corner().x());
+
+    // clamp in lon direction for no overlapping with base_bet and base_set2
+
+    base_set3.clamp_p_lon_min(box.min_corner().x());
+    base_set3.clamp_p_lon_max(box.max_corner().x());
+
+    BaseSet base_set4 = base_set3;
+
+    base_set3.clamp_p_lat_max(box.min_corner().y());
+    base_set4.clamp_p_lat_min(box.max_corner().y());
+
+    return {base_set, base_set2, base_set3, base_set4};
 }

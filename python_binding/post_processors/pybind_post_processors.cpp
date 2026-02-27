@@ -11,56 +11,59 @@
 
 #include <commonroad_cpp/geometry/circle.h>
 
-#include <pybind11/stl.h>
+#include <nanobind/stl/pair.h>
+#include <nanobind/stl/shared_ptr.h>
+#include <nanobind/stl/vector.h>
 
+namespace nb = nanobind;
+using namespace nanobind::literals;
 using namespace reach_flow::post_processors;
 
 using reach_flow::model_checking::FiniteAutomaton;
 using reach_flow::nodes::DynamicReachNode;
 
-void export_post_processors(py::module &module) {
+void export_post_processors(nb::module_ &module) {
     auto post_processors = module.def_submodule("post_processors", "Classes representing post-processing steps.");
 
-    py::class_<PostProcessor<DynamicReachNode>, std::shared_ptr<PostProcessor<DynamicReachNode>>>(post_processors,
-                                                                                                  "PostProcessor")
-        .def("process", &PostProcessor<DynamicReachNode>::process, py::arg("reach_graph"));
+    nb::class_<PostProcessor<DynamicReachNode>>(post_processors, "PostProcessor")
+        .def("process", &PostProcessor<DynamicReachNode>::process, "reach_graph"_a);
 
-    py::class_<CenterToRearShifter<DynamicReachNode>, std::shared_ptr<CenterToRearShifter<DynamicReachNode>>,
-               PostProcessor<DynamicReachNode>>(post_processors, "CenterToRearShifter")
-        .def(py::init<double>(), py::arg("rear_wheelbase"));
+    nb::class_<CenterToRearShifter<DynamicReachNode>, PostProcessor<DynamicReachNode>>(post_processors,
+                                                                                       "CenterToRearShifter")
+        .def(nb::init<double>(), "rear_wheelbase"_a);
 
     export_meta_post_processors(post_processors);
     export_pruning(post_processors);
 }
 
-void export_meta_post_processors(py::module &module) {
-    auto meta = module.def_submodule("meta", "Meta post-processors that combine other post-processors.");
+void export_meta_post_processors(nb::module_ &module) {
+    const auto meta = module.def_submodule("meta", "Meta post-processors that combine other post-processors.");
 
-    py::class_<meta::Sequential<DynamicReachNode>, std::shared_ptr<meta::Sequential<DynamicReachNode>>,
-               PostProcessor<DynamicReachNode>>(meta, "Sequential")
-        .def(py::init<std::vector<std::shared_ptr<PostProcessor<DynamicReachNode>>> &>(), py::arg("post_processors"));
+    nb::class_<meta::Sequential<DynamicReachNode>, PostProcessor<DynamicReachNode>>(meta, "Sequential")
+        .def(nb::init<std::vector<std::shared_ptr<PostProcessor<DynamicReachNode>>> &>(), "post_processors"_a);
 }
 
-void export_pruning(py::module &module) {
-    auto pruning = module.def_submodule("pruning", "Post-processors that prune nodes from the reachability graph.");
+void export_pruning(nb::module_ &module) {
+    const auto pruning =
+        module.def_submodule("pruning", "Post-processors that prune nodes from the reachability graph.");
 
-    py::class_<pruning::DanglingNodePruner<DynamicReachNode>,
-               std::shared_ptr<pruning::DanglingNodePruner<DynamicReachNode>>, PostProcessor<DynamicReachNode>>(
-        pruning, "DanglingNodePruner")
-        .def(py::init<>());
+    nb::class_<pruning::DanglingNodePruner<DynamicReachNode>, PostProcessor<DynamicReachNode>>(pruning,
+                                                                                               "DanglingNodePruner")
+        .def(nb::init<>());
 
-    py::class_<pruning::SemanticFinalStatePruner<DynamicReachNode>,
-               std::shared_ptr<pruning::SemanticFinalStatePruner<DynamicReachNode>>, PostProcessor<DynamicReachNode>>(
+    nb::class_<pruning::SemanticFinalStatePruner<DynamicReachNode>, PostProcessor<DynamicReachNode>>(
         pruning, "SemanticFinalStatePruner")
-        .def(py::init<std::shared_ptr<FiniteAutomaton>>(), py::arg("automaton"));
+        .def(nb::init<std::shared_ptr<FiniteAutomaton>>(), "automaton"_a);
 
-    py::class_<pruning::GoalRegionPruner<DynamicReachNode>,
-               std::shared_ptr<pruning::GoalRegionPruner<DynamicReachNode>>, PostProcessor<DynamicReachNode>>(
-        pruning, "GoalRegionPruner")
-        .def(py::init([](const std::pair<std::pair<double, double>, double> &goal_circle) {
-                 auto circle = std::make_shared<Circle>(goal_circle.second);
-                 circle->setCenter(goal_circle.first.first, goal_circle.first.second);
-                 return pruning::GoalRegionPruner<DynamicReachNode>{std::move(circle)};
-             }),
-             py::arg("goal_circle"));
+    nb::class_<pruning::GoalRegionPruner<DynamicReachNode>, PostProcessor<DynamicReachNode>>(pruning,
+                                                                                             "GoalRegionPruner")
+        .def(
+            "__init__",
+            [](pruning::GoalRegionPruner<DynamicReachNode> *self,
+               const std::pair<std::pair<double, double>, double> &goal_circle) {
+                auto circle = std::make_shared<Circle>(goal_circle.second);
+                circle->setCenter(goal_circle.first.first, goal_circle.first.second);
+                new (self) pruning::GoalRegionPruner<DynamicReachNode>{std::move(circle)};
+            },
+            "goal_circle"_a);
 }

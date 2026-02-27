@@ -9,8 +9,8 @@
 namespace reach_flow::nodes::concepts {
 template <typename T>
 concept Repartitionable = requires(T t) {
-    TracksParents<T>;
-    BaseSetRepresented<T>;
+    requires TracksParents<T>;
+    requires BaseSetRepresented<T>;
     {
         t.copy_with_set_and_parents(std::declval<sets::BaseSet>(), std::declval<std::unordered_set<size_t>>())
     } -> std::same_as<T>;

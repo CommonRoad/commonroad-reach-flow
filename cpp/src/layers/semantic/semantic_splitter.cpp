@@ -4,7 +4,7 @@
 
 using namespace reach_flow::layers::semantic;
 
-using reach_flow::model_checking::StateSet;
+using reach_flow::model_checking::AutStateSet;
 using reach_flow::sets::BaseSet;
 
 SemanticSplitterBase::SemanticSplitterBase(std::shared_ptr<reach_flow::model_checking::FiniteAutomaton> automaton,
@@ -13,8 +13,8 @@ SemanticSplitterBase::SemanticSplitterBase(std::shared_ptr<reach_flow::model_che
                                            const splitters::SemanticSplitterParameters &params)
     : splitter(std::move(world), std::move(ego_ccs), params), automaton(std::move(automaton)) {}
 
-std::vector<std::pair<BaseSet, StateSet>> SemanticSplitterBase::split_base_set(int step, BaseSet &base_set,
-                                                                               const StateSet &source_states) {
+std::vector<std::pair<BaseSet, AutStateSet>> SemanticSplitterBase::split_base_set(int step, BaseSet &base_set,
+                                                                                  const AutStateSet &source_states) {
     const auto transitions = automaton->multi_transitions_from(source_states);
 
     std::vector<model_checking::Minterm> minterms;
@@ -24,7 +24,7 @@ std::vector<std::pair<BaseSet, StateSet>> SemanticSplitterBase::split_base_set(i
 
     // split and label the reachable set according to the transitions of the automaton
     auto minterm_to_constrained_sets = splitter.split_to_minterms(step, base_set, minterms);
-    std::vector<std::pair<BaseSet, StateSet>> result;
+    std::vector<std::pair<BaseSet, AutStateSet>> result;
     result.reserve(minterm_to_constrained_sets.size());
     for (auto &[minterm, constrained_sets] : minterm_to_constrained_sets) {
         for (auto &constrained_set : constrained_sets) {
@@ -35,9 +35,9 @@ std::vector<std::pair<BaseSet, StateSet>> SemanticSplitterBase::split_base_set(i
     return deduplicate_base_sets(std::move(result));
 }
 
-std::vector<std::pair<BaseSet, StateSet>>
-SemanticSplitterBase::deduplicate_base_sets(std::vector<std::pair<BaseSet, StateSet>> base_sets) {
-    std::vector<std::pair<BaseSet, StateSet>> unique_base_sets;
+std::vector<std::pair<BaseSet, AutStateSet>>
+SemanticSplitterBase::deduplicate_base_sets(std::vector<std::pair<BaseSet, AutStateSet>> base_sets) {
+    std::vector<std::pair<BaseSet, AutStateSet>> unique_base_sets;
     unique_base_sets.reserve(base_sets.size());
 
     for (auto &[base_set, labels] : base_sets) {

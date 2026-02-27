@@ -3,7 +3,7 @@ import os
 import time
 from typing import Iterator, List, Set, Tuple
 
-import commonroad_dc.pycrccosy as pycrccosy
+import commonroad_clcs.pycrccosy as pycrccosy
 import commonroad_route_planner.fast_api.fast_api as route_planner
 import cr_reach_flow.cr_reach_flow_core as core  # type: ignore
 import numpy as np
@@ -12,10 +12,13 @@ import torch
 from commonroad.common.file_reader import CommonRoadFileReader
 from commonroad.planning.planning_problem import PlanningProblem
 from commonroad.scenario.scenario import Scenario
+from commonroad_clcs.clcs import CurvilinearCoordinateSystem
+from commonroad_clcs.config import CLCSParams
 from commonroad_dc import pycrcc  # type: ignore
 from cr_reach_flow.collision_checker.collision_checker_factory import CollisionCheckerFactory
 from cr_reach_flow.scenario.resampling import resample_scenario
 from cr_reach_flow.visualization.scenario import draw_with_slider
+from crcpp import World
 from torch.utils.tensorboard import SummaryWriter
 
 from IRL import expert_trajectories
@@ -152,8 +155,8 @@ class Runner:
     point_mass_params: core.layers.propagation.PointMassParameters
     predicate_config: core.model_checking.PredicateConfiguration
     splitter_params: core.layers.semantic.SemanticSplitterParameters
-    scenario_path: str
     scenario: Scenario
+    world: World
     planning_problem: PlanningProblem
     ccs: pycrccosy.CurvilinearCoordinateSystem
     collision_checker: pycrcc.CollisionChecker
@@ -207,14 +210,15 @@ class Runner:
             print(f"\tdt: {self.dt}, scenario:{self.scenario.dt}, mod: {self.dt % self.scenario.dt}")
         self.scenario, planning_problems = resample_scenario(self.scenario, planning_problems, self.dt)
         self.planning_problem = list(planning_problems.planning_problem_dict.values())[0]
+        self.world = World(self.scenario)
 
         # plan route and create CCS
         route = route_planner.generate_reference_path_from_lanelet_network_and_planning_problem(
             self.scenario.lanelet_network, self.planning_problem
         )
-        self.splitter_params.route_lanelet_ids = set(route.lanelet_ids)
-        reference_path = pycrccosy.Util.resample_polyline(route.reference_path, 2.0)
-        self.ccs = pycrccosy.CurvilinearCoordinateSystem(reference_path)
+        self.predicate_config.route_lanelet_ids = route.lanelet_ids
+        self.splitter_params.predicate_config = self.predicate_config
+        self.ccs = CurvilinearCoordinateSystem(route.reference_path, CLCSParams())
 
         # create collision checker
         self.collision_checker = CollisionCheckerFactory(
@@ -415,9 +419,7 @@ class Runner:
         init = core.initializers.base_set.CurvilinearUncertaintyInitializer(self.ccs, *([self.initial_uncertainty] * 4))
         layers = [
             core.layers.propagation.PointMassPropagator(self.dt, self.point_mass_params),
-            core.layers.semantic.SemanticSplitter(
-                automaton, self.scenario_path, self.dt, self.ccs, self.splitter_params
-            ),
+            core.layers.semantic.SemanticSplitter(automaton, self.world, self.ccs, self.splitter_params),
             core.layers.meta.GroupedByAutomatonStates(core.layers.repartition.PositionRepartitioner()),
             core.layers.collision.CollisionFilter(self.collision_checker),
             core.layers.meta.GroupedByAutomatonStates(core.layers.repartition.PositionRepartitioner()),
@@ -431,8 +433,14 @@ class Runner:
     ) -> Tuple[int, float, float, float, float, float]:
         """Create arguments to initialize an executor from a planning problem."""
         state = self.planning_problem.initial_state
-        # the planning problem does not contain an acceleration, so we return 0
-        return state.time_step, state.position[0], state.position[1], state.velocity, 0, state.orientation  # type: ignore
+        return (  # type: ignore
+            state.time_step,
+            state.position[0],
+            state.position[1],
+            state.velocity,
+            state.acceleration,
+            state.orientation,
+        )
 
     @staticmethod
     def _create_drivability_cost(

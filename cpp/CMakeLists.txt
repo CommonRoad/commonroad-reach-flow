@@ -21,6 +21,7 @@ set(CR_REACH_FLOW_SRC_FILES
 
         src/model_checking/finite_automaton.cpp
         src/model_checking/spot_helper.cpp
+        src/model_checking/intersection_lanelet.cpp
 
         src/nodes/collision_reach_node.cpp
         src/nodes/semantic_reach_node.cpp
@@ -30,6 +31,7 @@ set(CR_REACH_FLOW_SRC_FILES
         src/sets/polygon.cpp
         src/sets/rectangle.cpp
         src/sets/vertex.cpp
+        src/sets/conversion.cpp
 
         src/suites/reach_suite_factory.cpp
 )
@@ -96,6 +98,7 @@ set(CR_REACH_FLOW_HDR_FILES
         include/cr_reach_flow/model_checking/finite_automaton.hpp
         include/cr_reach_flow/model_checking/minterm.hpp
         include/cr_reach_flow/model_checking/spot_helper.hpp
+        include/cr_reach_flow/model_checking/intersection_lanelet.hpp
 
         include/cr_reach_flow/nodes/collision_reach_node.hpp
         include/cr_reach_flow/nodes/semantic_reach_node.hpp
@@ -121,6 +124,7 @@ set(CR_REACH_FLOW_HDR_FILES
         include/cr_reach_flow/sets/polygon.hpp
         include/cr_reach_flow/sets/rectangle.hpp
         include/cr_reach_flow/sets/vertex.hpp
+        include/cr_reach_flow/sets/conversion.hpp
 
         include/cr_reach_flow/suites/reach_suite.hpp
         include/cr_reach_flow/suites/reach_suite_factory.hpp
@@ -140,6 +144,8 @@ set(CR_REACH_FLOW_PREDICATES_SRC_FILES
 
         src/model_checking/predicates/position/behind_obstacle_predicate.cpp
         src/model_checking/predicates/position/in_front_of_obstacle_predicate.cpp
+        src/model_checking/predicates/position/ego_in_intersection_conflict_area_of_predicate.cpp
+        src/model_checking/predicates/position/in_intersection_conflict_area_of_ego_predicate.cpp
         src/model_checking/predicates/position/in_lanelet_predicate.cpp
         src/model_checking/predicates/position/in_same_lane_predicate.cpp
         src/model_checking/predicates/position/left_of_obstacle_predicate.cpp
@@ -147,6 +153,14 @@ set(CR_REACH_FLOW_PREDICATES_SRC_FILES
         src/model_checking/predicates/position/on_main_carriageway_left_lane_predicate.cpp
         src/model_checking/predicates/position/on_main_carriageway_right_lane_predicate.cpp
         src/model_checking/predicates/position/right_of_obstacle_predicate.cpp
+
+        src/model_checking/predicates/priority/ego_has_priority_predicate.cpp
+        src/model_checking/predicates/priority/ego_turning_direction_predicate.cpp
+        src/model_checking/predicates/priority/turning_direction_predicate.cpp
+
+        src/model_checking/predicates/velocity/drives_faster_predicate.cpp
+        src/model_checking/predicates/velocity/slightly_higher_speed_predicate.cpp
+        src/model_checking/predicates/velocity/reverses_predicate.cpp
 )
 
 set(CR_REACH_FLOW_PREDICATES_HDR_FILES
@@ -164,6 +178,8 @@ set(CR_REACH_FLOW_PREDICATES_HDR_FILES
 
         include/cr_reach_flow/model_checking/predicates/position/behind_obstacle_predicate.hpp
         include/cr_reach_flow/model_checking/predicates/position/in_front_of_obstacle_predicate.hpp
+        include/cr_reach_flow/model_checking/predicates/position/ego_in_intersection_conflict_area_of_predicate.hpp
+        include/cr_reach_flow/model_checking/predicates/position/in_intersection_conflict_area_of_ego_predicate.hpp
         include/cr_reach_flow/model_checking/predicates/position/in_lanelet_predicate.hpp
         include/cr_reach_flow/model_checking/predicates/position/in_same_lane_predicate.hpp
         include/cr_reach_flow/model_checking/predicates/position/left_of_obstacle_predicate.hpp
@@ -171,6 +187,14 @@ set(CR_REACH_FLOW_PREDICATES_HDR_FILES
         include/cr_reach_flow/model_checking/predicates/position/on_main_carriageway_left_lane_predicate.hpp
         include/cr_reach_flow/model_checking/predicates/position/on_main_carriageway_right_lane_predicate.hpp
         include/cr_reach_flow/model_checking/predicates/position/right_of_obstacle_predicate.hpp
+
+        include/cr_reach_flow/model_checking/predicates/priority/ego_has_priority_predicate.hpp
+        include/cr_reach_flow/model_checking/predicates/priority/ego_turning_direction_predicate.hpp
+        include/cr_reach_flow/model_checking/predicates/priority/turning_direction_predicate.hpp
+
+        include/cr_reach_flow/model_checking/predicates/velocity/drives_faster_predicate.hpp
+        include/cr_reach_flow/model_checking/predicates/velocity/slightly_higher_speed_predicate.hpp
+        include/cr_reach_flow/model_checking/predicates/velocity/reverses_predicate.hpp
 )
 
 add_library(cr_reach_flow ${CR_REACH_FLOW_SRC_FILES} ${CR_REACH_FLOW_PREDICATES_SRC_FILES})
@@ -209,24 +233,28 @@ target_link_libraries(cr_reach_flow
 
 target_link_libraries(cr_reach_flow
         PUBLIC
-        crcc
-        crccosy
-        EnvironmentModel::env_model
-        Spot::Spot
-        Boost::headers
         Eigen3::Eigen
+        Boost::headers
+        Boost::geometry
+        Boost::graph
+        Spot::Spot
+        CommonRoadDC::crcc
+        CommonRoadCLCS::crccosy
+        EnvironmentModel::env_model
 )
 
 add_library(CommonRoadReachFlow::cr_reach_flow ALIAS cr_reach_flow)
 
-foreach (target IN ITEMS cr_reach_flow)
-    # this adds many warnings to the build. They usually help to find some bugs
-    # TODO: Check whether each warning flag is actually supported by the compiler before adding it
-    if (CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang|AppleClang")
-        target_compile_options(${target} PRIVATE -Wall -Wextra -Wconversion
-                -pedantic -Wfatal-errors -Wno-unused-parameter)
-    endif ()
-    if (CMAKE_CXX_COMPILER_ID MATCHES "MSVC")
-        target_compile_options(${target} PRIVATE /W3)
-    endif ()
-endforeach ()
+if (${PROJECT_NAME}_IS_TOP_LEVEL)
+    foreach (target IN ITEMS cr_reach_flow)
+        # this adds many warnings to the build. They usually help to find some bugs
+        # TODO: Check whether each warning flag is actually supported by the compiler before adding it
+        if (CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang|AppleClang")
+            target_compile_options(${target} PRIVATE -Wall -Wextra -Wconversion
+                    -pedantic -Wfatal-errors -Wno-unused-parameter)
+        endif ()
+        if (CMAKE_CXX_COMPILER_ID MATCHES "MSVC")
+            target_compile_options(${target} PRIVATE /W3)
+        endif ()
+    endforeach ()
+endif ()

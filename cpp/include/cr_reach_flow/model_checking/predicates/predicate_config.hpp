@@ -28,6 +28,21 @@ struct PredicateConfiguration {
     double ego_deceleration{-10.0};
 
     /**
+     * Slightly higher speed
+     */
+    double v_so{5.55};
+
+    /**
+     * uncertainty in velocity
+     */
+    double v_err{0.01};
+
+    /**
+     * vector of lanelet ids the reference path contains along the route
+     */
+    std::vector<size_t> route_lanelet_ids;
+
+    /**
      * Construct predicate configuration with all default values.
      */
     PredicateConfiguration() = default;

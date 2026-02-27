@@ -21,10 +21,10 @@ CurvilinearUncertaintyInitializerBase::create_initial_base_set(const State &init
     const auto lon_velocity = velocity * std::cos(theta);
     const auto lat_velocity = velocity * std::sin(theta);
 
-    auto lon_polygon = sets::Polygon{lon_pos - x_pos_uncertainty, lon_velocity - x_v_uncertainty,
-                                     lon_pos + x_pos_uncertainty, lon_velocity + x_v_uncertainty};
-    auto lat_polygon = sets::Polygon{lat_pos - y_pos_uncertainty, lat_velocity - y_v_uncertainty,
-                                     lat_pos + y_pos_uncertainty, lat_velocity + y_v_uncertainty};
+    auto lon_polygon = sets::ReachPolygon{lon_pos - x_pos_uncertainty, lon_velocity - x_v_uncertainty,
+                                          lon_pos + x_pos_uncertainty, lon_velocity + x_v_uncertainty};
+    auto lat_polygon = sets::ReachPolygon{lat_pos - y_pos_uncertainty, lat_velocity - y_v_uncertainty,
+                                          lat_pos + y_pos_uncertainty, lat_velocity + y_v_uncertainty};
 
     return sets::BaseSet{std::move(lon_polygon), std::move(lat_polygon)};
 }

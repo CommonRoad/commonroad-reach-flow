@@ -4,5 +4,5 @@
 
 namespace reach_flow::nodes::concepts {
 template <typename T>
-concept Propagatable = requires(T t) { BaseSetRepresented<T>; };
+concept Propagatable = requires(T t) { requires BaseSetRepresented<T>; };
 } // namespace reach_flow::nodes::concepts

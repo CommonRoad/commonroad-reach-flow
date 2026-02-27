@@ -192,8 +192,8 @@ BestFirstFrontier<Derived, T, U>::take_repartitioned_nodes(int time_step, std::v
                 std::distance(conn_comp_indices.begin(), conn_comp_indices.upper_bound(parent_id)));
             parent_vertices.insert(nodes[parent_id].parent_vertices.begin(), nodes[parent_id].parent_vertices.end());
         }
-        results.emplace_back(ReachNodeTracker{.node = std::make_shared<T>(std::move(reach_node)),
-                                              .parent_vertices = std::move(parent_vertices)},
+        results.emplace_back(ReachNodeTracker<T>{.node = std::make_shared<T>(std::move(reach_node)),
+                                                 .parent_vertices = std::move(parent_vertices)},
                              std::move(parent_conn_comps));
     }
 

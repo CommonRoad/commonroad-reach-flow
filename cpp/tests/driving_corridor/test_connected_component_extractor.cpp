@@ -6,22 +6,22 @@
 
 using namespace reach_flow::driving_corridor;
 
-using reach_flow::model_checking::StateSet;
+using reach_flow::model_checking::AutStateSet;
 using reach_flow::nodes::CollisionReachNode;
 using reach_flow::nodes::SemanticReachNode;
 using testing::UnorderedElementsAre;
 
 ConnectedComponentExtractorTest::ConnectedComponentExtractorTest()
     : group_reach_nodes({std::make_shared<SemanticReachNode>(base_sets.base_set11, std::unordered_set<size_t>{},
-                                                             StateSet{{1}}, StateSet{{2}}),
+                                                             AutStateSet{{1}}, AutStateSet{{2}}),
                          std::make_shared<SemanticReachNode>(base_sets.base_set12, std::unordered_set<size_t>{},
-                                                             StateSet{{1}}, StateSet{{2}}),
+                                                             AutStateSet{{1}}, AutStateSet{{2}}),
                          std::make_shared<SemanticReachNode>(base_sets.base_set13, std::unordered_set<size_t>{},
-                                                             StateSet{{1}}, StateSet{{1}}),
+                                                             AutStateSet{{1}}, AutStateSet{{1}}),
                          std::make_shared<SemanticReachNode>(base_sets.base_set2, std::unordered_set<size_t>{},
-                                                             StateSet{{1}}, StateSet{{1}}),
+                                                             AutStateSet{{1}}, AutStateSet{{1}}),
                          std::make_shared<SemanticReachNode>(base_sets.base_set3, std::unordered_set<size_t>{},
-                                                             StateSet{{1}}, StateSet{{1}})}),
+                                                             AutStateSet{{1}}, AutStateSet{{1}})}),
       no_group_reach_nodes({std::make_shared<CollisionReachNode>(base_sets.base_set11, std::unordered_set<size_t>{}),
                             std::make_shared<CollisionReachNode>(base_sets.base_set12, std::unordered_set<size_t>{}),
                             std::make_shared<CollisionReachNode>(base_sets.base_set13, std::unordered_set<size_t>{}),

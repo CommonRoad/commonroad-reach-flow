@@ -9,12 +9,13 @@ namespace reach_flow::nodes {
 std::shared_ptr<layers::Layer<SemanticReachNode>> SemanticReachNode::default_repartitioner = nullptr;
 }
 
-SemanticReachNode::SemanticReachNode(CollisionReachNode inner, model_checking::StateSet source_states,
-                                     model_checking::StateSet target_states)
+SemanticReachNode::SemanticReachNode(CollisionReachNode inner, model_checking::AutStateSet source_states,
+                                     model_checking::AutStateSet target_states)
     : inner(std::move(inner)), source_states(std::move(source_states)), target_states(std::move(target_states)) {}
 
 SemanticReachNode::SemanticReachNode(sets::BaseSet set, std::unordered_set<size_t> parent_ids,
-                                     model_checking::StateSet source_states, model_checking::StateSet target_states)
+                                     model_checking::AutStateSet source_states,
+                                     model_checking::AutStateSet target_states)
     : inner(std::move(set), std::move(parent_ids)), source_states(std::move(source_states)),
       target_states(std::move(target_states)) {}
 
@@ -28,7 +29,8 @@ SemanticReachNode SemanticReachNode::copy_with_set_and_parents(sets::BaseSet set
                              source_states, target_states};
 }
 
-SemanticReachNode SemanticReachNode::transition_to(sets::BaseSet new_set, model_checking::StateSet new_states) const {
+SemanticReachNode SemanticReachNode::transition_to(sets::BaseSet new_set,
+                                                   model_checking::AutStateSet new_states) const {
     return SemanticReachNode{inner.copy_with_set(std::move(new_set)), target_states, std::move(new_states)};
 }
 

@@ -28,11 +28,11 @@ class SemanticReachNode {
   private:
     CollisionReachNode inner;
 
-    model_checking::StateSet source_states;
-    model_checking::StateSet target_states;
+    model_checking::AutStateSet source_states;
+    model_checking::AutStateSet target_states;
 
-    SemanticReachNode(CollisionReachNode inner, model_checking::StateSet source_states,
-                      model_checking::StateSet target_states);
+    SemanticReachNode(CollisionReachNode inner, model_checking::AutStateSet source_states,
+                      model_checking::AutStateSet target_states);
 
     static std::shared_ptr<layers::Layer<SemanticReachNode>> default_repartitioner;
 
@@ -40,12 +40,12 @@ class SemanticReachNode {
     static constexpr size_t automaton_annotation = 0;
 
     explicit SemanticReachNode(sets::BaseSet set, std::unordered_set<size_t> parent_ids = {},
-                               model_checking::StateSet source_states = {},
-                               model_checking::StateSet target_states = {});
+                               model_checking::AutStateSet source_states = {},
+                               model_checking::AutStateSet target_states = {});
 
     [[nodiscard]] const CollisionReachNode &get_inner() const { return inner; }
 
-    [[nodiscard]] const model_checking::StateSet &get_source_automaton_states() const { return source_states; }
+    [[nodiscard]] const model_checking::AutStateSet &get_source_automaton_states() const { return source_states; }
 
     [[nodiscard]] SemanticReachNode copy_with_set(sets::BaseSet set_replacement) const;
 
@@ -60,11 +60,11 @@ class SemanticReachNode {
 
     void set_parent_ids(std::unordered_set<size_t> new_parent_ids) { inner.set_parent_ids(std::move(new_parent_ids)); }
 
-    [[nodiscard]] const model_checking::StateSet &get_current_automaton_states() const { return target_states; }
+    [[nodiscard]] const model_checking::AutStateSet &get_current_automaton_states() const { return target_states; }
 
-    void set_current_automaton_states(model_checking::StateSet new_states) { target_states = std::move(new_states); }
+    void set_current_automaton_states(model_checking::AutStateSet new_states) { target_states = std::move(new_states); }
 
-    [[nodiscard]] SemanticReachNode transition_to(sets::BaseSet new_set, model_checking::StateSet new_states) const;
+    [[nodiscard]] SemanticReachNode transition_to(sets::BaseSet new_set, model_checking::AutStateSet new_states) const;
 
     template <size_t annotation_idx>
         requires(annotation_idx == automaton_annotation)

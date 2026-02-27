@@ -1,17 +1,15 @@
 #pragma once
 
-#include <pybind11/pybind11.h>
+#include <nanobind/nanobind.h>
 
-namespace py = pybind11;
+void export_layers(nanobind::module_ &module);
 
-void export_layers(py::module &module);
+void export_collision(nanobind::module_ &module);
 
-void export_collision(py::module &module);
+void export_meta_layers(nanobind::module_ &module);
 
-void export_meta_layers(py::module &module);
+void export_propagation(nanobind::module_ &module);
 
-void export_propagation(py::module &module);
+void export_repartition(nanobind::module_ &module);
 
-void export_repartition(py::module &module);
-
-void export_semantic(py::module &module);
+void export_semantic(nanobind::module_ &module);

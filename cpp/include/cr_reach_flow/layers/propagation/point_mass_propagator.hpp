@@ -21,8 +21,8 @@ struct PointMassParameters {
 
 class PointMassPropagatorBase {
   private:
-    sets::Polygon zero_state_lon;
-    sets::Polygon zero_state_lat;
+    sets::ReachPolygon zero_state_lon;
+    sets::ReachPolygon zero_state_lat;
     double dt;
     PointMassParameters params;
 
@@ -34,7 +34,7 @@ class PointMassPropagatorBase {
      * @param a_max The maximal acceleration.
      * @return Polygon overapproximating the zero state response.
      */
-    static sets::Polygon compute_zero_state_polygon(double dt, double a_min, double a_max);
+    static sets::ReachPolygon compute_zero_state_polygon(double dt, double a_min, double a_max);
 
     /**
      * Compute the half-space ax + by <= c for the zero state response of a bang-bang controller with the given
@@ -69,7 +69,7 @@ class PointMassPropagatorBase {
      * @param polygon The polygon to propagate.
      * @param lateral Propagate in the lateral direction if true, otherwise in the longitudinal direction.
      */
-    void propagate_polygon(sets::Polygon &polygon, bool lateral);
+    void propagate_polygon(sets::ReachPolygon &polygon, bool lateral);
 };
 
 template <nodes::concepts::Propagatable T> class PointMassPropagator : public Layer<T>,

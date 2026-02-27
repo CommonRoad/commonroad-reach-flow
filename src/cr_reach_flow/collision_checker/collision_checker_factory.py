@@ -1,7 +1,7 @@
 from typing import Dict, List, Tuple, Union
 
+import commonroad_clcs.pycrccosy as pycrccosy
 import commonroad_dc.pycrcc as pycrcc
-import commonroad_dc.pycrccosy as pycrccosy
 import more_itertools
 import numpy as np
 from commonroad.geometry.shape import Circle, Polygon, Rectangle, Shape, ShapeGroup

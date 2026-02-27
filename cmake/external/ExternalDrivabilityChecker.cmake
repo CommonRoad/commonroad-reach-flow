@@ -1,25 +1,21 @@
 include(FetchContent)
 
-find_package(Threads REQUIRED)
-
-# Disable pybind dependency of drivability checker
-set(ADD_PYTHON_BINDINGS OFF)
-set(BUILD_PYBIND11 OFF)
+# we explicitly set build s11n to ON since it is deactivated by default in the CMake file of the drivability checker
+# if it is not top level
+set(CR_DC_BUILD_S11N ON)
 
 FetchContent_Declare(
-    crdc
-    GIT_REPOSITORY  https://github.com/CommonRoad/commonroad-drivability-checker.git
-    GIT_TAG         14dab05029aa60ada83b3d7ea56f2a8b81c989e1
-    #GIT_TAG        development
+        CommonRoadDC
+        SYSTEM
+        # Release tag v2025.4.0
+        GIT_REPOSITORY https://github.com/CommonRoad/commonroad-drivability-checker.git
+        GIT_TAG 7127f2e7f960632b3d7ff7805936a1e91b677569
 )
 
-FetchContent_MakeAvailable(crdc)
+FetchContent_MakeAvailable(CommonRoadDC)
 
-set_property(DIRECTORY ${crdc_SOURCE_DIR} PROPERTY EXCLUDE_FROM_ALL ON)
+set_property(DIRECTORY ${CommonRoadDC_SOURCE_DIR} PROPERTY EXCLUDE_FROM_ALL ON)
 
 mark_as_advanced(
-    ADD_MODULE_GEOMETRY
-    ADD_MODULE_COLLISION
-    ADD_TRIANGLE
-    BUILD_S11N
+        CR_DC_BUILD_S11N
 )

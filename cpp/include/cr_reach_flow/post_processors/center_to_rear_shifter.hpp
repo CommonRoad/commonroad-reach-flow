@@ -43,7 +43,8 @@ void CenterToRearShifter<T>::process(graphs::ReachGraph<T> &reach_graph) const {
             auto shifted_vertices = lon_polygon.vertices() | std::views::transform([this](const auto &vertex) {
                                         return sets::Vertex{vertex.x - shift_distance, vertex.y};
                                     });
-            lon_polygon = sets::Polygon{std::vector<sets::Vertex>{shifted_vertices.begin(), shifted_vertices.end()}};
+            lon_polygon =
+                sets::ReachPolygon{std::vector<sets::Vertex>{shifted_vertices.begin(), shifted_vertices.end()}};
         }
     }
 }

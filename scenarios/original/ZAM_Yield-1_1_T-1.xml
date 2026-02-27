@@ -109,7 +109,6 @@
       <lineMarking>solid</lineMarking>
       <trafficSignRef ref="26"/>
     </stopLine>
-    <laneletType>intersection</laneletType>
     <userOneWay>vehicle</userOneWay>
     <trafficSignRef ref="26"/>
   </lanelet>
@@ -204,7 +203,6 @@
     <predecessor ref="4"/>
     <predecessor ref="6"/>
     <adjacentLeft ref="1" drivingDir="opposite"/>
-    <laneletType>intersection</laneletType>
     <userOneWay>vehicle</userOneWay>
     <trafficSignRef ref="27"/>
   </lanelet>
@@ -834,7 +832,6 @@
     <predecessor ref="14"/>
     <predecessor ref="12"/>
     <adjacentLeft ref="8" drivingDir="opposite"/>
-    <laneletType>intersection</laneletType>
     <userOneWay>vehicle</userOneWay>
   </lanelet>
   <lanelet id="8">
@@ -940,7 +937,6 @@
       <lineMarking>solid</lineMarking>
       <trafficSignRef ref="29"/>
     </stopLine>
-    <laneletType>intersection</laneletType>
     <userOneWay>vehicle</userOneWay>
     <trafficSignRef ref="29"/>
   </lanelet>
@@ -1035,7 +1031,6 @@
     <predecessor ref="11"/>
     <predecessor ref="18"/>
     <adjacentLeft ref="10" drivingDir="opposite"/>
-    <laneletType>intersection</laneletType>
     <userOneWay>vehicle</userOneWay>
     <trafficSignRef ref="26"/>
   </lanelet>
@@ -1142,7 +1137,6 @@
       <lineMarking>solid</lineMarking>
       <trafficSignRef ref="27"/>
     </stopLine>
-    <laneletType>intersection</laneletType>
     <userOneWay>vehicle</userOneWay>
     <trafficSignRef ref="27"/>
   </lanelet>
@@ -1770,7 +1764,6 @@
     <predecessor ref="17"/>
     <predecessor ref="20"/>
     <adjacentLeft ref="16" drivingDir="opposite"/>
-    <laneletType>intersection</laneletType>
     <userOneWay>vehicle</userOneWay>
   </lanelet>
   <lanelet id="16">
@@ -1876,7 +1869,6 @@
       <lineMarking>solid</lineMarking>
       <trafficSignRef ref="28"/>
     </stopLine>
-    <laneletType>intersection</laneletType>
     <userOneWay>vehicle</userOneWay>
     <trafficSignRef ref="28"/>
   </lanelet>

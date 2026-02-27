@@ -6,7 +6,7 @@ from commonroad.planning.planning_problem import PlanningProblem
 from commonroad.scenario.scenario import Scenario
 from commonroad.visualization.draw_params import MPDrawParams, ShapeParams
 from commonroad.visualization.mp_renderer import MPRenderer
-from commonroad_dc.pycrccosy import CurvilinearCoordinateSystem
+from commonroad_clcs.pycrccosy import CurvilinearCoordinateSystem
 from matplotlib import pyplot as plt
 from pyvis.network import Network
 
@@ -81,10 +81,14 @@ class InteractiveVisualization:
         # not using n.from_nx(g), because it requires the nodes to be strings or ints
         # for positioning of nodes: https://stackoverflow.com/a/74113567
         for node_id, time_step, node in g.nodes:
-            if hasattr(node, "current_automaton_states"):
-                group = frozenset(node.current_automaton_states).__hash__()
-            else:
-                group = None
+            try:
+                aut_states = node.current_automaton_states
+            except RuntimeError as e:
+                if e.args and "not present" in e.args[0]:
+                    aut_states = None
+                else:
+                    raise e
+            group = frozenset(aut_states).__hash__() if aut_states is not None else None
             title = (
                 f"Lon: [{node.set.p_lon_min:.4f}; {node.set.p_lon_max:.4f}] "
                 + f"Lat: [{node.set.p_lat_min:.4f}; {node.set.p_lat_max:.4f}]"

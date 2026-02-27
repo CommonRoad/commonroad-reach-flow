@@ -1,0 +1,70 @@
+site_name: CommonRoad Reach Flow
+
+theme:
+  name: material
+  logo: assets/commonroad_white150.png
+
+plugins:
+  - search
+  - mkdocstrings:
+      handlers:
+        python:
+          options:
+            docstring_style: sphinx
+            show_submodules: True
+  - mkdoxy:
+      projects:
+        reach-flow:
+          src-dirs: "cpp/src cpp/include"
+          full-doc: True
+          doxy-cfg:
+            FILE_PATTERNS: "*.cpp *.h*"
+            RECURSIVE: True
+            EXTRACT_ALL: True
+            EXTRACT_PACKAGE: True
+            EXTRACT_STATIC: True
+            EXTRACT_ANON_NSPACES: True
+            JAVADOC_AUTOBRIEF: True
+            TEMPLATE_RELATIONS: True
+
+nav:
+  - Home:
+      - "Overview": "index.md"
+  - Python API Documentation:
+      - "Collision Checker": "reference/collision_checker.md"
+      - "Scenario": "reference/scenario.md"
+      - "Visualization": "reference/visualization.md"
+  - C++ API Documentation:
+      - "Links": "reach-flow/links.md"
+      - "Classes":
+          - "Class List": "reach-flow/annotated.md"
+          - "Class Index": "reach-flow/classes.md"
+          - "Class Hierarchy": "reach-flow/hierarchy.md"
+          - "Class Members": "reach-flow/class_members.md"
+          - "Class Member Functions": "reach-flow/class_member_functions.md"
+          - "Class Member Variables": "reach-flow/class_member_variables.md"
+          - "Class Member Typedefs": "reach-flow/class_member_typedefs.md"
+          - "Class Member Enumerations": "reach-flow/class_member_enums.md"
+      - "Namespaces":
+          - "Namespace List": "reach-flow/namespaces.md"
+          - "Namespace Members": "reach-flow/namespace_members.md"
+          - "Namespace Member Functions": "reach-flow/namespace_member_functions.md"
+          - "Namespace Member Variables": "reach-flow/namespace_member_variables.md"
+          - "Namespace Member Typedefs": "reach-flow/namespace_member_typedefs.md"
+          - "Namespace Member Enumerations": "reach-flow/namespace_member_enums.md"
+      - "Functions": "reach-flow/functions.md"
+      - "Variables": "reach-flow/variables.md"
+      - "Macros": "reach-flow/macros.md"
+      - "Files": "reach-flow/files.md"
+
+markdown_extensions:
+  - pymdownx.arithmatex:
+      generic: true
+
+extra_javascript:
+  - js/katex.js
+  - https://unpkg.com/katex@0/dist/katex.min.js
+  - https://unpkg.com/katex@0/dist/contrib/auto-render.min.js
+
+extra_css:
+  - https://unpkg.com/katex@0/dist/katex.min.css
