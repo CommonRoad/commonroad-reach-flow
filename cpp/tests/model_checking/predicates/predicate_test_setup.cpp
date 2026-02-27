@@ -202,7 +202,7 @@ TestEnvironments::Environment TestEnvironments::setup_env_intersection_conflict_
 
 TestEnvironments::Environment TestEnvironments::setup_env_from_scenario_yield() {
 
-    auto pathToTestFile = TestUtilityFunction::getScenarioDirectory() + "/ZAM_Yield-1_1_T-1.xml";
+    auto pathToTestFile = TestUtilityFunction::getScenarioDirectory() + "/original/ZAM_Yield-1_1_T-1.xml";
     const auto &[obstacles, roadNetwork, timeStepSize, planningProblems] =
         InputUtils::getDataFromCommonRoad(pathToTestFile);
     auto world = std::make_shared<World>(World("testWorldYield", time_step, roadNetwork,
