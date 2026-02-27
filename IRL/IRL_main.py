@@ -18,8 +18,8 @@ from ..utils import config
 from .environmets.cr_mdp import ReachGraphMDP
 from .expert_trajectories import generate_demonstrations
 from .IRL_agent import MaximumEntropyDeepIRL, load_network_checkpoint
-from .maxent_deep_irl.value_iteration import ValueIterationAgent
 from .transformer_net import TransformerRewardNetwork
+from .value_iteration import ValueIterationAgent
 
 
 def set_seed(seed):
@@ -36,13 +36,14 @@ def set_seed(seed):
 
 def add_rewards_to_csv(mdp, rewards, epoch, filepath, csv_filename):
     """
-    TODO comment, fix saving to a different folder
-    :param mdp:
-    :param rewards:
-    :param epoch:
-    :param filepath:
-    :param csv_filename:
-    :return:
+    Adds the trained rewards to the scenario DataFrames, and saves the DataFrames.
+    Currently not included in the main Training loop, but left due to the benefits offered by saving the trained rewards
+    :param mdp: Environment of the current scenario
+    :param rewards: The true rewards
+    :param epoch: Current Epoch
+    :param filepath: Filepath where the new CSV file should be saved
+    :param csv_filename: Current filename of CSV file
+    :return: None, but saves a CSV file at location
     """
     verbose = config.verbose
     ## Add rewards to dataframe, and save the dataframe
@@ -76,8 +77,8 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
     Main Method to conduct IRL training, sets up the Envs and keeps track of the reward network.
         Also handles tensorboard logging
     :param reward_net: Input pretrained NN if existing
-    :param optimizer: Input optimizer used with the NN if existing
-    :param epoch: Already trained epochs, used to name the checkpoint files, and tensorboard logging
+    :param optimizer: Input optimizer used during NN pretraining if existing
+    :param epoch: Number of already trained epochs, used to name the checkpoint files, and tensorboard logging
     :return:
     """
     tic = time.perf_counter()
@@ -90,12 +91,12 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
     seed = config.SEED
     set_seed(seed)
 
-    n_epochs = config.N_EPOCHS  # This is the number of future epochs, not the total
+    n_epochs = config.N_EPOCHS  # This is the number of epochs to be trained (not the total if pretrained)
     n_iterations = config.N_ITERATIONS_PER_SCENARIO
     if already_trained_epochs == 0:
         print("Starting new training run")
     else:  # The model will still train for n_epochs epochs, but the tensorboard logging will start at epoch
-        already_trained_epochs += 1  # temporary fix due to range stopping at n-1
+        already_trained_epochs += 1  # adjustment due to range stopping at n-1
         print(
             f"Resuming training run, already trained for {already_trained_epochs} epochs, will train for {n_epochs} more epochs"
         )
@@ -420,9 +421,9 @@ def create_writer(base_dir=config.LOGDIR, experiment_name=None, run_name=None):
         else:
             experiment_name = "FCN_IRL"
     if run_name is None:
-        run_name = config.time_at_computation
+        run_name = f"{config.time_at_computation}_Seed{config.SEED}"
     else:
-        run_name = f"{run_name}_{config.time_at_computation}"
+        run_name = f"{run_name}_{config.time_at_computation}_Seed{config.SEED}"
 
     log_dir = os.path.join(base_dir, experiment_name, run_name)
     return SummaryWriter(log_dir)
@@ -528,9 +529,9 @@ def log_reward_comparison(writer, env, predicted_rewards, logging_index):
 
 
 if __name__ == "__main__":
-    continue_training = True  # Bool if a pretrained network should be trained further NB: Check model path
+    continue_training = False  # Bool if a pretrained network should be trained further NB: Check model path
     if continue_training:
-        model_path = "commonroad-reach-flow/data/networks/25.12.23:22:38:05_IRLagent_epoch4_transformer.pth"
+        model_path = "commonroad-reach-flow/data/networks/25.12.23:22:38:05_IRLagent_epoch4_transformer.pth"  # path to pretrained NN
         model, optimizer, trained_epochs = load_network_checkpoint(model_path)
         model.train()  # Ensure NN/model is set to training mode
         main_training_handler(model, optimizer, trained_epochs)

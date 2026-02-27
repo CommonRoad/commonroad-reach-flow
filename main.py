@@ -4,6 +4,8 @@ from typing import Tuple
 import commonroad_dc.pycrccosy as pycrccosy
 import commonroad_route_planner.fast_api.fast_api as route_planner
 import cr_reach_flow.cr_reach_flow_core as core
+import pandas as pd
+import seaborn as sns
 from commonroad.common.file_reader import CommonRoadFileReader
 from commonroad.planning.planning_problem import PlanningProblem
 from cr_reach_flow.collision_checker.collision_checker_factory import CollisionCheckerFactory
@@ -148,6 +150,11 @@ def main() -> None:
                 assert time_step == step
                 reach_graph_ids_to_comp_graph_vertex[identifier] = vertex
 
+    reach_graph_dataframe = pd.DataFrame(
+        reach_graph_ids_to_comp_graph_vertex.items(), columns=["ReachNode_id", "ConnComp_id"]
+    )
+    reach_graph_dataframe["Timestep"] = None
+
     for i, corridor in enumerate(driving_corridors):
         print(f"Driving corridor {i}")
         g = corridor.reach_graph
@@ -171,10 +178,26 @@ def main() -> None:
                 print(
                     f"Reach node {identifier} at step {time_step} belongs to component graph vertex {comp_vertex} (position interval: [{p_lon_min=:.2f}, {p_lat_min=:.2f}] to [{p_lon_max=:.2f}, {p_lat_max=:.2f}], velocity interval: [{v_lon_min=:.2f}, {v_lat_min=:.2f}] to [{v_lon_max=:.2f}, {v_lat_max=:.2f}])"
                 )
+
+                mask = (reach_graph_dataframe["ReachNode_id"] == identifier) & (
+                    reach_graph_dataframe["ConnComp_id"] == comp_vertex
+                )
+                reach_graph_dataframe.loc[mask, "Timestep"] = step
             assert (
                 len(seen_vertices) == 1
             ), "All reach graph nodes at a step in a driving corridor belong to the same connected component"
         draw_with_slider(step_start, step_end, scenario, planning_problem, corridor.reach_graph, clcs)
+    sns.scatterplot(
+        y=reach_graph_dataframe["ReachNode_id"],
+        x=reach_graph_dataframe["Timestep"],
+        hue=reach_graph_dataframe["ConnComp_id"],
+    )
+    # sns.scatterplot(
+    #     y=reach_graph_dataframe["ConnComp_id"],
+    #     x=reach_graph_dataframe["Timestep"],
+    #     marker="X",
+    # )
+    plt.show()
 
 
 def initialize_from_planning_problem(

@@ -1,0 +1,193 @@
+.
+├── build
+│   ├── Debug_cp310-cp310-manylinux_2_39_x86_64
+│   └── Release_cp310-cp310-manylinux_2_39_x86_64
+├── ci
+│   ├── clang-tidy.sh
+│   └── docker
+│       ├── build_docker.sh
+│       ├── ci
+│       │   └── Dockerfile
+│       ├── updating_docker_image.md
+│       └── wheel
+│           └── manylinux2014_x86_64
+│               └── Dockerfile
+├── cmake
+│   ├── external
+│   │   ├── ExternalBoost.cmake
+│   │   ├── ExternalDrivabilityChecker.cmake
+│   │   ├── ExternalEigen.cmake
+│   │   ├── ExternalEnvironmentModel.cmake
+│   │   ├── ExternalGoogleTest.cmake
+│   │   ├── ExternalPybind.cmake
+│   │   ├── ExternalSpdlog.cmake
+│   │   └── ExternalYamlCpp.cmake
+│   └── find
+│       └── FindSpot.cmake
+├── CMakeLists.txt
+├── cpp
+│   ├── CMakeLists.txt
+│   ├── include
+│   │   └── cr_reach_flow
+│   │       └── ....
+│   ├── src
+│   │   └── ...
+│   └── tests
+│       └── ...
+├── data
+│   ├── cost_graphs
+│   │   ├── 2025.11.04:18:32:04_computationGraph0.png
+│   │   └── 2025.11.04:18:32:04_costGraph_0.png
+│   ├── networks
+│   │   ├── 25.12.23:12:24:09_1Epoch_IRLagent_epoch0_transformer.pth
+│   │   ├── 25.12.23:22:38:05_IRLagent_epoch0_transformer.pth
+│   │   ├── 25.12.23:22:38:05_IRLagent_epoch1_transformer.pth
+│   │   ├── 25.12.23:22:38:05_IRLagent_epoch2_transformer.pth
+│   │   ├── 25.12.23:22:38:05_IRLagent_epoch3_transformer.pth
+│   │   ├── 25.12.23:22:38:05_IRLagent_epoch4_transformer.pth
+│   │   ├── 26.01.06:17:40:07_IRLagent_epoch5_transformer.pth
+│   │   ├── 26.01.06:17:40:07_IRLagent_epoch6_transformer.pth
+│   │   ├── 26.01.06:17:40:07_IRLagent_epoch7_transformer.pth
+│   │   ├── 26.01.06:17:40:07_IRLagent_epoch8_transformer.pth
+│   │   ├── 26.01.06:17:40:07_IRLagent_epoch9_transformer.pth
+│   │   ├── 26.01.07:17:12:01_IRLagent_epoch0_transformer-1.pth
+│   │   ├── 26.01.07:17:12:01_IRLagent_epoch1_transformer-1.pth
+│   │   ├── 26.01.07:17:12:01_IRLagent_epoch2_transformer-1.pth
+│   │   ├── 26.01.07:17:12:01_IRLagent_epoch3_transformer-1.pth
+│   │   ├── 26.01.07:17:12:01_IRLagent_epoch4_transformer-1.pth
+│   │   ├── 26.01.07:17:12:01_IRLagent_epoch5_transformer-1.pth
+│   │   ├── 26.01.07:17:12:01_IRLagent_epoch6_transformer-1.pth
+│   │   ├── 26.01.07:17:12:01_IRLagent_epoch7_transformer-1.pth
+│   │   ├── 26.01.07:17:12:01_IRLagent_epoch8_transformer-1.pth
+│   │   └── 26.01.07:17:12:01_IRLagent_epoch9_transformer-1.pth
+│   ├── plots
+│   │   ├── ComponentGraphPlot.png
+│   │   ├── component_network_graph_area.png
+│   │   ├── component_network_graph_detail_area.png
+│   │   ├── component_network_graph_detail_nodes.png
+│   │   ├── component_network_graph.png
+│   │   ├── plot_2025-11-18_expected_val_diff.png
+│   │   ├── plot_2025-11-18_loss.png.png
+│   │   ├── plot_2025-11-18_reward_final.png.png.png
+│   │   └── plot_2025-11-18_reward_per_epoch.png.png
+│   └── trajectories
+│       └── dataframes
+│           ├── csv
+│           │   ├── DEU_LocationALower11-1_1110051_T-10200_ConnCompGraph.csv
+│           │   ├── DEU_LocationALower11-1_1110201_T-10350_ConnCompGraph.csv
+│           │   .... (Total: 16739 files)
+│           │   ├── DEU_LocationFUpper60-1_609601_T-9750_ConnCompGraph.csv
+│           │   └── DEU_LocationFUpper60-1_609751_T-9900_ConnCompGraph.csv
+│           ├── csv_reachgraph
+│           │   ├── DEU_LocationALower11-1_1110051_T-10200_ReachGraph.csv
+│           │   ├── DEU_LocationALower11-1_1110201_T-10350_ReachGraph.csv
+│           │   .... (Total: 16739 files)
+│           │   ├── DEU_LocationFUpper60-1_609601_T-9750_ReachGraph.csv
+│           │   └── DEU_LocationFUpper60-1_609751_T-9900_ReachGraph.csv
+│           ├── csv_test
+│           │   ├── DEU_LocationALower11-1_1112301_T-12450_ConnCompGraph.csv
+│           │   ├── DEU_LocationALower11-1_111351_T-1500_ConnCompGraph.csv
+│           │   .... (Total: 1675 files)
+│           │   ├── DEU_LocationFUpper60-1_608101_T-8250_ConnCompGraph.csv
+│           │   └── DEU_LocationFUpper60-1_609451_T-9600_ConnCompGraph.csv
+│           ├── csv_train
+│           │   ├── DEU_LocationALower11-1_1110051_T-10200_ConnCompGraph.csv
+│           │   ├── DEU_LocationALower11-1_1110201_T-10350_ConnCompGraph.csv
+│           │   ....(Total: 11717 files)
+│           │   ├── DEU_LocationFUpper60-1_609151_T-9300_ConnCompGraph.csv
+│           │   └── DEU_LocationFUpper60-1_609751_T-9900_ConnCompGraph.csv
+│           ├── csv_val
+│           │   ├── DEU_LocationALower11-1_1110501_T-10650_ConnCompGraph.csv
+│           │   ├── DEU_LocationALower11-1_1111101_T-11250_ConnCompGraph.csv
+│           │   .... (Total: 3347 files)
+│           │   ├── DEU_LocationFUpper60-1_609301_T-9450_ConnCompGraph.csv
+│           │   └── DEU_LocationFUpper60-1_609601_T-9750_ConnCompGraph.csv
+├── docs
+│   ├── commonroad_logo.svg
+│   ├── Doxyfile.in
+│   └── doxygen_extra.css
+├── IRL
+│   ├── environmets
+│   │   ├── base_mdp.py
+│   │   ├── cr_mdp.py
+│   ├── expert_trajectories.py
+│   ├── IRL_agent.py
+│   ├── IRL_main.py
+│   ├── transformer_net.py
+│   └── value_iteration.py
+├── main.py
+├── otf_extraction.py
+├── pyproject.toml
+├── python_binding
+│   └── ...
+├── readme
+│   ├── README_FOR_DEVS.md
+│   └── README_IRL.md
+├── README.md
+├── requirements_build.txt
+├── runs
+│   ├── CSV_generation
+│   │   ├── 25.12.12:13:25:20
+│   │   │   └── events.out.tfevents.1765542320.jokkus-Laptop.45620.0
+│   │   ├── 25.12.15:17:10:31
+│   │   │   └── events.out.tfevents.1765815031.jokkus-Laptop.5914.0
+│   │   ├── 25.12.15:17:11:12
+│   │   │   └── events.out.tfevents.1765815072.jokkus-Laptop.6094.0
+│   │   ├── 25.12.15:17:12:05
+│   │   │   └── events.out.tfevents.1765815125.jokkus-Laptop.6370.0
+│   │   ├── 25.12.16:09:43:13
+│   │   │   └── events.out.tfevents.1765874593.jokkus-Laptop.16417.0
+│   │   ├── 25.12.16:09:45:31
+│   │   │   └── events.out.tfevents.1765874731.jokkus-Laptop.16987.0
+│   │   ├── 25.12.16:09:46:41
+│   │   │   └── events.out.tfevents.1765874801.jokkus-Laptop.17275.0
+│   │   └── 25.12.16:10:21:17
+│   │       └── events.out.tfevents.1765876877.jokkus-Laptop.25899.0
+│   └── Transformer_IRL
+│       ├── 25.12.23:22:38:05
+│       │   └── events.out.tfevents.1766525887.jokkus-Laptop.256896.0
+│       ├── 26.01.06:17:40:07
+│       │   └── events.out.tfevents.1767717609.jokkus-Laptop.75393.0
+│       └── 26.01.07:17:12:01_Seed1
+│           └── events.out.tfevents.1767802322.jokkus-Laptop.216260.0
+├── scenarios
+│   ├── highD_converted
+│   │   ├── DEU_LocationALower11-1_1110051_T-10200.xml
+│   │   ├── DEU_LocationALower11-1_1110201_T-10350.xml
+│   │   .... (Total: 20013 files)
+│   │   ├── DEU_LocationFUpper60-1_609751_T-9900.xml
+│   │   └── DEU_LocationFUpper60-1_609901_T-10050.xml
+│   └── original
+│       ├── ARG_Carcarana-1_1_T-1.xml
+│       ├── ARG_Carcarana-2_3_T-1.xml
+│       │   .... (Total: 133 files)
+│       ├── ZAM_Yield-1_1_T-1.xml
+│       └── ZAM_Zip-1_6_T-1.xml
+├── software_structure.txt
+├── src
+│   └── cr_reach_flow
+│       ├── collision_checker
+│       │   ├── collision_checker_factory.py
+│       │   ├── __init__.py
+│       ├── __init__.py
+│       ├── scenario
+│       │   ├── __init__.py
+│       │   └── resampling.py
+│       ├── types.py
+│       └── visualization
+│           ├── __init__.py
+│           ├── interactive.py
+│           └── scenario.py
+├── temp.py
+├── tests
+│   ├── collision_checker
+│   │   ├── __init__.py
+│   │   └── test_collision_checker_factory.py
+│   ├── conftest.py
+│   └── __init__.py
+└── utils
+    ├── config.py
+    ├── handle_dataset.py
+    ├── verbose_info.py
+    ├── visualize_costs.py
+    └── visualize_graph.py

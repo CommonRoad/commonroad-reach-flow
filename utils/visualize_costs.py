@@ -1,14 +1,12 @@
-import cr_reach_flow.cr_reach_flow_core as core
 import matplotlib.pyplot as plt
 import networkx as nx
-from cr_reach_flow.types import ReachGraph
 
 from utils import config
 
 
 class CostVisualizer:
     """
-    This class is planned to create the framework for visualization when called on each calculation of cost
+    This class is planned to create the framework for visualization when called once per calculation of cost
         Currently an "order of computation"(computationGraph), and "cost per edge graphs"(costGraph) are provided
     """
 
@@ -190,49 +188,6 @@ class CostVisualizer:
         print(f"\tNodes: {self.computationGraph.nodes}")
         print(f"\tEdges: {self.computationGraph.edges}")
         print(f"\tLabels: {nx.get_edge_attributes(self.computationGraph, 'weight')}")
-
-
-class GraphVisualizer:
-    """
-    This class handles the visualization of entire graphs.
-        The created CR graphs are sent to this class for preprocessing and visualization
-        NB: unfinished!!
-    """
-
-    def __init__(self):
-        self.counter = 0
-
-    def draw_driving_corridors(self, cr_graph: core.graphs.DynamicReachGraph):
-        graph = self._reachability_graph_to_networkx(cr_graph)
-        print("\t", dir(graph))
-        print("\n====Graph info====\n")
-        print("\t", graph.nodes.keys())
-
-        # for node in graph.nodes:
-        #     print(node)
-        pos = nx.bfs_layout(graph, graph.nodes.keys())
-        nx.draw(graph, pos)
-        plt.show()
-
-    @staticmethod
-    def _reachability_graph_to_networkx(reach_graph: ReachGraph) -> nx.Graph:
-        """
-        Convert the reachability graph to a networkx graph.
-            JVH: copied from src.cr_reach_flow.visualization.interactive
-        :param reach_graph: The reachability graph.
-        :return: A networkx representation of the reachability graph.
-        """
-        graph = nx.DiGraph()
-
-        # add nodes
-        for step in range(reach_graph.initial_step, reach_graph.final_step + 1):
-            vertices = reach_graph.get_vertices_at_step(step)
-
-            graph.add_nodes_from((reach_graph[v] for v in vertices), layer=step)
-            graph.add_edges_from(
-                (reach_graph[src], reach_graph[dst]) for src in vertices for dst in reach_graph.get_successors(src)
-            )
-        return graph
 
 
 if __name__ == "__main__":

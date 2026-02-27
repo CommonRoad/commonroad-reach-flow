@@ -1,3 +1,4 @@
+# IRL Relevant imports:
 import os
 import time
 from typing import Iterator, List, Set, Tuple
@@ -17,7 +18,6 @@ from cr_reach_flow.scenario.resampling import resample_scenario
 from cr_reach_flow.visualization.scenario import draw_with_slider
 from torch.utils.tensorboard import SummaryWriter
 
-# JVH imports:
 from IRL import expert_trajectories
 from IRL.transformer_net import TransformerRewardNetwork
 from utils import config, verbose_info, visualize_costs
@@ -34,9 +34,12 @@ class SizeCost(core.driving_corridor.cost_functions.DynamicDrivabilityCost):
         self._scaling = scaling
         self.verbose = config.verbose
         if self.verbose:
+            # Set up the cost visualization by initializing the CostVisualizer
             self.cost_visualizer = visualize_costs.CostVisualizer()
-        if config.USE_COST_NN:
-            self.reward_net = TransformerRewardNetwork(  # TODO central storage of architecture
+
+        if config.USE_COST_NN:  # Use the trained NN as the cost function for otf extraction
+            # Hard-coded architecture parameters, need to be equal to parameters used during training
+            self.reward_net = TransformerRewardNetwork(
                 num_features=8,
                 dim_model=64,  # Transformer hidden dimension
                 num_heads=4,  # Number of attention heads
@@ -45,32 +48,29 @@ class SizeCost(core.driving_corridor.cost_functions.DynamicDrivabilityCost):
                 dropout=0.1,
                 use_positional_encoding=False,  # Not needed for single-token
             )
-            # Load the model weights once during initialization
+            # Load the model weights during initialization
             try:
-                # model_path = "data/networks/25.12.05:16:38:17_IRLagent_epoch20_FCN.pth"
                 model_path = "data/networks/25.12.08:16:24:13_IRLagent_epoch20_transformer.pth"
                 checkpoint = torch.load(model_path)
                 if "model_state_dict" in checkpoint:
                     self.reward_net.load_state_dict(checkpoint["model_state_dict"])
                 else:
                     self.reward_net.load_state_dict(checkpoint)
-                self.reward_net.eval()
+                self.reward_net.eval()  # Set Network to evaluation mode, to not continue training
             except Exception as e:
                 print(f"Error loading reward network: {e}")
 
     def compute_cost(self, conn_comp: Set[core.nodes.DynamicReachNode], time_step: int) -> float:
         """
         Method to compute cost
-        JVH: This method is crucial, the cost computations by the IRL agent will be called from here
+        JVH: This method is crucial, the cost computations by the IRL trained NN will be called from here
 
-        The Commented-out code below is the original implementation of the cost function
-
-        :param conn_comp: Set of ReachNodes, totalling one Connected Component
+        :param conn_comp: Set of ReachNodes, totaling one Connected Component
         :param time_step: The time step from which the ConnComp was computed
         :return:
         """
         if config.USE_COST_NN:
-            input_features = self.compute_bb(conn_comp)
+            input_features = self.compute_bb(conn_comp)  # Compute the input features from the connected component
 
             reward = self.reward_net(input_features).item()
             cost = 1 / reward
@@ -80,27 +80,26 @@ class SizeCost(core.driving_corridor.cost_functions.DynamicDrivabilityCost):
             for node in conn_comp:
                 lat_range = abs(node.set.position_rectangle.bounds[0] - node.set.position_rectangle.bounds[2])
                 lon_range = abs(node.set.position_rectangle.bounds[1] - node.set.position_rectangle.bounds[3])
-                node_area = lat_range * lon_range  # Compute area of a reachable set / rectangle
+                node_area = lat_range * lon_range  # Compute the area of a reachable set / rectangle
                 conn_comp_area = (
                     conn_comp_area + node_area
-                )  # sum up area of reachable sets for full Connected Component
+                )  # sum up the area of reachable sets for full Connected Component
 
             cost = np.exp(conn_comp_area) * self._scaling  # compute e^(sum(area reachnodes)
-            if config.verbose:
-                self.cost_visualizer.add_node(time_step, cost)
-                verbose_info.print_cost_info(
-                    conn_comp, time_step, cost, node_area, lat_range, lon_range, conn_comp_area
-                )
+
+        if config.verbose:
+            self.cost_visualizer.add_node(time_step, cost)
+            verbose_info.print_cost_info(conn_comp, time_step, cost, node_area, lat_range, lon_range, conn_comp_area)
 
         return cost
 
     def compute_bb(self, conn_comp):
         """
         Calculates the bounding box corners, identical to the method used when calculation BB for IRL training
-        :param conn_comp:
-        :return:
+        The corners of the BB is currently used as NN input during training, and therefore also during inference
+        :param conn_comp: The connected component for which the bounding box corners are computed
+        :return: 8D Tensor (4 position corners + 4 velocity corners)
         """
-
         # Bounding boxes in lon / lat direction for p & v
         p_lon_min_bb = float("inf")  # minimal longitudinal position of all reachnodes
         p_lat_min_bb = float("inf")  # minimal lateral position of all reachnodes
@@ -171,7 +170,7 @@ class Runner:
     def __init__(self, scenario_path=None) -> None:
         # Verbose settings
         self.verbose = config.verbose
-        self.verbose_timings = self.verbose or False  # Option to manually only print timing information
+        self.verbose_timings = self.verbose or False  # Option to manually print timing information
         # config values
         self.dt = 0.2
         self.planning_cycle_steps = 2
@@ -192,15 +191,17 @@ class Runner:
         self.splitter_params = core.layers.semantic.SemanticSplitterParameters()
         self.splitter_params.minimum_region_area = 0.01
         self.splitter_params.lanelet_inflation_radius = self.inflation_radius
-        if scenario_path is None:
-            self.scenario_path = "scenarios/highD_converted/train/DEU_LocationEUpper18-1_185251_T-5400.xml"  # NB highD
-            # self.scenario_path = "scenarios/original/ZAM_Merge-1_1_T-1.xml"  # NB note the updated path
+        if (
+            scenario_path is None
+        ):  # The method "identify_driving_corridors" uses this parameter to iterate over multiple scenarios, if left empty use hard-coded path
+            self.scenario_path = "scenarios/highD_converted/train/DEU_LocationEUpper18-1_185251_T-5400.xml"  # highD
+            # self.scenario_path = "scenarios/original/ZAM_Merge-1_1_T-1.xml"
             # self.scenario_path = "scenarios/DEU_Test-1_1_T-1.xml"
             # self.scenario_path = "scenarios/ZAM_Yield-1_1_T-1.xml"
             # self.scenario_path = "scenarios/USA_US101-6_1_T-1.xml"
             # self.scenario_path = "scenarios/ZAM_Tutorial-1_2_T-1.xml"
         else:
-            self.scenario_path = scenario_path
+            self.scenario_path = scenario_path  # Set scenario path to the path provided when calling the "Runner"
         self.scenario, planning_problems = CommonRoadFileReader(self.scenario_path).open()
         if self.verbose:
             print(f"\tdt: {self.dt}, scenario:{self.scenario.dt}, mod: {self.dt % self.scenario.dt}")
@@ -221,7 +222,7 @@ class Runner:
         ).create_curvilinear_collision_checker(self.scenario, self.ccs)
 
         # create specification automaton
-        # route.lanelet_ids {I think this is the initial lanelet}
+        ## Create specification to randomly stay in a lanelet at a random timestep
         lanelets_list = []
         for lanelet in self.scenario.lanelet_network.lanelets:
             lanelets_list.append(lanelet.lanelet_id)
@@ -229,6 +230,7 @@ class Runner:
         random_lanelet = np.random.choice(lanelets_list)
         random_step = np.random.randint(self.step_start + 2, self.step_end)
         self.specs = [f"F[{random_step}, {random_step}] (!InLanelet_{random_lanelet} | G InLanelet_{random_lanelet})"]
+
         # self.specs = ["F[10,10] G (LeftOf_V8 -> (Behind_V8 | InFrontOf_V8))"]
         # self.specs = [
         #     """
@@ -340,7 +342,7 @@ class Runner:
         if self.verbose_timings:
             print(f"\tInitialization took               {toc - tic:3f} seconds")
 
-        driving_corridor_list = []
+        driving_corridor_list = []  # List used when creating the DataFrame, which stores the
 
         while True:  # JVH: This iterates over all driving corridors until all are found
             # compute reachable sets
@@ -369,19 +371,17 @@ class Runner:
             if self.verbose_timings:
                 print(f"\tDriving corridor extraction took  {toc - tic:3f} seconds")
 
-            if config.verbose:  # currently multiple verbose methods have been left, might be
+            if config.verbose:  # Multiple methods to print information in the terminal
                 verbose_info.print_graph_info(graph)
                 verbose_info.print_graph_info(component_graph)
                 verbose_info.print_map_reachgraph_componentgraph(component_graph, driving_corridors)
 
             yield from driving_corridors
 
-            for corridor in driving_corridors:  # left as an iterator in case of multiple corridor
+            for corridor in driving_corridors:  # left as an iterator in case of multiple corridors
                 driving_corridor_list.append(corridor)
-        try:
-            if (
-                config.GENERATE_CSV and len(driving_corridor_list) > 1
-            ):  # Removed in Git due to pipeline failing {25.11.04 still failing}
+        try:  # Save CVS of ConnCompGraph, only when more than 1 driving corridor was found
+            if config.GENERATE_CSV and len(driving_corridor_list) > 1:
                 expert_trajectories.save_conncomp_graph_as_dataframe(
                     component_graph, driving_corridor_list, scenario_name=self.scenario.scenario_id
                 )
@@ -442,36 +442,15 @@ class Runner:
         # return cost_factory.make_area_cost(0.001, overlap_free)
         return SizeCost(0.001)
 
-    def _print_corridor_info(self, corridor):
-        """
-        Simple reusable method used to gain insight into the driving corridor class and it's usage
-        :param corridor: Driving corridor
-        """
-        print(corridor)
-        print("=====" * 20)
-        print("dir(corridor): ")
-        print("\t\t", dir(corridor))
 
-        print("\ndir(corridor.reach_graph)):")
-        print("\t\t", dir(corridor.reach_graph))
-
-
-def main() -> None:
-    # print("\n=====Sequential Driving Corridor Extraction=====\n")
-    # runner_sequential = Runner()
-    # driving_corridors = list(runner_sequential.run_sequential_dc())
-    # print(f"Found {len(driving_corridors)} driving corridors")
-    # for corridor in driving_corridors:
-    # runner_sequential.draw_with_slider(corridor.reach_graph)
-    # pass
-
-    # graphVis = visualize_costs.GraphVisualizer
-
+def identify_driving_corridors():
     convert_all_files_at_location = True
+    convert_previously_unconverted_files = False
+
     writer = SummaryWriter(f"runs/CSV_generation/{config.time_at_computation}")
     max_retries = 10
 
-    if convert_all_files_at_location and False:
+    if convert_all_files_at_location and not convert_previously_unconverted_files:
         i = 0
         highD_scenario_folder = "scenarios/highD_converted/"
         with os.scandir(highD_scenario_folder) as file_iterator:
@@ -531,24 +510,6 @@ def main() -> None:
                     print(f"Found {n_corridors} driving corridors")
                     retries_generation -= 1
 
-                    # for corridor in driving_corridors:
-                    #     runner_otf._print_corridor_info(corridor)
-                    #     graphVis.draw_driving_corridors(graphVis, corridor.reach_graph)
-                    #     runner_otf.draw_with_slider(
-                    #         corridor.reach_graph
-                    #     )  # uncomment to draw the scenario {not interactive in pycharm...}
-                    #
-                    #     # Save corridors
-                    #     pass
-                    #     if config.verbose or 0:
-                    #         verbose_info.print_corridor_info(corridor)
-
-                    # print("\n=====On-the-Fly Driving Corridor Extraction with Minimum Violation=====\n")
-                    # runner_otf = Runner()
-                    # driving_corridors = list(runner_otf.run_otf_dc(min_violation=True))
-                    # print(f"Found {len(driving_corridors)} driving corridors")
-                    # for corridor in driving_corridors:
-                    #      runner_otf.draw_with_slider(corridor.reach_graph)
                 writer.add_scalar("Corridors", n_corridors, i)
                 writer.add_scalar("Retries", 4 - retries_generation, i)
 
@@ -557,6 +518,10 @@ def main() -> None:
                 writer.add_scalar("Corridors", 0, i)
                 writer.add_scalar("Error", 1, i)
         writer.flush()
+
+
+def main() -> None:
+    identify_driving_corridors()
 
 
 if __name__ == "__main__":

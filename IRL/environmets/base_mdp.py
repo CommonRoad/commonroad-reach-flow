@@ -1,4 +1,5 @@
 """
+A simple Markov Decision Process (MDP) environment. Used as the base for the cr_mdp environment used in learning
 Cloned from https://github.com/G-Lauz/maxent_deep_irl/tree/99d84511314024732d47cf288d49a0b88627eee9 on 17.10.25
 """
 

@@ -158,11 +158,8 @@ def get_filenames(directory):
     """
     Get all filenames (without extension) from a directory.
 
-    Args:
-        directory: Path to the directory
-
-    Returns:
-        Set of filenames without extensions
+    :param directory: Path to the directory
+    :return Set of filenames without extensions
     """
     if not os.path.exists(directory):
         return set()

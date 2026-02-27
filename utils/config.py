@@ -26,17 +26,14 @@ USE_COST_NN = False  # NB should be false during CSV file generation
 
 
 # IRL settings
-REWARD_NET = (
-    None  # TODO define here to access in otf_extraction for loading from file, otherwise otf_extraction hardcoded
-)
 N_FEATURES = 8  # Manually defined to make iteration over multiple scenarios possible
-SEED = 0
+SEED = 1
 USE_TRANSFORMER = True  # Should a transformer be used as the Reward net
 ## Expert agent settings
 N_TRAJECTORIES = 5
 DISCOUNT_FACTOR = 0.90
 ## IRL Training settings
-N_EPOCHS = 5  # Training on entire dataset
+N_EPOCHS = 10  # Training on entire dataset
 N_ITERATIONS_PER_SCENARIO = 5  # Training per scenario / datapoint - should be equal to the number of trajectories
 assert (
     N_TRAJECTORIES == N_ITERATIONS_PER_SCENARIO

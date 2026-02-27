@@ -1,7 +1,7 @@
 """
 Maximum Entropy Deep Inverse Reinforcement Learning (MaxEnt Deep IRL) implementation.
 Cloned from https://github.com/G-Lauz/maxent_deep_irl/tree/99d84511314024732d47cf288d49a0b88627eee9 on 17.10.25
-Since then modifed by Joakim Vik Haukedal
+Since then modified by Joakim Vik Haukedal
 
 Based on the paper:
  - M. Wulfmeier, P. Ondruska, et I. Posner, "Maximum Entropy Deep Inverse Reinforcement Learning". arXiv, 11 mars 2016. doi: 10.48550/arXiv.1507.04888.
@@ -13,8 +13,8 @@ import torch
 
 from ..utils import config
 from .environmets.cr_mdp import ReachGraphMDP
-from .maxent_deep_irl.value_iteration import deterministic_value_iteration
 from .transformer_net import TransformerRewardNetwork
+from .value_iteration import deterministic_value_iteration
 
 
 class MaximumEntropyDeepIRL:
@@ -148,7 +148,7 @@ class MaximumEntropyDeepIRL:
         Train the reward network using the Maximum Entropy Deep Inverse Reinforcement Learning (MaxEnt Deep IRL) algorithm
         as shown in the algorithm 1 of (Wulfmeier & al, 2016).
 
-        :return: The reward of shape (n_states,), & dictionary of metrics accumulated during training
+        :return: The reward of shape (n_states,), & adictionary of metrics accumulated during training
         """
         optimal_value_function, _, _ = deterministic_value_iteration(
             self.env.transition_probabilities, self.env.reward, self.gamma, epsilon=1e-5
@@ -171,6 +171,17 @@ class MaximumEntropyDeepIRL:
             if self.verbose:
                 print(f"{iteration + 1}/{self.iterations}", end=", ")
             reward_estimation = self.reward_net(features).flatten()
+            # Normalize the rewards before value iteration, backprop, policy extraction, etc.
+            # min-max normalization
+            new_max = 1
+            new_min = 0
+            r_min = reward_estimation.min()
+            r_max = reward_estimation.max()
+            # Avoid division by zero
+            if r_max == r_min:
+                reward_estimation = (reward_estimation - r_min) * 0.5 * (new_max - new_min) + (new_max + new_min) / 2
+            else:
+                reward_estimation = (reward_estimation - r_min) / (r_max - r_min) * (new_max - new_min) + new_min
 
             policy, learned_value_function = self.approximate_value_iteration(reward_estimation.detach())
             state_visitation_frequency = self.propagate_policy(policy)
@@ -206,7 +217,8 @@ class MaximumEntropyDeepIRL:
         """
         This method is a simpler version of the validate method, but includes more verbose information.
         make a single pass of the environment, using the IRL agent to predict cost, and a simple greedy algorithm deciding which action to take
-        Currently apurely print method, nothing is returned
+        Currently a purely print method, nothing is returned.
+        Not used for the IRL training loop, but included as it provides a nice presentation of training behaviour
         :return:
         """
         seed = config.SEED
@@ -263,7 +275,7 @@ class MaximumEntropyDeepIRL:
         make a single pass of the environment, using the IRL reward network to predict cost,
             and a simple greedy algorithm deciding which action to take
         Checks if the reward network is able to identify the expert trajectories
-        :return:  0 if the agent does not follow the expert trajectory, 1 if it does
+        :return:  0 if the agent at any point does not follow the expert trajectory, 1 if it does
         """
         # - Set Seed -
         seed = config.SEED
@@ -315,7 +327,7 @@ class MaximumEntropyDeepIRL:
         """
         if savepath is None:
             if config.USE_TRANSFORMER:
-                savepath = f"{config.folder_path_net}{config.time_at_computation}_IRLagent_epoch{epoch}_transformer.pth"  # .pth is pytorch convention, is a pickle file
+                savepath = f"{config.folder_path_net}{config.time_at_computation}_IRLagent_epoch{epoch}_transformer-{config.SEED}.pth"  # .pth is pytorch convention, is a pickle file
                 torch.save(
                     {
                         "model_state_dict": self.reward_net.state_dict(),
@@ -333,7 +345,7 @@ class MaximumEntropyDeepIRL:
                     savepath,
                 )
             else:
-                savepath = f"{config.folder_path_net}{config.time_at_computation}_IRLagent_epoch{epoch}_FCN.pth"  # .pth is pytorch convention, is a pickle file
+                savepath = f"{config.folder_path_net}{config.time_at_computation}_IRLagent_epoch{epoch}_FCN-{config.SEED}.pth"  # .pth is pytorch convention, is a pickle file
             torch.save(
                 {
                     "model_state_dict": self.reward_net.state_dict(),

@@ -1,5 +1,5 @@
 """
-This Enviroment script is for handling the adaption of CR reachgraphs into Gymnasioun envs
+A Environment script for handling the adaption of CR ConnCompGraphs into Gymnasium envs
     https://github.com/G-Lauz/maxent_deep_irl/tree/99d84511314024732d47cf288d49a0b88627eee9
 Expanded from maxent_deep_irl.environments.toy_mdp.py
 by: Joakim Vik Haukedal
@@ -11,7 +11,6 @@ from ast import literal_eval
 import gymnasium
 import numpy as np
 import pandas as pd
-import pygame
 import torch
 
 from ...utils import config
@@ -33,11 +32,11 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
     ):
         if csv_filepath is None:
             csv_filename = "2025.11.07:17:07:57_ConnCompGraph.csv"
-            self.reachgraph_as_dataframe = pd.read_csv(f"../.{config.folder_path_DF_csv}{csv_filename}")
+            self.connCompGraph_as_dataframe = pd.read_csv(f"../.{config.folder_path_DF_csv}{csv_filename}")
         else:
-            self.reachgraph_as_dataframe = pd.read_csv(csv_filepath)
+            self.connCompGraph_as_dataframe = pd.read_csv(csv_filepath)
 
-        if initial_state_distribution is None:  # TODO: infer initial state distribution from pd.Dataframe?
+        if initial_state_distribution is None:
             self._initial_state_distribution = torch.distributions.Categorical(
                 torch.ones(self.n_states) / self.n_states
             )
@@ -86,7 +85,7 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
 
     @property
     def n_states(self) -> int:
-        return len(self.reachgraph_as_dataframe["ConnComp_id"].unique())
+        return len(self.connCompGraph_as_dataframe["ConnComp_id"].unique())
 
     @property
     def n_actions(self) -> int:
@@ -95,7 +94,7 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
     @property
     def n_features(self) -> int:
         """
-        Here the Columns in self.reachgraph_as_dataframe which contain the features is defined
+        Here the Columns in self. connCompGraph_as_dataframe which contain the input features is defined
         The feature columns to use can be changed by modifying the list self.training_features
         To enable iterating over multiple scenarios, the number of features has been set to 8 in config.py
             Edit config.py if these features change. oft_extraction.py also needs to be changed manually
@@ -119,9 +118,9 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
         :return: Tensor with reward per state
         """
         reward_vector = []
-        for state in self.reachgraph_as_dataframe["ConnComp_id"]:
-            if self.reachgraph_as_dataframe.loc[
-                self.reachgraph_as_dataframe["ConnComp_id"] == state, "Expert_trajectory"
+        for state in self.connCompGraph_as_dataframe["ConnComp_id"]:
+            if self.connCompGraph_as_dataframe.loc[
+                self.connCompGraph_as_dataframe["ConnComp_id"] == state, "Expert_trajectory"
             ].item():
                 reward_vector.append(1)
             else:
@@ -158,7 +157,7 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
         If in state with no successors, then terminate
         :return:
         """
-        if len(literal_eval(self.reachgraph_as_dataframe.iloc[self.current_state]["Successor"])) < 1:
+        if len(literal_eval(self.connCompGraph_as_dataframe.iloc[self.current_state]["Successor"])) < 1:
             return True
         else:
             return False
@@ -183,7 +182,7 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
     def step(self, action, deterministic=True, validate_action=True):
         """
         NB: changed to deterministic for now, might be changed later for better training
-        # NB: this is only called when generating demonstrations
+        NB: this is only called when generating demonstrations
         :param action:
         :param deterministic:
         :return:
@@ -220,69 +219,7 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
         truncated = self._is_truncated()
         info = self._get_info()
 
-        if self.render_mode == "human":
-            self._render_frame()
-
         return observation, reward, terminated, truncated, info
-
-    def render(self):
-        if self.render_mode == "rgb_array":
-            self._render_frame()
-
-    def _render_frame(self, action=None):
-        # NB: unsused, might not work anymore
-        if self.window is None:
-            pygame.init()
-            pygame.display.init()
-            self.window = pygame.display.set_mode((self.window_size, self.window_size // 2))
-
-        if self.clock is None:
-            self.clock = pygame.time.Clock()
-
-        canvas = pygame.Surface((self.window_size, self.window_size // 2))
-        canvas.fill((255, 255, 255))
-        square_size = self.window_size // 2
-
-        # Draw the intended action
-        if action is not None:
-            target_state = torch.argmax(self.transition_probabilities[:, self.current_state, action]).item()
-            pygame.draw.rect(
-                canvas, (255, 0, 0), (target_state * square_size, 0, square_size, square_size), 8, border_radius=1
-            )
-
-        # Draw state text overlay
-        font = pygame.font.Font(None, 36)
-        for state in range(self.n_states):
-            text = font.render(f"State {state}", True, (0, 0, 0))
-            canvas.blit(text, (state * square_size, 0))
-
-        # Draw the grid line
-        for i in range(1, self.n_states):
-            pygame.draw.line(canvas, (0, 0, 0), (i * square_size, 0), (i * square_size, self.window_size), 2)
-
-        # Draw the agent
-        pygame.draw.circle(
-            canvas,
-            (0, 0, 255),
-            (self.current_state * square_size + square_size // 2, square_size // 2),
-            square_size // 3,
-        )
-
-        if self.render_mode == "human":
-            self.window.blit(canvas, canvas.get_rect())
-            pygame.event.pump()
-            pygame.display.update()
-
-            self.clock.tick(self.metadata["render_fps"])
-        else:
-            return pygame.surfarray.array3d(canvas).transpose(1, 0, 2)
-
-    def close(self):
-        if self.window is not None:
-            pygame.display.quit()
-            pygame.quit()
-            self.window = None
-            self.clock = None
 
     def __build_transition_probabilities(self):
         """
@@ -299,9 +236,9 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
             print("=====Creating Transition Matrix=====")
 
         for state_index in range(self.n_states):
-            state_id = self.reachgraph_as_dataframe.iloc[state_index]["ConnComp_id"]
+            state_id = self.connCompGraph_as_dataframe.iloc[state_index]["ConnComp_id"]
 
-            successors = literal_eval(self.reachgraph_as_dataframe.iloc[state_index]["Successor"])
+            successors = literal_eval(self.connCompGraph_as_dataframe.iloc[state_index]["Successor"])
 
             if len(successors) == 0:
                 # Self-loop on action 0
@@ -314,8 +251,8 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
             prob = 1.0 / n_valid
 
             for action_index, successor in enumerate(successors[: self.n_actions]):
-                successor_index = self.reachgraph_as_dataframe.index[
-                    self.reachgraph_as_dataframe["ConnComp_id"] == successor
+                successor_index = self.connCompGraph_as_dataframe.index[
+                    self.connCompGraph_as_dataframe["ConnComp_id"] == successor
                 ][0]
 
                 if self.verbose:
@@ -338,7 +275,7 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
         feature_matrix = np.zeros((self.n_states, self.n_features), dtype=np.float32)
         for state in range(self.n_states):
             for feature_idx in range(self.n_features):
-                feature_matrix[state][feature_idx] = self.reachgraph_as_dataframe.iloc[state][
+                feature_matrix[state][feature_idx] = self.connCompGraph_as_dataframe.iloc[state][
                     self.training_features[feature_idx]
                 ]
 

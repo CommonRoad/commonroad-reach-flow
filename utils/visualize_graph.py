@@ -29,7 +29,6 @@ def parse_list_column(value):
 def create_component_graph_from_csv(csv_file):
     """
     Create a directed graph where components are nodes and contain lists of nodes.
-    This is based on the Reachnode Graph, not the connected components graph
     NB currently only works with exactly 3 corridors
 
     Parameters:
