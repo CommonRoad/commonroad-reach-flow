@@ -61,10 +61,10 @@ class Runner:
         self.splitter_params.minimum_region_area = 0.01
         self.splitter_params.lanelet_inflation_radius = self.inflation_radius
         # read scenario
-        # scenario_path = "scenarios/ZAM_Merge-1_1_T-1.xml"
+        scenario_path = "scenarios/ZAM_Merge-1_1_T-1.xml"
         # scenario_path = "scenarios/ZAM_Yield-1_1_T-1.xml"
         # scenario_path = "scenarios/USA_US101-6_1_T-1.xml"
-        scenario_path = "scenarios/ZAM_Tutorial-1_2_T-1.xml"
+        # scenario_path = "scenarios/ZAM_Tutorial-1_2_T-1.xml"
         self.scenario, planning_problems = CommonRoadFileReader(scenario_path).open()
         self.scenario, planning_problems = resample_scenario(self.scenario, planning_problems, self.dt)
         self.planning_problem = list(planning_problems.planning_problem_dict.values())[0]
@@ -89,14 +89,13 @@ class Runner:
         # specs = ["F G InFrontOf_V8"]
         # specs = ["G InLanelet_1"]
         # specs = ["F[10,10] G (LeftOf_V8 -> (Behind_V8 | InFrontOf_V8))"]
-        # specs = [
-        #    """
-        #    G (OnMainCarriageway & Behind_V8 & OnAccessRamp_V8 & F OnMainCarriageway_V8 ->
-        #        !(!OnMainCarriagewayRightLane & F OnMainCarriagewayRightLane))
-        #    """
-        # ]
+        specs = [
+            """
+            G (OnMainCarriageway & Behind_V8 & OnAccessRamp_V8 & F OnMainCarriageway_V8 ->
+                !(!OnMainCarriagewayRightLane & F OnMainCarriagewayRightLane))
+            """
+        ]
         # specs = ["true"]
-        specs = ["F[5,5] !CausesBrakingIntersection_V42"]
         self.automaton = core.model_checking.FiniteAutomaton(specs)
 
     def run_reach(self) -> core.graphs.DynamicReachGraph:
