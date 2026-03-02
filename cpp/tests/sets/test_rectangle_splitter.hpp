@@ -19,8 +19,8 @@ class RectangleSplitterTest : public testing::Test {
         {5.4, 2.9},   {4.8, 3.3}, {4.2, 3.75}, {4.15, 4.22}, {4.4, 4.8},  {4.7, 5.3},  {4.85, 5.82},
         {5, 6.3},     {5.5, 8.6}, {5.6, 9},    {5.5, 9.9},   {4.8, 10.3}, {3.8, 10.3}, {3.3, 9.5},
         {2.7, 8.5},   {2, 7.5},   {1.2, 6.4},  {0.25, 5.8},  {-0.3, 5.6}};
-    const geometry::EigenPolyline *polylines[5] = {&polyline_horizontal, &polyline_vertical, &polyline_diagonal,
-                                                   &polyline_shared_vertex, &polyline_complex};
+    const geometry::EigenPolyline polylines[5] = {polyline_horizontal, polyline_vertical, polyline_diagonal,
+                                                  polyline_shared_vertex, polyline_complex};
 
     const std::vector<geometry::EigenPolyline> interior_polylines_horizontal = {{{0, 5}, {2, 5}, {4, 5}, {5, 5}}};
     const std::vector<geometry::EigenPolyline> interior_polylines_vertical = {
@@ -50,9 +50,9 @@ class RectangleSplitterTest : public testing::Test {
         {{5, 3.3}, {4.2, 3.75}, {4.15, 4.22}, {4.4, 4.8}, {4.7, 5.3}, {4.85, 5.82}, {5, 6.3}},
         {{5, 9.9}, {4.8, 10}},
         {{3.3, 10}, {2.7, 8.5}, {2, 7.5}, {1.2, 6.4}, {0.25, 5.8}, {0, 5.6}}};
-    const std::vector<geometry::EigenPolyline> *interior_polylines_list[5] = {
-        &interior_polylines_horizontal, &interior_polylines_vertical, &interior_polylines_diagonal,
-        &interior_polylines_shared_vertex, &interior_polylines_complex};
+    const std::vector<geometry::EigenPolyline> interior_polylines_list[5] = {
+        interior_polylines_horizontal, interior_polylines_vertical, interior_polylines_diagonal,
+        interior_polylines_shared_vertex, interior_polylines_complex};
 };
 
 #undef ENABLE_RECTANGLE_SPLITTER_TEST_ACCESS

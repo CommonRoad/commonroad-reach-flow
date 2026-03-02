@@ -15,6 +15,8 @@ using BoostSegment = bg::model::segment<Vertex>;
 
 class Line {
   public:
+    Line() : a(1), b(0), c(0) {} // default: x = 0
+
     /**
      * Creates a line ax + by + c = 0.
      * @param a x coefficient.

@@ -6,8 +6,11 @@
 namespace reach_flow::model_checking::predicates::intersection {
 
 /**
- * Predicate that is true if and only if from the obstacle's point of view,
- * the ego vehicle's front is behind the obstacle's rear.
+ * Predicate that is true if and only if:
+ * 1) The obstacle's deceleration exceeds the specified acceleration_threshold, and
+ * 2) The longitudinal distance from the obstacle's front to the ego vehicle's rear
+ *    is less than distance_threshold (i.e., the ego vehicle is directly ahead
+ *    within the specified gap).
  */
 class CausesBrakingIntersectionPredicate : public RegionIndependentPredicate {
   private:
@@ -29,12 +32,17 @@ class CausesBrakingIntersectionPredicate : public RegionIndependentPredicate {
     static std::shared_ptr<geometry::CurvilinearCoordinateSystem>
     get_obstacle_ccs(int step, const std::shared_ptr<World> &world, const std::shared_ptr<Obstacle> &obstacle);
 
+    [[nodiscard]] std::vector<sets::BaseSet> restrict_base_set_by_obstacle_front(
+        sets::BaseSet base_set, const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs,
+        const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &obstacle_ccs, double obstacle_front_local,
+        const Eigen::Vector2d &obstacle_front_global, bool should_take_near_side) const;
+
     [[nodiscard]] sets::Line get_separating_line_according_to_obstacle_front(
         const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &obstacle_ccs, double obstacle_front) const;
 
     [[nodiscard]] std::vector<sets::Rectangle> split_rectangle_with_line_and_get_regions_on_one_side(
         const sets::Rectangle &rectangle, const sets::Line &separating_line,
-        const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs, bool take_negative_side) const;
+        const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs, bool should_take_negative_side) const;
 
     [[nodiscard]] std::vector<sets::BaseSet>
     restrict_base_set_positive(int step, sets::BaseSet base_set, const std::shared_ptr<World> &world,

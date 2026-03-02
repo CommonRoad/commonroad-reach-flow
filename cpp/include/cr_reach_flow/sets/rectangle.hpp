@@ -11,8 +11,6 @@
 #include <ostream>
 #include <unordered_set>
 
-namespace bg = boost::geometry;
-
 namespace reach_flow::sets {
 struct Rectangle {
     double x_min;
@@ -62,6 +60,8 @@ struct Rectangle {
      */
     [[nodiscard]] double area() const { return length() * width(); }
 
+    [[nodiscard]] bool is_empty() const { return x_min > x_max || y_min > y_max; }
+
     /**
      * Check whether the rectangle intersects with another rectangle.
      *
@@ -92,7 +92,7 @@ struct Rectangle {
 
     [[nodiscard]] Rectangle intersect_with(const Rectangle &other) const {
         if (!intersects(other)) {
-            return {x_min, y_min, x_min, y_min}; // an empty rectangle
+            return {.x_min = x_min, .y_min = y_min, .x_max = x_min - 1, .y_max = y_min - 1}; // an empty rectangle
         }
         return {.x_min = std::max(x_min, other.x_min),
                 .y_min = std::max(y_min, other.y_min),
@@ -100,7 +100,7 @@ struct Rectangle {
                 .y_max = std::min(y_max, other.y_max)};
     }
 
-    // (bounding box of) the union of this and another rectangle
+    // bounding box of the union of this and another rectangle
     void union_with_in_place(const Rectangle &other) {
         if (x_min == x_max || y_min == y_max) {
             x_min = other.x_min;
@@ -115,6 +115,7 @@ struct Rectangle {
         }
     }
 
+    // bounding box of the union of this rectangle and a point
     void union_with_point_in_place(const Eigen::Vector2d &point) {
         x_min = std::min(x_min, point.x());
         y_min = std::min(y_min, point.y());

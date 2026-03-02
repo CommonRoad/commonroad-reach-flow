@@ -101,6 +101,8 @@ target_link_libraries(cr_reach_flow_test PRIVATE
         spdlog::spdlog
 )
 
+target_compile_definitions(cr_reach_flow_test PRIVATE CR_REACH_FLOW_UNIT_TESTING)
+
 target_precompile_headers(cr_reach_flow_test PRIVATE
         <gtest/gtest.h>
 )

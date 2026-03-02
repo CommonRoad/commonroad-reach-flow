@@ -20,8 +20,8 @@ TEST_F(CoordinateTransformationTest, ConvertPointToCartesian) {
     }
 
     // we do want to see the error from eps2
-    assert(tolerance < ccs_eps2_little->eps2());
-    assert(tolerance < ccs_eps2_large->eps2());
+    ASSERT_LT(tolerance, ccs_eps2_little->eps2());
+    ASSERT_LT(tolerance, ccs_eps2_large->eps2());
 
     for (const auto &point : points) {
         const auto &p_from_ccs_eps2_large = conversion::convert_point_to_cartesian(ccs_eps2_little, point);
@@ -48,8 +48,8 @@ TEST_F(CoordinateTransformationTest, ConvertListOfPointsToCartesian) {
     }
 
     // we do want to see the error from eps2
-    assert(tolerance < ccs_eps2_little->eps2());
-    assert(tolerance < ccs_eps2_large->eps2());
+    ASSERT_LT(tolerance, ccs_eps2_little->eps2());
+    ASSERT_LT(tolerance, ccs_eps2_large->eps2());
 
     const auto points_cartesian_little_eps2 = conversion::convert_list_of_points_to_cartesian(ccs_eps2_little, points);
     const auto points_cartesian_large_eps2 = conversion::convert_list_of_points_to_cartesian(ccs_eps2_large, points);
@@ -81,8 +81,8 @@ TEST_F(CoordinateTransformationTest, ConvertPointToCurvilinear) {
     }
 
     // we do want to see the error from eps2
-    assert(tolerance < ccs_eps2_little->eps2());
-    assert(tolerance < ccs_eps2_large->eps2());
+    ASSERT_LT(tolerance, ccs_eps2_little->eps2());
+    ASSERT_LT(tolerance, ccs_eps2_large->eps2());
 
     for (const auto &point : points) {
         const auto &p_ccs_eps2_large = conversion::convert_point_to_curvilinear(ccs_eps2_little, point);
@@ -109,8 +109,8 @@ TEST_F(CoordinateTransformationTest, ConvertListOfPointsToCurvilinear) {
     }
 
     // we do want to see the error from eps2
-    assert(tolerance < ccs_eps2_little->eps2());
-    assert(tolerance < ccs_eps2_large->eps2());
+    ASSERT_LT(tolerance, ccs_eps2_little->eps2());
+    ASSERT_LT(tolerance, ccs_eps2_large->eps2());
 
     const auto points_ccs_little_eps2 = conversion::convert_list_of_points_to_curvilinear(ccs_eps2_little, points);
     const auto points_ccs_large_eps2 = conversion::convert_list_of_points_to_curvilinear(ccs_eps2_large, points);
@@ -135,8 +135,8 @@ TEST_F(CoordinateTransformationTest, ConvertRectangleToCartesian) {
     std::uniform_real_distribution<double> dist_lat(-3, 3);
 
     // we do want to see the error from eps2
-    assert(tolerance < ccs_eps2_little->eps2());
-    assert(tolerance < ccs_eps2_large->eps2());
+    ASSERT_LT(tolerance, ccs_eps2_little->eps2());
+    ASSERT_LT(tolerance, ccs_eps2_large->eps2());
 
     for (size_t i = 0; i < 100; ++i) {
         double lon1 = dist_lon(gen);

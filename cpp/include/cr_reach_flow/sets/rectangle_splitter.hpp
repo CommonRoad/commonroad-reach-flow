@@ -143,9 +143,10 @@ class RectangleSplitter {
      */
     Rectangle compute_AABB_for_region(const Region &region) const;
 
-    // if we have any macro pre-defined for tests only (in the pipeline), we could wrap this line with ifdef and endif
-    friend struct RectangleSplitterTestAccess;
-
     std::string get_info_string() const;
+
+#ifdef CR_REACH_FLOW_UNIT_TESTING
+    friend struct RectangleSplitterTestAccess;
+#endif
 };
 } // namespace reach_flow::sets::rectangle_splitter

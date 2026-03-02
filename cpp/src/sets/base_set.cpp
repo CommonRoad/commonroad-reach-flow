@@ -129,7 +129,7 @@ std::vector<BaseSet> BaseSet::clamp_to_inside_of_rectangles(const std::vector<Re
     std::vector<BaseSet> base_sets;
     base_sets.reserve(rects.size());
     for (const auto &[x_min, y_min, x_max, y_max] : rects) {
-        if (x_min == x_max || y_min == y_max) {
+        if (x_min > x_max || y_min > y_max) {
             continue; // skip empty rectangles
         }
         BaseSet base_set = *this;

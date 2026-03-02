@@ -53,8 +53,11 @@ RectangleSplitter::split_and_get_AABB_and_representing_point_of_all_regions() co
     std::vector<std::pair<Rectangle, Eigen::Vector2d>> bbox_and_rep_point_of_regions;
     bbox_and_rep_point_of_regions.reserve(regions.size());
     for (const auto &region : regions) {
-        bbox_and_rep_point_of_regions.emplace_back(
-            std::pair{compute_AABB_for_region(region), region.representing_point});
+        const auto &bounding_box = compute_AABB_for_region(region);
+        if (bounding_box.is_empty()) {
+            continue;
+        }
+        bbox_and_rep_point_of_regions.emplace_back(std::pair{bounding_box, region.representing_point});
     }
     return bbox_and_rep_point_of_regions;
 }
@@ -142,17 +145,15 @@ Rectangle RectangleSplitter::compute_AABB_for_polyline(const std::span<const Eig
     assert(!polyline.empty());
     Rectangle bbox;
 
-    auto min_x_it = std::ranges::min_element(polyline, [](auto const &p1, auto const &p2) { return p1.x() < p2.x(); });
-    bbox.x_min = min_x_it->x();
+    auto minmax_x_it =
+        std::ranges::minmax_element(polyline, [](auto const &p1, auto const &p2) { return p1.x() < p2.x(); });
+    bbox.x_min = minmax_x_it.min->x();
+    bbox.x_max = minmax_x_it.max->x();
 
-    auto max_x_it = std::ranges::max_element(polyline, [](auto const &p1, auto const &p2) { return p1.x() < p2.x(); });
-    bbox.x_max = max_x_it->x();
-
-    auto min_y_it = std::ranges::min_element(polyline, [](auto const &p1, auto const &p2) { return p1.y() < p2.y(); });
-    bbox.y_min = min_y_it->y();
-
-    auto max_y_it = std::ranges::max_element(polyline, [](auto const &p1, auto const &p2) { return p1.y() < p2.y(); });
-    bbox.y_max = max_y_it->y();
+    auto minmax_y_it =
+        std::ranges::minmax_element(polyline, [](auto const &p1, auto const &p2) { return p1.y() < p2.y(); });
+    bbox.y_min = minmax_y_it.min->y();
+    bbox.y_max = minmax_y_it.max->y();
 
     return bbox;
 }
@@ -329,8 +330,9 @@ RectangleSplitter::collect_vertices_on_border_for_each_region(const std::vector<
         while (true) {
             regions_temp_representation[i].emplace_back(vertices_on_border[index]);
             visited[index] = true;
-            if (!next[index].has_value())
+            if (!next[index].has_value()) {
                 break;
+            }
             index = next[index].value();
         }
     }

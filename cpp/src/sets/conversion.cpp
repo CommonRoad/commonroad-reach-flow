@@ -77,8 +77,7 @@ conversion::convert_point_to_curvilinear(const std::shared_ptr<geometry::Curvili
     const auto &point_in_ccs_not_corrected = ccs->convertToCurvilinearCoords(point.x(), point.y(), check_proj_domain);
     auto lon = point_in_ccs_not_corrected.x();
     auto lat = point_in_ccs_not_corrected.y();
-    auto lon_correction = numAdditionalSegmentsCCS * ccs->eps2();
-    auto lon_corrected = lon - lon_correction;
+    auto lon_corrected = align_longitude_with_environment(ccs, lon);
     return {lon_corrected, lat};
 }
 
@@ -87,23 +86,22 @@ conversion::convert_point_to_cartesian(const std::shared_ptr<geometry::Curviline
                                        const Eigen::Vector2d &point, bool check_proj_domain) {
     auto lon = point.x();
     auto lat = point.y();
-    auto lon_correction = numAdditionalSegmentsCCS * ccs->eps2();
-    auto lon_corrected = lon + lon_correction;
-    return ccs->convertToCartesianCoords(lon_corrected, lat, check_proj_domain);
+    auto lon_not_corrected = align_longitude_with_clcs(ccs, lon);
+    return ccs->convertToCartesianCoords(lon_not_corrected, lat, check_proj_domain);
 }
 
 geometry::EigenPolyline
 conversion::convert_list_of_points_to_curvilinear(const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ccs,
                                                   const geometry::EigenPolyline &points) {
-    const geometry::EigenPolyline points_in_ccs_without_correction =
+    const geometry::EigenPolyline points_in_ccs_not_corrected =
         ccs->convertListOfPointsToCurvilinearCoords(points, num_omp_threads);
     geometry::EigenPolyline points_in_ccs_corrected;
-    points_in_ccs_corrected.reserve(points_in_ccs_without_correction.size());
-    const auto lon_correction = numAdditionalSegmentsCCS * ccs->eps2();
-    std::ranges::transform(points_in_ccs_without_correction, back_inserter(points_in_ccs_corrected),
-                           [lon_correction](const auto &point_in_ccs_without_correction) {
-                               return Eigen::Vector2d{point_in_ccs_without_correction.x() - lon_correction,
-                                                      point_in_ccs_without_correction.y()};
+    points_in_ccs_corrected.reserve(points_in_ccs_not_corrected.size());
+    std::ranges::transform(points_in_ccs_not_corrected, back_inserter(points_in_ccs_corrected),
+                           [ccs](const auto &point_in_ccs_not_corrected) {
+                               return Eigen::Vector2d{
+                                   align_longitude_with_environment(ccs, point_in_ccs_not_corrected.x()),
+                                   point_in_ccs_not_corrected.y()};
                            });
     return points_in_ccs_corrected;
 }
@@ -113,11 +111,10 @@ conversion::convert_list_of_points_to_cartesian(const std::shared_ptr<geometry::
                                                 const geometry::EigenPolyline &points) {
     geometry::EigenPolyline points_in_ccs_for_conversion;
     points_in_ccs_for_conversion.reserve(points.size());
-    const auto lon_correction = numAdditionalSegmentsCCS * ccs->eps2();
     std::ranges::transform(points, back_inserter(points_in_ccs_for_conversion),
-                           [lon_correction](const auto &point_in_ccs_without_correction) {
-                               return Eigen::Vector2d{point_in_ccs_without_correction.x() + lon_correction,
-                                                      point_in_ccs_without_correction.y()};
+                           [ccs](const auto &point_in_ccs_corrected) {
+                               return Eigen::Vector2d{align_longitude_with_clcs(ccs, point_in_ccs_corrected.x()),
+                                                      point_in_ccs_corrected.y()};
                            });
     return ccs->convertListOfPointsToCartesianCoords(points_in_ccs_for_conversion, num_omp_threads);
 }
