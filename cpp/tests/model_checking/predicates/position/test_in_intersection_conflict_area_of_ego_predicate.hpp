@@ -11,7 +11,7 @@ class InIntersectionConflictAreaOfEgoPredicateTest : public testing::Test {
   protected:
     InIntersectionConflictAreaOfEgoPredicateTest();
 
-    const std::unordered_set<size_t> route_lanelet_ids;
+    const std::vector<size_t> route_lanelet_ids;
 
     TestEnvironments test_envs;
 

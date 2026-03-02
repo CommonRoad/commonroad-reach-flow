@@ -56,4 +56,12 @@ multi_polygon_type get_conflict_area_lanelets_as_polygon(const std::vector<std::
  * @return The polygon
  */
 polygon_type convert_rectangle_to_polygon(const sets::Rectangle &rect);
+
+/**
+ * Get the turning direction from route lanelets
+ *
+ * @param lanelets lanelets of the route the vehicle takes
+ * @return The turning directions
+ */
+std::unordered_set<Direction> get_turning_directions(std::vector<std::shared_ptr<Lanelet>> lanelets);
 } // namespace reach_flow::model_checking::intersection_lanelet

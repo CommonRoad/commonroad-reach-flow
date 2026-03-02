@@ -40,6 +40,11 @@ struct TestEnvironments {
     std::shared_ptr<World> world_intersection_conflict_area;
     std::shared_ptr<geometry::CurvilinearCoordinateSystem> ccs_intersection_conflict_area;
 
+    static constexpr size_t scenario_yield_id_obstacle_38 = 38;
+
+    std::shared_ptr<World> world_scenario_yield;
+    std::shared_ptr<geometry::CurvilinearCoordinateSystem> ccs_scenario_yield;
+
     static constexpr size_t causes_braking_intersection_2parts_id_ego_lane = 3;
     static constexpr size_t causes_braking_intersection_2parts_id_obs_lane = 4;
     static constexpr size_t causes_braking_intersection_3parts_id_ego_lane = 5;
@@ -58,6 +63,7 @@ struct TestEnvironments {
     static Environment setup_env_two();
     static Environment setup_env_cut_in();
     static Environment setup_env_intersection_conflict_area();
+    static Environment setup_env_from_scenario_yield();
     static Environment setup_env_causes_braking_intersection_2parts();
     static Environment setup_env_causes_braking_intersection_3parts();
     static Environment setup_env_causes_braking_intersection_simple();

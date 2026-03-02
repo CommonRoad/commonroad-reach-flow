@@ -50,7 +50,7 @@ struct PredicateConfiguration {
     /**
      * vector of lanelet ids the reference path contains along the route
      */
-    std::unordered_set<size_t> route_lanelet_ids;
+    std::vector<size_t> route_lanelet_ids;
 
     /**
      * Construct predicate configuration with all default values.

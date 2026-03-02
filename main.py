@@ -75,7 +75,7 @@ class Runner:
             self.scenario.lanelet_network, self.planning_problem
         )
 
-        self.predicate_config.route_lanelet_ids = set(route.lanelet_ids)
+        self.predicate_config.route_lanelet_ids = route.lanelet_ids
         self.splitter_params.predicate_config = self.predicate_config
         self.ccs = CurvilinearCoordinateSystem(route.reference_path, CLCSParams())
 

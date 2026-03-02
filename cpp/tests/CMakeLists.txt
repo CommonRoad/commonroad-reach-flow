@@ -59,6 +59,9 @@ set(CR_REACH_FLOW_TEST_SRC_FILES
         model_checking/predicates/position/test_right_of_obstacle_predicate.cpp
         model_checking/predicates/position/test_ego_in_intersection_conflict_area_of_predicate.cpp
         model_checking/predicates/position/test_in_intersection_conflict_area_of_ego_predicate.cpp
+        model_checking/predicates/priority/test_ego_has_priority_predicate.cpp
+        model_checking/predicates/priority/test_ego_turning_direction_predicate.cpp
+        model_checking/predicates/priority/test_turning_direction_predicate.cpp
         model_checking/predicates/velocity/test_drives_faster_predicate.cpp
         model_checking/predicates/velocity/test_slightly_higher_speed_predicate.cpp
         model_checking/predicates/velocity/test_reverses_predicate.cpp
@@ -78,6 +81,8 @@ set(CR_REACH_FLOW_TEST_SRC_FILES
         sets/test_rectangle_splitter.cpp
         sets/test_line.cpp
         sets/test_vertex.cpp
+
+        utility_functions.cpp
 )
 
 add_executable(cr_reach_flow_test

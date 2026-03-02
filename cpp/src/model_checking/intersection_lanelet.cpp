@@ -82,4 +82,88 @@ polygon_type convert_rectangle_to_polygon(const sets::Rectangle &rect) {
 
     return poly;
 }
+
+std::unordered_set<Direction> get_turning_directions(std::vector<std::shared_ptr<Lanelet>> lanelets) {
+
+    // State tracks:
+    // Mode: 0 = Before incoming, 1 = On incoming, 2 = In intersection, 3 = Done
+    std::tuple<int, bool, bool, bool> state = {0, true, true, true};
+    auto &[mode, left, straight, right] = state;
+
+    // An obstacle turns (left/straight/right) if it leaves an incoming at some point
+    // and then stays on (left/straight/right) lanelets until it leaves the intersection (the until here is weak)
+
+    for (const auto &lets : lanelets) {
+        if (mode == 3) {
+            break;
+        }
+
+        auto on_incoming = lets->hasLaneletType(LaneletType::incoming);
+        auto on_intersection = lets->hasLaneletType(LaneletType::intersection);
+
+        switch (mode) {
+        case 0:
+            // Before incoming
+            if (on_incoming) {
+                mode = 1;
+            }
+            break;
+
+        case 1:
+            // on incoming
+            if (on_incoming) {
+                // We stay before the intersection
+                break;
+            }
+            // We have left the incoming and entered the intersection
+            mode = 2;
+            // Intentional fall-through to the next case
+            // we have to check on what kind of direction lanelet the obstacle is at this step
+            [[fallthrough]];
+
+        case 2:
+            // In intersection
+            if (!on_intersection) {
+                // we are done
+                mode = 3;
+            } else {
+                // If we leave a lanelet for a direction, that direction is no longer possible
+                if (right && !lets->hasLaneletType(LaneletType::right)) {
+                    right = false;
+                }
+                if (straight && !lets->hasLaneletType(LaneletType::straight)) {
+                    straight = false;
+                }
+                if (left && !lets->hasLaneletType(LaneletType::left)) {
+                    left = false;
+                }
+                if (!left && !straight && !right) {
+                    // We are done
+                    mode = 3;
+                }
+            }
+            break;
+
+        default:
+            throw std::logic_error("Invalid mode in get_turning_directions");
+        }
+    }
+
+    // We are done, directions that do not yet have a value are set to true, since we have a weak until
+    std::unordered_set<Direction> directions;
+    if (mode >= 2) {
+        // In mode 0 or 1, we have not entered the intersection yet, so we did not fulfill the eventuality
+        if (left) {
+            directions.insert(Direction::left);
+        }
+        if (straight) {
+            directions.insert(Direction::straight);
+        }
+        if (right) {
+            directions.insert(Direction::right);
+        }
+    }
+
+    return directions;
+}
 } // namespace reach_flow::model_checking::intersection_lanelet

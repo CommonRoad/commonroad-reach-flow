@@ -1,8 +1,11 @@
 #include "predicate_test_setup.hpp"
 
+#include "commonroad_cpp/interfaces/commonroad/input_utils.h"
 #include "commonroad_cpp/obstacle/obstacle.h"
 #include "commonroad_cpp/roadNetwork/lanelet/lanelet.h"
 #include "commonroad_cpp/roadNetwork/road_network.h"
+
+#include "utility_functions.hpp"
 
 #include <commonroad_cpp/geometry/rectangle.h>
 #include <numbers>
@@ -20,15 +23,18 @@ TestEnvironments::TestEnvironments() {
     auto [world4, ccs4] = setup_env_intersection_conflict_area();
     world_intersection_conflict_area = std::move(world4);
     ccs_intersection_conflict_area = std::move(ccs4);
-    auto [world5, ccs5] = setup_env_causes_braking_intersection_2parts();
-    world_causes_braking_intersection_2parts = std::move(world5);
-    ccs_causes_braking_intersection_2parts = std::move(ccs5);
-    auto [world6, ccs6] = setup_env_causes_braking_intersection_3parts();
-    world_causes_braking_intersection_3parts = std::move(world6);
-    ccs_causes_braking_intersection_3parts = std::move(ccs6);
-    auto [world7, ccs7] = setup_env_causes_braking_intersection_simple();
-    world_causes_braking_intersection_simple = std::move(world7);
-    ccs_causes_braking_intersection_simple = std::move(ccs7);
+    auto [world5, ccs5] = setup_env_from_scenario_yield();
+    world_scenario_yield = std::move(world5);
+    ccs_scenario_yield = std::move(ccs5);
+    auto [world6, ccs6] = setup_env_causes_braking_intersection_2parts();
+    world_causes_braking_intersection_2parts = std::move(world6);
+    ccs_causes_braking_intersection_2parts = std::move(ccs6);
+    auto [world7, ccs7] = setup_env_causes_braking_intersection_3parts();
+    world_causes_braking_intersection_3parts = std::move(world7);
+    ccs_causes_braking_intersection_3parts = std::move(ccs7);
+    auto [world8, ccs8] = setup_env_causes_braking_intersection_simple();
+    world_causes_braking_intersection_simple = std::move(world8);
+    ccs_causes_braking_intersection_simple = std::move(ccs8);
 }
 
 TestEnvironments::Environment TestEnvironments::setup_env_one() {
@@ -202,6 +208,7 @@ TestEnvironments::Environment TestEnvironments::setup_env_intersection_conflict_
     auto ccs = std::make_shared<geometry::CurvilinearCoordinateSystem>(ref_path_one);
     return {world, ccs};
 }
+
 TestEnvironments::Environment TestEnvironments::setup_env_causes_braking_intersection_2parts() {
     // Create two rectangular lanes for intersection
     auto left_border_ego = std::vector<vertex>{{5, 2}, {12, 9}, {19, 2}};
@@ -312,5 +319,38 @@ TestEnvironments::Environment TestEnvironments::setup_env_causes_braking_interse
     // reference path aligned with cartesian axes so that CCS coordinates are equal to cartesian coordinates
     geometry::EigenPolyline ref_path_one{{0, 0}, {10, 0}, {20, 0}, {30, 0}, {40, 0}, {50, 0}};
     auto ccs = std::make_shared<geometry::CurvilinearCoordinateSystem>(ref_path_one);
+    return {world, ccs};
+}
+
+TestEnvironments::Environment TestEnvironments::setup_env_from_scenario_yield() {
+
+    auto pathToTestFile = TestUtilityFunction::getScenarioDirectory() + "/ZAM_Yield-1_1_T-1.xml";
+    const auto &[obstacles, roadNetwork, timeStepSize, planningProblems] =
+        InputUtils::getDataFromCommonRoad(pathToTestFile);
+    auto world = std::make_shared<World>(World("testWorldYield", time_step, roadNetwork,
+                                               std::vector<std::shared_ptr<Obstacle>>{obstacles.at(0), obstacles.at(1)},
+                                               {}, timeStepSize));
+
+    geometry::EigenPolyline ref_path_ego{
+        {44.2499, -40.78},   {44.2499, -40.77},   {44.2499, -40.76},   {44.2499, -40.75},   {44.2499, -39.7616},
+        {44.2499, -38.7733}, {44.2499, -37.7849}, {44.2499, -36.7965}, {44.2499, -35.8081}, {44.2499, -34.8198},
+        {44.2499, -33.8314}, {44.2499, -32.843},  {44.2499, -31.8547}, {44.2499, -30.8663}, {44.2499, -29.8779},
+        {44.2499, -28.8895}, {44.2499, -27.9012}, {44.2499, -26.9128}, {44.2499, -25.9244}, {44.2499, -24.936},
+        {44.2499, -23.9477}, {44.2499, -22.9593}, {44.2499, -21.9709}, {44.2499, -20.9826}, {44.2499, -19.9942},
+        {44.2499, -19.0058}, {44.2499, -18.0174}, {44.2499, -17.0291}, {44.2499, -16.0407}, {44.2499, -15.0523},
+        {44.2499, -14.064},  {44.2499, -13.0756}, {44.2499, -12.0872}, {44.2499, -11.0988}, {44.2499, -10.1105},
+        {44.2499, -9.12209}, {44.2499, -8.13372}, {44.2499, -7.14535}, {44.2499, -6.15698}, {44.2499, -5.1686},
+        {44.2499, -4.18023}, {44.2499, -3.19186}, {44.2499, -2.20349}, {44.2499, -1.21512}, {44.2499, -0.226744},
+        {44.2499, 0.761628}, {44.2499, 1.75},     {44.2499, 2.73837},  {44.2499, 3.72674},  {44.2499, 4.71512},
+        {44.25, 5.70349},    {44.25, 6.69186},    {44.25, 7.68023},    {44.25, 8.6686},     {44.25, 9.65698},
+        {44.25, 10.6453},    {44.25, 11.6337},    {44.25, 12.6221},    {44.25, 13.6105},    {44.25, 14.5988},
+        {44.25, 15.5872},    {44.25, 16.5756},    {44.25, 17.564},     {44.25, 18.5523},    {44.25, 19.5407},
+        {44.25, 20.5291},    {44.25, 21.5174},    {44.25, 22.5058},    {44.25, 23.4942},    {44.25, 24.4826},
+        {44.25, 25.4709},    {44.25, 26.4593},    {44.25, 27.4477},    {44.25, 28.436},     {44.25, 29.4244},
+        {44.25, 30.4128},    {44.25, 31.4012},    {44.25, 32.3895},    {44.25, 33.3779},    {44.25, 34.3663},
+        {44.25, 35.3547},    {44.25, 36.343},     {44.25, 37.3314},    {44.25, 38.3198},    {44.25, 39.3081},
+        {44.25, 40.2965},    {44.25, 41.2849},    {44.25, 42.2733},    {44.25, 43.2616},    {44.25, 44.25},
+        {44.25, 44.26},      {44.25, 44.27}};
+    auto ccs = std::make_shared<geometry::CurvilinearCoordinateSystem>(ref_path_ego);
     return {world, ccs};
 }
