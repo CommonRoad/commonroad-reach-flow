@@ -42,8 +42,10 @@ double Line::get_x_from_y(double y) const {
 
 bool Line::is_point_on_negative_side(Eigen::Vector2d point) const { return a * point.x() + b * point.y() + c < 0; }
 
-bg::model::linestring<Vertex> Line::get_intersection_points_with_polygon(const BoostPolygon &polygon) const {
-    bg::model::linestring<Vertex> intersection_points;
+std::vector<BoostSegment> Line::get_segments_inside_polygon(BoostPolygon &polygon) const {
+    using BoostLinestring = bg::model::linestring<Vertex>;
+    using BoostMultiLinestring = bg::model::multi_linestring<BoostLinestring>;
+
     Vertex p1, p2;
     if (abs(a) <= abs(b)) {
         // the line lies closer to x-axis
@@ -62,45 +64,18 @@ bg::model::linestring<Vertex> Line::get_intersection_points_with_polygon(const B
         p1 = Vertex(get_x_from_y(min_y), min_y);
         p2 = Vertex(get_x_from_y(max_y), max_y);
     }
-    const bg::model::linestring<Vertex> segment_crossing_envelope_of_polygon = {p1, p2};
+    const BoostLinestring segment_crossing_envelope_of_polygon = {p1, p2};
 
-    bg::intersection(polygon, segment_crossing_envelope_of_polygon, intersection_points);
-    return intersection_points;
-}
+    bg::correct(polygon); // corrects orientation of polygon
+    BoostMultiLinestring intersections;
+    bg::intersection(polygon, segment_crossing_envelope_of_polygon, intersections);
 
-std::vector<BoostSegment> Line::get_segments_inside_polygon(const BoostPolygon &polygon) const {
-    bg::model::linestring<Vertex> intersection_points_with_polygon = get_intersection_points_with_polygon(polygon);
-
-    std::ranges::sort(intersection_points_with_polygon);
-    std::vector<BoostSegment> segments_crossing_polygon;
-    segments_crossing_polygon.reserve(intersection_points_with_polygon.size());
-    if (intersection_points_with_polygon.empty()) {
-        return segments_crossing_polygon;
+    std::vector<BoostSegment> result;
+    result.reserve(intersections.size());
+    for (const auto &linestring : intersections) {
+        result.emplace_back(linestring.front(), linestring.back());
     }
-
-    bool last_segment_inside = false;
-    Vertex p_last = intersection_points_with_polygon[0];
-    for (size_t i = 1; i < intersection_points_with_polygon.size(); i++) {
-        Vertex p_curr = intersection_points_with_polygon[i];
-        if (p_curr != p_last) {
-            // checking whether the segment from p_last to p_curr is within the polygon
-            // by checking whether its midpoint is within
-            Vertex p_mid{(p_curr.x + p_last.x) / 2.0, (p_curr.y + p_last.y) / 2.0};
-            bool curr_segment_inside = bg::within(p_mid, polygon);
-            if (curr_segment_inside) {
-                if (!last_segment_inside || segments_crossing_polygon.empty()) {
-                    segments_crossing_polygon.emplace_back(p_last, p_curr);
-                } else { // last segment was also inside ==> combine the two segments
-                    auto segment = segments_crossing_polygon.back();
-                    segments_crossing_polygon.pop_back();
-                    segments_crossing_polygon.emplace_back(segment.first, p_curr);
-                }
-            }
-            last_segment_inside = curr_segment_inside;
-        }
-        p_last = p_curr;
-    }
-    return segments_crossing_polygon;
+    return result;
 }
 
 std::vector<BoostSegment>

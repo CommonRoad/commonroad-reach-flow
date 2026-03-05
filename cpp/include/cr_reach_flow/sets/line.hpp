@@ -33,12 +33,10 @@ class Line {
     Line(Eigen::Vector2d point, Eigen::Vector2d normal);
 
     // get all parts of the line within the polygon
-    std::vector<BoostSegment> get_segments_inside_polygon(const BoostPolygon &polygon) const;
+    std::vector<BoostSegment> get_segments_inside_polygon(BoostPolygon &polygon) const;
 
     // get all parts of the line within the polygon surrounded by the given border
     std::vector<BoostSegment> get_segments_inside_polygon_border(const geometry::EigenPolyline &polygon_border) const;
-
-    bg::model::linestring<Vertex> get_intersection_points_with_polygon(const BoostPolygon &polygon) const;
 
     static constexpr double EPS = 1e-6; // if a coefficient is less than this EPS, it is considered close enough to 0.
     double get_y_from_x(double x) const;

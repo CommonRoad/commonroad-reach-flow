@@ -104,35 +104,6 @@ TEST_F(LineTest, GetYFromX_Y_eq_X) {
     }
 }
 
-TEST(LineAndPolygon, IntersectionPointResultCorrect) {
-    Line line{0, 1, 0}; // y = 0
-    geometry::EigenPolyline polygon_border{{0, 1}, {0, 2}, {8, 2}, {8, -1}, {6, 1}, {4, -1}, {3, 0}, {2, -1}};
-    BoostPolygon polygon;
-    polygon.outer().reserve(polygon_border.size());
-    for (const auto &p : polygon_border) {
-        polygon.outer().emplace_back(Vertex{p.x(), p.y()});
-    }
-    const auto &res = line.get_intersection_points_with_polygon(polygon);
-    bool res_sorted_gt = std::ranges::is_sorted(res.begin(), res.end(), [](const auto &v1, const auto &v2) {
-        if (v1.x != v2.x) {
-            return v1.x > v2.x;
-        }
-        return v1.y > v2.y;
-    });
-    bool res_sorted_lt = std::ranges::is_sorted(res.begin(), res.end(), [](const auto &v1, const auto &v2) {
-        if (v1.x != v2.x) {
-            return v1.x < v2.x;
-        }
-        return v1.y < v2.y;
-    });
-    EXPECT_TRUE(res_sorted_lt || res_sorted_gt);
-
-    std::set<Vertex> expected_intersection_points{{1, 0}, {3, 0}, {5, 0}, {7, 0}, {8, 0}};
-    std::set<Vertex> res_set;
-    res_set.insert(res.begin(), res.end());
-    EXPECT_EQ(res_set, expected_intersection_points);
-}
-
 TEST(LineAndPolygon, SegmentsCrossPolygonResultCorrect) {
     Line line{0, 1, 0}; // y = 0
     geometry::EigenPolyline polygon_border{{0, 1}, {0, 2}, {8, 2}, {8, -1}, {6, 1}, {4, -1}, {3, 0}, {2, -1}};
