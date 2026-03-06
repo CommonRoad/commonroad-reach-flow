@@ -47,6 +47,7 @@ set(CR_REACH_FLOW_TEST_SRC_FILES
         model_checking/predicates/braking/test_keeps_safe_distance_prec_predicate.cpp
         model_checking/predicates/ego_independent/test_ego_independent_predicate.cpp
         model_checking/predicates/general/test_cut_in_predicate.cpp
+        model_checking/predicates/intersection/test_causes_braking_intersection_predicate.cpp
         model_checking/predicates/position/test_behind_obstacle_predicate.cpp
         model_checking/predicates/position/test_in_front_of_obstacle_predicate.cpp
         model_checking/predicates/position/test_in_lanelet_predicate.cpp
@@ -74,8 +75,11 @@ set(CR_REACH_FLOW_TEST_SRC_FILES
         post_processors/pruning/test_semantic_final_state_pruner.cpp
 
         sets/test_base_set.cpp
+        sets/test_conversion.cpp
         sets/test_polygon.cpp
         sets/test_rectangle.cpp
+        sets/test_rectangle_splitter.cpp
+        sets/test_line.cpp
         sets/test_vertex.cpp
 
         utility_functions.cpp
@@ -96,6 +100,8 @@ target_link_libraries(cr_reach_flow_test PRIVATE
         GTest::gmock
         spdlog::spdlog
 )
+
+target_compile_definitions(cr_reach_flow_test PRIVATE CR_REACH_FLOW_UNIT_TESTING)
 
 target_precompile_headers(cr_reach_flow_test PRIVATE
         <gtest/gtest.h>
