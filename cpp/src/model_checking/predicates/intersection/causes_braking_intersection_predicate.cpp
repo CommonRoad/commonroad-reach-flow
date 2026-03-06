@@ -12,10 +12,11 @@ using geometry::CurvilinearCoordinateSystem;
 using reach_flow::sets::BaseSet;
 
 CausesBrakingIntersectionPredicate::CausesBrakingIntersectionPredicate(bool negated, size_t obstacle_id,
-                                                                       double ego_length, double distance_threshold,
+                                                                       double ego_length, double ego_width,
+                                                                       double distance_threshold,
                                                                        double acceleration_threshold,
                                                                        double line_sample_distance)
-    : RegionIndependentPredicate(negated), obstacle_id(obstacle_id), ego_length(ego_length),
+    : RegionIndependentPredicate(negated), obstacle_id(obstacle_id), ego_length(ego_length), ego_width(ego_width),
       distance_threshold(distance_threshold), acceleration_threshold(acceleration_threshold),
       line_sample_distance(line_sample_distance) {
     if (distance_threshold < 0) {
@@ -53,8 +54,15 @@ std::vector<BaseSet> CausesBrakingIntersectionPredicate::restrict_base_set_posit
     auto other_ccs = get_obstacle_ccs(step, world, other);
 
     try {
+        // we choose the maximum possible offset between ego's front (in other_ccs) and its center
+        // this leads to an over-approximation of the regions that are nearer from `other` than the splitting line
+        const double max_chord_length = std::sqrt(ego_length * ego_length + ego_width * ego_width) / 2;
+        const double min_curvature_radius = other_ccs->minimumCurvatureRadius();
+        const double offset_between_ego_front_and_center =
+            get_arc_length_from_chord_length(min_curvature_radius, max_chord_length);
         return restrict_base_set_by_obstacle_front(base_set, ego_ccs, other_ccs, other_front.value(),
-                                                   other_front_global.value(), true);
+                                                   other_front_global.value(), offset_between_ego_front_and_center,
+                                                   true);
     } catch (std::logic_error &e) {
         spdlog::warn("CausesBrakingIntersectionPredicate failed at time step {} for obstacle {}, cannot restrict "
                      "reach node.\n{}",
@@ -90,8 +98,12 @@ std::vector<BaseSet> CausesBrakingIntersectionPredicate::restrict_base_set_negat
     auto other_ccs = get_obstacle_ccs(step, world, other);
 
     try {
+        // we choose the minimum possible offset between ego's front (in other_ccs) and its center
+        // this leads to an over-approximation of the regions that are farther from `other` than the splitting line
+        const double offset_between_ego_front_and_center = std::min(ego_length, ego_width) / 2;
         return restrict_base_set_by_obstacle_front(base_set, ego_ccs, other_ccs, other_front.value(),
-                                                   other_front_global.value(), false);
+                                                   other_front_global.value(), offset_between_ego_front_and_center,
+                                                   false);
     } catch (std::logic_error &e) {
         spdlog::warn("CausesBrakingIntersectionPredicate failed at time step {} for obstacle {}, cannot restrict "
                      "reach node.\n{}",
@@ -117,11 +129,17 @@ CausesBrakingIntersectionPredicate::get_obstacle_ccs(int step, const std::shared
     return obstacle->getReferenceLane(world->getRoadNetwork(), step)->getCurvilinearCoordinateSystem();
 }
 
+double CausesBrakingIntersectionPredicate::get_arc_length_from_chord_length(double r, double chord_length) {
+    return 2 * r * std::asin(chord_length / (2 * r));
+}
+
 std::vector<BaseSet> CausesBrakingIntersectionPredicate::restrict_base_set_by_obstacle_front(
     BaseSet base_set, const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &ego_ccs,
     const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &obstacle_ccs, double obstacle_front_local,
-    const Eigen::Vector2d &obstacle_front_global, bool should_take_near_side) const {
-    sets::Line separating_line = get_separating_line_according_to_obstacle_front(obstacle_ccs, obstacle_front_local);
+    const Eigen::Vector2d &obstacle_front_global, double offset_between_ego_front_and_center,
+    bool should_take_near_side) const {
+    sets::Line separating_line = get_separating_line_according_to_obstacle_front(obstacle_ccs, obstacle_front_local,
+                                                                                 offset_between_ego_front_and_center);
     bool is_other_front_on_negative_side = separating_line.is_point_on_negative_side(obstacle_front_global);
     bool should_take_negative_side = should_take_near_side == is_other_front_on_negative_side;
 
@@ -133,15 +151,17 @@ std::vector<BaseSet> CausesBrakingIntersectionPredicate::restrict_base_set_by_ob
 }
 
 reach_flow::sets::Line CausesBrakingIntersectionPredicate::get_separating_line_according_to_obstacle_front(
-    const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &obstacle_ccs, double obstacle_front) const {
+    const std::shared_ptr<geometry::CurvilinearCoordinateSystem> &obstacle_ccs, double obstacle_front,
+    double offset_between_ego_front_and_center) const {
+    double lon_offset = distance_threshold + offset_between_ego_front_and_center;
     double longitude_of_point_on_separating_line_in_obstacle_ccs_not_corrected =
-        sets::conversion::align_longitude_with_clcs(obstacle_ccs, obstacle_front) + distance_threshold;
+        sets::conversion::align_longitude_with_clcs(obstacle_ccs, obstacle_front) + lon_offset;
 
     // could throw CurvilinearProjectionDomainLongitudinalError
     Eigen::Vector2d tangent =
         obstacle_ccs->tangent(longitude_of_point_on_separating_line_in_obstacle_ccs_not_corrected);
 
-    Eigen::Vector2d point_on_separating_line_in_obstacle_ccs = {obstacle_front + distance_threshold, 0};
+    Eigen::Vector2d point_on_separating_line_in_obstacle_ccs = {obstacle_front + lon_offset, 0};
     Eigen::Vector2d point_on_separating_line =
         sets::conversion::convert_point_to_cartesian(obstacle_ccs, point_on_separating_line_in_obstacle_ccs);
     return {point_on_separating_line, tangent};

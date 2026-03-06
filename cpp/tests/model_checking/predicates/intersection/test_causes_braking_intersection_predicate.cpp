@@ -10,7 +10,7 @@ using namespace reach_flow::model_checking::predicates::intersection;
 
 TEST_F(CausesBrakingIntersectionPredicateTest, ObstacleNotBrakingHard_PositivePredicateReturnsEmptySet) {
     // under the modified acceleration threshold, obstacle is not considered to be braking hard
-    CausesBrakingIntersectionPredicate pos_pred_a_threshold_mod{false, 200, 4.5, 9.5, -10, line_sample_dist};
+    CausesBrakingIntersectionPredicate pos_pred_a_threshold_mod{false, 200, 4.5, 2, 9.5, -10, line_sample_dist};
     const auto &res_simple =
         pos_pred_a_threshold_mod.restrict_base_set(0, base_set, test_envs.world_causes_braking_intersection_simple,
                                                    test_envs.ccs_causes_braking_intersection_simple);
@@ -27,7 +27,7 @@ TEST_F(CausesBrakingIntersectionPredicateTest, ObstacleNotBrakingHard_PositivePr
 
 TEST_F(CausesBrakingIntersectionPredicateTest, ObstacleNotBrakingHard_NegativePredicateReturnsWholeSet) {
     // under the modified acceleration threshold, obstacle is not considered to be braking hard
-    CausesBrakingIntersectionPredicate neg_pred_a_threshold_mod{true, 200, 4.5, 9.5, -10, line_sample_dist};
+    CausesBrakingIntersectionPredicate neg_pred_a_threshold_mod{true, 200, 4.5, 2, 9.5, -10, line_sample_dist};
     const auto &res_simple =
         neg_pred_a_threshold_mod.restrict_base_set(0, base_set, test_envs.world_causes_braking_intersection_simple,
                                                    test_envs.ccs_causes_braking_intersection_simple);
@@ -73,7 +73,7 @@ TEST_F(CausesBrakingIntersectionPredicateTest, ObstacleNotBrakingHard_NegativePr
 
 TEST_F(CausesBrakingIntersectionPredicateTest, BaseSetFarFromObstacle_PositivePredicateReturnsEmptySet) {
     // under the modified distance threshold, the whole set lies on the far side of the separating line
-    CausesBrakingIntersectionPredicate pos_pred_d_threshold_mod{false, 200, 4.5, 1, -1, line_sample_dist};
+    CausesBrakingIntersectionPredicate pos_pred_d_threshold_mod{false, 200, 4, 3, 1, -1, line_sample_dist};
     const auto &res_simple =
         pos_pred_d_threshold_mod.restrict_base_set(0, base_set, test_envs.world_causes_braking_intersection_simple,
                                                    test_envs.ccs_causes_braking_intersection_simple);
@@ -90,7 +90,7 @@ TEST_F(CausesBrakingIntersectionPredicateTest, BaseSetFarFromObstacle_PositivePr
 
 TEST_F(CausesBrakingIntersectionPredicateTest, BaseSetFarFromObstacle_NegativePredicateReturnsWholeSet) {
     // under the modified distance threshold, the whole set lies on the far side of the separating line
-    CausesBrakingIntersectionPredicate neg_pred_a_threshold_mod{true, 200, 4.5, 1, -1, line_sample_dist};
+    CausesBrakingIntersectionPredicate neg_pred_a_threshold_mod{true, 200, 4.5, 2, 1, -1, line_sample_dist};
     const auto &res_simple =
         neg_pred_a_threshold_mod.restrict_base_set(0, base_set, test_envs.world_causes_braking_intersection_simple,
                                                    test_envs.ccs_causes_braking_intersection_simple);
@@ -136,7 +136,7 @@ TEST_F(CausesBrakingIntersectionPredicateTest, BaseSetFarFromObstacle_NegativePr
 
 TEST_F(CausesBrakingIntersectionPredicateTest, BaseSetNearObstacle_PositivePredicateReturnsWholeSet) {
     // under the modified distance threshold, the whole set lies on the near side of the separating line
-    CausesBrakingIntersectionPredicate pos_pred_a_threshold_mod{false, 200, 4.5, 20, -1, line_sample_dist};
+    CausesBrakingIntersectionPredicate pos_pred_a_threshold_mod{false, 200, 4, 3, 20, -1, line_sample_dist};
     const auto &res_simple =
         pos_pred_a_threshold_mod.restrict_base_set(0, base_set, test_envs.world_causes_braking_intersection_simple,
                                                    test_envs.ccs_causes_braking_intersection_simple);
@@ -182,7 +182,7 @@ TEST_F(CausesBrakingIntersectionPredicateTest, BaseSetNearObstacle_PositivePredi
 
 TEST_F(CausesBrakingIntersectionPredicateTest, BaseSetNearObstacle_NegativePredicateReturnsEmptySet) {
     // under the modified distance threshold, the whole set lies on the near side of the separating line
-    CausesBrakingIntersectionPredicate neg_pred_d_threshold_mod{true, 200, 4.5, 20, -1, line_sample_dist};
+    CausesBrakingIntersectionPredicate neg_pred_d_threshold_mod{true, 200, 4.5, 2, 20, -1, line_sample_dist};
     const auto &res_simple =
         neg_pred_d_threshold_mod.restrict_base_set(0, base_set, test_envs.world_causes_braking_intersection_simple,
                                                    test_envs.ccs_causes_braking_intersection_simple);
@@ -197,7 +197,7 @@ TEST_F(CausesBrakingIntersectionPredicateTest, BaseSetNearObstacle_NegativePredi
     EXPECT_EQ(res_3parts.size(), 0);
 }
 
-TEST_F(CausesBrakingIntersectionPredicateTest, Simple) {
+TEST_F(CausesBrakingIntersectionPredicateTest, Simple_Positive) {
     const auto &res_pos = pos_pred.restrict_base_set(0, base_set, test_envs.world_causes_braking_intersection_simple,
                                                      test_envs.ccs_causes_braking_intersection_simple);
     EXPECT_EQ(res_pos.size(), 1);
@@ -210,7 +210,9 @@ TEST_F(CausesBrakingIntersectionPredicateTest, Simple) {
     EXPECT_EQ(pos_node.v_lon_max(), base_set.v_lon_max());
     EXPECT_EQ(pos_node.v_lat_min(), base_set.v_lat_min());
     EXPECT_EQ(pos_node.v_lat_max(), base_set.v_lat_max());
+}
 
+TEST_F(CausesBrakingIntersectionPredicateTest, Simple_Negative) {
     const auto &res_neg = neg_pred.restrict_base_set(0, base_set, test_envs.world_causes_braking_intersection_simple,
                                                      test_envs.ccs_causes_braking_intersection_simple);
     EXPECT_EQ(res_neg.size(), 1);
@@ -225,7 +227,7 @@ TEST_F(CausesBrakingIntersectionPredicateTest, Simple) {
     EXPECT_EQ(neg_node.v_lat_max(), base_set.v_lat_max());
 }
 
-TEST_F(CausesBrakingIntersectionPredicateTest, Curve_TwoParts) {
+TEST_F(CausesBrakingIntersectionPredicateTest, Curve_TwoParts_Positive) {
     const auto &res_pos =
         pos_pred.restrict_base_set(0, base_set_2parts, test_envs.world_causes_braking_intersection_2parts,
                                    test_envs.ccs_causes_braking_intersection_2parts);
@@ -236,7 +238,9 @@ TEST_F(CausesBrakingIntersectionPredicateTest, Curve_TwoParts) {
     EXPECT_EQ(pos_node.v_lon_max(), base_set_2parts.v_lon_max());
     EXPECT_EQ(pos_node.v_lat_min(), base_set_2parts.v_lat_min());
     EXPECT_EQ(pos_node.v_lat_max(), base_set_2parts.v_lat_max());
+}
 
+TEST_F(CausesBrakingIntersectionPredicateTest, Curve_TwoParts_Negative) {
     const auto &res_neg =
         neg_pred.restrict_base_set(0, base_set_2parts, test_envs.world_causes_braking_intersection_2parts,
                                    test_envs.ccs_causes_braking_intersection_2parts);
@@ -252,7 +256,7 @@ TEST_F(CausesBrakingIntersectionPredicateTest, Curve_TwoParts) {
     EXPECT_EQ(neg_node.v_lat_max(), base_set_2parts.v_lat_max());
 }
 
-TEST_F(CausesBrakingIntersectionPredicateTest, Curve_ThreeParts) {
+TEST_F(CausesBrakingIntersectionPredicateTest, Curve_ThreeParts_Positive) {
     const auto &res_pos =
         pos_pred.restrict_base_set(0, base_set_3parts, test_envs.world_causes_braking_intersection_3parts,
                                    test_envs.ccs_causes_braking_intersection_3parts);
@@ -266,7 +270,9 @@ TEST_F(CausesBrakingIntersectionPredicateTest, Curve_ThreeParts) {
     EXPECT_EQ(pos_node.v_lon_max(), base_set_3parts.v_lon_max());
     EXPECT_EQ(pos_node.v_lat_min(), base_set_3parts.v_lat_min());
     EXPECT_EQ(pos_node.v_lat_max(), base_set_3parts.v_lat_max());
+}
 
+TEST_F(CausesBrakingIntersectionPredicateTest, Curve_ThreeParts_Negative) {
     const auto &res_neg =
         neg_pred.restrict_base_set(0, base_set_3parts, test_envs.world_causes_braking_intersection_3parts,
                                    test_envs.ccs_causes_braking_intersection_3parts);

@@ -314,6 +314,6 @@ PredicateFactory::make_turning_direction_predicate(bool negated, size_t obstacle
 std::unique_ptr<intersection::CausesBrakingIntersectionPredicate>
 PredicateFactory::make_causes_braking_intersection_predicate(bool negated, size_t obstacle_id) const {
     return std::make_unique<intersection::CausesBrakingIntersectionPredicate>(
-        negated, obstacle_id, config.ego_length, config.causes_braking_distance_threshold,
+        negated, obstacle_id, config.ego_length, config.ego_width, config.causes_braking_distance_threshold,
         config.causes_braking_acceleration_threshold, config.line_sample_distance);
 }

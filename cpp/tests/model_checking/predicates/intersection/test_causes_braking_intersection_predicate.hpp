@@ -23,9 +23,17 @@ class CausesBrakingIntersectionPredicateTest : public testing::Test {
     static constexpr double line_sample_dist = 0.1;
     static constexpr double tolerance = 1e-5; // less than the default value for eps2 in CLCS
 
-    // the separating line is y=1
-    CausesBrakingIntersectionPredicate pos_pred{false, 200, 4.5, 9.5, -1, line_sample_dist};
-    CausesBrakingIntersectionPredicate neg_pred{true, 200, 4.5, 9.5, -1, line_sample_dist};
+    /**
+     * With the arguments specified below:
+     * the separating line is y=1; cutoff longitude in obstacle ccs is s_cutoff=11 (corrected; see
+     * environment-model#140) 11 = s_cutoff = obstacle_front_local + distance_threshold +
+     * offset_between_ego_front_and_center where obstacle_front_local = 1.5 (due to length of obstacle set to 3 in
+     * predicate_test_setup.cpp) For positive predicate, offset_between_ego_front_and_center approx. eq
+     * sqrt(ego_length^2 + ego_width^2) / 2 = 2.5, given that the reference path of the obstacle is straight; For
+     * negative predicate, offset_between_ego_front_and_center = min(ego_length, ego_width) / 2 = 1.
+     */
+    CausesBrakingIntersectionPredicate pos_pred{false, 200, 4, 3, 7, -1, line_sample_dist};
+    CausesBrakingIntersectionPredicate neg_pred{true, 200, 4.5, 2, 8.5, -1, line_sample_dist};
 };
 
 inline std::ostream &operator<<(std::ostream &os, const reach_flow::sets::BaseSet &baseset) {
