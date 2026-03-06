@@ -176,7 +176,7 @@ std::optional<Eigen::Vector2d> CausesBrakingIntersectionPredicate::get_obstacle_
         return std::nullopt;
     }
     if (front_pos.size() < 2) {
-        return std::nullopt;
+        throw std::logic_error("Obstacle::getFrontXYCoordinates returned fewer than 2 elements.");
     }
     return Eigen::Vector2d{front_pos[0], front_pos[1]};
 }

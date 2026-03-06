@@ -90,14 +90,14 @@ struct Rectangle {
      */
     [[nodiscard]] bool intersects(const std::shared_ptr<Shape> &shape) const;
 
-    [[nodiscard]] Rectangle intersect_with(const Rectangle &other) const {
+    [[nodiscard]] std::optional<Rectangle> intersect_with(const Rectangle &other) const {
         if (!intersects(other)) {
-            return {.x_min = x_min, .y_min = y_min, .x_max = x_min - 1, .y_max = y_min - 1}; // an empty rectangle
+            return std::nullopt;
         }
-        return {.x_min = std::max(x_min, other.x_min),
-                .y_min = std::max(y_min, other.y_min),
-                .x_max = std::min(x_max, other.x_max),
-                .y_max = std::min(y_max, other.y_max)};
+        return Rectangle{.x_min = std::max(x_min, other.x_min),
+                         .y_min = std::max(y_min, other.y_min),
+                         .x_max = std::min(x_max, other.x_max),
+                         .y_max = std::min(y_max, other.y_max)};
     }
 
     // bounding box of the union of this and another rectangle

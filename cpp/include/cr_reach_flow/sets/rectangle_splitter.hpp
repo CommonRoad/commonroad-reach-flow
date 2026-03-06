@@ -141,7 +141,7 @@ class RectangleSplitter {
      * AABB for a region is computed from all vertices belonging to the region,
      * and then clamped to inside the rectangle.
      */
-    Rectangle compute_AABB_for_region(const Region &region) const;
+    std::optional<Rectangle> compute_AABB_for_region(const Region &region) const;
 
     std::string get_info_string() const;
 

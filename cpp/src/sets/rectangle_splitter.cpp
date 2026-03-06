@@ -54,10 +54,10 @@ RectangleSplitter::split_and_get_AABB_and_representing_point_of_all_regions() co
     bbox_and_rep_point_of_regions.reserve(regions.size());
     for (const auto &region : regions) {
         const auto &bounding_box = compute_AABB_for_region(region);
-        if (bounding_box.is_empty()) {
+        if (!bounding_box.has_value()) {
             continue;
         }
-        bbox_and_rep_point_of_regions.emplace_back(std::pair{bounding_box, region.representing_point});
+        bbox_and_rep_point_of_regions.emplace_back(std::pair{bounding_box.value(), region.representing_point});
     }
     return bbox_and_rep_point_of_regions;
 }
@@ -406,7 +406,7 @@ RectangleSplitter::compute_region(const std::vector<vertex_type_alias> &vertices
     return region;
 }
 
-Rectangle RectangleSplitter::compute_AABB_for_region(const Region &region) const {
+std::optional<Rectangle> RectangleSplitter::compute_AABB_for_region(const Region &region) const {
     assert(bboxes_of_interior_polylines.size() == interior_polylines.size());
     Rectangle bbox_of_region{0, 0, 0, 0};
     for (size_t interior_polyline_idx : region.interior_polyline_indices) {
