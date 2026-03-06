@@ -8,6 +8,7 @@
 #include <commonroad_cpp/geometry/shape.h>
 
 #include <memory>
+#include <optional>
 #include <ostream>
 #include <unordered_set>
 
