@@ -31,6 +31,7 @@ constexpr std::string_view reverses = "Reverses";
 constexpr std::string_view ego_has_priority = "EgoHasPriority_V";
 constexpr std::string_view ego_turning_direction = "EgoTurningDirection_";
 constexpr std::string_view turning_direction = "TurningDirection_V";
+constexpr std::string_view causes_braking_intersection = "CausesBrakingIntersection_V";
 
 std::unique_ptr<Predicate> PredicateFactory::predicate_from_proposition(const std::string &proposition,
                                                                         bool negated) const {
@@ -191,6 +192,12 @@ std::unique_ptr<Predicate> PredicateFactory::predicate_from_proposition(const st
         return make_turning_direction_predicate(negated, obstacle_id, obstacle_dir);
     }
 
+    // causes braking intersection predicate
+    if (proposition.starts_with(causes_braking_intersection)) {
+        const auto obstacle_id{static_cast<size_t>(std::stoi(proposition.substr(causes_braking_intersection.size())))};
+        return make_causes_braking_intersection_predicate(negated, obstacle_id);
+    }
+
     throw std::invalid_argument("Unknown proposition: " + proposition);
 }
 
@@ -302,4 +309,11 @@ PredicateFactory::make_ego_turning_direction_predicate(bool negated, Direction e
 std::unique_ptr<priority::TurningDirectionPredicate>
 PredicateFactory::make_turning_direction_predicate(bool negated, size_t obstacle_id, Direction obstacle_dir) const {
     return std::make_unique<priority::TurningDirectionPredicate>(negated, obstacle_id, obstacle_dir);
+}
+
+std::unique_ptr<intersection::CausesBrakingIntersectionPredicate>
+PredicateFactory::make_causes_braking_intersection_predicate(bool negated, size_t obstacle_id) const {
+    return std::make_unique<intersection::CausesBrakingIntersectionPredicate>(
+        negated, obstacle_id, config.ego_length, config.ego_width, config.causes_braking_distance_threshold,
+        config.causes_braking_acceleration_threshold, config.line_sample_distance);
 }

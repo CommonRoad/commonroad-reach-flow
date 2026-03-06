@@ -151,5 +151,7 @@ class BaseSet {
 
     [[nodiscard]] static std::vector<BaseSet>
     clamp_to_outside_of_box(BaseSet base_set, bg::model::box<bg::model::d2::point_xy<double>> box);
+
+    std::vector<BaseSet> clamp_to_inside_of_rectangles(const std::vector<Rectangle> &rects);
 };
 } // namespace reach_flow::sets
