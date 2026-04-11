@@ -15,11 +15,11 @@ import tqdm
 from torch.utils.tensorboard import SummaryWriter
 
 from cr_reach_flow.utils import config
-from .environmets.cr_mdp import ReachGraphMDP
-from .expert_trajectories import generate_demonstrations
-from .IRL_agent import MaximumEntropyDeepIRL, load_network_checkpoint
-from .transformer_net import TransformerRewardNetwork
-from .value_iteration import ValueIterationAgent
+from irl.IRL_agent import MaximumEntropyDeepIRL, load_network_checkpoint
+from irl.environmets.cr_mdp import ReachGraphMDP
+from irl.expert_trajectories import generate_demonstrations
+from irl.transformer_net import TransformerRewardNetwork
+from irl.value_iteration import ValueIterationAgent
 
 
 def set_seed(seed):
@@ -47,15 +47,15 @@ def add_rewards_to_csv(mdp, rewards, epoch, filepath, csv_filename):
     """
     verbose = config.verbose
     ## Add rewards to dataframe, and save the dataframe
-    mdp.reachgraph_as_dataframe["true_reward"] = mdp.reward
-    mdp.reachgraph_as_dataframe[f"estimated_reward_epoch_{epoch}"] = rewards.detach().numpy()
+    mdp.connCompGraph_as_dataframe["true_reward"] = mdp.reward
+    mdp.connCompGraph_as_dataframe[f"estimated_reward_epoch_{epoch}"] = rewards.detach().numpy()
 
     component_reward_dict = {}
     component_reward_dict_str = {}
     info_list = []
-    for i in mdp.reachgraph_as_dataframe.index:
-        component_id = mdp.reachgraph_as_dataframe.loc[i, "ConnComp_id"]
-        estimated_reward = mdp.reachgraph_as_dataframe.loc[i, f"estimated_reward_epoch_{epoch}"]
+    for i in mdp.connCompGraph_as_dataframe.index:
+        component_id = mdp.connCompGraph_as_dataframe.loc[i, "ConnComp_id"]
+        estimated_reward = mdp.connCompGraph_as_dataframe.loc[i, f"estimated_reward_epoch_{epoch}"]
         if verbose:
             component_reward_dict[component_id] = estimated_reward
             component_reward_dict_str[f"C{component_id}"] = f"Cost:{estimated_reward:.{config.precision}f}"
@@ -69,7 +69,7 @@ def add_rewards_to_csv(mdp, rewards, epoch, filepath, csv_filename):
     csv_filename_mod = f"{csv_filename[:-4]}_{config.time_at_computation}.csv"  # add identifier, but keep old filename
     filepath_mod = Path(f"{filepath}_AfterTraining/")
     filepath_mod.mkdir(parents=True, exist_ok=True)
-    mdp.reachgraph_as_dataframe.to_csv(f"{filepath_mod}{csv_filename_mod}", index=False)
+    mdp.connCompGraph_as_dataframe.to_csv(f"{filepath_mod}{csv_filename_mod}", index=False)
 
 
 def main_training_handler(reward_net=None, optimizer=None, already_trained_epochs=0):
@@ -84,7 +84,7 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
     tic = time.perf_counter()
     verbose = config.verbose
     verbose_timings = False
-    full_training = True
+    full_training = False
     writer = create_writer()
 
     # - Training setup -
@@ -178,18 +178,18 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
     if full_training:  # Train on all available scenarios
         # -- environment setup --
         # NB: might encounter relative path problems when running, adding './.' at the start of each path might work
-        folderpath_train = f"{config.folder_path_DF_csv_train}"  # Assuming all training csv are in the same folder
-        folderpath_val = f"{config.folder_path_DF_csv_val}"  # Assuming all training csv are in the same folder
-        folderpath_test = f"{config.folder_path_DF_csv_test}"
+        folderpath_train = f"../../{config.folder_path_DF_csv_train}"  # Assuming all training csv are in the same folder
+        folderpath_val = f"../../{config.folder_path_DF_csv_val}"  # Assuming all training csv are in the same folder
+        folderpath_test = f"../../{config.folder_path_DF_csv_test}"
 
         training_files = [entry.name for entry in os.scandir(folderpath_train) if entry.is_file()]
         validation_files = [entry.name for entry in os.scandir(folderpath_val) if entry.is_file()]
         test_files = [entry.name for entry in os.scandir(folderpath_test) if entry.is_file()]
 
     else:  # Shorter training with a few hardcoded scenarios, good NN accuracy is not expected
-        folderpath_train = f"{config.folder_path_DF_csv_train}"  # add './.' at the start if not using relative paths
-        folderpath_val = f"{config.folder_path_DF_csv_val}"  # add './.' at the start if not using relative paths
-        folderpath_test = f"{config.folder_path_DF_csv_test}"  # add './.' at the start if not using relative paths
+        folderpath_train = f"../../{config.folder_path_DF_csv_train}"  # add './.' at the start if not using relative paths
+        folderpath_val = f"../../{config.folder_path_DF_csv_val}"  # add './.' at the start if not using relative paths
+        folderpath_test = f"../../{config.folder_path_DF_csv_test}"  # add './.' at the start if not using relative paths
 
         training_files = [
             "DEU_LocationALower11-1_111801_T-1950_ConnCompGraph.csv",

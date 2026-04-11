@@ -12,9 +12,9 @@ from ast import literal_eval
 import torch
 
 from cr_reach_flow.utils import config
-from .environmets.cr_mdp import ReachGraphMDP
-from .transformer_net import TransformerRewardNetwork
-from .value_iteration import deterministic_value_iteration
+from irl.environmets.cr_mdp import ReachGraphMDP
+from irl.transformer_net import TransformerRewardNetwork
+from irl.value_iteration import deterministic_value_iteration
 
 
 class MaximumEntropyDeepIRL:
@@ -119,7 +119,7 @@ class MaximumEntropyDeepIRL:
 
     def propagate_policy(self, policy, epsilon=1e-6, max_iteration=1000):
         """
-        Propagate the policy through the environment dynamics as shown in the algorithm 3 of (Wulfmeier & al, 2016).
+        Propagate the policy through the environment dynamics as shown in the algorithm 3 of (Wulfmeir & al, 2016).
 
         :param policy: The policy of shape (n_states, n_actions).
         :param epsilon: The early stopping threshold.
@@ -146,7 +146,7 @@ class MaximumEntropyDeepIRL:
     def train(self):
         """
         Train the reward network using the Maximum Entropy Deep Inverse Reinforcement Learning (MaxEnt Deep IRL) algorithm
-        as shown in the algorithm 1 of (Wulfmeier & al, 2016).
+        as shown in the algorithm 1 of (Wulfmeir & al, 2016).
 
         :return: The reward of shape (n_states,), & adictionary of metrics accumulated during training
         """
@@ -230,9 +230,9 @@ class MaximumEntropyDeepIRL:
         trajectory_full_info = []
         while True:
             costs_at_step = []
-            for successor in literal_eval(self.env.reachgraph_as_dataframe.iloc[state]["Successor"]):
-                successor_state = self.env.reachgraph_as_dataframe.index[
-                    self.env.reachgraph_as_dataframe["ConnComp_id"] == successor
+            for successor in literal_eval(self.env.connCompGraph_as_dataframe.iloc[state]["Successor"]):
+                successor_state = self.env.connCompGraph_as_dataframe.index[
+                    self.env.connCompGraph_as_dataframe["ConnComp_id"] == successor
                 ]
 
                 features_at_step = self.env.feature_matrix[successor_state]
@@ -244,7 +244,7 @@ class MaximumEntropyDeepIRL:
             if not costs_at_step:
                 # Terminal state reached - add final state info without cost
                 trajectory_full_info.append(
-                    f"C{self.env.reachgraph_as_dataframe.iloc[state]['ConnComp_id']} (Terminal)"
+                    f"C{self.env.connCompGraph_as_dataframe.iloc[state]['ConnComp_id']} (Terminal)"
                 )
                 break
 
@@ -253,7 +253,7 @@ class MaximumEntropyDeepIRL:
 
             if self.verbose:
                 print(
-                    f"Successors of {state}, C{self.env.reachgraph_as_dataframe.iloc[state]['ConnComp_id']} \n\tCost: {costs_at_step}"
+                    f"Successors of {state}, C{self.env.connCompGraph_as_dataframe.iloc[state]['ConnComp_id']} \n\tCost: {costs_at_step}"
                 )
 
             trajectory.append((state, action))  # Which action was taken when leaving the state
@@ -261,7 +261,7 @@ class MaximumEntropyDeepIRL:
             next_state, reward, terminated, truncated, info = self.env.step(action)
 
             trajectory_full_info.append(  # What was the cost of entering the new state
-                f"C{self.env.reachgraph_as_dataframe.iloc[next_state]['ConnComp_id']}, Cost {max(costs_at_step):.{config.precision}f}, Reward {reward} ->"
+                f"C{self.env.connCompGraph_as_dataframe.iloc[next_state]['ConnComp_id']}, Cost {max(costs_at_step):.{config.precision}f}, Reward {reward} ->"
             )
 
             state = next_state
@@ -288,9 +288,9 @@ class MaximumEntropyDeepIRL:
             terminal_state = True
 
             # - Iterate over all successors of the current state -
-            for successor in literal_eval(self.env.reachgraph_as_dataframe.iloc[state]["Successor"]):
-                successor_state = self.env.reachgraph_as_dataframe.index[
-                    self.env.reachgraph_as_dataframe["ConnComp_id"] == successor
+            for successor in literal_eval(self.env.connCompGraph_as_dataframe.iloc[state]["Successor"]):
+                successor_state = self.env.connCompGraph_as_dataframe.index[
+                    self.env.connCompGraph_as_dataframe["ConnComp_id"] == successor
                 ]
 
                 features_at_step = self.env.feature_matrix[successor_state]
@@ -307,7 +307,7 @@ class MaximumEntropyDeepIRL:
 
             next_state, reward, terminated, truncated, info = self.env.step(action)
 
-            is_on_expert_trajectory = self.env.reachgraph_as_dataframe.iloc[next_state]["Expert_trajectory"]  # 0 or 1
+            is_on_expert_trajectory = self.env.connCompGraph_as_dataframe.iloc[next_state]["Expert_trajectory"]  # 0 or 1
             if not is_on_expert_trajectory:
                 # The following state is not an expert trajectory, so we can stop the validation
                 return 0
@@ -327,7 +327,7 @@ class MaximumEntropyDeepIRL:
         """
         if savepath is None:
             if config.USE_TRANSFORMER:
-                savepath = f"{config.folder_path_net}{config.time_at_computation}_IRLagent_epoch{epoch}_transformer-{config.SEED}.pth"  # .pth is pytorch convention, is a pickle file
+                savepath = f"../../{config.folder_path_net}{config.time_at_computation}_IRLagent_epoch{epoch}_transformer-{config.SEED}.pth"  # .pth is pytorch convention, is a pickle file
                 torch.save(
                     {
                         "model_state_dict": self.reward_net.state_dict(),

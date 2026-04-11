@@ -14,7 +14,7 @@ import pandas as pd
 import torch
 
 from cr_reach_flow.utils import config
-from .base_mdp import BaseMDP
+from irl.environmets.base_mdp import BaseMDP
 
 
 class ReachGraphMDP(gymnasium.Env, BaseMDP):

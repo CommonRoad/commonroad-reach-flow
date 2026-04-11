@@ -26,7 +26,7 @@ Then run the *IRL_main.py* script.
 
 There might be a problem due to relative paths, the current setup requires the user to run the scripts from the parent directory of the repository.
 ```bash
-gdb -ex r --args python3 -m commonroad-reach-flow.IRL.IRL_main
+gdb -ex r --args python3 -m irl.IRL_main
 ```
 
 ### Data-flow for IRL training
@@ -98,23 +98,24 @@ Here it is annotated with some comments.
 │        └── csv_val<br>
 │           ├── *Validation CSV files*<br>
 │           └── (Total: 3347 files)<br>
-├── IRL<br>
-│  ├── *Folder containing the code for the IRL implementation*<br>
-│  ├── environmets<br>
-│  │  ├── base_mdp.py<br>
-│  │  │  └── *A simple Markov Decision Process (MDP) environment. Used as the base for the cr_mdp environment used in learning*<br>
-│  │  └── cr_mdp.py<br>
-│  │     └── *A Environment script for handling the adaption of CR ConnCompGraphs into Gymnasium envs*<br>
-│  ├── expert_trajectories.py<br>
-│  │  └── *Methods for handling the expert trajectories, generate expert demonstrations, save ConnCompGraphs as CSV, and deciding the expert driving corridor*<br>
-│  ├── IRL_agent.py<br>
-│  │  └── *The IRL agent implementation, includes the script for training on a single scenario*<br>
-│  ├── IRL_main.py<br>
-│  │  └── *The main IRL handler, initiates the IRL and expert agents, and handles the training loop*<br>
-│  ├── transformer_net.py<br>
-│  │  └── *Script where the transformer network is defined*<br>
-│  └── value_iteration.py<br>
-│     └── *Approximate value iteration implementation, used to compute policy from rewards*<br>
+├── src<br>
+│  └── irl<br>
+│     ├── *Folder containing the code for the IRL implementation*<br>
+│     ├── environmets<br>
+│     │  ├── base_mdp.py<br>
+│     │  │  └── *A simple Markov Decision Process (MDP) environment. Used as the base for the cr_mdp environment used in learning*<br>
+│     │  └── cr_mdp.py<br>
+│     │     └── *A Environment script for handling the adaption of CR ConnCompGraphs into Gymnasium envs*<br>
+│     ├── expert_trajectories.py<br>
+│     │  └── *Methods for handling the expert trajectories, generate expert demonstrations, save ConnCompGraphs as CSV, and deciding the expert driving corridor*<br>
+│     ├── IRL_agent.py<br>
+│     │  └── *The IRL agent implementation, includes the script for training on a single scenario*<br>
+│     ├── IRL_main.py<br>
+│     │  └── *The main IRL handler, initiates the IRL and expert agents, and handles the training loop*<br>
+│     ├── transformer_net.py<br>
+│     │  └── *Script where the transformer network is defined*<br>
+│     └── value_iteration.py<br>
+│         └── *Approximate value iteration implementation, used to compute policy from rewards*<br>
 ├── main.py<br>
 ├── otf_extraction.py<br>
 ├── runs<br>

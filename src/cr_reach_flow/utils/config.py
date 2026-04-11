@@ -41,7 +41,7 @@ assert (
 ## Storage settings
 SAVE_NETWORK = True  # Bool if NN to be saved at end of training
 folder_path_net = (
-    "commonroad-reach-flow/data/networks/"  # when not using relative paths, replace 'commonroad-reach-flow' with '..'
+    "data/networks/"  # when not using relative paths, replace 'commonroad-reach-flow' with '..'
 )
 ## Plotting settings
 CMAP = "viridis"
@@ -52,13 +52,13 @@ LOGDIR = "commonroad-reach-flow/runs/"  # when not using relative paths, replace
 
 
 # Dataset settings
-DATASET_DIR = "../scenarios/highD_converted/"
+DATASET_DIR = "csv_scenarios/csv/"
 
 
 # Expert trajectories settings
 store_DF_csv = GENERATE_CSV or True  # If CSV is generated, the DF should also be stored
 folder_path_DF = (
-    "commonroad-reach-flow/data/trajectories/"  # when not using relative paths change commonroad-reach-flow to .
+    "data/trajectories/"  # when not using relative paths change commonroad-reach-flow to .
 )
 folder_path_DF_csv = f"{folder_path_DF}dataframes/csv/"
 folder_path_DF_csv_train = f"{folder_path_DF}dataframes/csv_train/"

@@ -21,9 +21,9 @@ from cr_reach_flow.visualization.scenario import draw_with_slider
 from crcpp import World
 from torch.utils.tensorboard import SummaryWriter
 
-from IRL import expert_trajectories
-from IRL.transformer_net import TransformerRewardNetwork
 from cr_reach_flow.utils import config, verbose_info, visualize_costs
+from irl import expert_trajectories
+from irl.transformer_net import TransformerRewardNetwork
 
 
 class SizeCost(core.driving_corridor.cost_functions.DynamicDrivabilityCost):
