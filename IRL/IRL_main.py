@@ -14,7 +14,7 @@ import torch
 import tqdm
 from torch.utils.tensorboard import SummaryWriter
 
-from ..utils import config
+from cr_reach_flow.utils import config
 from .environmets.cr_mdp import ReachGraphMDP
 from .expert_trajectories import generate_demonstrations
 from .IRL_agent import MaximumEntropyDeepIRL, load_network_checkpoint

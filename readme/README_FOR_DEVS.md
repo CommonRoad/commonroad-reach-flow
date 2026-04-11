@@ -27,7 +27,13 @@ pre-commit run --all-files
 
 1. Install the C++ dependencies as described in the [README](../README.md#third-party-dependencies).
 
-2. Install the package without build isolation
+2. Set environment flag for using GCC 10
+```bash
+export CXX=/usr/bin/g++-10
+export CC=/usr/bin/gcc-10 # optional but recommended to avoid potential issues with mixed compilers
+```
+
+3. Install the package without build isolation
 
 ```bash
 uv sync -v --no-build-isolation-package cr_reach_flow
@@ -44,7 +50,13 @@ uv sync -v --no-build-isolation-package cr_reach_flow --reinstall-package cr_rea
 
 1. Install the C++ dependencies as described in the [README](../README.md#third-party-dependencies).
 
-2. Install the Python build dependencies (required to make `--no-build-isolation` work in the next step):
+2. Set environment flag for using GCC 10
+```bash
+export CXX=/usr/bin/g++-10
+export CC=/usr/bin/gcc-10 # optional but recommended to avoid potential issues with mixed compilers
+```
+
+3. Install the Python build dependencies (required to make `--no-build-isolation` work in the next step):
 
 ```bash
 pip install --group build
@@ -58,7 +70,7 @@ Also consider installing `ninja` to speed up the build process by parallelizing 
 pip install ninja
 ```
 
-3. Build the package and install it in editable mode with automatic rebuilds.
+4. Build the package and install it in editable mode with automatic rebuilds.
 
 ```bash
 pip install -v --no-build-isolation -e .

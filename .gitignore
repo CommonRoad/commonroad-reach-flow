@@ -23,3 +23,7 @@ uv.lock
 data/
 runs/
 scenarios/
+
+# boost and spot libraries
+boost_1_90_0/
+spot-2.14.1/

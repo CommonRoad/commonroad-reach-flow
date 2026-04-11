@@ -11,7 +11,7 @@ from ast import literal_eval
 
 import torch
 
-from ..utils import config
+from cr_reach_flow.utils import config
 from .environmets.cr_mdp import ReachGraphMDP
 from .transformer_net import TransformerRewardNetwork
 from .value_iteration import deterministic_value_iteration

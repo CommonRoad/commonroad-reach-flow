@@ -23,7 +23,7 @@ from torch.utils.tensorboard import SummaryWriter
 
 from IRL import expert_trajectories
 from IRL.transformer_net import TransformerRewardNetwork
-from utils import config, verbose_info, visualize_costs
+from cr_reach_flow.utils import config, verbose_info, visualize_costs
 
 
 class SizeCost(core.driving_corridor.cost_functions.DynamicDrivabilityCost):
