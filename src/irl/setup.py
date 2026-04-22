@@ -1,7 +1,7 @@
 # needed to install irl as a stand-alone package in the ci cd pipeline without adding the module to the pyproject.toml
 # todo: add to the pyproject toml or keep it stand-alone only installable for the ci cd pipeline?
 
-from setuptools import setup, find_packages
+from setuptools import find_packages, setup
 
 setup(
     name="irl",

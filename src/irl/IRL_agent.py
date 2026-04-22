@@ -11,9 +11,9 @@ from ast import literal_eval
 
 import torch
 
-from irl.utils import config
 from irl.environmets.cr_mdp import ReachGraphMDP
 from irl.transformer_net import TransformerRewardNetwork
+from irl.utils import config
 from irl.value_iteration import deterministic_value_iteration
 
 
@@ -307,7 +307,9 @@ class MaximumEntropyDeepIRL:
 
             next_state, reward, terminated, truncated, info = self.env.step(action)
 
-            is_on_expert_trajectory = self.env.connCompGraph_as_dataframe.iloc[next_state]["Expert_trajectory"]  # 0 or 1
+            is_on_expert_trajectory = self.env.connCompGraph_as_dataframe.iloc[next_state][
+                "Expert_trajectory"
+            ]  # 0 or 1
             if not is_on_expert_trajectory:
                 # The following state is not an expert trajectory, so we can stop the validation
                 return 0

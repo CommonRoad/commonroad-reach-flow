@@ -14,11 +14,11 @@ import torch
 import tqdm
 from torch.utils.tensorboard import SummaryWriter
 
-from irl.utils import config
-from irl.IRL_agent import MaximumEntropyDeepIRL, load_network_checkpoint
 from irl.environmets.cr_mdp import ReachGraphMDP
 from irl.expert_trajectories import generate_demonstrations
+from irl.IRL_agent import MaximumEntropyDeepIRL, load_network_checkpoint
 from irl.transformer_net import TransformerRewardNetwork
+from irl.utils import config
 from irl.value_iteration import ValueIterationAgent
 
 
@@ -178,7 +178,9 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
     if full_training:  # Train on all available scenarios
         # -- environment setup --
         # NB: might encounter relative path problems when running, adding './.' at the start of each path might work
-        folderpath_train = f"../../{config.folder_path_DF_csv_train}"  # Assuming all training csv are in the same folder
+        folderpath_train = (
+            f"../../{config.folder_path_DF_csv_train}"  # Assuming all training csv are in the same folder
+        )
         folderpath_val = f"../../{config.folder_path_DF_csv_val}"  # Assuming all training csv are in the same folder
         folderpath_test = f"../../{config.folder_path_DF_csv_test}"
 
@@ -187,9 +189,13 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
         test_files = [entry.name for entry in os.scandir(folderpath_test) if entry.is_file()]
 
     else:  # Shorter training with a few hardcoded scenarios, good NN accuracy is not expected
-        folderpath_train = f"../../{config.folder_path_DF_csv_train}"  # add './.' at the start if not using relative paths
+        folderpath_train = (
+            f"../../{config.folder_path_DF_csv_train}"  # add './.' at the start if not using relative paths
+        )
         folderpath_val = f"../../{config.folder_path_DF_csv_val}"  # add './.' at the start if not using relative paths
-        folderpath_test = f"../../{config.folder_path_DF_csv_test}"  # add './.' at the start if not using relative paths
+        folderpath_test = (
+            f"../../{config.folder_path_DF_csv_test}"  # add './.' at the start if not using relative paths
+        )
 
         training_files = [
             "DEU_LocationALower11-1_111801_T-1950_ConnCompGraph.csv",

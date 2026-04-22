@@ -19,12 +19,10 @@ from cr_reach_flow.collision_checker.collision_checker_factory import CollisionC
 from cr_reach_flow.scenario.resampling import resample_scenario
 from cr_reach_flow.visualization.scenario import draw_with_slider
 from crcpp import World
-from torch.utils.tensorboard import SummaryWriter
-
-from irl.utils import verbose_info, visualize_costs
-from irl.utils import config
 from irl import expert_trajectories
 from irl.transformer_net import TransformerRewardNetwork
+from irl.utils import config, verbose_info, visualize_costs
+from torch.utils.tensorboard import SummaryWriter
 
 
 class SizeCost(core.driving_corridor.cost_functions.DynamicDrivabilityCost):

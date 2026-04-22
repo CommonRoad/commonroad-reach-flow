@@ -30,7 +30,7 @@ def train_val_test_split(dataset_dir=None, train_size=0.7, val_size=0.2, test_si
         Random seed for reproducibility
     """
     if dataset_dir is None:
-        dataset_dir = f"../../../{config.folder_path_DF_csv}" # todo: geht das smoother?
+        dataset_dir = f"../../../{config.folder_path_DF_csv}"  # todo: geht das smoother?
 
     # Validate split sizes
     assert abs(train_size + val_size + test_size - 1.0) < 1e-10, "Split sizes must sum to 1.0"

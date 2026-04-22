@@ -13,8 +13,8 @@ import numpy as np
 import pandas as pd
 import torch
 
-from irl.utils import config
 from irl.environmets.base_mdp import BaseMDP
+from irl.utils import config
 
 
 class ReachGraphMDP(gymnasium.Env, BaseMDP):
