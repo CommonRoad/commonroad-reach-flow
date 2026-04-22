@@ -9,7 +9,7 @@ import time
 
 import pandas as pd
 
-from cr_reach_flow.utils import config
+from irl.utils import config
 
 
 def generate_demonstrations(agent, mdp, n_trajectories, jitter=0, seed=0, full_coverage: bool = False):

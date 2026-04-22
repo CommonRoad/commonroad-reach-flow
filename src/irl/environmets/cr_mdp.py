@@ -13,7 +13,7 @@ import numpy as np
 import pandas as pd
 import torch
 
-from cr_reach_flow.utils import config
+from irl.utils import config
 from irl.environmets.base_mdp import BaseMDP
 
 

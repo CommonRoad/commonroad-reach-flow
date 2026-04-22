@@ -1,7 +1,7 @@
 import matplotlib.pyplot as plt
 import networkx as nx
 
-from cr_reach_flow.utils import config
+from irl.utils import config
 
 
 class CostVisualizer:

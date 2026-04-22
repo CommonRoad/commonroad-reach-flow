@@ -21,7 +21,8 @@ from cr_reach_flow.visualization.scenario import draw_with_slider
 from crcpp import World
 from torch.utils.tensorboard import SummaryWriter
 
-from cr_reach_flow.utils import config, verbose_info, visualize_costs
+from irl.utils import verbose_info, visualize_costs
+from irl.utils import config
 from irl import expert_trajectories
 from irl.transformer_net import TransformerRewardNetwork
 

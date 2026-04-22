@@ -17,8 +17,16 @@ The relative paths in the code are set according to an environment running in th
 
 
 ### How to run
+If starting from the highD dataset, the scenarios need to be converted to the CommonRoad format first.
+This can be done by running the [dataset_converters](https://gitlab.lrz.de/tum-cps/dataset-converters). Example command for converting the highD dataset (path to highD dataset has to be the folder containing the data folder containing the scenarios):
+```bash
+python -m src.main highD /path/to/highD/dataset /path/to/output/directory --keep_ego --obstacle_start_at_zero
+```
+
 First, generate the training data by running the *otf_extraction.py* script.
     Hardcoded paths to training data will probably need to be changed.
+
+To generate the train/test/val split, the *handle_dataset.py* script can be used. This will generate a train/test/val split based on the scenarios available in the specified directory. The generated split is stored as a CSV file, which is then used in the *IRL_main.py* script to load the scenarios for training, validation, and testing.
 
 Then run the *IRL_main.py* script.
  The parameter *full_training* can be changed to *False*, this will then only train on a few hardcoded scenarios.
