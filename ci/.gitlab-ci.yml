@@ -242,7 +242,7 @@ run-gtest:
     - pip install uv
     - uv sync --group test --no-default-groups --no-install-project --no-install-package commonroad_cpp
     - uv pip install --no-index --no-deps --find-links=wheelhouse/ cr_reach_flow commonroad_cpp
-    - uv pip install --no-deps ./src/irl
+    - uv pip install --no-deps -e ./src/irl
 
 .source-manual:
   &source-manual

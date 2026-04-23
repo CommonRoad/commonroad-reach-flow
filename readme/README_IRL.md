@@ -18,9 +18,9 @@ The relative paths in the code are set according to an environment running in th
 
 ### How to run
 If starting from the highD dataset, the scenarios need to be converted to the CommonRoad format first.
-This can be done by running the [dataset_converters](https://gitlab.lrz.de/tum-cps/dataset-converters). Example command for converting the highD dataset (path to highD dataset has to be the folder containing the data folder containing the scenarios):
+This can be done by running the [dataset_converters](https://gitlab.lrz.de/cps/commonroad/commonroad-dataset-converter). Example command for converting the highD dataset (path to highD dataset has to be the folder containing the data folder containing the scenarios):
 ```bash
-python -m src.main highD /path/to/highD/dataset /path/to/output/directory --keep_ego --obstacle_start_at_zero
+crconvert --obstacles-start-at-zero /path/to/highD/dataset /path/to/output/directory highd
 ```
 
 First, generate the training data by running the *otf_extraction.py* script.
