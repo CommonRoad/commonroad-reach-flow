@@ -22,7 +22,19 @@ uv.lock
 # Directories not needed on git
 data/
 runs/
-scenarios/
+# 1. Allow the directories themselves so Git can look inside
+!scenarios/
+!scenarios/highD_converted/
+
+# 2. Ignore everything inside highD_converted
+scenarios/highD_converted/*
+scenarios/*.csv
+
+# 3. Explicitly allow (negate) the four specific files
+!scenarios/highD_converted/DEU_LocationBUpper2-1_27501_T-7650.xml
+!scenarios/highD_converted/DEU_LocationBUpper2-1_27951_T-8100.xml
+!scenarios/highD_converted/DEU_LocationBUpper2-1_24351_T-4500.xml
+!scenarios/highD_converted/DEU_LocationBUpper2-1_24651_T-4800.xml
 
 # boost and spot libraries
 boost_1_90_0/
