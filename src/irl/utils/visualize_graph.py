@@ -3,9 +3,15 @@ Used for visualization of ComponentGraph from csv files
     NB: Initially written by AI, before modifications
 Created on 17.10.25
 by: jokkus
+
+Extended to visualize ReachGraph from CSV files
+    NB: Initially written by AI, before modifications
+Extended on 09.05.2026
+by: daria
 """
 
 import ast
+import os
 import re
 
 import matplotlib.patches as mpatches
@@ -23,7 +29,7 @@ def parse_list_column(value):
         return ast.literal_eval(value)
     except Exception as e:
         print(e)
-        return []
+    return []
 
 
 def create_component_graph_from_csv(csv_file):
@@ -133,7 +139,7 @@ def get_node_color(corridors):
         return blended
 
 
-def visualize_component_graph(G, df, component_data, figsize=(20, 12)):
+def visualize_component_graph(G, df, component_data, figsize=(20, 12), folder_name="", scenario_name=""):
     """
     Visualize the component graph with node labels.
 
@@ -142,8 +148,13 @@ def visualize_component_graph(G, df, component_data, figsize=(20, 12)):
     df: DataFrame with node information
     component_data: Dictionary with component details
     figsize: tuple for figure size
+    folder_name: name of folder in base path. If folder name not given, scenario_name will be used
+    scenario_name: name of scenario to include in plot file names
     """
     you_want_more_plots = False  # Bool if additional more detailed plots should be created
+
+    if folder_name == "":
+        folder_name = scenario_name
 
     # Create layout based on Timestep if available
     has_timestep = "Timestep" in df.columns or "timestep" in df.columns
@@ -185,19 +196,25 @@ def visualize_component_graph(G, df, component_data, figsize=(20, 12)):
     # ===== First PLOT: Component graph with simple labels =====
     ax1.set_title("Component Graph - Overview", fontsize=14, fontweight="bold")
 
-    nx.draw_networkx_nodes(G, pos, node_color=node_colors, node_size=2500, alpha=0.9, ax=ax1)
+    nx.draw_networkx_nodes(G, pos, node_color=node_colors, node_size=4000, alpha=0.9, ax=ax1)
     nx.draw_networkx_edges(
         G, pos, edge_color="gray", arrows=True, arrowsize=20, arrowstyle="->", alpha=0.5, width=2, ax=ax1
     )
 
-    # Simple labels for first plot
+    # Simple labels for first plot (with nodes information)
     simple_labels = {}
     for comp in G.nodes():
         corridors = component_data[comp]["corridors"]
         corridor_str = ",".join(map(str, corridors)) if corridors else "-"
-        simple_labels[comp] = f"C{comp}\n[{corridor_str}]"
+        nodes = component_data[comp]["nodes"].to_list()[0]
 
-    nx.draw_networkx_labels(G, pos, simple_labels, font_size=15, font_weight="bold", ax=ax1)
+        # Format nodes list (truncate if too long for readability)
+        if len(nodes) > 30:
+            nodes = nodes[:27] + "..."
+
+        simple_labels[comp] = f"C{comp}\n[{corridor_str}]\nN:{nodes}"
+
+    nx.draw_networkx_labels(G, pos, simple_labels, font_size=9, font_weight="bold", ax=ax1)
 
     ax1.axis("off")
     # Create legend
@@ -210,7 +227,10 @@ def visualize_component_graph(G, df, component_data, figsize=(20, 12)):
     ax1.legend(handles=legend_elements, loc="best", fontsize=14)
 
     plt.tight_layout()
-    plt.savefig("../data/plots/component_network_graph.png", dpi=300, bbox_inches="tight")
+    scenario_prefix = f"{scenario_name}_" if scenario_name else ""
+    plt.savefig(
+        f"../../../data/plots/{folder_name}/{scenario_prefix}component_network_graph.png", dpi=300, bbox_inches="tight"
+    )
 
     # ===== Second PLOT: Component graph with total area =====
     precision = 3  # floating point number precision
@@ -219,13 +239,19 @@ def visualize_component_graph(G, df, component_data, figsize=(20, 12)):
     for comp in G.nodes():
         tot_area = component_data[comp]["tot_area"]
         tot_area_list.append(tot_area)
-        node_labels_tot[comp] = f"C{comp}\n{tot_area:.{precision}f}"
+        nodes = component_data[comp]["nodes"].to_list()[0]
+        if len(nodes) > 25:
+            nodes = str(nodes)[:22] + "..."
+        node_labels_tot[comp] = f"C{comp}\n{tot_area:.{precision}f}\nN:{nodes}"
 
     # normalize
     tot_area_list = np.array(tot_area_list)
-    tot_area_list = (
-        (tot_area_list - tot_area_list.min()) / (tot_area_list.max() - tot_area_list.min())
-    ) * 5000  # Scaling Factor
+    if tot_area_list.max() > tot_area_list.min():
+        tot_area_list = (
+            (tot_area_list - tot_area_list.min()) / (tot_area_list.max() - tot_area_list.min())
+        ) * 6000 + 1000  # Scaling Factor with minimum size
+    else:
+        tot_area_list = np.ones_like(tot_area_list) * 3000
 
     fig, ax_total = plt.subplots(1, 1, figsize=figsize)
 
@@ -234,13 +260,17 @@ def visualize_component_graph(G, df, component_data, figsize=(20, 12)):
     nx.draw_networkx_edges(
         G, pos, edge_color="gray", arrows=True, arrowsize=20, arrowstyle="->", alpha=0.5, width=2, ax=ax_total
     )
-    nx.draw_networkx_labels(G, pos, node_labels_tot, font_size=15, font_weight="bold", ax=ax_total)
+    nx.draw_networkx_labels(G, pos, node_labels_tot, font_size=9, font_weight="bold", ax=ax_total)
     ax_total.axis("off")
     ax_total.set_title("Component Graph - With area (p+v)", fontsize=15, fontweight="bold")
     ax_total.legend(handles=legend_elements, loc="best", fontsize=14)
 
     plt.tight_layout()
-    plt.savefig("../data/plots/component_network_graph_area.png", dpi=300, bbox_inches="tight")
+    plt.savefig(
+        f"../../../data/plots/{folder_name}/{scenario_prefix}component_network_graph_area.png",
+        dpi=300,
+        bbox_inches="tight",
+    )
 
     if you_want_more_plots:
         # ===== PLOT: Detailed view with reach node information =====
@@ -248,10 +278,10 @@ def visualize_component_graph(G, df, component_data, figsize=(20, 12)):
         node_labels = {}
         for comp in G.nodes():
             nodes = component_data[comp]["nodes"]
+            corridors = component_data[comp]["corridors"]
             # Create label with component and its nodes
             corridor_str = ",".join(map(str, corridors)) if corridors else "-"
-            nodes_str = ", ".join(map(str, sorted(nodes)))
-            node_labels[comp] = f"C{comp}\nCorr: [{corridor_str}]\n{nodes_str}"
+            node_labels[comp] = f"C{comp}\nCorr: [{corridor_str}]\n{nodes}"
 
         fig, ax2 = plt.subplots(1, 1, figsize=figsize)
         ax2.set_title("Component Graph - Detailed (with Node ids)", fontsize=14, fontweight="bold")
@@ -268,7 +298,11 @@ def visualize_component_graph(G, df, component_data, figsize=(20, 12)):
         ax2.legend(handles=legend_elements, loc="best", fontsize=14)
 
         plt.tight_layout()
-        plt.savefig("../data/plots/component_network_graph_detail_nodes.png", dpi=300, bbox_inches="tight")
+        plt.savefig(
+            f"../../../data/plots/{folder_name}/{scenario_prefix}component_network_graph_detail_nodes.png",
+            dpi=300,
+            bbox_inches="tight",
+        )
 
         # ===== PLOT: Detailed view with area information =====
         fig = plt.figure(figsize=figsize)
@@ -347,9 +381,319 @@ def visualize_component_graph(G, df, component_data, figsize=(20, 12)):
         # ax2.legend(handles=legend_elements, loc="best", fontsize=14)
 
         plt.tight_layout()
-        plt.savefig("../data/plots/component_network_graph_detail_area.png", dpi=300, bbox_inches="tight")
+        plt.savefig(
+            f"../../../data/plots/{folder_name}/{scenario_prefix}component_network_graph_detail_area.png",
+            dpi=300,
+            bbox_inches="tight",
+        )
 
     return pos
+
+
+def create_reach_graph_from_csv(csv_file):
+    """
+    Create a directed graph where reach nodes are individual nodes with position and velocity bounds.
+
+    Parameters:
+    csv_file: path to CSV file (format: *_ReachGraph.csv)
+
+    Returns:
+    G: NetworkX DiGraph where nodes are reach nodes
+    df: DataFrame with reach node information
+    reach_node_data: Dictionary with reach node details
+    """
+    # Read CSV
+    df = pd.read_csv(csv_file)
+
+    # Clean column names (remove extra spaces)
+    df.columns = df.columns.str.strip()
+
+    # Collect column names matching "Corridor_{i}"
+    corridor_columns = [col for col in df.columns if re.match(r"^Corridor_\d+$", col)]
+
+    # Parse predecessor and successor columns
+    df["Predecessor"] = df["Predecessor"].apply(parse_list_column)
+    df["Successor"] = df["Successor"].apply(parse_list_column)
+
+    # Create directed graph with reach nodes as nodes
+    G = nx.DiGraph()
+
+    # Collect reach node data
+    reach_node_data = {}
+    for _, row in df.iterrows():
+        node_id = row["ReachNode_id"]
+
+        # Get corridor information
+        corridors = []
+        corridor_num = 1
+        for corridor in corridor_columns:
+            if row[corridor] == 1:
+                corridors.append(corridor_num)
+            corridor_num += 1
+
+        # Extract position and velocity bounds
+        p_lon_min = row["p_lon_min"]
+        p_lon_max = row["p_lon_max"]
+        p_lat_min = row["p_lat_min"]
+        p_lat_max = row["p_lat_max"]
+        v_lon_min = row["v_lon_min"]
+        v_lon_max = row["v_lon_max"]
+        v_lat_min = row["v_lat_min"]
+        v_lat_max = row["v_lat_max"]
+
+        # Calculate position and velocity areas
+        p_area = abs(p_lon_max - p_lon_min) * abs(p_lat_max - p_lat_min)
+        v_area = abs(v_lon_max - v_lon_min) * abs(v_lat_max - v_lat_min)
+        tot_area = p_area + v_area
+
+        # Get component and timestep
+        comp_id = row["ConnComp_id"]
+        timestep = row["Timestep"]
+        successors = row["Successor"]
+
+        reach_node_data[node_id] = {
+            "id": node_id,
+            "comp_id": comp_id,
+            "corridors": corridors,
+            "timestep": timestep,
+            "p_area": p_area,
+            "v_area": v_area,
+            "tot_area": tot_area,
+            "p_lon_min": p_lon_min,
+            "p_lon_max": p_lon_max,
+            "p_lat_min": p_lat_min,
+            "p_lat_max": p_lat_max,
+            "v_lon_min": v_lon_min,
+            "v_lon_max": v_lon_max,
+            "v_lat_min": v_lat_min,
+            "v_lat_max": v_lat_max,
+        }
+
+        # Add node to graph
+        G.add_node(node_id, comp_id=comp_id, corridors=corridors, timestep=timestep)
+
+        # Add edges based on successors
+        for succ in successors:
+            if succ in reach_node_data or succ >= 0:  # Successor node should exist or be valid
+                G.add_edge(node_id, succ)
+
+    return G, df, reach_node_data
+
+
+def visualize_reach_graph(
+    G, df, reach_node_data, figsize=(20, 12), output_prefix="reach_graph", folder_name="", scenario_name=""
+):
+    """
+    Visualize the reach graph with reach nodes as individual nodes.
+
+    Parameters:
+    G: NetworkX graph where nodes are reach nodes
+    df: DataFrame with reach node information
+    reach_node_data: Dictionary with reach node details
+    figsize: tuple for figure size
+    output_prefix: prefix for output file names (can include scenario name)
+    folder_name: name of folder in base directory. If not given, scenario_name will be taken as folder name.
+    scenario_name: name of scenario to organize plots in subfolder
+    """
+    # Create layout based on Timestep if available
+    # Create layout based on Timestep if available
+    has_timestep = "Timestep" in df.columns
+
+    if folder_name == "":
+        folder_name = scenario_name
+
+    if has_timestep:
+        # Group nodes by timestep
+        timestep_groups = {}
+        for node in G.nodes():
+            ts = reach_node_data[node]["timestep"]
+            if ts not in timestep_groups:
+                timestep_groups[ts] = []
+            timestep_groups[ts].append(node)
+
+        pos = {}
+        for timestep, nodes in timestep_groups.items():
+            x = timestep
+            num_nodes = len(nodes)
+            if num_nodes == 1:
+                y_positions = [0]
+            else:
+                y_positions = np.linspace(-num_nodes / 2, num_nodes / 2, num_nodes)
+
+            for i, node in enumerate(nodes):
+                pos[node] = (x, y_positions[i])
+    else:
+        # Fallback to spring layout
+        pos = nx.spring_layout(G, k=3, iterations=50, seed=42)
+
+    # Create node colors based on corridor membership
+    node_colors = []
+    for node in G.nodes():
+        corridors = reach_node_data[node]["corridors"]
+        node_colors.append(get_node_color(corridors))
+
+    # Create legend
+    legend_elements = [
+        mpatches.Patch(facecolor="#FF6B6B", label="Corridor 1"),
+        mpatches.Patch(facecolor="#4ECDC4", label="Corridor 2"),
+        mpatches.Patch(facecolor="#FFE66D", label="Corridor 3"),
+        mpatches.Patch(facecolor="#CCCCCC", label="No Corridor"),
+    ]
+
+    # ===== First PLOT: Reach graph overview =====
+    fig, ax1 = plt.subplots(1, 1, figsize=figsize)
+    ax1.set_title("Reach Graph - Overview", fontsize=14, fontweight="bold")
+
+    nx.draw_networkx_nodes(G, pos, node_color=node_colors, node_size=2500, alpha=0.9, ax=ax1)
+    nx.draw_networkx_edges(
+        G, pos, edge_color="gray", arrows=True, arrowsize=20, arrowstyle="->", alpha=0.5, width=2, ax=ax1
+    )
+
+    # Simple labels for first plot
+    simple_labels = {}
+    for node in G.nodes():
+        corridors = reach_node_data[node]["corridors"]
+        corridor_str = ",".join(map(str, corridors)) if corridors else "-"
+        simple_labels[node] = f"N{node}\n[{corridor_str}]"
+
+    nx.draw_networkx_labels(G, pos, simple_labels, font_size=10, font_weight="bold", ax=ax1)
+
+    ax1.axis("off")
+    ax1.legend(handles=legend_elements, loc="best", fontsize=14)
+
+    plt.tight_layout()
+    plt.savefig(f"../../../data/plots/{folder_name}/{output_prefix}_overview.png", dpi=300, bbox_inches="tight")
+
+    # ===== Second PLOT: Reach graph with total area =====
+    precision = 3
+    node_labels_tot = {}
+    tot_area_list = []
+    for node in G.nodes():
+        tot_area = reach_node_data[node]["tot_area"]
+        tot_area_list.append(tot_area)
+        node_labels_tot[node] = f"N{node}\n{tot_area:.{precision}f}"
+
+    # Normalize
+    tot_area_list = np.array(tot_area_list)
+    if tot_area_list.max() > tot_area_list.min():
+        tot_area_list = ((tot_area_list - tot_area_list.min()) / (tot_area_list.max() - tot_area_list.min())) * 3000
+    else:
+        tot_area_list = np.ones_like(tot_area_list) * 1500
+
+    fig, ax_total = plt.subplots(1, 1, figsize=figsize)
+
+    nx.draw_networkx_nodes(G, pos, node_color=node_colors, node_size=tot_area_list, alpha=0.9, ax=ax_total)
+    nx.draw_networkx_edges(
+        G, pos, edge_color="gray", arrows=True, arrowsize=20, arrowstyle="->", alpha=0.5, width=2, ax=ax_total
+    )
+    nx.draw_networkx_labels(G, pos, node_labels_tot, font_size=10, font_weight="bold", ax=ax_total)
+    ax_total.axis("off")
+    ax_total.set_title("Reach Graph - With Total Area (p+v)", fontsize=15, fontweight="bold")
+    ax_total.legend(handles=legend_elements, loc="best", fontsize=14)
+
+    plt.tight_layout()
+    plt.savefig(f"../../../data/plots/{folder_name}/{output_prefix}_area.png", dpi=300, bbox_inches="tight")
+
+    # ===== Third PLOT: Reach graph with position and velocity areas =====
+    # fig = plt.figure(figsize=figsize)
+    # gs = fig.add_gridspec(1, 2)
+    # ax_p = fig.add_subplot(gs[0, 0])
+    # ax_v = fig.add_subplot(gs[0, 1])
+    #
+    # fig.suptitle("Reach Graph - Position and Velocity Areas", fontsize=14, fontweight="bold")
+    #
+    # # Extract area information
+    # node_labels_p = {}
+    # node_labels_v = {}
+    # p_area_list = []
+    # v_area_list = []
+    # for node in G.nodes():
+    #     p_area = reach_node_data[node]["p_area"]
+    #     p_area_list.append(p_area)
+    #     v_area = reach_node_data[node]["v_area"]
+    #     v_area_list.append(v_area)
+    #     node_labels_p[node] = f"N{node}\n{p_area:.{precision}f}"
+    #     node_labels_v[node] = f"N{node}\n{v_area:.{precision}f}"
+    #
+    # # Normalize lists
+    # p_area_list = np.array(p_area_list)
+    # v_area_list = np.array(v_area_list)
+    #
+    # if p_area_list.max() > p_area_list.min():
+    #     p_area_list = (
+    #         (p_area_list - p_area_list.min()) / (p_area_list.max() - p_area_list.min())
+    #     ) * 2000
+    # else:
+    #     p_area_list = np.ones_like(p_area_list) * 1000
+    #
+    # if v_area_list.max() > v_area_list.min():
+    #     v_area_list = (
+    #         (v_area_list - v_area_list.min()) / (v_area_list.max() - v_area_list.min())
+    #     ) * 2000
+    # else:
+    #     v_area_list = np.ones_like(v_area_list) * 1000
+    #
+    # # Position area graph
+    # nx.draw_networkx_nodes(G, pos, node_color=node_colors, node_size=p_area_list, alpha=0.9, ax=ax_p)
+    # nx.draw_networkx_edges(
+    #     G, pos, edge_color="gray", arrows=True, arrowsize=20, arrowstyle="->", alpha=0.5, width=2, ax=ax_p
+    # )
+    # nx.draw_networkx_labels(G, pos, node_labels_p, font_size=8, font_weight="bold", ax=ax_p)
+    # ax_p.axis("off")
+    # ax_p.set_title("Position Area")
+    #
+    # # Velocity area graph
+    # nx.draw_networkx_nodes(G, pos, node_color=node_colors, node_size=v_area_list, alpha=0.9, ax=ax_v)
+    # nx.draw_networkx_edges(
+    #     G, pos, edge_color="gray", arrows=True, arrowsize=20, arrowstyle="->", alpha=0.5, width=2, ax=ax_v
+    # )
+    # nx.draw_networkx_labels(G, pos, node_labels_v, font_size=8, font_weight="bold", ax=ax_v)
+    # ax_v.axis("off")
+    # ax_v.set_title("Velocity Area")
+    #
+    # plt.tight_layout()
+    # plt.savefig(f"../../../data/plots/{scenario_name}/{output_prefix}_pv_areas.png", dpi=300, bbox_inches="tight")
+
+    return pos
+
+
+def print_reach_graph_stats(G, df, reach_node_data):
+    """Print basic statistics about the reach graph"""
+    print("\n========== Reach Graph Statistics ==========")
+    print(f"Number of reach nodes: {G.number_of_nodes()}")
+    print(f"Number of edges between reach nodes: {G.number_of_edges()}")
+    print(f"Is directed: {G.is_directed()}")
+    print(f"Is connected: {nx.is_weakly_connected(G)}")
+
+    if nx.is_directed_acyclic_graph(G):
+        print("Graph is a DAG (Directed Acyclic Graph)")
+    else:
+        print("Graph contains cycles")
+
+    print("\n--- Reach Node Summary ---")
+    print(
+        f"{'Node ID':<10} {'Component':<12} {'Corridors':<15} {'Timestep':<10} {'Total Area':<15} {'P Area':<12} {'V Area':<12}"
+    )
+    print("-" * 100)
+
+    for node in sorted(G.nodes()):
+        node_info = reach_node_data[node]
+        comp_id = node_info["comp_id"]
+        corridors = node_info["corridors"]
+        timestep = node_info["timestep"]
+        tot_area = node_info["tot_area"]
+        p_area = node_info["p_area"]
+        v_area = node_info["v_area"]
+
+        corridor_str = str(corridors)
+        timestep_str = str(timestep) if timestep is not None else "N/A"
+        tot_area_str = f"{tot_area:.6f}"
+        p_area_str = f"{p_area:.6f}"
+        v_area_str = f"{v_area:.6f}"
+
+        print(
+            f"{node:<10} {comp_id:<12} {corridor_str:<15} {timestep_str:<10} {tot_area_str:<15} {p_area_str:<12} {v_area_str:<12}"
+        )
 
 
 def print_graph_stats(G, df, component_data):
@@ -391,17 +735,125 @@ def print_graph_stats(G, df, component_data):
         )
 
 
-# Example usage
-if __name__ == "__main__":
-    # Replace 'your_file.csv' with your actual CSV file path
-    csv_file = "../data/trajectories/dataframes/csv/DEU_LocationAUpper28-1_287351_T-7500_ConnCompGraph.csv"
+def visualize_scenario(scenario_name):
+    """
+    Visualize ComponentGraph and ReachGraph for a given scenario.
+
+    Parameters:
+    scenario_name: Name of the scenario (e.g., "DEU_LocationBLower1-1_110351_T-10500")
+    """
+    base_path = "../../../data/trajectories/dataframes/csv_t_d"
+    plots_path = "../../../data/plots"
+    csv_file_comp = f"{base_path}/{scenario_name}_ConnCompGraph.csv"
+    csv_file_reach = f"{base_path}/{scenario_name}_ReachGraph.csv"
+
+    # create directory for plots for this scenario if it doesn't exist
+    scenario_plots_path = f"{plots_path}/{scenario_name}"
+    if not os.path.exists(scenario_plots_path):
+        os.makedirs(scenario_plots_path)
+
+    # ===== EXAMPLE 1: Visualize ComponentGraph =====
+    print("=" * 60)
+    print("VISUALIZING COMPONENT GRAPH")
+    print("=" * 60)
 
     # Create graph
-    G, df, component_data = create_component_graph_from_csv(csv_file)
+    G_comp, df_comp, component_data = create_component_graph_from_csv(csv_file_comp)
 
     # Print statistics
-    print_graph_stats(G, df, component_data)
+    print_graph_stats(G_comp, df_comp, component_data)
 
-    # Visualize
-    visualize_component_graph(G, df, component_data)
+    # Visualize (with scenario name in filenames)
+    visualize_component_graph(G_comp, df_comp, component_data, scenario_name=scenario_name)
+
+    # ===== EXAMPLE 2: Visualize ReachGraph =====
+    print("\n" + "=" * 60)
+    print("VISUALIZING REACH GRAPH")
+    print("=" * 60)
+
+    # Create reach graph
+    G_reach, df_reach, reach_node_data = create_reach_graph_from_csv(csv_file_reach)
+
+    # Print statistics
+    print_reach_graph_stats(G_reach, df_reach, reach_node_data)
+
+    # Visualize (with scenario name in prefix)
+    visualize_reach_graph(
+        G_reach,
+        df_reach,
+        reach_node_data,
+        output_prefix=f"{scenario_name}_reach_network_graph",
+        scenario_name=scenario_name,
+    )
+
     plt.show()
+
+
+def compare_versions_of_comp_graph(path_one, path_two):
+    # list all files in path_one
+    files_one = set(os.listdir(path_one))
+
+    # split the filenames into prefix_ConnCompGraph.csv and prefix_ReachGraph.csv
+    comp_files_one = {f.split("_ConnCompGraph.csv")[0]: f for f in files_one if f.endswith("_ConnCompGraph.csv")}
+    reach_files_one = {f.split("_ReachGraph.csv")[0]: f for f in files_one if f.endswith("_ReachGraph.csv")}
+
+    # for 10 random comp files visualize the component graph for both versions and reach graph for version one
+    import random
+
+    # Get 10 random comp file prefixes
+    prefixes = list(comp_files_one.keys())
+    num_samples = min(10, len(prefixes))
+    random_prefixes = random.sample(prefixes, num_samples)
+
+    print(f"Visualizing {num_samples} random component graphs from {path_one}")
+
+    # Visualize each random comp file
+    for prefix in random_prefixes:
+        # Create directory for plots if it doesn't exist
+        plots_path = "../../../data/plots"
+        scenario_plots_path = os.path.join(plots_path, prefix)
+        if not os.path.exists(scenario_plots_path):
+            os.makedirs(scenario_plots_path)
+
+        print(f"\nVisualizing: {prefix}")
+
+        # Create and visualize component graphs
+        try:
+            # path one
+            csv_file_comp = os.path.join(path_one, comp_files_one[prefix])
+            G_comp, df_comp, component_data = create_component_graph_from_csv(csv_file_comp)
+            print_graph_stats(G_comp, df_comp, component_data)
+            visualize_component_graph(
+                G_comp, df_comp, component_data, folder_name=prefix, scenario_name=f"{prefix}_fixed"
+            )
+
+            # path two
+            csv_file_comp = os.path.join(path_two, comp_files_one[prefix])
+            G_comp, df_comp, component_data = create_component_graph_from_csv(csv_file_comp)
+            print_graph_stats(G_comp, df_comp, component_data)
+            visualize_component_graph(
+                G_comp, df_comp, component_data, folder_name=prefix, scenario_name=f"{prefix}_bug"
+            )
+        except Exception as e:
+            print(f"Error visualizing {prefix}: {str(e)}")
+
+        # visualize reach graph
+        csv_file_reach = os.path.join(path_one, reach_files_one[prefix])
+        G_reach, df_reach, reach_data = create_reach_graph_from_csv(csv_file_reach)
+        print_reach_graph_stats(G_reach, df_reach, reach_data)
+        visualize_reach_graph(G_reach, df_reach, reach_data, scenario_name=prefix)
+
+
+# Example usage
+if __name__ == "__main__":
+    # # How to create visulatizion for one specific scenario
+    # # Specify the scenario name
+    # scenario_name = "DEU_LocationBLower1-1_110351_T-10500"
+    #
+    # # Visualize the scenario
+    # visualize_scenario(scenario_name)
+
+    # # How to create visualization for 10 random scenarios at once
+    compare_versions_of_comp_graph(
+        "../../../data/trajectories/dataframes/csv_t_d", "../../../data/trajectories/dataframes/csv_bug"
+    )
