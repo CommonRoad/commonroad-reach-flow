@@ -1,3 +1,10 @@
+workflow:
+  rules:
+    # Disable entire pipeline for pushes on sub-branches for master thesis branch
+    - if: $CI_COMMIT_REF_NAME =~ /^develop_daria_mt_/
+      when: never
+    - when: always
+
 stages:
   - static-check
   - compile
