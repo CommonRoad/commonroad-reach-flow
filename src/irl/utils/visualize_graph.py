@@ -81,6 +81,11 @@ def create_component_graph_from_csv(csv_file):
         v_area = first_row["v_area"]
         tot_area = p_area + v_area
 
+        # Get Expert_trajectory flag (if it exists in the dataframe)
+        is_expert_trajectory = 0
+        if "Expert_trajectory" in df.columns:
+            is_expert_trajectory = int(first_row["Expert_trajectory"])
+
         component_data[component] = {
             "nodes": nodes_in_comp,
             "corridors": corridors,
@@ -88,6 +93,7 @@ def create_component_graph_from_csv(csv_file):
             "p_area": p_area,
             "v_area": v_area,
             "tot_area": tot_area,
+            "expert_trajectory": is_expert_trajectory,
         }
 
         # Add component as node
@@ -185,9 +191,16 @@ def visualize_component_graph(G, df, component_data, figsize=(20, 12), folder_na
 
     # Create node colors based on corridor membership
     node_colors = []
+    node_linewidths = []
+    node_edgecolors = []
     for comp in G.nodes():
         corridors = component_data[comp]["corridors"]
         node_colors.append(get_node_color(corridors))
+        # Make border bold (linewidth=3) if Expert_trajectory is 1, else normal (linewidth=1)
+        is_expert = component_data[comp].get("expert_trajectory", 0)
+        node_linewidths.append(3.0 if is_expert else 1.0)
+        # Make border black if Expert_trajectory is 1, else use default black
+        node_edgecolors.append("black" if is_expert else "black")
 
     # Create figure with two subplots
     fig, ax1 = plt.subplots(1, 1, figsize=figsize)
@@ -196,7 +209,16 @@ def visualize_component_graph(G, df, component_data, figsize=(20, 12), folder_na
     # ===== First PLOT: Component graph with simple labels =====
     ax1.set_title("Component Graph - Overview", fontsize=14, fontweight="bold")
 
-    nx.draw_networkx_nodes(G, pos, node_color=node_colors, node_size=4000, alpha=0.9, ax=ax1)
+    nx.draw_networkx_nodes(
+        G,
+        pos,
+        node_color=node_colors,
+        node_size=4000,
+        linewidths=node_linewidths,
+        edgecolors=node_edgecolors,
+        alpha=0.9,
+        ax=ax1,
+    )
     nx.draw_networkx_edges(
         G, pos, edge_color="gray", arrows=True, arrowsize=20, arrowstyle="->", alpha=0.5, width=2, ax=ax1
     )
@@ -256,7 +278,16 @@ def visualize_component_graph(G, df, component_data, figsize=(20, 12), folder_na
     fig, ax_total = plt.subplots(1, 1, figsize=figsize)
 
     # Total area graph
-    nx.draw_networkx_nodes(G, pos, node_color=node_colors, node_size=tot_area_list, alpha=0.9, ax=ax_total)
+    nx.draw_networkx_nodes(
+        G,
+        pos,
+        node_color=node_colors,
+        node_size=tot_area_list,
+        linewidths=node_linewidths,
+        edgecolors=node_edgecolors,
+        alpha=0.9,
+        ax=ax_total,
+    )
     nx.draw_networkx_edges(
         G, pos, edge_color="gray", arrows=True, arrowsize=20, arrowstyle="->", alpha=0.5, width=2, ax=ax_total
     )
@@ -286,7 +317,16 @@ def visualize_component_graph(G, df, component_data, figsize=(20, 12), folder_na
         fig, ax2 = plt.subplots(1, 1, figsize=figsize)
         ax2.set_title("Component Graph - Detailed (with Node ids)", fontsize=14, fontweight="bold")
 
-        nx.draw_networkx_nodes(G, pos, node_color=node_colors, node_size=2500, alpha=0.9, ax=ax2)
+        nx.draw_networkx_nodes(
+            G,
+            pos,
+            node_color=node_colors,
+            node_size=2500,
+            linewidths=node_linewidths,
+            edgecolors=node_edgecolors,
+            alpha=0.9,
+            ax=ax2,
+        )
         nx.draw_networkx_edges(
             G, pos, edge_color="gray", arrows=True, arrowsize=20, arrowstyle="->", alpha=0.5, width=2, ax=ax2
         )
@@ -345,7 +385,16 @@ def visualize_component_graph(G, df, component_data, figsize=(20, 12), folder_na
         ) * 2000  # Scaling Factor
 
         # Position area graph
-        nx.draw_networkx_nodes(G, pos, node_color=node_colors, node_size=p_area_list, alpha=0.9, ax=ax_p)
+        nx.draw_networkx_nodes(
+            G,
+            pos,
+            node_color=node_colors,
+            node_size=p_area_list,
+            linewidths=node_linewidths,
+            edgecolors=node_edgecolors,
+            alpha=0.9,
+            ax=ax_p,
+        )
         nx.draw_networkx_edges(
             G, pos, edge_color="gray", arrows=True, arrowsize=20, arrowstyle="->", alpha=0.5, width=2, ax=ax_p
         )
@@ -354,7 +403,16 @@ def visualize_component_graph(G, df, component_data, figsize=(20, 12), folder_na
         ax_p.set_title("Position Area")
 
         # Velocity area graph
-        nx.draw_networkx_nodes(G, pos, node_color=node_colors, node_size=v_area_list, alpha=0.9, ax=ax_v)
+        nx.draw_networkx_nodes(
+            G,
+            pos,
+            node_color=node_colors,
+            node_size=v_area_list,
+            linewidths=node_linewidths,
+            edgecolors=node_edgecolors,
+            alpha=0.9,
+            ax=ax_v,
+        )
         nx.draw_networkx_edges(
             G, pos, edge_color="gray", arrows=True, arrowsize=20, arrowstyle="->", alpha=0.5, width=2, ax=ax_v
         )
@@ -363,7 +421,16 @@ def visualize_component_graph(G, df, component_data, figsize=(20, 12), folder_na
         ax_v.set_title("Velocity Area")
 
         # Total area graph
-        nx.draw_networkx_nodes(G, pos, node_color=node_colors, node_size=tot_area_list, alpha=0.9, ax=ax_tot)
+        nx.draw_networkx_nodes(
+            G,
+            pos,
+            node_color=node_colors,
+            node_size=tot_area_list,
+            linewidths=node_linewidths,
+            edgecolors=node_edgecolors,
+            alpha=0.9,
+            ax=ax_tot,
+        )
         nx.draw_networkx_edges(
             G, pos, edge_color="gray", arrows=True, arrowsize=20, arrowstyle="->", alpha=0.5, width=2, ax=ax_tot
         )
