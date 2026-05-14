@@ -28,6 +28,7 @@ runs/
 
 # 2. Ignore everything inside highD_converted
 scenarios/highD_converted/*
+scenarios/highD_converted_ego/*
 scenarios/*.csv
 
 # 3. Explicitly allow (negate) the four specific files

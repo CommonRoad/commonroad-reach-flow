@@ -66,7 +66,9 @@ def add_rewards_to_csv(mdp, rewards, epoch, filepath, csv_filename):
         print(f"Simplified reward per Connected Component:\n{component_reward_dict}")
         print(f"Reward per Connected Component with indexes:\n{info_list}")
 
-    csv_filename_mod = f"{csv_filename[:-4]}_{config.time_at_computation}.csv"  # add identifier, but keep old filename
+    csv_filename_mod = (
+        f"{csv_filename[:-4]}_{config.time_at_computation}.csv_area_2"  # add identifier, but keep old filename
+    )
     filepath_mod = Path(f"{filepath}_AfterTraining/")
     filepath_mod.mkdir(parents=True, exist_ok=True)
     mdp.connCompGraph_as_dataframe.to_csv(f"{filepath_mod}{csv_filename_mod}", index=False)
@@ -179,9 +181,11 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
         # -- environment setup --
         # NB: might encounter relative path problems when running, adding './.' at the start of each path might work
         folderpath_train = (
-            f"../../{config.folder_path_DF_csv_train}"  # Assuming all training csv are in the same folder
+            f"../../{config.folder_path_DF_csv_train}"  # Assuming all training csv_area_2 are in the same folder
         )
-        folderpath_val = f"../../{config.folder_path_DF_csv_val}"  # Assuming all training csv are in the same folder
+        folderpath_val = (
+            f"../../{config.folder_path_DF_csv_val}"  # Assuming all training csv_area_2 are in the same folder
+        )
         folderpath_test = f"../../{config.folder_path_DF_csv_test}"
 
         training_files = [entry.name for entry in os.scandir(folderpath_train) if entry.is_file()]
@@ -198,29 +202,29 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
         )
 
         training_files = [
-            "DEU_LocationALower11-1_111801_T-1950_ConnCompGraph.csv",
-            "DEU_LocationALower11-1_114501_T-4650_ConnCompGraph.csv",
-            "DEU_LocationALower11-1_116601_T-6750_ConnCompGraph.csv",
-            "DEU_LocationALower56-1_561351_T-1500_ConnCompGraph.csv",
-            "DEU_LocationAUpper47-1_4710651_T-10800_ConnCompGraph.csv",
+            "DEU_LocationALower11-1_111801_T-1950_ConnCompGraph.csv_area_2",
+            "DEU_LocationALower11-1_114501_T-4650_ConnCompGraph.csv_area_2",
+            "DEU_LocationALower11-1_116601_T-6750_ConnCompGraph.csv_area_2",
+            "DEU_LocationALower56-1_561351_T-1500_ConnCompGraph.csv_area_2",
+            "DEU_LocationAUpper47-1_4710651_T-10800_ConnCompGraph.csv_area_2",
             #
-            # "DEU_LocationCLower4-1_45701_T-5850_ConnCompGraph.csv",
-            # "DEU_LocationCLower4-1_417851_T-18000_ConnCompGraph.csv",
-            # "DEU_LocationCLower4-1_421751_T-21900_ConnCompGraph.csv",
-            # "DEU_LocationELower21-1_217801_T-7950_ConnCompGraph.csv",
-            # "DEU_LocationFUpper60-1_6019951_T-20100_ConnCompGraph.csv"
+            # "DEU_LocationCLower4-1_45701_T-5850_ConnCompGraph.csv_area_2",
+            # "DEU_LocationCLower4-1_417851_T-18000_ConnCompGraph.csv_area_2",
+            # "DEU_LocationCLower4-1_421751_T-21900_ConnCompGraph.csv_area_2",
+            # "DEU_LocationELower21-1_217801_T-7950_ConnCompGraph.csv_area_2",
+            # "DEU_LocationFUpper60-1_6019951_T-20100_ConnCompGraph.csv_area_2"
         ]  # add filenames here
         validation_files = [
-            "DEU_LocationALower12-1_127351_T-7500_ConnCompGraph.csv",
-            "DEU_LocationALower57-1_5717101_T-17250_ConnCompGraph.csv",
-            # "DEU_LocationCUpper6-1_612601_T-12750_ConnCompGraph.csv",
-            # "DEU_LocationDLower10-1_1011401_T-11550_ConnCompGraph.csv",
-            # "DEU_LocationELower24-1_245851_T-6000_ConnCompGraph.csv"
+            "DEU_LocationALower12-1_127351_T-7500_ConnCompGraph.csv_area_2",
+            "DEU_LocationALower57-1_5717101_T-17250_ConnCompGraph.csv_area_2",
+            # "DEU_LocationCUpper6-1_612601_T-12750_ConnCompGraph.csv_area_2",
+            # "DEU_LocationDLower10-1_1011401_T-11550_ConnCompGraph.csv_area_2",
+            # "DEU_LocationELower24-1_245851_T-6000_ConnCompGraph.csv_area_2"
         ]
         test_files = [
-            "DEU_LocationALower39-1_3912151_T-12300_ConnCompGraph.csv",
-            "DEU_LocationAUpper37-1_375101_T-5250_ConnCompGraph.csv",
-            "DEU_LocationFLower60-1_607801_T-7950_ConnCompGraph.csv",
+            "DEU_LocationALower39-1_3912151_T-12300_ConnCompGraph.csv_area_2",
+            "DEU_LocationAUpper37-1_375101_T-5250_ConnCompGraph.csv_area_2",
+            "DEU_LocationFLower60-1_607801_T-7950_ConnCompGraph.csv_area_2",
         ]
 
     if verbose_timings:
@@ -296,7 +300,7 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
                 print(f"\tEstimated reward: {rewards}")
                 print("-" * 80)
 
-            # if epoch == n_epochs - 1:  # add calculated rewards to the csv files when training is finished
+            # if epoch == n_epochs - 1:  # add calculated rewards to the csv_area_2 files when training is finished
             #     add_rewards_to_csv(mdp, rewards, f"{folderpath_train}_afterTraining", folderpath_train, training_file)
 
             i_train += 1

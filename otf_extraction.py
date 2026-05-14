@@ -12,6 +12,7 @@ import torch
 from commonroad.common.file_reader import CommonRoadFileReader
 from commonroad.planning.planning_problem import PlanningProblem
 from commonroad.scenario.scenario import Scenario
+from commonroad.scenario.trajectory import Trajectory
 from commonroad_clcs.clcs import CurvilinearCoordinateSystem
 from commonroad_clcs.config import CLCSParams
 from commonroad_dc import pycrcc  # type: ignore
@@ -157,6 +158,7 @@ class Runner:
     scenario: Scenario
     world: World
     planning_problem: PlanningProblem
+    ego_vehicle_trajectory_groundtruth: Trajectory
     ccs: pycrccosy.CurvilinearCoordinateSystem
     collision_checker: pycrcc.CollisionChecker
     specs: List[str]
@@ -196,7 +198,7 @@ class Runner:
         if (
             scenario_path is None
         ):  # The method "identify_driving_corridors" uses this parameter to iterate over multiple scenarios, if left empty use hard-coded path
-            self.scenario_path = "scenarios/highD_converted/train/DEU_LocationEUpper18-1_185251_T-5400.xml"  # highD
+            self.scenario_path = "scenarios/highD_converted_ego/DEU_LocationBLower2-1_21_T-150.xml"  # highD
             # self.scenario_path = "scenarios/original/ZAM_Merge-1_1_T-1.xml"
             # self.scenario_path = "scenarios/DEU_Test-1_1_T-1.xml"
             # self.scenario_path = "scenarios/ZAM_Yield-1_1_T-1.xml"
@@ -209,6 +211,15 @@ class Runner:
             print(f"\tdt: {self.dt}, scenario:{self.scenario.dt}, mod: {self.dt % self.scenario.dt}")
         self.scenario, planning_problems = resample_scenario(self.scenario, planning_problems, self.dt)
         self.planning_problem = list(planning_problems.planning_problem_dict.values())[0]
+
+        # dynamic obstacle id of ego vehicle = planning_problem_id - 90,000
+        # reason: converter code planning_problem.py line 126: id = ego_vehicle_id + 100,000 and job_consumer.py line 172 dynamic obstacle id = obstacle_id + 10,000
+        # prediction: trajectory contains the ground-truth trajectory of the obstacle
+        ego_vehicle_id = self.planning_problem.planning_problem_id - 90000
+        ego_obstacle = self.scenario.obstacle_by_id(ego_vehicle_id)
+        ego_trajectory_cartesian = ego_obstacle.prediction.trajectory
+        self.scenario.remove_obstacle(ego_obstacle)  # remove ego vehicle obstacle from scenario
+
         self.world = World(self.scenario)
 
         # plan route and create CCS
@@ -218,6 +229,11 @@ class Runner:
         self.predicate_config.route_lanelet_ids = route.lanelet_ids
         self.splitter_params.predicate_config = self.predicate_config
         self.ccs = CurvilinearCoordinateSystem(route.reference_path, CLCSParams())
+
+        # Convert ego vehicle trajectory from cartesian to curvilinear coordinates
+        self.ego_vehicle_trajectory_groundtruth = self._convert_trajectory_to_curvilinear(
+            ego_trajectory_cartesian, self.ccs
+        )
 
         # create collision checker
         self.collision_checker = CollisionCheckerFactory(
@@ -386,7 +402,10 @@ class Runner:
         try:  # Save CVS of ConnCompGraph, only when more than 1 driving corridor was found
             if config.GENERATE_CSV and len(driving_corridor_list) > 1:
                 expert_trajectories.save_conncomp_graph_as_dataframe(
-                    component_graph, driving_corridor_list, scenario_name=self.scenario.scenario_id
+                    component_graph,
+                    driving_corridor_list,
+                    scenario_name=self.scenario.scenario_id,
+                    expert_trajectory_ground_truth=self.ego_vehicle_trajectory_groundtruth,
                 )
         except Exception as e:
             print(f"Error saving expert trajectories: {e}")
@@ -449,6 +468,54 @@ class Runner:
         # return cost_factory.make_area_cost(0.001, overlap_free)
         return SizeCost(0.001)
 
+    @staticmethod
+    def _convert_trajectory_to_curvilinear(
+        trajectory_cartesian: Trajectory, ccs: CurvilinearCoordinateSystem
+    ) -> Trajectory:
+        """
+        Convert a trajectory from cartesian coordinates to curvilinear coordinates.
+
+        :param trajectory_cartesian: Trajectory in cartesian coordinates (x, y)
+        :param ccs: CurvilinearCoordinateSystem for coordinate conversion
+        :return: Trajectory with positions converted to curvilinear coordinates (p_lon, p_lat)
+        """
+        new_state_list = []
+
+        for state in trajectory_cartesian.state_list:
+            try:
+                # Convert position from cartesian (x, y) to curvilinear (p_lon, p_lat)
+                x_cart = state.position[0]
+                y_cart = state.position[1]
+                curv_coords = ccs.convert_to_curvilinear_coords(x_cart, y_cart)
+                p_lon = curv_coords[0]
+                p_lat = curv_coords[1]
+
+                # Create a new state with curvilinear position
+                new_state = state.__class__()
+                new_state.time_step = state.time_step
+                new_state.position = np.array([p_lon, p_lat])
+                new_state.velocity = state.velocity
+                if hasattr(state, "acceleration"):
+                    new_state.acceleration = state.acceleration
+                if hasattr(state, "orientation"):
+                    new_state.orientation = state.orientation
+                if hasattr(state, "yaw_rate"):
+                    new_state.yaw_rate = state.yaw_rate
+
+                new_state_list.append(new_state)
+
+            except Exception as e:
+                print(f"Warning: Could not convert state at time step {state.time_step}: {e}")
+                # Skip this state if conversion fails
+                continue
+
+        # Create new trajectory with converted states
+        trajectory_curvilinear = Trajectory(
+            initial_time_step=trajectory_cartesian.initial_time_step, state_list=new_state_list
+        )
+
+        return trajectory_curvilinear
+
 
 def identify_driving_corridors():
     convert_all_files_at_location = True
@@ -459,7 +526,7 @@ def identify_driving_corridors():
 
     if convert_all_files_at_location and not convert_previously_unconverted_files:
         i = 0
-        highD_scenario_folder = "scenarios/highD_converted/"
+        highD_scenario_folder = "scenarios/highD_converted_ego/"
         with os.scandir(highD_scenario_folder) as file_iterator:
             for file in file_iterator:
                 scenario_name = file.name

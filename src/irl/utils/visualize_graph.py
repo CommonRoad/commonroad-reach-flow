@@ -1,5 +1,5 @@
 """
-Used for visualization of ComponentGraph from csv files
+Used for visualization of ComponentGraph from csv_area_2 files
     NB: Initially written by AI, before modifications
 Created on 17.10.25
 by: jokkus
@@ -462,7 +462,7 @@ def create_reach_graph_from_csv(csv_file):
     Create a directed graph where reach nodes are individual nodes with position and velocity bounds.
 
     Parameters:
-    csv_file: path to CSV file (format: *_ReachGraph.csv)
+    csv_file: path to CSV file (format: *_ReachGraph.csv_area_2)
 
     Returns:
     G: NetworkX DiGraph where nodes are reach nodes
@@ -802,17 +802,16 @@ def print_graph_stats(G, df, component_data):
         )
 
 
-def visualize_scenario(scenario_name):
+def visualize_scenario(base_path, scenario_name):
     """
     Visualize ComponentGraph and ReachGraph for a given scenario.
 
     Parameters:
     scenario_name: Name of the scenario (e.g., "DEU_LocationBLower1-1_110351_T-10500")
     """
-    base_path = "../../../data/trajectories/dataframes/csv_t_d"
     plots_path = "../../../data/plots"
-    csv_file_comp = f"{base_path}/{scenario_name}_ConnCompGraph.csv"
-    csv_file_reach = f"{base_path}/{scenario_name}_ReachGraph.csv"
+    csv_file_comp = f"{base_path}/{scenario_name}_ConnCompGraph.csv_area_2"
+    csv_file_reach = f"{base_path}/{scenario_name}_ReachGraph.csv_area_2"
 
     # create directory for plots for this scenario if it doesn't exist
     scenario_plots_path = f"{plots_path}/{scenario_name}"
@@ -860,9 +859,13 @@ def compare_versions_of_comp_graph(path_one, path_two):
     # list all files in path_one
     files_one = set(os.listdir(path_one))
 
-    # split the filenames into prefix_ConnCompGraph.csv and prefix_ReachGraph.csv
-    comp_files_one = {f.split("_ConnCompGraph.csv")[0]: f for f in files_one if f.endswith("_ConnCompGraph.csv")}
-    reach_files_one = {f.split("_ReachGraph.csv")[0]: f for f in files_one if f.endswith("_ReachGraph.csv")}
+    # split the filenames into prefix_ConnCompGraph.csv_area_2 and prefix_ReachGraph.csv_area_2
+    comp_files_one = {
+        f.split("_ConnCompGraph.csv_area_2")[0]: f for f in files_one if f.endswith("_ConnCompGraph.csv_area_2")
+    }
+    reach_files_one = {
+        f.split("_ReachGraph.csv_area_2")[0]: f for f in files_one if f.endswith("_ReachGraph.csv_area_2")
+    }
 
     # for 10 random comp files visualize the component graph for both versions and reach graph for version one
     import random
@@ -875,14 +878,40 @@ def compare_versions_of_comp_graph(path_one, path_two):
     print(f"Visualizing {num_samples} random component graphs from {path_one}")
 
     # Visualize each random comp file
+    compared_count = 0
     for prefix in random_prefixes:
+        # Read both CSV files and compare them
+        try:
+            csv_file_comp_one = os.path.join(path_one, comp_files_one[prefix])
+            csv_file_comp_two = os.path.join(path_two, comp_files_one[prefix])
+
+            # Check if file exists in path_two
+            if not os.path.exists(csv_file_comp_two):
+                print(f"\nSkipping {prefix}: File not found in path_two")
+                continue
+
+            # Read both CSV files
+            df_one = pd.read_csv(csv_file_comp_one)
+            df_two = pd.read_csv(csv_file_comp_two)
+
+            # Compare dataframes
+            if df_one.equals(df_two):
+                print(f"\nSkipping {prefix}: GraphComp files are identical")
+                continue
+
+            # Files are different, proceed with visualization
+            print(f"\nVisualizing: {prefix} (graphs are DIFFERENT)")
+            compared_count += 1
+
+        except Exception as e:
+            print(f"Error comparing {prefix}: {str(e)}")
+            continue
+
         # Create directory for plots if it doesn't exist
         plots_path = "../../../data/plots"
         scenario_plots_path = os.path.join(plots_path, prefix)
         if not os.path.exists(scenario_plots_path):
             os.makedirs(scenario_plots_path)
-
-        print(f"\nVisualizing: {prefix}")
 
         # Create and visualize component graphs
         try:
@@ -910,17 +939,20 @@ def compare_versions_of_comp_graph(path_one, path_two):
         print_reach_graph_stats(G_reach, df_reach, reach_data)
         visualize_reach_graph(G_reach, df_reach, reach_data, scenario_name=prefix)
 
+    print(f"\n\nTotal graphs compared (with differences): {compared_count}")
+
 
 # Example usage
 if __name__ == "__main__":
     # # How to create visulatizion for one specific scenario
     # # Specify the scenario name
-    # scenario_name = "DEU_LocationBLower1-1_110351_T-10500"
+    # base_path = "../../../data/trajectories/dataframes/csv_t_d"
+    # scenario_name = "DEU_LocationDUpper10-1_1012751_T-12900"
     #
     # # Visualize the scenario
-    # visualize_scenario(scenario_name)
+    # visualize_scenario(base_path,scenario_name)
 
-    # # How to create visualization for 10 random scenarios at once
+    # How to create visualization for 10 random scenarios at once
     compare_versions_of_comp_graph(
-        "../../../data/trajectories/dataframes/csv_t_d", "../../../data/trajectories/dataframes/csv_bug"
+        "../../../data/trajectories/dataframes/csv_area_2", "../../../data/trajectories/dataframes/csv_area"
     )
