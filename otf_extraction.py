@@ -25,6 +25,46 @@ from irl.transformer_net import TransformerRewardNetwork
 from irl.utils import config, verbose_info, visualize_costs
 from torch.utils.tensorboard import SummaryWriter
 
+# Set seeds for deterministic behavior
+RANDOM_SEED = 42
+DETERMINISTIC = False  # Set to True to enable deterministic behavior with fixed seeds
+
+
+def _set_deterministic_seeds(seed: int = RANDOM_SEED):
+    """Set seeds for numpy, torch, and other random sources for reproducibility.
+
+    Only executes if DETERMINISTIC flag is True.
+
+    :param seed: The seed value to use for all random number generators
+    """
+    if not DETERMINISTIC:
+        return
+
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed(seed)
+        torch.cuda.manual_seed_all(seed)
+    # Enable deterministic algorithms in PyTorch
+    torch.use_deterministic_algorithms(True)
+    torch.backends.cudnn.deterministic = True
+    torch.backends.cudnn.benchmark = False
+
+
+def _generate_next_seed(current_seed: int) -> int:
+    """Generate next deterministic seed using RNG seeded with current seed.
+
+    Only returns a new seed if DETERMINISTIC flag is True, otherwise returns the same seed.
+
+    :param current_seed: The current seed value
+    :return: A new deterministic seed derived from the current seed, or the same seed if not deterministic
+    """
+    if not DETERMINISTIC:
+        return current_seed
+
+    np.random.seed(current_seed)
+    return int(np.random.randint(0, 2**31 - 1))
+
 
 class SizeCost(core.driving_corridor.cost_functions.DynamicDrivabilityCost):
     _scaling: float
@@ -172,6 +212,9 @@ class Runner:
         )
 
     def __init__(self, scenario_path=None) -> None:
+        # Ensure deterministic behavior
+        _set_deterministic_seeds()
+
         # Verbose settings
         self.verbose = config.verbose
         self.verbose_timings = self.verbose or False  # Option to manually print timing information
@@ -240,12 +283,11 @@ class Runner:
             self.step_start, self.step_end + self.planning_cycle_steps, self.inflation_radius
         ).create_curvilinear_collision_checker(self.scenario, self.ccs)
 
-        # create specification automaton
-        ## Create specification to randomly stay in a lanelet at a random timestep
+        # create specification automaton with deterministic specification
+        # Using random selection, but deterministic due to seed set in _set_deterministic_seeds()
         lanelets_list = []
         for lanelet in self.scenario.lanelet_network.lanelets:
             lanelets_list.append(lanelet.lanelet_id)
-            # lanelet.lanelet_id {I think these are all the possible lanelets}
         random_lanelet = np.random.choice(lanelets_list)
         random_step = np.random.randint(self.step_start + 2, self.step_end)
         self.specs = [f"F[{random_step}, {random_step}] (!InLanelet_{random_lanelet} | G InLanelet_{random_lanelet})"]
@@ -518,6 +560,9 @@ class Runner:
 
 
 def identify_driving_corridors():
+    # Ensure deterministic behavior
+    _set_deterministic_seeds()
+
     convert_all_files_at_location = True
     convert_previously_unconverted_files = False
 
@@ -534,6 +579,7 @@ def identify_driving_corridors():
                 n_corridors = 0
                 i += 1
                 try:
+                    current_seed = RANDOM_SEED
                     while n_corridors <= 1 and retries_generation >= 0:
                         highD_scenario_path = f"{highD_scenario_folder}{scenario_name}"
                         print("\n=====On-the-Fly Driving Corridor Extraction=====")
@@ -541,12 +587,18 @@ def identify_driving_corridors():
                             f"\t {i} Scenario: {scenario_name}. Try {max_retries-retries_generation} of {max_retries}"
                         )
 
+                        # Set new seed for each retry attempt
+                        _set_deterministic_seeds(current_seed)
+
                         runner_otf = Runner(scenario_path=highD_scenario_path)
                         driving_corridors = list(
                             runner_otf.run_otf_dc(min_violation=False)
                         )  # JVH: Cost calculated here
                         n_corridors = len(driving_corridors)
                         print(f"Found {n_corridors} driving corridors")
+
+                        # Generate next seed for next retry (deterministically derived from current seed)
+                        current_seed = _generate_next_seed(current_seed)
                         retries_generation -= 1
                     writer.add_scalar("Corridors", n_corridors, i)
                     writer.add_scalar("Retries", 4 - retries_generation, i)
@@ -571,6 +623,7 @@ def identify_driving_corridors():
             retries_generation = max_retries
             n_corridors = 0
             try:
+                current_seed = RANDOM_SEED
                 while n_corridors <= 1 and retries_generation >= 0:
                     highD_scenario_path = f"{highD_scenario_folder}{scenario_name}"
                     print("\n=====On-the-Fly Driving Corridor Extraction=====")
@@ -578,10 +631,16 @@ def identify_driving_corridors():
                         f"\t {i}/{len(highD_scenario_names)} Scenario: {scenario_name}. Try {max_retries-retries_generation} of {max_retries}"
                     )
 
+                    # Set new seed for each retry attempt
+                    _set_deterministic_seeds(current_seed)
+
                     runner_otf = Runner(scenario_path=highD_scenario_path)
                     driving_corridors = list(runner_otf.run_otf_dc(min_violation=False))  # JVH: Cost calculated here
                     n_corridors = len(driving_corridors)
                     print(f"Found {n_corridors} driving corridors")
+
+                    # Generate next seed for next retry (deterministically derived from current seed)
+                    current_seed = _generate_next_seed(current_seed)
                     retries_generation -= 1
 
                 writer.add_scalar("Corridors", n_corridors, i)
@@ -595,6 +654,8 @@ def identify_driving_corridors():
 
 
 def main() -> None:
+    # Ensure deterministic behavior from the start
+    _set_deterministic_seeds()
     identify_driving_corridors()
 
 
