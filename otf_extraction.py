@@ -27,7 +27,7 @@ from torch.utils.tensorboard import SummaryWriter
 
 # Set seeds for deterministic behavior
 RANDOM_SEED = 42
-DETERMINISTIC = False  # Set to True to enable deterministic behavior with fixed seeds
+DETERMINISTIC = True  # Set to True to enable deterministic behavior with fixed seeds
 
 
 def _set_deterministic_seeds(seed: int = RANDOM_SEED):
@@ -563,7 +563,7 @@ def identify_driving_corridors():
     # Ensure deterministic behavior
     _set_deterministic_seeds()
 
-    convert_all_files_at_location = True
+    convert_all_files_at_location = False
     convert_previously_unconverted_files = False
 
     writer = SummaryWriter(f"runs/CSV_generation/{config.time_at_computation}")
@@ -572,6 +572,7 @@ def identify_driving_corridors():
     if convert_all_files_at_location and not convert_previously_unconverted_files:
         i = 0
         highD_scenario_folder = "scenarios/highD_converted_ego/"
+        target_scenario = "DEU_LocationBUpper2-1_212151_T-12300.xml"  # Target scenario for draw_with_slider
         with os.scandir(highD_scenario_folder) as file_iterator:
             for file in file_iterator:
                 scenario_name = file.name
@@ -591,6 +592,14 @@ def identify_driving_corridors():
                         _set_deterministic_seeds(current_seed)
 
                         runner_otf = Runner(scenario_path=highD_scenario_path)
+
+                        # Call draw_with_slider if this is the target scenario
+                        if scenario_name == target_scenario:
+                            print(f"\t Drawing slider visualization for target scenario: {target_scenario}")
+                            graph_for_draw = runner_otf.run_reach()
+                            runner_otf.draw_with_slider(graph_for_draw)
+                            runner_otf._next_cycle()
+
                         driving_corridors = list(
                             runner_otf.run_otf_dc(min_violation=False)
                         )  # JVH: Cost calculated here
@@ -611,12 +620,13 @@ def identify_driving_corridors():
             writer.flush()
 
     else:
-        highD_scenario_folder = "scenarios/highD_converted/"
+        highD_scenario_folder = "scenarios/highD_converted_ego/"
         highD_scenario_names = pd.read_csv("data/trajectories/dataframes/unconverted_files.csv")
         print(highD_scenario_names)
         highD_scenario_names = highD_scenario_names["0"].tolist()
         print(f"Found {len(highD_scenario_names)} scenarios to convert")
         i = 0
+        target_scenario = "DEU_LocationBUpper2-1_212151_T-12300.xml"  # Target scenario for draw_with_slider
 
         for scenario_name in highD_scenario_names:
             i += 1
@@ -635,6 +645,14 @@ def identify_driving_corridors():
                     _set_deterministic_seeds(current_seed)
 
                     runner_otf = Runner(scenario_path=highD_scenario_path)
+
+                    # Call draw_with_slider if this is the target scenario
+                    if scenario_name == target_scenario:
+                        print(f"\t Drawing slider visualization for target scenario: {target_scenario}")
+                        graph_for_draw = runner_otf.run_reach()
+                        runner_otf.draw_with_slider(graph_for_draw)
+                        runner_otf._next_cycle()
+
                     driving_corridors = list(runner_otf.run_otf_dc(min_violation=False))  # JVH: Cost calculated here
                     n_corridors = len(driving_corridors)
                     print(f"Found {n_corridors} driving corridors")
