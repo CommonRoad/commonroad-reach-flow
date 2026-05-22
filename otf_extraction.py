@@ -231,7 +231,8 @@ class Runner:
         self.point_mass_params.a_lat_max = 2.0
         self.point_mass_params.v_lon_min = 0.0
         # self.point_mass_params.v_lon_min = 10.0
-        self.point_mass_params.v_lon_max = 50.8
+        # self.point_mass_params.v_lon_max = 50.8
+        self.point_mass_params.v_lon_max = 100  # increase as we are with highD on a highway
         self.point_mass_params.v_lat_min = -4.0
         self.point_mass_params.v_lat_max = 4.0
         self.predicate_config = core.model_checking.PredicateConfiguration()
