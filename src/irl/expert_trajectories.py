@@ -286,7 +286,7 @@ def save_conncomp_graph_as_dataframe(
     comp_graph_dataframe.infer_objects()
 
     ex_traj = decide_expert_trajectory(
-        comp_graph_dataframe, heuristic="area", expert_trajectory_ground_truth=expert_trajectory_ground_truth
+        comp_graph_dataframe, heuristic="trajectory", expert_trajectory_ground_truth=expert_trajectory_ground_truth
     )  # Decide the expert trajectory
 
     if verbose:
@@ -422,6 +422,7 @@ def decide_expert_trajectory(
 
         if "Expert_trajectory" not in df.columns:
             df["Expert_trajectory"] = 0
+            df["Traj_Distance_to_Comp"] = float("inf")
 
             timesteps = df["Timestep"].unique()
 
@@ -467,6 +468,9 @@ def decide_expert_trajectory(
 
                     # Calculate distance from state to this bounding box
                     distance = _calculate_distance_to_bounding_box(state_point, bbox_mins, bbox_maxs)
+
+                    # set distance to trajectory for each component in df
+                    df.loc[df["ConnComp_id"] == row["ConnComp_id"], "Traj_Distance_to_Comp"] = distance
 
                     if distance < closest_distance:
                         closest_distance = distance
