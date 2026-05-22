@@ -7,6 +7,7 @@ Compare two directories of CSV files.
 """
 
 import csv
+import shutil
 import sys
 from pathlib import Path
 
@@ -18,6 +19,61 @@ def get_csv_files(directory: Path) -> set[str]:
 def read_csv(filepath: Path) -> list[list[str]]:
     with open(filepath, newline="", encoding="utf-8") as f:
         return list(csv.reader(f))
+
+
+def copy_csv_with_suffix(source: Path, destination_dir: Path, suffix: str) -> Path:
+    """
+    Copy a CSV file to destination directory with suffix added to the filename.
+
+    Example:
+        source: scenario_ConnCompGraph.csv
+        suffix: area
+        result: scenario_ConnCompGraph_area.csv
+    """
+    if not source.exists():
+        raise FileNotFoundError(f"Source file not found: {source}")
+
+    # Insert suffix before .csv extension
+    stem = source.stem
+    new_filename = f"{stem}_{suffix}.csv"
+    dest_path = destination_dir / new_filename
+
+    shutil.copy2(source, dest_path)
+    return dest_path
+
+
+def remove_column_from_csv(data: list[list[str]], column_name: str) -> list[list[str]]:
+    """
+    Remove a column from CSV data if it exists.
+
+    Parameters:
+    data: List of rows, where first row is the header
+    column_name: Name of the column to remove
+
+    Returns:
+    Modified data without the specified column
+    """
+    if not data or len(data[0]) == 0:
+        return data
+
+    # Find the column index in the header row
+    header = data[0]
+    try:
+        col_index = header.index(column_name)
+    except ValueError:
+        # Column doesn't exist, return original data
+        return data
+
+    # Remove the column from all rows
+    modified_data = []
+    for row in data:
+        if len(row) > col_index:
+            modified_row = row[:col_index] + row[col_index + 1 :]
+        else:
+            modified_row = row
+        modified_data.append(modified_row)
+
+    return modified_data
 
 
 def visualize_differing_scenarios(
@@ -140,6 +196,17 @@ def visualize_differing_scenarios(
                 except Exception as e:
                     print(f"    ❌  Error visualizing reach graph from Directory A: {e}")
 
+            # Copy CSV files with suffixes to plot directory
+            try:
+                print("  📋  Copying CSV files with suffixes")
+                copy_csv_with_suffix(comp_file_dir_area, scenario_plots_path, dir_area_suffix)
+                copy_csv_with_suffix(comp_file_dir_traj, scenario_plots_path, dir_traj_suffix)
+                if reach_file_dir_area.exists():
+                    copy_csv_with_suffix(reach_file_dir_area, scenario_plots_path, dir_area_suffix)
+                print("  ✅  CSV files copied")
+            except Exception as e:
+                print(f"    ❌  Error copying CSV files: {e}")
+
             print(f"  ✅  Visualizations saved to: {scenario_plots_path}")
 
         except Exception as e:
@@ -200,6 +267,10 @@ def compare_directories(dir1: Path, dir2: Path) -> None:
         try:
             data_a = read_csv(path_a)
             data_b = read_csv(path_b)
+
+            # Remove Traj_Distance_to_Comp column if it exists
+            data_a = remove_column_from_csv(data_a, "Traj_Distance_to_Comp")
+            data_b = remove_column_from_csv(data_b, "Traj_Distance_to_Comp")
         except Exception as e:
             unreadable.append((name, str(e)))
             continue
@@ -262,12 +333,12 @@ def compare_directories(dir1: Path, dir2: Path) -> None:
 
     # ── Step 3: Visualize differing scenarios ──────────────────────
     if different:
-        visualize_differing_scenarios(dir1, "fix2", dir2, "joakim", different)
+        visualize_differing_scenarios(dir1, "area", dir2, "traj", different)
 
 
 def main():
-    dir1 = Path("../../../data/trajectories/dataframes/csv_area_2")
-    dir2 = Path("../../../data/trajectories/dataframes/csv_joakim")
+    dir1 = Path("../../../data/trajectories/dataframes/csv_area")
+    dir2 = Path("../../../data/trajectories/dataframes/csv_traj")
 
     for label, d in [("Directory A", dir1), ("Directory B", dir2)]:
         if not d.exists():
