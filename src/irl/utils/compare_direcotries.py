@@ -262,11 +262,11 @@ def compare_directories(dir1: Path, dir2: Path) -> None:
 
     # ── Step 3: Visualize differing scenarios ──────────────────────
     if different:
-        visualize_differing_scenarios(dir1, "daria", dir2, "joakim", different)
+        visualize_differing_scenarios(dir1, "fix2", dir2, "joakim", different)
 
 
 def main():
-    dir1 = Path("../../../data/trajectories/dataframes/csv_area")
+    dir1 = Path("../../../data/trajectories/dataframes/csv_area_2")
     dir2 = Path("../../../data/trajectories/dataframes/csv_joakim")
 
     for label, d in [("Directory A", dir1), ("Directory B", dir2)]:

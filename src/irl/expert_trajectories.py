@@ -132,6 +132,7 @@ def save_conncomp_graph_as_dataframe(
         g = corridor.reach_graph
         for step in range(g.initial_step, g.final_step + 1):
             seen_vertices = set()
+            all_comp_vertices = set()
             nodes_in_comp = g.get_vertices_at_step(step)
             p_TotalArea_ConnComp = 0
             v_TotalArea_ConnComp = 0
@@ -174,7 +175,6 @@ def save_conncomp_graph_as_dataframe(
 
                 # Calculate the area of Reachnode, position and velocity.
                 # Currently, the bounding box area around each Reachnode is used for deciding the expert trajectory
-                # TODO: find better way to decidee expert trajectory, as the bounding box area is not a perfect representation of the area of the ReachNode
                 p_lon = p_lon_max - p_lon_min
                 p_lat = p_lat_max - p_lat_min
                 v_lon = v_lon_max - v_lon_min
@@ -183,6 +183,10 @@ def save_conncomp_graph_as_dataframe(
                 v = v_lon * v_lat
                 p_TotalArea_ConnComp = p_TotalArea_ConnComp + p
                 v_TotalArea_ConnComp = v_TotalArea_ConnComp + v
+
+                # add connectec components for later traversal
+                for comp_vertex in comps_containing_node:
+                    all_comp_vertices.add(comp_vertex)
 
                 for comp_vertex in comps_containing_node:
                     assert (
@@ -213,80 +217,70 @@ def save_conncomp_graph_as_dataframe(
                         print(
                             f"Reach node {node_identifier} at step {time_step} belongs to component graph vertex {comp_vertex} (position interval: [{p_lon_min=:.2f}, {p_lat_min=:.2f}] to [{p_lon_max=:.2f}, {p_lat_max=:.2f}], velocity interval: [{v_lon_min=:.2f}, {v_lat_min=:.2f}] to [{v_lon_max=:.2f}, {v_lat_max=:.2f}])"
                         )
-                # assert (
-                #     len(seen_vertices) == 1
-                # ), f"All reach graph nodes at a step in a driving corridor belong to the same connected component\n{seen_vertices}"
-                # if len(seen_vertices) == 1:
-                #     print(
-                #         f"All reach graph nodes at step {step} in a driving corridor belong to the same connected component\n{seen_vertices}"
-                #     )
-                if len(seen_vertices) == 0:
-                    print("No reachnodes in ConnComp")
 
-                # Calculate bounding box area for p & v
-                p_lon_bb = p_lon_max_bb - p_lon_min_bb
-                p_lat_bb = p_lat_max_bb - p_lat_min_bb
-                v_lon_bb = v_lon_max_bb - v_lon_min_bb
-                v_lat_bb = v_lat_max_bb - v_lat_min_bb
-                p_area_bb = p_lon_bb * p_lat_bb
-                v_area_bb = v_lon_bb * v_lat_bb
+            if len(seen_vertices) == 0:
+                print("No reachnodes in ConnComp")
 
-                for (
-                    comp_vertex
-                ) in comps_containing_node:  # Iterating over all ConnComps that a ReachNode belongs to at each timestep
-                    # Add Reachnode information. i.e. how many reachnodes and which are they in a Connected component
-                    if verbose:
-                        print(
-                            f"Reach nodes in driving corridor {i}: {len(nodes_in_comp)}. ConnComp {comp_vertex}: {nodes_in_comp}"
-                        )
-                    comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, "Num_nodes"] = len(
-                        nodes_in_comp
-                    )
-                    comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, "Nodes_in_comp"] = str(
-                        nodes_in_comp
-                    )
-                    # Add position and velocity summed up area information
-                    comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, "p_area"] = (
-                        p_TotalArea_ConnComp
-                    )
-                    comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, "v_area"] = (
-                        v_TotalArea_ConnComp
-                    )
+            # Calculate bounding box area for p & v
+            p_lon_bb = p_lon_max_bb - p_lon_min_bb
+            p_lat_bb = p_lat_max_bb - p_lat_min_bb
+            v_lon_bb = v_lon_max_bb - v_lon_min_bb
+            v_lat_bb = v_lat_max_bb - v_lat_min_bb
+            p_area_bb = p_lon_bb * p_lat_bb
+            v_area_bb = v_lon_bb * v_lat_bb
 
-                    # Add bounding box corners and total area to ConnectedComponentGraph DataFrame
-                    comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, "p_lon_max_bb"] = (
-                        p_lon_max_bb
+            for (
+                comp_vertex
+            ) in all_comp_vertices:  # Iterating over all ConnComps that the ReachNodes from this timestep belong to
+                # Add Reachnode information. i.e. how many reachnodes and which are they in a Connected component
+                if verbose:
+                    print(
+                        f"Reach nodes in driving corridor {i}: {len(nodes_in_comp)}. ConnComp {comp_vertex}: {nodes_in_comp}"
                     )
-                    comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, "p_lon_min_bb"] = (
-                        p_lon_min_bb
-                    )
-                    comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, "p_lat_max_bb"] = (
-                        p_lat_max_bb
-                    )
-                    comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, "p_lat_min_bb"] = (
-                        p_lat_min_bb
-                    )
-                    comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, "p_area_bb"] = (
-                        p_area_bb
-                    )
-                    comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, "v_lon_max_bb"] = (
-                        v_lon_max_bb
-                    )
-                    comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, "v_lon_min_bb"] = (
-                        v_lon_min_bb
-                    )
-                    comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, "v_lat_max_bb"] = (
-                        v_lat_max_bb
-                    )
-                    comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, "v_lat_min_bb"] = (
-                        v_lat_min_bb
-                    )
-                    comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, "v_area_bb"] = (
-                        v_area_bb
-                    )
+                comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, "Num_nodes"] = len(
+                    nodes_in_comp
+                )
+                comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, "Nodes_in_comp"] = str(
+                    nodes_in_comp
+                )
+                # Add position and velocity summed up area information
+                comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, "p_area"] = (
+                    p_TotalArea_ConnComp
+                )
+                comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, "v_area"] = (
+                    v_TotalArea_ConnComp
+                )
 
-                    # Add one-hot encoding for driving coridors
-                    comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, f"Corridor_{i}"] = 1
+                # Add bounding box corners and total area to ConnectedComponentGraph DataFrame
+                comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, "p_lon_max_bb"] = (
+                    p_lon_max_bb
+                )
+                comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, "p_lon_min_bb"] = (
+                    p_lon_min_bb
+                )
+                comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, "p_lat_max_bb"] = (
+                    p_lat_max_bb
+                )
+                comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, "p_lat_min_bb"] = (
+                    p_lat_min_bb
+                )
+                comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, "p_area_bb"] = p_area_bb
+                comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, "v_lon_max_bb"] = (
+                    v_lon_max_bb
+                )
+                comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, "v_lon_min_bb"] = (
+                    v_lon_min_bb
+                )
+                comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, "v_lat_max_bb"] = (
+                    v_lat_max_bb
+                )
+                comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, "v_lat_min_bb"] = (
+                    v_lat_min_bb
+                )
+                comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, "v_area_bb"] = v_area_bb
+
+                # Add one-hot encoding for driving coridors
+                comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, f"Corridor_{i}"] = 1
 
     reach_graph_dataframe.infer_objects()
     comp_graph_dataframe.infer_objects()
@@ -353,7 +347,6 @@ def decide_expert_trajectory(
     :param expert_trajectory_ground_truth: Original trajectory of the expert vehicle (in curvilinear coordinates)
     :return: A modified DataFrame appended with the column "Expert_trajectory"
     """
-    # TODO: find better way to decidee expert trajectory, as the bounding box area is not a perfect representation of the area of the ReachNode
     print("=====Deciding the expert trajectory of the Connected Component Graph=====")
     verbose = config.verbose
     if heuristic == "area":

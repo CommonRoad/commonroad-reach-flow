@@ -954,5 +954,5 @@ if __name__ == "__main__":
 
     # How to create visualization for 10 random scenarios at once
     compare_versions_of_comp_graph(
-        "../../../data/trajectories/dataframes/csv_area_2", "../../../data/trajectories/dataframes/csv_area"
+        "../../../data/trajectories/dataframes/csv_area", "../../../data/trajectories/dataframes/csv_traj"
     )

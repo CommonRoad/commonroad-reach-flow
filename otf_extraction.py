@@ -285,6 +285,9 @@ class Runner:
 
         # create specification automaton with deterministic specification
         # Using random selection, but deterministic due to seed set in _set_deterministic_seeds()
+        # we want to have more than one driving corridor rule compliant more than 1
+        # lanelet is closed except you are already on it
+        # TODO: think about how we can twitch this based on ego vehicle expert trajectory
         lanelets_list = []
         for lanelet in self.scenario.lanelet_network.lanelets:
             lanelets_list.append(lanelet.lanelet_id)
@@ -563,7 +566,7 @@ def identify_driving_corridors():
     # Ensure deterministic behavior
     _set_deterministic_seeds()
 
-    convert_all_files_at_location = False
+    convert_all_files_at_location = True
     convert_previously_unconverted_files = False
 
     writer = SummaryWriter(f"runs/CSV_generation/{config.time_at_computation}")
@@ -572,7 +575,7 @@ def identify_driving_corridors():
     if convert_all_files_at_location and not convert_previously_unconverted_files:
         i = 0
         highD_scenario_folder = "scenarios/highD_converted_ego/"
-        target_scenario = "DEU_LocationBUpper2-1_212151_T-12300.xml"  # Target scenario for draw_with_slider
+        # target_scenario = "DEU_LocationBUpper2-1_212151_T-12300.xml"  # Target scenario for draw_with_slider
         with os.scandir(highD_scenario_folder) as file_iterator:
             for file in file_iterator:
                 scenario_name = file.name
@@ -594,11 +597,11 @@ def identify_driving_corridors():
                         runner_otf = Runner(scenario_path=highD_scenario_path)
 
                         # Call draw_with_slider if this is the target scenario
-                        if scenario_name == target_scenario:
-                            print(f"\t Drawing slider visualization for target scenario: {target_scenario}")
-                            graph_for_draw = runner_otf.run_reach()
-                            runner_otf.draw_with_slider(graph_for_draw)
-                            runner_otf._next_cycle()
+                        # if scenario_name == target_scenario:
+                        #     print(f"\t Drawing slider visualization for target scenario: {target_scenario}")
+                        #     graph_for_draw = runner_otf.run_reach()
+                        #     runner_otf.draw_with_slider(graph_for_draw)
+                        #     runner_otf._next_cycle()
 
                         driving_corridors = list(
                             runner_otf.run_otf_dc(min_violation=False)
