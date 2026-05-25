@@ -23,7 +23,6 @@ ConnCompGraph_costGraphTitle = "Cost graph"
 # oft extraction settings
 GENERATE_CSV = True
 USE_COST_NN = False  # NB should be false during CSV file generation
-HEURISTIC = "trajectory"  # heuristic of deciding expert trajectory. Can be 'trajectory' or 'area'
 
 
 # IRL settings
@@ -55,6 +54,7 @@ DATASET_DIR = "csv_scenarios/csv_area_2/"
 
 
 # Expert trajectories settings
+HEURISTIC = "trajectory"  # heuristic of deciding expert trajectory. Can be 'trajectory' or 'area'
 store_DF_csv = GENERATE_CSV or True  # If CSV is generated, the DF should also be stored
 folder_path_DF = "data/trajectories/"  # when not using relative paths change commonroad-reach-flow to .
 folder_path_DF_csv = f"{folder_path_DF}dataframes/csv_area_2/"
