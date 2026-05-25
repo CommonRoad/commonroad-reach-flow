@@ -23,6 +23,8 @@ ConnCompGraph_costGraphTitle = "Cost graph"
 # oft extraction settings
 GENERATE_CSV = True
 USE_COST_NN = False  # NB should be false during CSV file generation
+RANDOM_SEED = 42
+DETERMINISTIC = True  # Set to True to enable deterministic behavior with fixed seeds
 
 
 # IRL settings

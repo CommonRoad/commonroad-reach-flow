@@ -29,19 +29,15 @@ from irl.transformer_net import TransformerRewardNetwork
 from irl.utils import config, verbose_info, visualize_costs
 from torch.utils.tensorboard import SummaryWriter
 
-# Set seeds for deterministic behavior
-RANDOM_SEED = 42
-DETERMINISTIC = True  # Set to True to enable deterministic behavior with fixed seeds
 
-
-def _set_deterministic_seeds(seed: int = RANDOM_SEED):
+def _set_deterministic_seeds(seed: int = config.RANDOM_SEED):
     """Set seeds for numpy, torch, and other random sources for reproducibility.
 
-    Only executes if DETERMINISTIC flag is True.
+    Only executes if config.DETERMINISTIC flag is True.
 
     :param seed: The seed value to use for all random number generators
     """
-    if not DETERMINISTIC:
+    if not config.DETERMINISTIC:
         return
 
     np.random.seed(seed)
@@ -58,12 +54,12 @@ def _set_deterministic_seeds(seed: int = RANDOM_SEED):
 def _generate_next_seed(current_seed: int) -> int:
     """Generate next deterministic seed using RNG seeded with current seed.
 
-    Only returns a new seed if DETERMINISTIC flag is True, otherwise returns the same seed.
+    Only returns a new seed if config.DETERMINISTIC flag is True, otherwise returns the same seed.
 
     :param current_seed: The current seed value
     :return: A new deterministic seed derived from the current seed, or the same seed if not deterministic
     """
-    if not DETERMINISTIC:
+    if not config.DETERMINISTIC:
         return current_seed
 
     np.random.seed(current_seed)
@@ -718,7 +714,7 @@ def identify_driving_corridors():
                 n_corridors = 0
                 i += 1
                 try:
-                    current_seed = RANDOM_SEED
+                    current_seed = config.RANDOM_SEED
                     while n_corridors <= 1 and retries_generation >= 0:
                         highD_scenario_path = f"{highD_scenario_folder}{scenario_name}"
                         print("\n=====On-the-Fly Driving Corridor Extraction=====")
@@ -771,7 +767,7 @@ def identify_driving_corridors():
             retries_generation = max_retries
             n_corridors = 0
             try:
-                current_seed = RANDOM_SEED
+                current_seed = config.RANDOM_SEED
                 while n_corridors <= 1 and retries_generation >= 0:
                     highD_scenario_path = f"{highD_scenario_folder}{scenario_name}"
                     print("\n=====On-the-Fly Driving Corridor Extraction=====")
