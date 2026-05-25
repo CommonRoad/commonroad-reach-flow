@@ -31,7 +31,7 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
         csv_filepath=None,
     ):
         if csv_filepath is None:
-            csv_filename = "2025.11.07:17:07:57_ConnCompGraph.csv_area_2"
+            csv_filename = "2025.11.07:17:07:57_ConnCompGraph.csv"
             self.connCompGraph_as_dataframe = pd.read_csv(f"../.{config.folder_path_DF_csv}{csv_filename}")
         else:
             self.connCompGraph_as_dataframe = pd.read_csv(csv_filepath)
@@ -41,7 +41,7 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
                 torch.ones(self.n_states) / self.n_states
             )
         elif isinstance(initial_state_distribution, int):  # A certain state is selected as the initial state
-            # The initial reachgraph state has index 0 in the csv_area_2, only problematic if multiple initial states are possible
+            # The initial reachgraph state has index 0 in the csv, only problematic if multiple initial states are possible
             self._initial_state_distribution = torch.distributions.Categorical(
                 torch.eye(self.n_states)[initial_state_distribution]
             )

@@ -1,5 +1,5 @@
 """
-Used for visualization of ComponentGraph from csv_area_2 files
+Used for visualization of ComponentGraph from csv files
     NB: Initially written by AI, before modifications
 Created on 17.10.25
 by: jokkus
@@ -462,7 +462,7 @@ def create_reach_graph_from_csv(csv_file):
     Create a directed graph where reach nodes are individual nodes with position and velocity bounds.
 
     Parameters:
-    csv_file: path to CSV file (format: *_ReachGraph.csv_area_2)
+    csv_file: path to CSV file (format: *_ReachGraph.csv)
 
     Returns:
     G: NetworkX DiGraph where nodes are reach nodes
@@ -810,8 +810,8 @@ def visualize_scenario(base_path, scenario_name):
     scenario_name: Name of the scenario (e.g., "DEU_LocationBLower1-1_110351_T-10500")
     """
     plots_path = "../../../data/plots"
-    csv_file_comp = f"{base_path}/{scenario_name}_ConnCompGraph.csv_area_2"
-    csv_file_reach = f"{base_path}/{scenario_name}_ReachGraph.csv_area_2"
+    csv_file_comp = f"{base_path}/{scenario_name}_ConnCompGraph.csv"
+    csv_file_reach = f"{base_path}/{scenario_name}_ReachGraph.csv"
 
     # create directory for plots for this scenario if it doesn't exist
     scenario_plots_path = f"{plots_path}/{scenario_name}"
@@ -859,13 +859,9 @@ def compare_versions_of_comp_graph(path_one, path_two):
     # list all files in path_one
     files_one = set(os.listdir(path_one))
 
-    # split the filenames into prefix_ConnCompGraph.csv_area_2 and prefix_ReachGraph.csv_area_2
-    comp_files_one = {
-        f.split("_ConnCompGraph.csv_area_2")[0]: f for f in files_one if f.endswith("_ConnCompGraph.csv_area_2")
-    }
-    reach_files_one = {
-        f.split("_ReachGraph.csv_area_2")[0]: f for f in files_one if f.endswith("_ReachGraph.csv_area_2")
-    }
+    # split the filenames into prefix_ConnCompGraph.csv and prefix_ReachGraph.csv
+    comp_files_one = {f.split("_ConnCompGraph.csv")[0]: f for f in files_one if f.endswith("_ConnCompGraph.csv")}
+    reach_files_one = {f.split("_ReachGraph.csv")[0]: f for f in files_one if f.endswith("_ReachGraph.csv")}
 
     # for 10 random comp files visualize the component graph for both versions and reach graph for version one
     import random

@@ -38,7 +38,7 @@ def train_val_test_split(dataset_dir=None, train_size=0.7, val_size=0.2, test_si
     # Set random seed for reproducibility
     torch.manual_seed(random_state)
 
-    file_format = "csv_area_2"
+    file_format = "csv"
     # Get all files NB change if using other file format
     source_path = Path(dataset_dir)
     source_files = sorted(list(source_path.glob(f"*.{file_format}")))  # Sort for consistency
@@ -111,9 +111,9 @@ def find_unconverted_files(original_data_dir=None, converted_data_dir=None, save
     print("=" * 60)
 
     if original_data_dir is None:
-        original_data_dir = "scenarios/highD_converted"
+        original_data_dir = "scenarios/highD_converted_ego"
     if converted_data_dir is None:
-        converted_data_dir = "data/trajectories/dataframes/csv_area_2"
+        converted_data_dir = "data/trajectories/dataframes/csv_traj_2"
 
     # Check if directories exist
     if not os.path.exists(original_data_dir):
@@ -147,7 +147,7 @@ def find_unconverted_files(original_data_dir=None, converted_data_dir=None, save
 
     if save_unconverted_as_csv:
         df_incomplete = pd.DataFrame(unconverted_files)
-        df_incomplete.to_csv("data/trajectories/dataframes/unconverted_files.csv_area_2", index=False)
+        df_incomplete.to_csv("data/trajectories/dataframes/unconverted_files.csv", index=False)
 
     print("\n" + "=" * 60)
 
@@ -191,8 +191,8 @@ if __name__ == "__main__":
 
     if collect_unconverted_files:
         print("Collecting unconverted files")
-        source_data_dir = "../scenarios/highD_converted"
-        converted_data_dir = "../data/trajectories/dataframes/csv_area_2"
+        source_data_dir = "../scenarios/highD_converted_ego"
+        converted_data_dir = "../data/trajectories/dataframes/csv_traj_2"
         find_unconverted_files(
             original_data_dir=source_data_dir, converted_data_dir=converted_data_dir, save_unconverted_as_csv=False
         )
