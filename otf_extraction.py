@@ -1,4 +1,5 @@
 # IRL Relevant imports:
+import copy
 import os
 import time
 from typing import Iterator, List, Set, Tuple
@@ -10,6 +11,9 @@ import numpy as np
 import pandas as pd
 import torch
 from commonroad.common.file_reader import CommonRoadFileReader
+from commonroad.common.util import AngleInterval, Interval
+from commonroad.geometry.shape import Rectangle
+from commonroad.planning.goal import GoalRegion
 from commonroad.planning.planning_problem import PlanningProblem
 from commonroad.scenario.scenario import Scenario
 from commonroad.scenario.trajectory import Trajectory
@@ -64,6 +68,51 @@ def _generate_next_seed(current_seed: int) -> int:
 
     np.random.seed(current_seed)
     return int(np.random.randint(0, 2**31 - 1))
+
+
+def _convert_final_state_to_goal_region(final_state):
+    """
+    Convert a final state from a trajectory to a GoalRegion.
+
+    GoalRegion requires:
+    - time_step as Interval
+    - position as Shape (Rectangle)
+    - velocity as optional Interval
+    - orientation as optional AngleInterval
+
+    :param final_state: The final state from a trajectory
+    :return: GoalRegion with the final state
+    """
+    # Create a Rectangle around the final position with vehicle dimensions
+    width = 4.0  # vehicle width (meters)
+    length = 5.0  # vehicle length (meters)
+    center = np.array(final_state.position)
+    goal_shape = Rectangle(length=length, width=width, center=center, orientation=0)
+
+    # Create a copy of the final state and convert to goal format
+    goal_state = copy.copy(final_state)
+
+    # Convert time_step to Interval
+    goal_state.time_step = Interval(final_state.time_step, final_state.time_step)
+
+    # Convert position to Shape
+    goal_state.position = goal_shape
+
+    # Convert velocity to Interval if present
+    if hasattr(goal_state, "velocity") and goal_state.velocity is not None:
+        goal_state.velocity = Interval(final_state.velocity, final_state.velocity)
+
+    # Convert orientation to AngleInterval if present
+    if hasattr(goal_state, "orientation") and goal_state.orientation is not None:
+        goal_state.orientation = AngleInterval(final_state.orientation, final_state.orientation)
+
+    # Remove non-goal fields (GoalRegion only allows time_step, position, velocity, orientation)
+    for attr in ["acceleration", "yaw_rate", "slip_angle", "center_lanelet", "lon_position", "lat_position"]:
+        if hasattr(goal_state, attr):
+            setattr(goal_state, attr, None)
+
+    # Create and return GoalRegion
+    return GoalRegion(state_list=[goal_state])
 
 
 class SizeCost(core.driving_corridor.cost_functions.DynamicDrivabilityCost):
@@ -221,8 +270,12 @@ class Runner:
         # config values
         self.dt = 0.2
         self.planning_cycle_steps = 2
+        self.min_planning_problem_length = (
+            12  # option for cutting the planning problem if expert trajectory is not long enough
+        )
+        self.planning_problem_length = 15
         self.step_start = 0
-        self.step_end = 15 - self.planning_cycle_steps
+        self.step_end = self.planning_problem_length - self.planning_cycle_steps
         self.initial_uncertainty = 0.01
         self.point_mass_params = core.layers.propagation.PointMassParameters()
         self.point_mass_params.a_lon_min = -9.5
@@ -262,6 +315,40 @@ class Runner:
         ego_vehicle_id = self.planning_problem.planning_problem_id - 90000
         ego_obstacle = self.scenario.obstacle_by_id(ego_vehicle_id)
         ego_trajectory_cartesian = ego_obstacle.prediction.trajectory
+        # check if trajectory of ego vehicle is long enough (has enough timesteps)
+        # if it has > min_timesteps, keep this ego vehicle and just cut the scenario length
+        if (
+            len(ego_trajectory_cartesian.state_list) >= self.min_planning_problem_length
+            and len(ego_trajectory_cartesian.state_list) < self.planning_problem_length
+        ):
+            if self.verbose:
+                print(
+                    f"Ego Vehicle trajectory too short. Planning Problem will be cut to {len(ego_trajectory_cartesian.state_list)} timesteps."
+                )
+            self.planning_problem_length = len(ego_trajectory_cartesian.state_list)
+            self.step_end = self.planning_problem_length - self.planning_cycle_steps
+        # if it has less, then exchange ego vehicle with another obstacle that has a long enough trajectory, to ensure that we have a long enough expert trajectory for the otf extraction
+        elif len(ego_trajectory_cartesian.state_list) < self.min_planning_problem_length:
+            if self.verbose:
+                print("Ego Vehicle trajectory too short. Ego vehicle will be exchanged to TODO")
+            # select the first obstacle that has self.planning_problem_length timesteps in trajectory
+            # TODO: should it be the first or a random one?
+            for obstacle in self.scenario.obstacles:
+                if len(obstacle.prediction.trajectory.state_list) >= self.planning_problem_length:
+                    # set new ego vehicle
+                    ego_obstacle = obstacle
+                    ego_trajectory_cartesian = obstacle.prediction.trajectory
+                    # Convert final_state to GoalRegion
+                    final_state = obstacle.prediction.trajectory.final_state
+                    goal_region = _convert_final_state_to_goal_region(final_state)
+                    # Create new planning problem with updated ego vehicle and goal region
+                    self.planning_problem = PlanningProblem(
+                        planning_problem_id=obstacle.obstacle_id + 90000,
+                        initial_state=obstacle.initial_state,
+                        goal_region=goal_region,
+                        ego_id=obstacle.obstacle_id,
+                    )
+                    break
         self.scenario.remove_obstacle(ego_obstacle)  # remove ego vehicle obstacle from scenario
 
         self.world = World(self.scenario)
@@ -284,16 +371,15 @@ class Runner:
             self.step_start, self.step_end + self.planning_cycle_steps, self.inflation_radius
         ).create_curvilinear_collision_checker(self.scenario, self.ccs)
 
-        # create specification automaton with deterministic specification
-        # Using random selection, but deterministic due to seed set in _set_deterministic_seeds()
-        # we want to have more than one driving corridor rule compliant more than 1
-        # lanelet is closed except you are already on it
+        # create specification automaton
+        # we want to have more than one rule compliant driving corridor, therefore we randomly select a lanelet that should be closed, but only after the first few time steps to ensure that we do not start on a closed lanelet
         # TODO: think about how we can twitch this based on ego vehicle expert trajectory
         lanelets_list = []
         for lanelet in self.scenario.lanelet_network.lanelets:
             lanelets_list.append(lanelet.lanelet_id)
         random_lanelet = np.random.choice(lanelets_list)
         random_step = np.random.randint(self.step_start + 2, self.step_end)
+        # lanelet is closed except you are already on it
         self.specs = [f"F[{random_step}, {random_step}] (!InLanelet_{random_lanelet} | G InLanelet_{random_lanelet})"]
 
         # self.specs = ["F[10,10] G (LeftOf_V8 -> (Behind_V8 | InFrontOf_V8))"]
