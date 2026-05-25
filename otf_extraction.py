@@ -296,11 +296,6 @@ class Runner:
             scenario_path is None
         ):  # The method "identify_driving_corridors" uses this parameter to iterate over multiple scenarios, if left empty use hard-coded path
             self.scenario_path = "scenarios/highD_converted_ego/DEU_LocationBLower2-1_21_T-150.xml"  # highD
-            # self.scenario_path = "scenarios/original/ZAM_Merge-1_1_T-1.xml"
-            # self.scenario_path = "scenarios/DEU_Test-1_1_T-1.xml"
-            # self.scenario_path = "scenarios/ZAM_Yield-1_1_T-1.xml"
-            # self.scenario_path = "scenarios/USA_US101-6_1_T-1.xml"
-            # self.scenario_path = "scenarios/ZAM_Tutorial-1_2_T-1.xml"
         else:
             self.scenario_path = scenario_path  # Set scenario path to the path provided when calling the "Runner"
         self.scenario, planning_problems = CommonRoadFileReader(self.scenario_path).open()
@@ -393,17 +388,6 @@ class Runner:
             ]
             if self.verbose:
                 print(f"\tNo adjacent lanelet found. Using random lanelet {random_lanelet}")
-
-        # self.specs = ["F[10,10] G (LeftOf_V8 -> (Behind_V8 | InFrontOf_V8))"]
-        # self.specs = [
-        #     """
-        #     G (OnMainCarriageway & Behind_V8 & OnAccessRamp_V8 & F OnMainCarriageway_V8 ->
-        #         !(!OnRightLane & F OnRightLane))
-        #     """
-        # ]
-        # self.specs = ["F[9, 9] (!InLanelet_1 | G InLanelet_1)"]
-        # self.specs = ["G (!InLanelet_2 & !InLanelet_4)"]
-        # self.specs = ["true"]
 
     def run_reach(
         self,
