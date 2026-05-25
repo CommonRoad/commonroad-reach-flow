@@ -77,7 +77,12 @@ def remove_column_from_csv(data: list[list[str]], column_name: str) -> list[list
 
 
 def visualize_differing_scenarios(
-    dir_area: Path, dir_area_suffix: str, dir_traj: Path, dir_traj_suffix: str, different_files: list[dict]
+    dir_area: Path,
+    dir_area_suffix: str,
+    dir_traj: Path,
+    dir_traj_suffix: str,
+    different_files: list[dict],
+    limit: int = None,
 ) -> None:
     """
     Visualize all differing scenarios using the functions from visualize_graph script.
@@ -112,8 +117,13 @@ def visualize_differing_scenarios(
     print(f"{'='*60}\n")
 
     compared_count = 0
+    if not limit:
+        limit = float("inf")
 
     for diff_info in different_files:
+        if compared_count >= limit:
+            break
+
         filename = diff_info["name"]
 
         # Extract scenario prefix (remove _ConnCompGraph.csv or similar endings)
@@ -217,7 +227,7 @@ def visualize_differing_scenarios(
     print(f"{'='*60}\n")
 
 
-def compare_directories(dir1: Path, dir2: Path) -> None:
+def compare_directories(dir1: Path, dir2: Path, visualize: bool = False, visualization_limit: int = None) -> None:
     print(f"\n{'='*60}")
     print(f"  Directory A: {dir1}")
     print(f"  Directory B: {dir2}")
@@ -332,13 +342,15 @@ def compare_directories(dir1: Path, dir2: Path) -> None:
     print(f"{'='*60}\n")
 
     # ── Step 3: Visualize differing scenarios ──────────────────────
-    if different:
-        visualize_differing_scenarios(dir1, "area", dir2, "traj", different)
+    if different and visualize:
+        visualize_differing_scenarios(dir1, "area", dir2, "traj", different, limit=visualization_limit)
 
 
 def main():
-    dir1 = Path("../../../data/trajectories/dataframes/csv_area")
-    dir2 = Path("../../../data/trajectories/dataframes/csv_traj")
+    dir1 = Path("../../../data/trajectories/dataframes/csv_area_2")
+    dir2 = Path("../../../data/trajectories/dataframes/csv_traj_2")
+    visualize_differences = True
+    visulization_limit = 10
 
     for label, d in [("Directory A", dir1), ("Directory B", dir2)]:
         if not d.exists():
@@ -348,7 +360,7 @@ def main():
             print(f"Error: {label} '{d}' is not a directory.")
             sys.exit(1)
 
-    compare_directories(dir1, dir2)
+    compare_directories(dir1, dir2, visualize=visualize_differences, visualization_limit=visulization_limit)
 
 
 if __name__ == "__main__":

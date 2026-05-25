@@ -56,7 +56,7 @@ DATASET_DIR = "csv_scenarios/csv_area_2/"
 # Expert trajectories settings
 store_DF_csv = GENERATE_CSV or True  # If CSV is generated, the DF should also be stored
 folder_path_DF = "data/trajectories/"  # when not using relative paths change commonroad-reach-flow to .
-folder_path_DF_csv = f"{folder_path_DF}dataframes/csv_traj/"
+folder_path_DF_csv = f"{folder_path_DF}dataframes/csv_area_2/"
 folder_path_DF_csv_train = f"{folder_path_DF}dataframes/csv_train/"
 folder_path_DF_csv_val = f"{folder_path_DF}dataframes/csv_val/"
 folder_path_DF_csv_test = f"{folder_path_DF}dataframes/csv_test/"

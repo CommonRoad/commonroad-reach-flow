@@ -372,15 +372,27 @@ class Runner:
         ).create_curvilinear_collision_checker(self.scenario, self.ccs)
 
         # create specification automaton
-        # we want to have more than one rule compliant driving corridor, therefore we randomly select a lanelet that should be closed, but only after the first few time steps to ensure that we do not start on a closed lanelet
-        # TODO: think about how we can twitch this based on ego vehicle expert trajectory
-        lanelets_list = []
-        for lanelet in self.scenario.lanelet_network.lanelets:
-            lanelets_list.append(lanelet.lanelet_id)
-        random_lanelet = np.random.choice(lanelets_list)
-        random_step = np.random.randint(self.step_start + 2, self.step_end)
-        # lanelet is closed except you are already on it
-        self.specs = [f"F[{random_step}, {random_step}] (!InLanelet_{random_lanelet} | G InLanelet_{random_lanelet})"]
+        # close the lane next to the ego vehicle trajectory
+        adjacent_lanelet_id = self._get_adjacent_lanelet(self.ego_vehicle_trajectory_groundtruth)
+
+        if adjacent_lanelet_id is not None:
+            random_step = np.random.randint(self.step_start + 2, self.step_end)
+            # lanelet is closed except you are already on it
+            self.specs = [
+                f"F[{random_step}, {random_step}] (!InLanelet_{adjacent_lanelet_id} | G InLanelet_{adjacent_lanelet_id})"
+            ]
+            if self.verbose:
+                print(f"\tClosing adjacent lanelet {adjacent_lanelet_id}")
+        else:
+            # Fallback: use random lanelet if no adjacent lane found
+            lanelets_list = [lanelet.lanelet_id for lanelet in self.scenario.lanelet_network.lanelets]
+            random_lanelet = np.random.choice(lanelets_list)
+            random_step = np.random.randint(self.step_start + 2, self.step_end)
+            self.specs = [
+                f"F[{random_step}, {random_step}] (!InLanelet_{random_lanelet} | G InLanelet_{random_lanelet})"
+            ]
+            if self.verbose:
+                print(f"\tNo adjacent lanelet found. Using random lanelet {random_lanelet}")
 
         # self.specs = ["F[10,10] G (LeftOf_V8 -> (Behind_V8 | InFrontOf_V8))"]
         # self.specs = [
@@ -547,6 +559,58 @@ class Runner:
         graph: core.graphs.DynamicReachGraph,
     ) -> None:
         draw_with_slider(self.step_start, self.step_end, self.scenario, self.planning_problem, graph, self.ccs)
+
+    def _get_adjacent_lanelet(self, trajectory: Trajectory) -> int:
+        """
+        Determine the lanelet ID adjacent to the ego vehicle trajectory.
+
+        Analyzes the trajectory to find which lanelet it's on and returns an adjacent lanelet.
+        In curvilinear coordinates, p_lat indicates the lateral position relative to the reference path.
+
+        :param trajectory: The ego vehicle trajectory in curvilinear coordinates
+        :return: The ID of an adjacent lanelet, or None if no adjacent lanelet exists
+        """
+        if not trajectory.state_list or not self.predicate_config.route_lanelet_ids:
+            return None
+
+        # Get the average lateral position from the trajectory
+        avg_p_lat = np.mean([state.position[1] for state in trajectory.state_list])
+
+        # Get the lanelet that the ego vehicle is on (from the route)
+        # knows where the ego vehicle is as the route knew the initial state of the planning problem
+        ego_lanelets = self.predicate_config.route_lanelet_ids
+
+        if not ego_lanelets:
+            return None
+
+        # Start with the first lanelet on the route (ego is likely on one of these)
+        current_lanelet_id = ego_lanelets[0]
+        current_lanelet = self.scenario.lanelet_network.find_lanelet_by_id(current_lanelet_id)
+
+        if current_lanelet is None:
+            return None
+
+        # Determine if we should look for left or right adjacent lanelet based on lateral position
+        # Positive p_lat typically means the ego is shifted to the right, so we look for a left adjacent
+        # Negative p_lat typically means the ego is shifted to the left, so we look for a right adjacent
+
+        adjacent_lanelet_id = None
+
+        if avg_p_lat > 0:  # Ego is on the right side, try to get left adjacent
+            if current_lanelet.adj_left is not None:
+                adjacent_lanelet_id = current_lanelet.adj_left
+        else:  # Ego is on the left side, try to get right adjacent
+            if current_lanelet.adj_right is not None:
+                adjacent_lanelet_id = current_lanelet.adj_right
+
+        # If no adjacent found on the preferred side, try the other side
+        if adjacent_lanelet_id is None:
+            if current_lanelet.adj_right is not None:
+                adjacent_lanelet_id = current_lanelet.adj_right
+            elif current_lanelet.adj_left is not None:
+                adjacent_lanelet_id = current_lanelet.adj_left
+
+        return adjacent_lanelet_id
 
     def _next_cycle(self) -> None:
         # update the planning problem to the next planning cycle
