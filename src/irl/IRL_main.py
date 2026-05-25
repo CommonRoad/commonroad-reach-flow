@@ -84,7 +84,7 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
     tic = time.perf_counter()
     verbose = config.verbose
     verbose_timings = False
-    full_training = False
+    full_training = True
     writer = create_writer()
 
     # - Training setup -
