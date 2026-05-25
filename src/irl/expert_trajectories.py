@@ -286,7 +286,7 @@ def save_conncomp_graph_as_dataframe(
     comp_graph_dataframe.infer_objects()
 
     ex_traj = decide_expert_trajectory(
-        comp_graph_dataframe, heuristic="area", expert_trajectory_ground_truth=expert_trajectory_ground_truth
+        comp_graph_dataframe, heuristic=config.HEURISTIC, expert_trajectory_ground_truth=expert_trajectory_ground_truth
     )  # Decide the expert trajectory
 
     if verbose:

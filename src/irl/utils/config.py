@@ -23,6 +23,7 @@ ConnCompGraph_costGraphTitle = "Cost graph"
 # oft extraction settings
 GENERATE_CSV = True
 USE_COST_NN = False  # NB should be false during CSV file generation
+HEURISTIC = "trajectory"  # heuristic of deciding expert trajectory. Can be 'trajectory' or 'area'
 
 
 # IRL settings
