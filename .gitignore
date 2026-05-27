@@ -40,3 +40,6 @@ scenarios/*.csv
 # boost and spot libraries
 boost_1_90_0/
 spot-2.14.1/
+
+# specific virtual env for tensorboard
+.vtens/

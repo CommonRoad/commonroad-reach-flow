@@ -443,6 +443,7 @@ def decide_expert_trajectory(
                     print(
                         f"Ego vehicle has only trajectory of {len(expert_trajectory_ground_truth.state_list)} timesteps and we search for timestep {ts}."
                     )
+                    continue
 
                 state_point = (p_lon, p_lat, v_lon, v_lat)
 

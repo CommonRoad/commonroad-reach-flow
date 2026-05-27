@@ -33,6 +33,7 @@ dependencies = [
     "pandas>=2.3.3",
     "gymnasium>=1.2.3",
     "tensorboard>=2.20.0",
+    "ipykernel>=7.2.0",
 ]
 
 classifiers = [

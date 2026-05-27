@@ -324,6 +324,7 @@ class Runner:
                 print("Ego Vehicle trajectory too short. Ego vehicle will be exchanged to TODO")
             # select the first obstacle that has self.planning_problem_length timesteps in trajectory
             # TODO: should it be the first or a random one?
+            found_long_trajectory = False
             for obstacle in self.scenario.obstacles:
                 if len(obstacle.prediction.trajectory.state_list) >= self.planning_problem_length:
                     # set new ego vehicle
@@ -339,7 +340,14 @@ class Runner:
                         goal_region=goal_region,
                         ego_id=obstacle.obstacle_id,
                     )
+                    found_long_trajectory = True
                     break
+
+            if not found_long_trajectory:
+                raise ValueError(
+                    f"No obstacle with trajectory of at least {self.planning_problem_length} timesteps found. "
+                    f"Scenario {self.scenario.scenario_id} cannot be used for trajectory extraction."
+                )
         self.scenario.remove_obstacle(ego_obstacle)  # remove ego vehicle obstacle from scenario
 
         self.world = World(self.scenario)
@@ -700,7 +708,15 @@ def identify_driving_corridors():
     convert_all_files_at_location = True
     convert_previously_unconverted_files = False
 
-    writer = SummaryWriter(f"runs/CSV_generation/{config.time_at_computation}")
+    writer = SummaryWriter(f"runs/CSV_generation/{config.HEURISTIC}_{config.time_at_computation}")
+    hparam_dict = {
+        "heuristic": config.HEURISTIC,
+        "deterministic": config.DETERMINISTIC,
+    }
+    if config.DETERMINISTIC:
+        hparam_dict["seed"] = config.RANDOM_SEED
+    writer.add_hparams(hparam_dict, {})  # Add hyperparameters to TensorBoard
+
     max_retries = 10
 
     if convert_all_files_at_location and not convert_previously_unconverted_files:
@@ -744,6 +760,11 @@ def identify_driving_corridors():
                         current_seed = _generate_next_seed(current_seed)
                         retries_generation -= 1
                     writer.add_scalar("Corridors", n_corridors, i)
+                    writer.add_scalar(
+                        "Szenario_Length", len(runner_otf.ego_vehicle_trajectory_groundtruth.state_list), i
+                    )
+                    if n_corridors > 1:
+                        writer.add_scalar("Valid_Corridors", n_corridors, i)
                     writer.add_scalar("Retries", 4 - retries_generation, i)
 
                 except Exception as e:
