@@ -305,6 +305,11 @@ class Runner:
         # prediction: trajectory contains the ground-truth trajectory of the obstacle
         ego_vehicle_id = self.planning_problem.planning_problem_id - 90000
         ego_obstacle = self.scenario.obstacle_by_id(ego_vehicle_id)
+        if ego_obstacle.initial_state.time_step != self.planning_problem.initial_state.time_step:
+            raise Exception(
+                f"Ego Vehicle initial state {ego_obstacle.initial_state} is not fitting the planning problem initial state {self.planning_problem.initial_state}"
+            )
+
         ego_trajectory_cartesian = ego_obstacle.prediction.trajectory
         # check if trajectory of ego vehicle is long enough (has enough timesteps)
         # if it has > min_timesteps, keep this ego vehicle and just cut the scenario length

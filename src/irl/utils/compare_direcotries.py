@@ -343,13 +343,13 @@ def compare_directories(dir1: Path, dir2: Path, visualize: bool = False, visuali
 
     # ── Step 3: Visualize differing scenarios ──────────────────────
     if different and visualize:
-        visualize_differing_scenarios(dir1, "area", dir2, "traj", different, limit=visualization_limit)
+        visualize_differing_scenarios(dir1, "old_v", dir2, "new_v", different, limit=visualization_limit)
 
 
 def main():
-    dir1 = Path("../../../data/trajectories/dataframes/csv_area_2")
-    dir2 = Path("../../../data/trajectories/dataframes/csv_traj_2")
-    visualize_differences = True
+    dir1 = Path("../../../data/trajectories/dataframes/csv_traj")
+    dir2 = Path("../../../data/trajectories/dataframes/csv_traj_new_v")
+    visualize_differences = False
     visulization_limit = 10
 
     for label, d in [("Directory A", dir1), ("Directory B", dir2)]:
