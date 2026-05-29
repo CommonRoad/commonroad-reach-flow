@@ -281,9 +281,9 @@ class Runner:
         self.point_mass_params.v_lon_min = 0.0
         # self.point_mass_params.v_lon_min = 10.0
         # self.point_mass_params.v_lon_max = 50.8
-        self.point_mass_params.v_lon_max = 100  # increase as we are with highD on a highway
-        self.point_mass_params.v_lat_min = -4.0
-        self.point_mass_params.v_lat_max = 4.0
+        self.point_mass_params.v_lon_max = 63.9  # increase as we are with highD on a highway
+        self.point_mass_params.v_lat_min = -10.0
+        self.point_mass_params.v_lat_max = 10.0
         self.predicate_config = core.model_checking.PredicateConfiguration()
         self.splitter_params = core.layers.semantic.SemanticSplitterParameters()
         self.splitter_params.minimum_region_area = 0.01
@@ -786,7 +786,7 @@ def identify_driving_corridors():
         highD_scenario_names = highD_scenario_names["0"].tolist()
         print(f"Found {len(highD_scenario_names)} scenarios to convert")
         i = 0
-        target_scenario = "DEU_LocationBUpper2-1_212151_T-12300.xml"  # Target scenario for draw_with_slider
+        # target_scenario = "DEU_LocationBUpper2-1_212151_T-12300.xml"  # Target scenario for draw_with_slider
 
         for scenario_name in highD_scenario_names:
             i += 1
@@ -807,11 +807,11 @@ def identify_driving_corridors():
                     runner_otf = Runner(scenario_path=highD_scenario_path)
 
                     # Call draw_with_slider if this is the target scenario
-                    if scenario_name == target_scenario:
-                        print(f"\t Drawing slider visualization for target scenario: {target_scenario}")
-                        graph_for_draw = runner_otf.run_reach()
-                        runner_otf.draw_with_slider(graph_for_draw)
-                        runner_otf._next_cycle()
+                    # if scenario_name == target_scenario:
+                    #     print(f"\t Drawing slider visualization for target scenario: {target_scenario}")
+                    #     graph_for_draw = runner_otf.run_reach()
+                    #     runner_otf.draw_with_slider(graph_for_draw)
+                    #     runner_otf._next_cycle()
 
                     driving_corridors = list(runner_otf.run_otf_dc(min_violation=False))  # JVH: Cost calculated here
                     n_corridors = len(driving_corridors)

@@ -289,6 +289,11 @@ def save_conncomp_graph_as_dataframe(
         comp_graph_dataframe, heuristic=config.HEURISTIC, expert_trajectory_ground_truth=expert_trajectory_ground_truth
     )  # Decide the expert trajectory
 
+    should_save = config.store_DF_csv
+    if config.HEURISTIC == "trajectory":
+        # Clean up dataframe if the expert trajectory is switching between driving corridors
+        comp_graph_dataframe, should_save = _cleanup_expert_trajectory_outliers(comp_graph_dataframe, verbose=verbose)
+
     if verbose:
         print(f"*** {ex_traj} is chosen as the expert trajectory (driving corridor)")
         print("*****" * 6, "Reach Graph", "*****" * 6)
@@ -296,7 +301,7 @@ def save_conncomp_graph_as_dataframe(
         print("*****" * 6, "Component Graph", "*****" * 6)
         print(comp_graph_dataframe.info())
 
-    if config.store_DF_csv:
+    if config.store_DF_csv and should_save:
         if scenario_name is not None:
             # Assuming that the scenario name is unique for each run, computation time is therefore not needed
             reach_graph_dataframe.to_csv(f"{config.folder_path_DF_csv}{scenario_name}_ReachGraph.csv", index=False)
@@ -425,6 +430,8 @@ def decide_expert_trajectory(
             df["Traj_Distance_to_Comp"] = float("inf")
 
             timesteps = df["Timestep"].unique()
+            previous_corridors = set()  # Track the previous driving corridor(s) to avoid unnecessary switching
+            corridor_columns = [col for col in df.columns if "Corridor" in col]
 
             for ts in timesteps:
                 if verbose:
@@ -451,8 +458,8 @@ def decide_expert_trajectory(
                 # Get every connected component at this timestep
                 df_at_ts = df[df["Timestep"] == (ts)]
 
-                closest_component = None
                 closest_distance = float("inf")
+                candidates = []  # List of (component_id, distance, corridors_set) tuples
 
                 for idx, row in df_at_ts.iterrows():
                     p_lon_min_bb = row["p_lon_min_bb"]
@@ -473,17 +480,138 @@ def decide_expert_trajectory(
                     # set distance to trajectory for each component in df
                     df.loc[df["ConnComp_id"] == row["ConnComp_id"], "Traj_Distance_to_Comp"] = distance
 
+                    # Determine which corridors this component belongs to
+                    comp_corridors = set()
+                    for corridor in corridor_columns:
+                        if row[corridor] == 1:
+                            comp_corridors.add(corridor)
+
+                    candidates.append((row["ConnComp_id"], distance, comp_corridors))
                     if distance < closest_distance:
                         closest_distance = distance
-                        closest_component = row["ConnComp_id"]
 
-                if closest_component is None:
+                # Find all candidates with the minimum distance
+                closest_candidates = [
+                    (comp_id, corrs) for comp_id, dist, corrs in candidates if dist == closest_distance
+                ]
+
+                if not closest_candidates:
                     raise ValueError(f"No connected component found at timestep {ts}")
 
+                # Tie-breaking: prefer candidates in the same driving corridor(s) as before, otherwise sort by ID for consistency
+                best_candidate = None
+                best_corridors = None
+
+                if previous_corridors:
+                    # Find candidates that share at least one corridor with the previous corridors
+                    candidates_in_prev_corridor = [
+                        (comp_id, corrs)
+                        for comp_id, corrs in closest_candidates
+                        if corrs & previous_corridors  # Set intersection: any shared corridor
+                    ]
+
+                    if candidates_in_prev_corridor:
+                        # Choose the one with smallest ID from those in previous corridor
+                        best_candidate, best_corridors = sorted(candidates_in_prev_corridor, key=lambda x: x[0])[0]
+
+                # If no candidate shares a previous corridor, or no previous corridor exists, sort by ID
+                if best_candidate is None:
+                    best_candidate, best_corridors = sorted(closest_candidates, key=lambda x: x[0])[0]
+
+                # Update previous corridors for next iteration
+                previous_corridors = best_corridors
+
                 # Set Expert_trajectory to 1 for the closest component
-                df.loc[df["ConnComp_id"] == closest_component, "Expert_trajectory"] = 1
+                df.loc[df["ConnComp_id"] == best_candidate, "Expert_trajectory"] = 1
 
                 if verbose:
-                    print(
-                        f"\tConnected component {closest_component} chosen as expert corridor for timestep {ts} (distance: {closest_distance:.4f})"
-                    )
+                    if len(closest_candidates) > 1:
+                        corridors_str = ", ".join(sorted(best_corridors))
+                        print(
+                            f"\tConnected component {best_candidate} chosen for timestep {ts} (distance: {closest_distance:.4f}, {len(closest_candidates)} candidates with same distance, corridors: {corridors_str})"
+                        )
+                    else:
+                        corridors_str = ", ".join(sorted(best_corridors))
+                        print(
+                            f"\tConnected component {best_candidate} chosen for timestep {ts} (distance: {closest_distance:.4f}, corridors: {corridors_str})"
+                        )
+
+
+def _cleanup_expert_trajectory_outliers(df, verbose=False, max_outliers=2):
+    """
+    Cleans up the expert trajectory by removing outliers when it switches between driving corridors.
+    The expert always stays in the corridor with the most timesteps.
+
+    :param df: DataFrame containing expert trajectory information with 'Expert_trajectory' column
+    :param verbose: Whether to print verbose output
+    :param max_outliers: Maximum acceptable number of outliers (removed points) to still use the scenario as training data
+    :return: Tuple of (cleaned_df, should_save) - cleaned_df is the modified dataframe, should_save is a boolean indicating
+             whether the dataframe should be saved (False if too many outliers)
+    """
+    print("=====Cleaning up expert trajectory outliers=====")
+
+    # Get all expert trajectory rows
+    expert_rows = df[df["Expert_trajectory"] == 1]
+    total_expert_points = len(expert_rows)
+
+    # Get all corridor columns
+    corridor_columns = [col for col in df.columns if "Corridor" in col]
+
+    # Count timesteps in each corridor for the expert trajectory
+    corridor_timestep_counts = {}
+    for corridor in corridor_columns:
+        expert_in_corridor = df[(df["Expert_trajectory"] == 1) & (df[corridor] == 1)]
+        corridor_timestep_counts[corridor] = len(expert_in_corridor)
+
+    # Find the corridor with the most timesteps
+    main_corridor = max(corridor_timestep_counts, key=corridor_timestep_counts.get)
+    main_corridor_count = corridor_timestep_counts[main_corridor]
+
+    if verbose:
+        print("Expert trajectory timesteps per corridor:")
+        for corridor, count in sorted(corridor_timestep_counts.items(), key=lambda x: x[1], reverse=True):
+            print(f"\t{corridor}: {count} timesteps")
+        print(f"\nMain corridor: {main_corridor} with {main_corridor_count} timesteps")
+
+    # Identify outliers (expert points in other corridors)
+    outlier_mask = (df["Expert_trajectory"] == 1) & (df[main_corridor] == 0)
+    num_outliers = outlier_mask.sum()
+
+    if verbose or num_outliers > 0:
+        print(f"\nFound {num_outliers} outlier timesteps out of {total_expert_points} total expert points")
+
+    if num_outliers > 0:
+        if verbose:
+            # Show which corridors have outliers
+            for corridor in corridor_columns:
+                if corridor == main_corridor:
+                    continue
+                outliers_in_corridor = df[(df["Expert_trajectory"] == 1) & (df[corridor] == 1)]
+                if len(outliers_in_corridor) > 0:
+                    print(f"\tOutliers in {corridor}: {len(outliers_in_corridor)} timesteps")
+
+        # Remove expert trajectory markers only from nodes that are NOT in the main corridor
+        # Nodes in multiple corridors (including main_corridor) will keep their Expert_trajectory flag
+        df.loc[outlier_mask, "Expert_trajectory"] = 0
+        print("Removed expert trajectory marker from outlier points")
+
+        # Ensure all nodes in the main corridor are marked as expert trajectory
+        # This preserves nodes that are in multiple corridors (one being main_corridor)
+        df.loc[df[main_corridor] == 1, "Expert_trajectory"] = 1
+        print(f"Set {main_corridor} as the expert trajectory (all points in this corridor are now marked)")
+
+    # Check if outlier ratio is acceptable
+    should_save = num_outliers <= max_outliers
+
+    if not should_save:
+        print(
+            f"\n*** WARNING: Number of outliers ({num_outliers}) exceeds maximum threshold ({max_outliers} outliers). ***"
+        )
+        print("*** Dataframe will NOT be saved due to too many trajectory outliers")
+    else:
+        if num_outliers == 0:
+            print("Expert trajectory stays in the same corridor - no outliers found")
+        else:
+            print(f"{num_outliers} outliers were corrected - dataframe will be saved")
+
+    return df, should_save
