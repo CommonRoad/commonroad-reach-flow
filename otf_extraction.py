@@ -173,7 +173,7 @@ class SizeCost(core.driving_corridor.cost_functions.DynamicDrivabilityCost):
                     conn_comp_area + node_area
                 )  # sum up the area of reachable sets for full Connected Component
 
-            cost = np.exp(conn_comp_area) * self._scaling  # compute e^(sum(area reachnodes)
+            cost = np.exp(-conn_comp_area) * self._scaling  # compute e^(sum(area reachnodes)
 
         if config.verbose:
             self.cost_visualizer.add_node(time_step, cost)
@@ -653,9 +653,9 @@ class Runner:
     def _create_drivability_cost(
         overlap_free: bool = True,
     ) -> core.driving_corridor.cost_functions.DynamicDrivabilityCost:
-        # cost_factory = core.driving_corridor.cost_functions.DynamicCostFactory
-        # return cost_factory.make_area_cost(0.001, overlap_free)
-        return SizeCost(0.001)
+        cost_factory = core.driving_corridor.cost_functions.DynamicCostFactory
+        return cost_factory.make_area_cost(0.001, overlap_free)
+        # return SizeCost(0.001)
 
     @staticmethod
     def _convert_trajectory_to_curvilinear(
