@@ -11,15 +11,12 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy
 import torch
-import tqdm
 from torch.utils.tensorboard import SummaryWriter
 
-from irl.environmets.cr_mdp import ReachGraphMDP
-from irl.expert_trajectories import generate_demonstrations
+from irl.dataloader import ScenarioDataLoader
 from irl.IRL_agent import MaximumEntropyDeepIRL, load_network_checkpoint
 from irl.transformer_net import TransformerRewardNetwork
 from irl.utils import config
-from irl.value_iteration import ValueIterationAgent
 
 
 def set_seed(seed):
@@ -175,93 +172,71 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
         print(f"\tReward net setup took {time.perf_counter() - tic:3f} seconds")
 
     tic = time.perf_counter()
-    if full_training:  # Train on all available scenarios
-        # -- environment setup --
-        # NB: might encounter relative path problems when running, adding './.' at the start of each path might work
-        folderpath_train = (
-            f"../../{config.folder_path_DF_csv_train}"  # Assuming all training csv are in the same folder
-        )
-        folderpath_val = f"../../{config.folder_path_DF_csv_val}"  # Assuming all training csv are in the same folder
-        folderpath_test = f"../../{config.folder_path_DF_csv_test}"
 
-        training_files = [entry.name for entry in os.scandir(folderpath_train) if entry.is_file()]
-        validation_files = [entry.name for entry in os.scandir(folderpath_val) if entry.is_file()]
-        test_files = [entry.name for entry in os.scandir(folderpath_test) if entry.is_file()]
-
-    else:  # Shorter training with a few hardcoded scenarios, good NN accuracy is not expected
-        folderpath_train = (
-            f"../../{config.folder_path_DF_csv_train}"  # add './.' at the start if not using relative paths
+    # Initialize dataloader
+    if full_training:
+        # Train on all available scenarios
+        dataloader = ScenarioDataLoader(
+            enable_cache=True,
+            verbose=verbose,
         )
-        folderpath_val = f"../../{config.folder_path_DF_csv_val}"  # add './.' at the start if not using relative paths
-        folderpath_test = (
-            f"../../{config.folder_path_DF_csv_test}"  # add './.' at the start if not using relative paths
-        )
-
+    else:
+        # Shorter training with a few hardcoded scenarios
         training_files = [
-            "DEU_LocationALower11-1_111801_T-1950_ConnCompGraph.csv",
-            "DEU_LocationALower11-1_114501_T-4650_ConnCompGraph.csv",
-            "DEU_LocationALower11-1_116601_T-6750_ConnCompGraph.csv",
-            "DEU_LocationALower56-1_561351_T-1500_ConnCompGraph.csv",
-            "DEU_LocationAUpper47-1_4710651_T-10800_ConnCompGraph.csv",
-            #
-            # "DEU_LocationCLower4-1_45701_T-5850_ConnCompGraph.csv",
-            # "DEU_LocationCLower4-1_417851_T-18000_ConnCompGraph.csv",
-            # "DEU_LocationCLower4-1_421751_T-21900_ConnCompGraph.csv",
-            # "DEU_LocationELower21-1_217801_T-7950_ConnCompGraph.csv",
-            # "DEU_LocationFUpper60-1_6019951_T-20100_ConnCompGraph.csv"
-        ]  # add filenames here
+            "DEU_LocationBLower2-1_210304_T-10350_ConnCompGraph.csv",
+            "DEU_LocationBLower2-1_223401_T-23550_ConnCompGraph.csv",
+            "DEU_LocationBLower2-1_219951_T-20100_ConnCompGraph.csv",
+            "DEU_LocationBUpper2-1_2451_T-600_ConnCompGraph.csv",
+            "DEU_LocationBLower2-1_26301_T-6450_ConnCompGraph.csv",
+        ]
         validation_files = [
-            "DEU_LocationALower12-1_127351_T-7500_ConnCompGraph.csv",
-            "DEU_LocationALower57-1_5717101_T-17250_ConnCompGraph.csv",
-            # "DEU_LocationCUpper6-1_612601_T-12750_ConnCompGraph.csv",
-            # "DEU_LocationDLower10-1_1011401_T-11550_ConnCompGraph.csv",
-            # "DEU_LocationELower24-1_245851_T-6000_ConnCompGraph.csv"
+            "DEU_LocationBLower2-1_24201_T-4350_ConnCompGraph.csv",
+            "DEU_LocationBUpper2-1_21801_T-1950_ConnCompGraph.csv",
         ]
         test_files = [
-            "DEU_LocationALower39-1_3912151_T-12300_ConnCompGraph.csv",
-            "DEU_LocationAUpper37-1_375101_T-5250_ConnCompGraph.csv",
-            "DEU_LocationFLower60-1_607801_T-7950_ConnCompGraph.csv",
+            "DEU_LocationBLower2-1_222651_T-22800_ConnCompGraph.csv",
+            "DEU_LocationBUpper2-1_211401_T-11550_ConnCompGraph.csv",
+            "DEU_LocationBUpper2-1_220401_T-20550_ConnCompGraph.csv",
         ]
 
-    if verbose_timings:
-        print(f"\tFile setup took {time.perf_counter() - tic:3f} seconds")
+        dataloader = ScenarioDataLoader(
+            train_files=training_files,
+            val_files=validation_files,
+            test_files=test_files,
+            enable_cache=True,
+            verbose=verbose,
+        )
 
-    # Cache expert demonstrations based on training_file name
-    demonstrations_cache = {}
-    mdp_cache = {}
+    if verbose_timings:
+        print(f"\tDataloader setup took {time.perf_counter() - tic:3f} seconds")
+
+    # Get dataset sizes for logging
+    dataset_sizes = dataloader.get_sizes()
+    if verbose:
+        print(
+            f"Dataloader initialized with {dataset_sizes['train']} train, "
+            f"{dataset_sizes['val']} val, {dataset_sizes['test']} test scenarios"
+        )
 
     for epoch in range(n_epochs):
         print(f"\n=== Epoch {epoch+already_trained_epochs}/{n_epochs-1+already_trained_epochs} ===")
         # --- Training step ---
         i_train = 0  # Iterator used for tensorboard logging
-        for training_file in tqdm.tqdm(training_files):
+        for scenario_item, demonstrations in dataloader.iterate_train(
+            generate_demonstrations_flag=True,
+            n_trajectories=n_trajectories,
+            discount_factor=discount,
+            seed=seed,
+            show_progress=True,
+        ):
             reward_net.train()  # Ensure the reward network is in training mode
             tic = time.perf_counter()
             tic_time_per_scenario = time.perf_counter()
-            # ---- Creating Environment ----
-            # OPTIMIZATION: Cache the entire MDP object
-            if training_file not in mdp_cache:
-                mdp_cache[training_file] = ReachGraphMDP(
-                    initial_state_distribution=0,
-                    render_mode="rgb_array",
-                    csv_filepath=f"{folderpath_train}{training_file}",
-                )
-            mdp = mdp_cache[training_file]
+
+            mdp = scenario_item.env
+
             if verbose_timings:
-                print(f"\tEnvironment setup took {time.perf_counter() - tic:3f} seconds")
-            # ---- Initializing Expert Agent and generating Demonstrations ----
-            tic = time.perf_counter()
-            # OPTIMIZATION: Cache demonstrations based on training_file name
-            if training_file not in demonstrations_cache:
-                expert_agent = ValueIterationAgent(mdp, gamma=discount, epsilon=1e-5)
-                demonstrations_cache[training_file] = generate_demonstrations(
-                    expert_agent, mdp, n_trajectories, jitter=0, seed=seed, full_coverage=False
-                )
-            demonstrations = demonstrations_cache[training_file]
-            if verbose_timings:
-                print(
-                    f"\tInitializing Expert Agent and generating Demonstrations took {time.perf_counter() - tic:3f} seconds"
-                )
+                print(f"\tEnvironment setup (from dataloader) took {time.perf_counter() - tic:3f} seconds")
 
             # ---- Training the Reward Network ----
             tic = time.perf_counter()
@@ -275,7 +250,7 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
                 gamma=discount,
             )
             if verbose_timings:
-                print(f"\tInitializing IRL Agent and took {time.perf_counter() - tic:3f} seconds")
+                print(f"\tInitializing IRL Agent took {time.perf_counter() - tic:3f} seconds")
             tic = time.perf_counter()
             rewards, metrics = maxent_deep_irl.train()
             if verbose_timings:
@@ -284,7 +259,7 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
                     f"\tTraining for {n_iterations} iterations took {toc - tic:3f} seconds, per iteration: {(toc-tic)/n_iterations:3f} seconds"
                 )
 
-            log_index = (epoch + already_trained_epochs) * len(training_files) + i_train
+            log_index = (epoch + already_trained_epochs) * dataset_sizes["train"] + i_train
             writer.add_scalar("Reward/mean", rewards.mean(), log_index)
             writer.add_scalar("Reward/std", rewards.std(), log_index)
             writer.add_scalar("Time/per_scenario_training", (time.perf_counter() - tic_time_per_scenario), log_index)
@@ -296,35 +271,23 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
                 print(f"\tEstimated reward: {rewards}")
                 print("-" * 80)
 
-            # if epoch == n_epochs - 1:  # add calculated rewards to the csv files when training is finished
-            #     add_rewards_to_csv(mdp, rewards, f"{folderpath_train}_afterTraining", folderpath_train, training_file)
-
             i_train += 1
 
         # --- Validation ---
         reward_net.eval()  # Change to evaluation mode during Validation.
         i_val = 0  # Iterator used for tensorboard logging
         found_trajectories_list = []
+        maxent_deep_irl_val = None  # Store last validator for checkpoint saving
         with torch.no_grad():  # Optimization: No gradients needed for final testing
-            for validation_file in tqdm.tqdm(validation_files):
+            for scenario_item in dataloader.iterate_val(show_progress=True):
                 tic_time_per_scenario = time.perf_counter()
                 n_trajectories_val = 1  # no Trajectories needed for validation, but variable must be filled...
 
-                # ---- Creating Environment ----
-                # OPTIMIZATION: Cache the entire MDP object
-                if validation_file not in mdp_cache:
-                    mdp_cache[validation_file] = ReachGraphMDP(
-                        initial_state_distribution=0,
-                        render_mode="rgb_array",
-                        csv_filepath=f"{folderpath_val}{validation_file}",
-                    )
-                mdp = mdp_cache[validation_file]
-
-                # ---- Using Empty Demonstrations ----
+                mdp = scenario_item.env
                 demonstrations = []  # Dont need demonstrations for validation
 
                 # ---- Validating the Reward Network ----
-                maxent_deep_irl = MaximumEntropyDeepIRL(
+                maxent_deep_irl_val = MaximumEntropyDeepIRL(
                     mdp,
                     demonstrations,
                     reward_net,
@@ -334,8 +297,8 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
                     gamma=discount,
                 )
 
-                log_index = (epoch + already_trained_epochs) * len(validation_files) + i_val
-                agent_found_expert_traj = maxent_deep_irl.validate()
+                log_index = (epoch + already_trained_epochs) * dataset_sizes["val"] + i_val
+                agent_found_expert_traj = maxent_deep_irl_val.validate()
                 found_trajectories_list.append(agent_found_expert_traj)
                 writer.add_scalar(
                     f"Validation/Expert_trajectory_Epoch{epoch+already_trained_epochs}",
@@ -352,63 +315,53 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
                 i_val += 1
         writer.add_scalar(
             "Validation/Percentage_Expert_Trajectory_Found",
-            sum(found_trajectories_list) / len(found_trajectories_list),
+            sum(found_trajectories_list) / len(found_trajectories_list) if found_trajectories_list else 0,
             epoch + already_trained_epochs,
         )
 
         # --- Save reward network checkpoint ---
-        maxent_deep_irl.save_network_checkpoint(epoch=epoch + already_trained_epochs)
+        if maxent_deep_irl_val is not None:
+            maxent_deep_irl_val.save_network_checkpoint(epoch=epoch + already_trained_epochs)
 
-    if epoch == n_epochs - 1:  # after all epochs finished
-        # --- Test ---
-        reward_net.eval()
-        i_test = 0  # Iterator used for tensorboard logging
-        found_trajectories_list = []
-        with torch.no_grad():  # Optimization: No gradients needed for final testing
-            for test_file in tqdm.tqdm(test_files):
-                tic_time_per_scenario = time.perf_counter()
-                n_trajectories_test = (
-                    n_trajectories_val  # no Trajectories needed for test, but variable must be filled...
-                )
-                # ---- Creating Environment ----
-                if test_file not in mdp_cache:
-                    mdp_cache[test_file] = ReachGraphMDP(
-                        initial_state_distribution=0,
-                        render_mode="rgb_array",
-                        csv_filepath=f"{folderpath_test}{test_file}",
-                    )
-                mdp = mdp_cache[test_file]
+    # --- Test (after all epochs) ---
+    reward_net.eval()
+    i_test = 0  # Iterator used for tensorboard logging
+    found_trajectories_list = []
+    with torch.no_grad():  # Optimization: No gradients needed for final testing
+        for scenario_item in dataloader.iterate_test(show_progress=True):
+            tic_time_per_scenario = time.perf_counter()
+            n_trajectories_test = 1  # no Trajectories needed for test, but variable must be filled...
 
-                # ---- Using Empty Demonstrations ----
-                demonstrations = []  # Dont need demonstrations for test
+            mdp = scenario_item.env
+            demonstrations = []  # Dont need demonstrations for test
 
-                # ---- Validating the Reward Network ----
-                maxent_deep_irl = MaximumEntropyDeepIRL(
-                    mdp,
-                    demonstrations,
-                    reward_net,
-                    optimizer,
-                    iterations=n_trajectories_test,
-                    current_epoch=epoch + already_trained_epochs,
-                    gamma=discount,
-                )
-
-                agent_found_expert_traj = maxent_deep_irl.validate()
-                found_trajectories_list.append(agent_found_expert_traj)
-
-                log_index = (epoch + already_trained_epochs) * len(test_files) + i_test
-                writer.add_scalar(
-                    f"Test/Expert_trajectory_Epoch{epoch+already_trained_epochs}", agent_found_expert_traj, i_test
-                )
-                writer.add_scalar("Time/per_scenario_test", (time.perf_counter() - tic_time_per_scenario), log_index)
-                writer.add_scalar("Time/n_states_test", (time.perf_counter() - tic_time_per_scenario), mdp.n_states)
-
-                i_test += 1
-            writer.add_scalar(
-                "Test/Percentage_Expert_Trajectory_Found",
-                sum(found_trajectories_list) / len(found_trajectories_list),
-                epoch + already_trained_epochs,
+            # ---- Validating the Reward Network ----
+            maxent_deep_irl = MaximumEntropyDeepIRL(
+                mdp,
+                demonstrations,
+                reward_net,
+                optimizer,
+                iterations=n_trajectories_test,
+                current_epoch=n_epochs - 1 + already_trained_epochs,
+                gamma=discount,
             )
+
+            agent_found_expert_traj = maxent_deep_irl.validate()
+            found_trajectories_list.append(agent_found_expert_traj)
+
+            log_index = (n_epochs - 1 + already_trained_epochs) * dataset_sizes["test"] + i_test
+            writer.add_scalar(
+                f"Test/Expert_trajectory_Epoch{n_epochs - 1 + already_trained_epochs}", agent_found_expert_traj, i_test
+            )
+            writer.add_scalar("Time/per_scenario_test", (time.perf_counter() - tic_time_per_scenario), log_index)
+            writer.add_scalar("Time/n_states_test", (time.perf_counter() - tic_time_per_scenario), mdp.n_states)
+
+            i_test += 1
+        writer.add_scalar(
+            "Test/Percentage_Expert_Trajectory_Found",
+            sum(found_trajectories_list) / len(found_trajectories_list),
+            n_epochs - 1 + already_trained_epochs,
+        )
     writer.flush()
 
 
