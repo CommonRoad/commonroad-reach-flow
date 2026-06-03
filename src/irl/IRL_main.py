@@ -81,7 +81,7 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
     tic = time.perf_counter()
     verbose = config.verbose
     verbose_timings = False
-    full_training = True
+    full_training = False
     writer = create_writer()
 
     # - Training setup -
@@ -107,48 +107,31 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
 
     # -- Reward network setup --
     tic = time.perf_counter()
-    if reward_net is None and optimizer is None:
-        # --- Transformer network ---
-        if config.USE_TRANSFORMER:
-            reward_net = TransformerRewardNetwork(
-                num_features=config.N_FEATURES,  # defined in config.py to enable iteration over multiple envs/scenarios
-                dim_model=64,  # Transformer hidden dimension
-                num_heads=4,  # Number of attention heads
-                num_layers=2,  # Number of transformer layers
-                dim_feedforward=128,  # FFN dimension
-                dropout=0.1,
-                use_positional_encoding=False,  # No positional relationship between individual features
-            )
-            optimizer = torch.optim.Adam(reward_net.parameters(), lr=1e-3)
-        else:
-            # --- Fully connected network ---
-            reward_net = torch.nn.Sequential(
-                OrderedDict(
-                    [
-                        ("input_layer", torch.nn.Linear(config.N_FEATURES, 8)),
-                        ("relu1", torch.nn.ReLU()),
-                        ("hidden_layer", torch.nn.Linear(8, 16)),
-                        ("relu2", torch.nn.ReLU()),
-                        ("output_layer", torch.nn.Linear(16, 1)),
-                    ]
-                )
-            )
-            optimizer = torch.optim.Adagrad(reward_net.parameters(), lr=0.05)
-    elif reward_net is None and optimizer is not None:
+    hparams = {"discount": discount, "n_trajectories": n_trajectories, "seed": seed}
+    if reward_net is None:
         print("No reward network provided, using default")
-        # --- Transformer network ---
+
         if config.USE_TRANSFORMER:
+            hparams = {
+                **hparams,
+                "dim_model": 64,
+                "num_heads": 4,
+                "num_layers": 2,
+                "dim_feedforward": 128,
+                "dropout": 0.1,
+                "use_positional_encoding": False,
+            }
+
             reward_net = TransformerRewardNetwork(
-                num_features=config.N_FEATURES,  # defined in config.py to enable iteration over multiple envs/scenarios
-                dim_model=64,  # Transformer hidden dimension
-                num_heads=4,  # Number of attention heads
-                num_layers=2,  # Number of transformer layers
-                dim_feedforward=128,  # FFN dimension
-                dropout=0.1,
-                use_positional_encoding=False,  # No positional relationship between individual features
+                num_features=config.N_FEATURES,
+                dim_model=hparams["dim_model"],
+                num_heads=hparams["num_heads"],
+                num_layers=hparams["num_layers"],
+                dim_feedforward=hparams["dim_feedforward"],
+                dropout=hparams["dropout"],
+                use_positional_encoding=hparams["use_positional_encoding"],
             )
         else:
-            # --- Fully connected network ---
             reward_net = torch.nn.Sequential(
                 OrderedDict(
                     [
@@ -160,13 +143,29 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
                     ]
                 )
             )
-    elif reward_net is not None and optimizer is None:
+    else:
+        # extract hparams from the network
+        if isinstance(reward_net, TransformerRewardNetwork):
+            hparams = {
+                **hparams,
+                "dim_model": reward_net.dim_model,
+                "num_heads": reward_net.num_heads,
+                "num_layers": reward_net.num_layers,
+                "dim_feedforward": reward_net.dim_feedforward,
+                "dropout": reward_net.dropout,
+                "use_positional_encoding": reward_net.use_positional_encoding,
+            }
+
+    if optimizer is None:
         print("No optimizer provided, using default")
-        # --- Transformer network ---
-        if config.USE_TRANSFORMER:
-            optimizer = torch.optim.Adam(reward_net.parameters(), lr=1e-3)
+        if isinstance(reward_net, TransformerRewardNetwork):
+            hparams["optimizer_lr"] = 1e-3
+            optimizer = torch.optim.Adam(reward_net.parameters(), lr=hparams["optimizer_lr"])
         else:
-            optimizer = torch.optim.Adagrad(reward_net.parameters(), lr=0.05)
+            hparams["optimizer_lr"] = 0.05
+            optimizer = torch.optim.Adagrad(reward_net.parameters(), lr=hparams["optimizer_lr"])
+    else:
+        hparams["optimizer_lr"] = optimizer.param_groups
 
     if verbose_timings:
         print(f"\tReward net setup took {time.perf_counter() - tic:3f} seconds")
@@ -212,6 +211,7 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
 
     # Get dataset sizes for logging
     dataset_sizes = dataloader.get_sizes()
+    hparams = {**hparams, **dataset_sizes}  # Combine hparams with dataset sizes for logging
     if verbose:
         print(
             f"Dataloader initialized with {dataset_sizes['train']} train, "
@@ -357,11 +357,18 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
             writer.add_scalar("Time/n_states_test", (time.perf_counter() - tic_time_per_scenario), mdp.n_states)
 
             i_test += 1
+
+        expert_percentage = sum(found_trajectories_list) / len(found_trajectories_list)
+        print(f"Test/Percentage_Expert_Trajectory_Found: {expert_percentage}")
         writer.add_scalar(
             "Test/Percentage_Expert_Trajectory_Found",
-            sum(found_trajectories_list) / len(found_trajectories_list),
+            expert_percentage,
             n_epochs - 1 + already_trained_epochs,
         )
+        # write params with test metrics for easier comparison in the end
+        writer.add_hparams(
+            hparams, metric_dict={"Test/Percentage_Expert_Trajectory_Found": expert_percentage}
+        )  # Log hyperparameters to tensorboard for tracking and comparison
     writer.flush()
 
 
@@ -385,6 +392,7 @@ def create_writer(base_dir=config.LOGDIR, experiment_name=None, run_name=None):
         run_name = f"{run_name}_{config.time_at_computation}_Seed{config.SEED}"
 
     log_dir = os.path.join(base_dir, experiment_name, run_name)
+    print(f"Logging to {os.path.abspath(log_dir)}")
     return SummaryWriter(log_dir)
 
 
