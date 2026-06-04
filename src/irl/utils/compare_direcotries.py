@@ -347,8 +347,8 @@ def compare_directories(dir1: Path, dir2: Path, visualize: bool = False, visuali
 
 
 def main():
-    dir1 = Path("../../../data/trajectories/dataframes/csv_area_2")
-    dir2 = Path("../../../data/trajectories/dataframes/csv_traj_3")
+    dir1 = Path("../../../data/trajectories/dataframes/csv_area_fix")
+    dir2 = Path("../../../data/trajectories/dataframes/csv_traj_fix")
 
     visualize_differences = True
     visulization_limit = 10

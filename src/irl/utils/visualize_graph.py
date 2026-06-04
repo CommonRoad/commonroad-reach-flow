@@ -133,6 +133,8 @@ def get_node_color(corridors):
         8: np.array([0.80, 0.50, 0.60]),  # Soft Pink
         9: np.array([0.50, 0.70, 0.50]),  # Soft Mint
         10: np.array([0.70, 0.60, 0.40]),  # Soft Khaki
+        11: np.array([0.60, 0.40, 0.80]),
+        12: np.array([0.80, 0.40, 0.40]),
     }
 
     if len(corridors) == 0:
@@ -940,15 +942,15 @@ def compare_versions_of_comp_graph(path_one, path_two):
 
 # Example usage
 if __name__ == "__main__":
-    # # How to create visulatizion for one specific scenario
-    # # Specify the scenario name
-    # base_path = "../../../data/trajectories/dataframes/csv_t_d"
-    # scenario_name = "DEU_LocationDUpper10-1_1012751_T-12900"
-    #
-    # # Visualize the scenario
-    # visualize_scenario(base_path,scenario_name)
+    # How to create visulatizion for one specific scenario
+    # Specify the scenario name
+    base_path = "../../../data/trajectories/dataframes/csv_traj_fix"
+    scenario_name = "DEU_LocationBUpper2-1_217551_T-17700"
+
+    # Visualize the scenario
+    visualize_scenario(base_path, scenario_name)
 
     # How to create visualization for 10 random scenarios at once
-    compare_versions_of_comp_graph(
-        "../../../data/trajectories/dataframes/csv_area", "../../../data/trajectories/dataframes/csv_traj"
-    )
+    # compare_versions_of_comp_graph(
+    #     "../../../data/trajectories/dataframes/csv_area", "../../../data/trajectories/dataframes/csv_traj"
+    # )

@@ -306,10 +306,13 @@ class Runner:
         ego_vehicle_id = self.planning_problem.planning_problem_id - 90000
         ego_obstacle = self.scenario.obstacle_by_id(ego_vehicle_id)
         if ego_obstacle.initial_state.time_step != self.planning_problem.initial_state.time_step:
-            raise Exception(
+            print(
                 f"Ego Vehicle initial state {ego_obstacle.initial_state} is not fitting the planning problem initial state {self.planning_problem.initial_state}"
             )
-
+        if ego_obstacle.initial_state.time_step > self.planning_problem_length:
+            raise Exception(
+                f"Scenario initial state time step {ego_obstacle.initial_state.time_step} is after the end of the planning problem at time step {self.step_end}."
+            )
         ego_trajectory_cartesian = ego_obstacle.prediction.trajectory
         # check if trajectory of ego vehicle is long enough (has enough timesteps)
         # if it has > min_timesteps, keep this ego vehicle and just cut the scenario length
@@ -710,10 +713,11 @@ def identify_driving_corridors():
     # Ensure deterministic behavior
     _set_deterministic_seeds()
 
-    convert_all_files_at_location = True
+    convert_all_files_at_location = False
     convert_previously_unconverted_files = False
 
-    writer = SummaryWriter(f"runs/CSV_generation/{config.HEURISTIC}_{config.time_at_computation}")
+    writer = SummaryWriter(f"runs/CSV_generation/{config.time_at_computation}_{config.HEURISTIC}")
+    error_log: list[str] = []  # accumulates "scenario_name: exception message" entries
     hparam_dict = {
         "heuristic": config.HEURISTIC,
         "deterministic": config.DETERMINISTIC,
@@ -726,7 +730,7 @@ def identify_driving_corridors():
 
     if convert_all_files_at_location and not convert_previously_unconverted_files:
         i = 0
-        highD_scenario_folder = "scenarios/highD_converted_ego/"
+        highD_scenario_folder = "scenarios/highD_converted_ego_fix/"
         # target_scenario = "DEU_LocationBUpper2-1_212151_T-12300.xml"  # Target scenario for draw_with_slider
         with os.scandir(highD_scenario_folder) as file_iterator:
             for file in file_iterator:
@@ -776,11 +780,19 @@ def identify_driving_corridors():
                     print(f"Error in scenario {scenario_name}: {e}")
                     writer.add_scalar("Corridors", 0, i)
                     writer.add_scalar("Error", 1, i)
+                    error_log.append(f"**{scenario_name}**: {e}")
+                    writer.add_text(
+                        "Errors",
+                        "\n\n".join(error_log),
+                        global_step=i,
+                    )
 
+            if error_log:
+                writer.add_text("Errors/Summary", f"Total errors: {len(error_log)}\n\n" + "\n\n".join(error_log))
             writer.flush()
 
     else:
-        highD_scenario_folder = "scenarios/highD_converted_ego/"
+        highD_scenario_folder = "scenarios/highD_converted_ego_fix/"
         highD_scenario_names = pd.read_csv("data/trajectories/dataframes/unconverted_files.csv")
         print(highD_scenario_names)
         highD_scenario_names = highD_scenario_names["0"].tolist()
@@ -828,6 +840,15 @@ def identify_driving_corridors():
                 print(f"Error in scenario {scenario_name}: {e}")
                 writer.add_scalar("Corridors", 0, i)
                 writer.add_scalar("Error", 1, i)
+                error_log.append(f"**{scenario_name}**: {e}")
+                writer.add_text(
+                    "Errors",
+                    "\n\n".join(error_log),
+                    global_step=i,
+                )
+
+        if error_log:
+            writer.add_text("Errors/Summary", f"Total errors: {len(error_log)}\n\n" + "\n\n".join(error_log))
         writer.flush()
 
 
