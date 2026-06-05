@@ -366,67 +366,82 @@ class Runner:
         # dynamic obstacle id of ego vehicle = planning_problem_id - 90,000
         # reason: converter code planning_problem.py line 126: id = ego_vehicle_id + 100,000 and job_consumer.py line 172 dynamic obstacle id = obstacle_id + 10,000
         # prediction: trajectory contains the ground-truth trajectory of the obstacle
-        ego_vehicle_id = self.planning_problem.planning_problem_id - 90000
-        ego_obstacle = self.scenario.obstacle_by_id(ego_vehicle_id)
-        if ego_obstacle.initial_state.time_step != self.planning_problem.initial_state.time_step:
-            print(
-                f"Ego Vehicle initial state {ego_obstacle.initial_state} is not fitting the planning problem initial state {self.planning_problem.initial_state}"
-            )
+        while True:
+            ego_vehicle_id = self.planning_problem.planning_problem_id - 90000
+            ego_obstacle = self.scenario.obstacle_by_id(ego_vehicle_id)
+            if ego_obstacle.initial_state.time_step != self.planning_problem.initial_state.time_step:
+                raise Exception(
+                    f"Ego Vehicle initial state {ego_obstacle.initial_state} is not fitting the "
+                    f"planning problem initial state {self.planning_problem.initial_state}"
+                )
 
-        ego_trajectory_cartesian = None
-        if ego_obstacle.prediction:
-            # after resampling, prediction could also be none, if length of trajectory before resampling < self.dt
-            ego_trajectory_cartesian = ego_obstacle.prediction.trajectory
-        # check if trajectory of ego vehicle is long enough (has enough timesteps)
-        # if it has > min_timesteps, keep this ego vehicle and just cut the scenario length
-        if (
-            ego_trajectory_cartesian
-            and len(ego_trajectory_cartesian.state_list) >= self.min_planning_problem_length
-            and len(ego_trajectory_cartesian.state_list) < self.planning_problem_length
-        ):
-            if self.verbose:
-                print(
-                    f"Ego Vehicle trajectory too short. Planning Problem will be cut to {len(ego_trajectory_cartesian.state_list)} timesteps."
-                )
-            self.planning_problem_length = len(ego_trajectory_cartesian.state_list)
-            self.step_end = self.planning_problem_length - self.planning_cycle_steps
-        # if it has less, then exchange ego vehicle with another obstacle that has a long enough trajectory, to ensure that we have a long enough expert trajectory for the otf extraction
-        elif (not ego_trajectory_cartesian) or (
-            len(ego_trajectory_cartesian.state_list) < self.min_planning_problem_length
-        ):
-            if self.verbose:
-                print(
-                    "Ego Vehicle trajectory too short or does not exist. Ego vehicle will be exchanged to first obstacle with long enough trajectory."
-                )
-            # select the first obstacle that has self.planning_problem_length timesteps in trajectory
-            found_long_trajectory = False
-            for obstacle in self.scenario.obstacles:
-                if (
-                    obstacle.prediction
-                    and len(obstacle.prediction.trajectory.state_list) >= self.planning_problem_length
-                ):
-                    # set new ego vehicle
-                    ego_obstacle = obstacle
-                    ego_trajectory_cartesian = obstacle.prediction.trajectory
-                    # Convert final_state to GoalRegion
-                    final_state = obstacle.prediction.trajectory.final_state
-                    goal_region = _convert_final_state_to_goal_region(final_state)
-                    # Create new planning problem with updated ego vehicle and goal region
-                    self.planning_problem = PlanningProblem(
-                        planning_problem_id=obstacle.obstacle_id + 90000,
-                        initial_state=obstacle.initial_state,
-                        goal_region=goal_region,
-                        ego_id=obstacle.obstacle_id,
+            ego_trajectory_cartesian = None
+            if ego_obstacle.prediction:
+                ego_trajectory_cartesian = ego_obstacle.prediction.trajectory
+
+            # Case 1: trajectory exists but is shorter than desired — cut planning problem length and stop
+            if (
+                ego_trajectory_cartesian
+                and len(ego_trajectory_cartesian.state_list) >= self.min_planning_problem_length
+                and len(ego_trajectory_cartesian.state_list) < self.planning_problem_length
+            ):
+                if self.verbose:
+                    print(
+                        f"Ego Vehicle trajectory too short. Planning Problem will be cut to "
+                        f"{len(ego_trajectory_cartesian.state_list)} timesteps."
                     )
-                    found_long_trajectory = True
-                    break
+                self.planning_problem_length = len(ego_trajectory_cartesian.state_list)
+                self.step_end = self.planning_problem_length - self.planning_cycle_steps
+                break  # planning_problem_length was cut — stop
 
-            if not found_long_trajectory:
-                raise ValueError(
-                    f"No obstacle with trajectory of at least {self.planning_problem_length} timesteps found. "
-                    f"Scenario {self.scenario.scenario_id} cannot be used for trajectory extraction."
-                )
-        self.scenario.remove_obstacle(ego_obstacle)  # remove ego vehicle obstacle from scenario
+            # Case 2: no trajectory or below minimum — search for a replacement obstacle
+            elif (not ego_trajectory_cartesian) or (
+                len(ego_trajectory_cartesian.state_list) < self.min_planning_problem_length
+            ):
+                if self.verbose:
+                    print(
+                        "Ego Vehicle trajectory too short or does not exist. "
+                        "Ego vehicle will be exchanged to first obstacle with long enough trajectory."
+                    )
+                found_long_trajectory = False
+                for obstacle in self.scenario.obstacles:
+                    if (
+                        obstacle.prediction
+                        and len(obstacle.prediction.trajectory.state_list) >= self.planning_problem_length
+                    ):
+                        ego_obstacle = obstacle
+                        ego_trajectory_cartesian = obstacle.prediction.trajectory
+                        final_state = obstacle.prediction.trajectory.final_state
+                        goal_region = _convert_final_state_to_goal_region(final_state)
+                        self.planning_problem = PlanningProblem(
+                            planning_problem_id=obstacle.obstacle_id + 90000,
+                            initial_state=obstacle.initial_state,
+                            goal_region=goal_region,
+                            ego_id=obstacle.obstacle_id,
+                        )
+                        found_long_trajectory = True
+                        break
+
+                if not found_long_trajectory:
+                    raise ValueError(
+                        f"No obstacle with trajectory of at least {self.planning_problem_length} timesteps found. "
+                        f"Scenario {self.scenario.scenario_id} cannot be used for trajectory extraction."
+                    )
+
+            # Case 3: trajectory is long enough — nothing to do
+            else:
+                pass  # ego_obstacle and ego_trajectory_cartesian are valid as-is
+
+            # If the new ego's initial time_step is non-zero, re-cut and loop again to re-evaluate
+            if ego_obstacle.initial_state.time_step != 0:
+                self.scenario, planning_problems = cut_scenario_and_planning_problems(self.scenario, planning_problems)
+                self.planning_problem = list(planning_problems.planning_problem_dict.values())[0]
+                # continue loop to re-check the new ego vehicle
+            else:
+                break  # valid ego vehicle found with time_step == 0 — done
+
+        # we found a fitting ego vehicle, now we have to remove it from the scenario, so the ReachabilityAnalysis will not recognize it as an obstacle
+        self.scenario.remove_obstacle(ego_obstacle)
 
         self.world = World(self.scenario)
 
