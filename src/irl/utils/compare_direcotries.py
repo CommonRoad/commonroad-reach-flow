@@ -350,7 +350,7 @@ def main():
     dir1 = Path("../../../data/trajectories/dataframes/csv_area_fix")
     dir2 = Path("../../../data/trajectories/dataframes/csv_traj_fix")
 
-    visualize_differences = True
+    visualize_differences = False
     visulization_limit = 10
 
     for label, d in [("Directory A", dir1), ("Directory B", dir2)]:

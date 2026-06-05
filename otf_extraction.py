@@ -14,8 +14,9 @@ from commonroad.common.file_reader import CommonRoadFileReader
 from commonroad.common.util import AngleInterval, Interval
 from commonroad.geometry.shape import Rectangle
 from commonroad.planning.goal import GoalRegion
-from commonroad.planning.planning_problem import PlanningProblem
+from commonroad.planning.planning_problem import PlanningProblem, PlanningProblemSet
 from commonroad.scenario.scenario import Scenario
+from commonroad.scenario.state import InitialState
 from commonroad.scenario.trajectory import Trajectory
 from commonroad_clcs.clcs import CurvilinearCoordinateSystem
 from commonroad_clcs.config import CLCSParams
@@ -231,6 +232,66 @@ class SizeCost(core.driving_corridor.cost_functions.DynamicDrivabilityCost):
         return torch.tensor(training_features)
 
 
+def cut_scenario_and_planning_problems(
+    scenario: Scenario, planning_problems: PlanningProblemSet
+) -> tuple[Scenario, PlanningProblemSet]:
+    # currently we only take the first planning problem
+    # identify for first planning problem the ego vehicle
+    planning_problem: PlanningProblem = list(planning_problems.planning_problem_dict.values())[0]
+    ego_vehicle_id = planning_problem.planning_problem_id - 90000
+    ego_obstacle = scenario.obstacle_by_id(ego_vehicle_id)
+
+    # get starting timestep of ego_vehicle
+    ego_ts = ego_obstacle.initial_state.time_step
+
+    # cut the scenario so that we only start at the starting point of the ego vehicle
+    for obstacle in scenario.obstacles:
+        starts_before_ego = obstacle.initial_state.time_step < ego_ts
+        # cut the trajectory of the obstacle so that it only starts at ego_ts
+        if starts_before_ego:
+            # in this case the new initial state is in the state_list
+            states_to_remove = [
+                state for state in obstacle.prediction.trajectory.state_list if state.time_step < ego_ts
+            ]
+            # remove the cut-out states
+            for s in states_to_remove:
+                obstacle.prediction.trajectory.state_list.remove(s)
+
+            # when state_list is empty, remove the obstacle from the scenario
+            if len(obstacle.prediction.trajectory.state_list) == 0:
+                scenario.remove_obstacle(obstacle)
+                continue
+
+        # Shift all remaining trajectory timesteps
+        for s in obstacle.prediction.trajectory.state_list:
+            s.time_step -= ego_ts
+
+        if starts_before_ego:
+            # Initial state was cut away -> promote first trajectory state
+            new_initial_state = obstacle.prediction.trajectory.state_list.pop(0)
+            obstacle.initial_state = new_initial_state.convert_state_to_state(InitialState())
+            if len(obstacle.prediction.trajectory.state_list) == 0:
+                # when no trajectory is left anymore, set the prediction to None
+                obstacle.prediction = None
+        else:
+            # just update the timestep of the initial state as the initial state stays the initial state
+            obstacle.initial_state.time_step -= ego_ts
+
+        if obstacle.prediction:
+            # set initial timestep of trajectories to be consistent again
+            obstacle.prediction.trajectory.initial_time_step = obstacle.prediction.trajectory.state_list[0].time_step
+
+    # update the planning problem
+    planning_problem.initial_state.time_step = 0
+    assert planning_problem.initial_state.time_step == scenario.obstacle_by_id(ego_vehicle_id).initial_state.time_step
+    assert np.array_equal(
+        planning_problem.initial_state.position,
+        scenario.obstacle_by_id(ego_vehicle_id).initial_state.position,
+    )
+
+    return scenario, PlanningProblemSet([planning_problem])
+
+
 class Runner:
     dt: float
     planning_cycle_steps: int  # planning happens every x-th step
@@ -297,6 +358,8 @@ class Runner:
         self.scenario, planning_problems = CommonRoadFileReader(self.scenario_path).open()
         if self.verbose:
             print(f"\tdt: {self.dt}, scenario:{self.scenario.dt}, mod: {self.dt % self.scenario.dt}")
+        if list(planning_problems.planning_problem_dict.values())[0].initial_state.time_step != 0:
+            self.scenario, planning_problems = cut_scenario_and_planning_problems(self.scenario, planning_problems)
         self.scenario, planning_problems = resample_scenario(self.scenario, planning_problems, self.dt)
         self.planning_problem = list(planning_problems.planning_problem_dict.values())[0]
 
@@ -309,15 +372,16 @@ class Runner:
             print(
                 f"Ego Vehicle initial state {ego_obstacle.initial_state} is not fitting the planning problem initial state {self.planning_problem.initial_state}"
             )
-        if ego_obstacle.initial_state.time_step > self.planning_problem_length:
-            raise Exception(
-                f"Scenario initial state time step {ego_obstacle.initial_state.time_step} is after the end of the planning problem at time step {self.step_end}."
-            )
-        ego_trajectory_cartesian = ego_obstacle.prediction.trajectory
+
+        ego_trajectory_cartesian = None
+        if ego_obstacle.prediction:
+            # after resampling, prediction could also be none, if length of trajectory before resampling < self.dt
+            ego_trajectory_cartesian = ego_obstacle.prediction.trajectory
         # check if trajectory of ego vehicle is long enough (has enough timesteps)
         # if it has > min_timesteps, keep this ego vehicle and just cut the scenario length
         if (
-            len(ego_trajectory_cartesian.state_list) >= self.min_planning_problem_length
+            ego_trajectory_cartesian
+            and len(ego_trajectory_cartesian.state_list) >= self.min_planning_problem_length
             and len(ego_trajectory_cartesian.state_list) < self.planning_problem_length
         ):
             if self.verbose:
@@ -327,14 +391,20 @@ class Runner:
             self.planning_problem_length = len(ego_trajectory_cartesian.state_list)
             self.step_end = self.planning_problem_length - self.planning_cycle_steps
         # if it has less, then exchange ego vehicle with another obstacle that has a long enough trajectory, to ensure that we have a long enough expert trajectory for the otf extraction
-        elif len(ego_trajectory_cartesian.state_list) < self.min_planning_problem_length:
+        elif (not ego_trajectory_cartesian) or (
+            len(ego_trajectory_cartesian.state_list) < self.min_planning_problem_length
+        ):
             if self.verbose:
-                print("Ego Vehicle trajectory too short. Ego vehicle will be exchanged to TODO")
+                print(
+                    "Ego Vehicle trajectory too short or does not exist. Ego vehicle will be exchanged to first obstacle with long enough trajectory."
+                )
             # select the first obstacle that has self.planning_problem_length timesteps in trajectory
-            # TODO: should it be the first or a random one?
             found_long_trajectory = False
             for obstacle in self.scenario.obstacles:
-                if len(obstacle.prediction.trajectory.state_list) >= self.planning_problem_length:
+                if (
+                    obstacle.prediction
+                    and len(obstacle.prediction.trajectory.state_list) >= self.planning_problem_length
+                ):
                     # set new ego vehicle
                     ego_obstacle = obstacle
                     ego_trajectory_cartesian = obstacle.prediction.trajectory
@@ -713,7 +783,7 @@ def identify_driving_corridors():
     # Ensure deterministic behavior
     _set_deterministic_seeds()
 
-    convert_all_files_at_location = False
+    convert_all_files_at_location = True
     convert_previously_unconverted_files = False
 
     writer = SummaryWriter(f"runs/CSV_generation/{config.time_at_computation}_{config.HEURISTIC}")
