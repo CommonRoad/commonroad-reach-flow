@@ -43,6 +43,13 @@ Build the docker image by:
 ```bash
 docker build -t commonroad-reach-flow .
 ```
+### Setup folder structure for persistent data
+Make sure to create the needed folder structure for the docker volumes, so the folders exist. For simplicity, use the `setup_persistent_folder.sh` script, where you only have to give the path to the base directory, which should contain your persistent data for csv files, networks and tensorboard logging.
+```bash
+./setup_persistent_folder.sh ~/base/path/to/persistent/data
+```
+
+For running the docker container as your user (instead of root, in order to have full rights on the data written from the container), you have to create a .env file containig your user ID and group ID. This is already done in the setup script as well. 
 #### Docker CLI
 Mount all folders, that you want to contain persistent data. In the `dataframes` directory, we store the csv files of the `otf_extraction.py` script. In `networks` we store the neural networks after training with `IRL_main.py`. In the `scenarios` folder we store the xml files of the converted highD scenarios. In `runs` we save the logs from the tensorboard during CSV creation and IRL training. 
 
@@ -66,6 +73,10 @@ docker run \
   src/irl/IRL_main.py
 ```
 #### Docker Compose
+The docker compose runs the docker container with your user ID, so you have full access on the files created during the runs of the container. If you used the `setup_persistent_folder.sh` script, the .env file containing your user ID and group ID, is already created. If not, you can also run the following command:
+```bash
+echo -e "UID=$(id -u)\nGID=$(id -g)" > .env
+```
 In order to reduce the lines of code on the CLI for running the docker container, a docker compose file was provided. With this docker compose file, you can start two different scripts:
 ```bash
 docker compose run otf_extraction

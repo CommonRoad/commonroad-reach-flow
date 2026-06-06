@@ -1,6 +1,15 @@
 #!/bin/bash
 set -e
 
+# ── Fix missing passwd entry for dynamic host UID ────────────────────────────
+# torch/getpass call getpwuid() which requires the running UID to exist in
+# /etc/passwd. When running as a host UID it won't be there, so we add it.
+if ! whoami &>/dev/null; then
+    echo "appuser:x:$(id -u):$(id -g):App User:/tmp/home:/bin/bash" >> /etc/passwd
+    echo "[entrypoint] Registered UID $(id -u) in /etc/passwd"
+fi
+ 
+# ── Config swap ───────────────────────────────────────────────────────────────
 CONFIG_INTERNAL="/app/src/irl/utils/config.py"
 CONFIG_EXTERNAL="${EXTERNAL_CONFIG:-}"  # optional env var override
 

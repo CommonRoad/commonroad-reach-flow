@@ -68,6 +68,10 @@ WORKDIR /app
 # Copy the full project (needed for pip install -v . which builds C++ extensions)
 COPY . .
 
+# Make the whole app dir writable by any user so the entrypoint can swap config.py
+# when the container runs as the host user (non-root)
+RUN chmod -R a+w /app
+
 # Install the package with all its dependencies
 # uv pip install respects pyproject.toml; --system targets the system Python
 # Set compiler versions for C++ extension builds
@@ -78,6 +82,22 @@ RUN uv pip install --system -v .
 # Ensure spot shared libs are found at runtime
 ENV LD_LIBRARY_PATH="/usr/local/lib:${LD_LIBRARY_PATH}"
 ENV PYTHONPATH="/app/src:${PYTHONPATH}"
+
+# ── Non-root user compatibility ──────────────────────────────────────────────
+# When running as a host UID (e.g. user: "8986:8986"), that UID won't exist in
+# /etc/passwd, causing torch/getpass to crash. We make /etc/passwd writable so
+# the entrypoint can insert a dynamic entry at runtime.
+RUN chmod a+w /etc/passwd
+
+# Point all tool caches to /tmp which is always writable by any user
+ENV HOME="/tmp/home"
+ENV MPLCONFIGDIR="/tmp/matplotlib"
+ENV TORCH_HOME="/tmp/torch"
+ENV TORCHINDUCTOR_CACHE_DIR="/tmp/torchinductor"
+ENV XDG_CACHE_HOME="/tmp/cache"
+
+RUN mkdir -p /tmp/home /tmp/matplotlib /tmp/torch /tmp/torchinductor /tmp/cache && \
+    chmod -R a+w /tmp/home /tmp/matplotlib /tmp/torch /tmp/torchinductor /tmp/cache
 
 # Copy and register the entrypoint script
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
@@ -94,22 +114,7 @@ RUN mkdir -p \
     /app/scenarios \
     /app/runs
 
-# ── Volumes ──────────────────────────────────────────────────────────────────
-# Bind-mount your host directories to the same paths the scripts write to:
-#   docker run \
-#     -v $(pwd)/data/trajectories/dataframes:/app/data/trajectories/dataframes \
-#     -v $(pwd)/data/networks:/app/data/networks \
-#     -v $(pwd)/scenarios:/app/scenarios \
-#     -v $(pwd)/runs:/app/runs \
-#     -v $(pwd)/my_config.py:/config/config.py \
-#     <image>
-VOLUME ["/app/data/trajectories/dataframes"]
-VOLUME ["/app/data/networks"]
-VOLUME ["/app/scenarios"]
-VOLUME ["/app/runs"]                               
-
 # External config (copied over bundled config.py at startup if present)
-VOLUME ["/config"]
 ENV EXTERNAL_CONFIG="/config/config.py"
 
 # Usage examples:

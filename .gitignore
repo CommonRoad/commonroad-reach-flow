@@ -45,3 +45,6 @@ spot-2.14.1/
 
 # specific virtual env for tensorboard
 .vtens/
+
+# env file
+.env
