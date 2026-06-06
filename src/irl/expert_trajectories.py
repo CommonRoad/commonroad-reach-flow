@@ -5,6 +5,7 @@ Created on 13.10.25
 by: Joakim Vik Haukedal
 """
 
+import os
 import time
 from typing import Literal
 
@@ -303,6 +304,9 @@ def save_conncomp_graph_as_dataframe(
 
     if config.store_DF_csv and should_save:
         if scenario_name is not None:
+            # check if folder exists and if not, create folder
+            os.makedirs(config.folder_path_DF_csv, exist_ok=True)
+
             # Assuming that the scenario name is unique for each run, computation time is therefore not needed
             reach_graph_dataframe.to_csv(f"{config.folder_path_DF_csv}{scenario_name}_ReachGraph.csv", index=False)
             comp_graph_dataframe.to_csv(f"{config.folder_path_DF_csv}{scenario_name}_ConnCompGraph.csv", index=False)
