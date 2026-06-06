@@ -1,0 +1,26 @@
+services:
+
+  # ── OTF Extraction (default script) ────────────────────────────────────────
+  otf_extraction:
+    build: .
+    image: commonroad-reach-flow
+    command: ["otf_extraction.py"]
+    volumes:
+      - /home/cappey/pers_data_2/data/trajectories/dataframes:/app/data/trajectories/dataframes
+        #- /home/cappey/pers_data/data/networks:/app/data/networks
+        #- ./scenarios:/app/scenarios
+      - /home/cappey/pers_data/runs:/app/runs
+      - ./src/irl/utils/config.py:/config/config.py   # remove line if using bundled config
+
+  # ── IRL Main ───────────────────────────────────────────────────────────────
+  irl_main:
+    build: .
+    image: commonroad-reach-flow
+    command: ["src/irl/IRL_main.py"]
+    volumes:
+      - /home/cappey/pers_data/data/trajectories/dataframes:/app/data/trajectories/dataframes
+      - /home/cappey/pers_data/data/networks:/app/data/networks
+        #- ./scenarios:/app/scenarios
+      - /home/cappey/pers_data/runs:/app/runs
+      - ./src/irl/utils/config.py:/config/config.py   # remove line if using bundled config
+

@@ -305,7 +305,9 @@ def save_conncomp_graph_as_dataframe(
     if config.store_DF_csv and should_save:
         if scenario_name is not None:
             # check if folder exists and if not, create folder
+            old_umask = os.umask(0o000)
             os.makedirs(config.folder_path_DF_csv, exist_ok=True)
+            os.umask(old_umask)
 
             # Assuming that the scenario name is unique for each run, computation time is therefore not needed
             reach_graph_dataframe.to_csv(f"{config.folder_path_DF_csv}{scenario_name}_ReachGraph.csv", index=False)

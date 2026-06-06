@@ -38,6 +38,41 @@ There might be a problem due to relative paths, the current setup requires the u
 gdb -ex r --args python3 -m irl.IRL_main
 ```
 
+### How to run with Docker
+Build the docker image by:
+```bash
+docker build -t commonroad-reach-flow .
+```
+#### Docker CLI
+Mount all folders, that you want to contain persistent data. In the `dataframes` directory, we store the csv files of the `otf_extraction.py` script. In `networks` we store the neural networks after training with `IRL_main.py`. In the `scenarios` folder we store the xml files of the converted highD scenarios. In `runs` we save the logs from the tensorboard during CSV creation and IRL training. 
+
+For the case you want to adjust some settings in the `config.py` file, but don't want to build the whole docker image again, just mount your current `config.py` file. If not mounted, the `config.py` from the docker image will be used.
+```bash
+docker run \
+  -v $(pwd)/data/trajectories/dataframes:/app/data/trajectories/dataframes \
+  -v $(pwd)/data/networks:/app/data/networks \
+  -v $(pwd)/scenarios:/app/scenarios \
+  -v $(pwd)/runs:/app/runs \
+  -v $(pwd)/my_config.py:/config/config.py \
+  commonroad-reach-flow
+```
+You can run different scripts with this setup. If you just use the command from above, you will start otf extraction.
+
+But you can also define the script to run, e.g. by:
+```bash
+docker run \
+  -v ... \
+  commonroad-reach-flow \
+  src/irl/IRL_main.py
+```
+#### Docker Compose
+In order to reduce the lines of code on the CLI for running the docker container, a docker compose file was provided. With this docker compose file, you can start two different scripts:
+```bash
+docker compose run otf_extraction
+docker compose run irl_main
+```
+The volume mounts are predefined in the script, so please adjust before using it.
+
 ### Data-flow for IRL training
 The data-flow for training the IRL model is shown in the following diagram.
 
