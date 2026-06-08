@@ -2,6 +2,10 @@
 ScenarioDataLoader for managing scenario data with caching and split handling.
 """
 
+import hashlib
+import json
+import os
+import pickle
 from pathlib import Path
 from typing import List, Optional
 
@@ -131,9 +135,43 @@ class ScenarioDataLoader:
 
         return dataset
 
-    def _get_cache_key(self, dataset_name: str, idx: int) -> str:
+    def _get_env_cache_key(self, dataset_name: str, idx: int) -> str:
         """Generate a cache key for environment/demonstrations."""
         return f"{dataset_name}_{idx}"
+
+    def _get_demo_cache_key(
+        self, dataset_name: str, idx: int, n_trajectories: int, discount_factor: float, seed: int
+    ) -> str:
+        """
+        Generate a cache key encoding dataset identity, file state, and generation params.
+        Uses a hash to keep the key short and filesystem-safe.
+        """
+        dataset = getattr(self, f"{dataset_name}_dataset")
+        filepath = Path(dataset.csv_filepaths[idx])
+
+        # Get folder path from config for this split
+        folder_config_key = f"folder_path_DF_csv_{dataset_name}"
+        folder_path = getattr(config, folder_config_key, "unknown")
+
+        # File modification time to detect if the source CSV changed
+        mtime = os.path.getmtime(filepath) if filepath.exists() else 0.0
+
+        fingerprint = {
+            "dataset_name": dataset_name,
+            "idx": idx,
+            "filename": filepath.name,
+            "folder_path": str(folder_path),
+            "mtime": mtime,
+            "n_trajectories": n_trajectories,
+            "discount_factor": discount_factor,
+            "seed": seed,
+        }
+
+        fingerprint_str = json.dumps(fingerprint, sort_keys=True)
+        return hashlib.sha256(fingerprint_str.encode()).hexdigest()[:32]
+
+    def _get_demo_cache_path(self, cache_dir: str, cache_key: str) -> Path:
+        return Path(cache_dir) / f"{cache_key}.pkl"
 
     def get_scenario(self, dataset_type: str, idx: int) -> ScenarioItem:
         """
@@ -162,7 +200,7 @@ class ScenarioDataLoader:
             raise IndexError(f"Index {idx} out of range for {dataset_type} dataset [0, {len(dataset)-1}]")
 
         # Check cache first
-        cache_key = self._get_cache_key(dataset_type, idx)
+        cache_key = self._get_env_cache_key(dataset_type, idx)
         if self.enable_cache and cache_key in self._env_cache:
             return self._env_cache[cache_key]
 
@@ -209,9 +247,19 @@ class ScenarioDataLoader:
             seed = config.SEED
 
         # Check cache first
-        cache_key = self._get_cache_key(dataset_type, idx)
+        cache_key = self._get_demo_cache_key(dataset_type, idx, n_trajectories, discount_factor, seed)
+        cache_path = self._get_demo_cache_path("../../data/trajectories/demonstrations_cache/", cache_key)
         if self.enable_cache and cache_key in self._demo_cache and not force_regenerate:
             return self._demo_cache[cache_key]
+
+        # Check disk cache second
+        if cache_path.exists():
+            with open(cache_path, "rb") as f:
+                d = pickle.load(f)
+                # Store in cache
+                if self.enable_cache:
+                    self._demo_cache[cache_key] = d
+                return d
 
         # Get scenario
         scenario_item = self.get_scenario(dataset_type, idx)
@@ -227,6 +275,10 @@ class ScenarioDataLoader:
             # Store in cache
             if self.enable_cache:
                 self._demo_cache[cache_key] = demonstrations
+
+            cache_path.parent.mkdir(exist_ok=True)
+            with open(cache_path, "wb") as f:
+                pickle.dump(demonstrations, f)
 
             if self.verbose:
                 print(f"Generated {len(demonstrations)} demonstrations for {scenario_item.filename}")

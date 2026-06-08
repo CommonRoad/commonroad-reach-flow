@@ -84,7 +84,7 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
     full_training = False
     writer = create_writer()
 
-    # - Training setup -
+    # # - Training setup -
     seed = config.SEED
     set_seed(seed)
 
@@ -229,6 +229,9 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
             seed=seed,
             show_progress=True,
         ):
+            # reset seed to be independent of demonstration generation or demonstration loading from disk
+            set_seed(seed + i_train)
+
             reward_net.train()  # Ensure the reward network is in training mode
             tic = time.perf_counter()
             tic_time_per_scenario = time.perf_counter()
