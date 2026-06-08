@@ -813,9 +813,10 @@ def identify_driving_corridors():
 
     max_retries = 10
 
+    highD_scenario_folder = config.highD_scenario_folder
+
     if convert_all_files_at_location and not convert_previously_unconverted_files:
         i = 0
-        highD_scenario_folder = "scenarios/highD_converted_ego_fix/"
         # target_scenario = "DEU_LocationBUpper2-1_212151_T-12300.xml"  # Target scenario for draw_with_slider
         with os.scandir(highD_scenario_folder) as file_iterator:
             for file in file_iterator:
@@ -877,7 +878,6 @@ def identify_driving_corridors():
             writer.flush()
 
     else:
-        highD_scenario_folder = "scenarios/highD_converted_ego_fix/"
         highD_scenario_names = pd.read_csv("data/trajectories/dataframes/unconverted_files.csv")
         print(highD_scenario_names)
         highD_scenario_names = highD_scenario_names["0"].tolist()
