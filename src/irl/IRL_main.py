@@ -79,6 +79,11 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
     :return:
     """
     tic = time.perf_counter()
+    total_training_start = time.perf_counter()
+
+    train_time_total = 0.0
+    validation_time_total = 0.0
+
     verbose = config.verbose
     verbose_timings = False
     full_training = False
@@ -171,6 +176,7 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
         print(f"\tReward net setup took {time.perf_counter() - tic:3f} seconds")
 
     tic = time.perf_counter()
+    model_init_time = tic - total_training_start
 
     # Initialize dataloader
     if full_training:
@@ -208,6 +214,7 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
 
     if verbose_timings:
         print(f"\tDataloader setup took {time.perf_counter() - tic:3f} seconds")
+    dataloader_init_time = time.perf_counter() - tic
 
     # Get dataset sizes for logging
     dataset_sizes = dataloader.get_sizes()
@@ -257,10 +264,13 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
             if verbose_timings:
                 print(f"\tInitializing IRL Agent took {time.perf_counter() - tic:3f} seconds")
             tic = time.perf_counter()
+            training_phase_start = time.perf_counter()
             rewards, metrics, learned_V = maxent_deep_irl.train()
+            train_time_total += time.perf_counter() - training_phase_start
             # save value function from now for initialization of MEDIRL in next iteration
             # for faster convergence
             previous_V = learned_V
+
             if verbose_timings:
                 toc = time.perf_counter()
                 print(
@@ -286,6 +296,7 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
         i_val = 0  # Iterator used for tensorboard logging
         found_trajectories_list = []
         maxent_deep_irl_val = None  # Store last validator for checkpoint saving
+        validation_phase_start = time.perf_counter()
         with torch.no_grad():  # Optimization: No gradients needed for final testing
             for scenario_item in dataloader.iterate_val(show_progress=True):
                 tic_time_per_scenario = time.perf_counter()
@@ -308,6 +319,7 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
                 log_index = (epoch + already_trained_epochs) * dataset_sizes["val"] + i_val
                 agent_found_expert_traj = maxent_deep_irl_val.validate()
                 found_trajectories_list.append(agent_found_expert_traj)
+                validation_time_total += time.perf_counter() - validation_phase_start
                 writer.add_scalar(
                     f"Validation/Expert_trajectory_Epoch{epoch+already_trained_epochs}",
                     agent_found_expert_traj,
@@ -332,6 +344,7 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
             maxent_deep_irl_val.save_network_checkpoint(epoch=epoch + already_trained_epochs)
 
     # --- Test (after all epochs) ---
+    test_phase_start = time.perf_counter()
     reward_net.eval()
     i_test = 0  # Iterator used for tensorboard logging
     found_trajectories_list = []
@@ -366,6 +379,21 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
 
             i_test += 1
 
+        # time logging for tensorboard
+        test_time_total = time.perf_counter() - test_phase_start
+        total_runtime = time.perf_counter() - total_training_start
+        hparams.update(
+            {
+                "runtime_total_sec": total_runtime,
+                "runtime_model_init": model_init_time,
+                "runtime_dataloader_init": dataloader_init_time,
+                "runtime_training_sec": train_time_total,
+                "runtime_validation_sec": validation_time_total,
+                "runtime_test_sec": test_time_total,
+                "runtime_total_min": total_runtime / 60,
+            }
+        )
+
         expert_percentage = sum(found_trajectories_list) / len(found_trajectories_list)
         print(f"Test/Percentage_Expert_Trajectory_Found: {expert_percentage}")
         writer.add_scalar(
@@ -377,6 +405,7 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
         writer.add_hparams(
             hparams, metric_dict={"Test/Percentage_Expert_Trajectory_Found": expert_percentage}
         )  # Log hyperparameters to tensorboard for tracking and comparison
+
     writer.flush()
 
 
