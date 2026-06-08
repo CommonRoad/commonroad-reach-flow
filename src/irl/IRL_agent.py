@@ -29,6 +29,7 @@ class MaximumEntropyDeepIRL:
         gamma: float,
         device="cpu",
         verbose: bool = config.verbose,
+        prev_estimated_V=None,
     ):
         """
         Initialize the Maximum Entropy Deep Inverse Reinforcement Learning (MaxEnt Deep IRL) algorithm.
@@ -42,7 +43,9 @@ class MaximumEntropyDeepIRL:
         :param gamma: The discount factor gamma in [0, 1].
         :param device: The device to use.
         :param verbose: Whether to display the training progress.
+        :param prev_estimated_V: Previously estimated Value function of the previous MEDIRL model, used to initialize the Value Interation in order to speed up training. ((source: Levine, S., Popovic, Z., & Koltun, V. (2010). Feature Construction for Inverse Reinforcement Learning. Advances in Neural Information Processing Systems, 23. https://proceedings.neurips.cc/paper/2010/hash/a8f15eda80c50adb0e71943adc8015cf-Abstract.html))
         """
+        self.prev_estimated_V = None
         self.env = env
         self.trajectories = trajectories
         if reward_net is None:
@@ -89,7 +92,12 @@ class MaximumEntropyDeepIRL:
 
         :return: The policy of shape (n_states, n_actions) and the value function of shape (n_states,).
         """
-        V = torch.full((self.env.n_states,), -1e6)
+        # warm initialization in order to speed up convergence (source: Levine, S., Popovic, Z., & Koltun, V. (2010). Feature Construction for Inverse Reinforcement Learning. Advances in Neural Information Processing Systems, 23. https://proceedings.neurips.cc/paper/2010/hash/a8f15eda80c50adb0e71943adc8015cf-Abstract.html)
+        V = (
+            self.prev_estimated_V.clone()
+            if self.prev_estimated_V is not None
+            else torch.full((self.env.n_states,), -1e6)
+        )
 
         # Pre-reshape reward for broadcasting: (n_states, 1)
         reward_vec = reward.view(-1, 1)
@@ -211,7 +219,7 @@ class MaximumEntropyDeepIRL:
 
         reward = self.reward_net(features).flatten()  # Final reward prediction
 
-        return reward, metrics
+        return reward, metrics, learned_value_function
 
     def do_single_inference(self):
         """

@@ -222,6 +222,7 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
         print(f"\n=== Epoch {epoch+already_trained_epochs}/{n_epochs-1+already_trained_epochs} ===")
         # --- Training step ---
         i_train = 0  # Iterator used for tensorboard logging
+        previous_V = None
         for scenario_item, demonstrations in dataloader.iterate_train(
             generate_demonstrations_flag=True,
             n_trajectories=n_trajectories,
@@ -251,11 +252,15 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
                 iterations=n_iterations,
                 current_epoch=epoch + already_trained_epochs,
                 gamma=discount,
+                prev_estimated_V=previous_V,
             )
             if verbose_timings:
                 print(f"\tInitializing IRL Agent took {time.perf_counter() - tic:3f} seconds")
             tic = time.perf_counter()
-            rewards, metrics = maxent_deep_irl.train()
+            rewards, metrics, learned_V = maxent_deep_irl.train()
+            # save value function from now for initialization of MEDIRL in next iteration
+            # for faster convergence
+            previous_V = learned_V
             if verbose_timings:
                 toc = time.perf_counter()
                 print(
