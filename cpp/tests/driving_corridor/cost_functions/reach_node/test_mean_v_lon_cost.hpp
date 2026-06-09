@@ -8,7 +8,7 @@
 
 class MeanVLonCostTest : public testing::Test {
   protected:
-    const ReachNodes reach_nodes;
+    const ReachNodes reach_nodes{};
 
     reach_flow::driving_corridor::cost_functions::reach_node::MeanVLonCost<reach_flow::nodes::DynamicReachNode>
         mean_v_lon_cost;

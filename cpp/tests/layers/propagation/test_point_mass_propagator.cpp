@@ -2,7 +2,7 @@
 
 #include <gmock/gmock.h>
 
-using reach_flow::sets::Rectangle;
+using Rect = reach_flow::sets::Rectangle;
 using testing::UnorderedElementsAreArray;
 
 PointMassPropagatorTest::PointMassPropagatorTest()
@@ -40,9 +40,9 @@ TEST_F(PointMassPropagatorTest, Process) {
     auto nodes = propagator.process(0, node, false);
     ASSERT_EQ(nodes.size(), 1);
     EXPECT_THAT(nodes[0].get_parent_ids(), UnorderedElementsAreArray({0, 1}));
-    EXPECT_EQ(nodes[0].get_set().position_rectangle(), (Rectangle{6, 8, 54, 42}));
-    EXPECT_EQ(nodes[0].get_set().lon_polygon().bounding_box(), (Rectangle{6, -4, 54, 14}));
-    EXPECT_EQ(nodes[0].get_set().lat_polygon().bounding_box(), (Rectangle{8, -2, 42, 7}));
+    EXPECT_EQ(nodes[0].get_set().position_rectangle(), (Rect{6, 8, 54, 42}));
+    EXPECT_EQ(nodes[0].get_set().lon_polygon().bounding_box(), (Rect{6, -4, 54, 14}));
+    EXPECT_EQ(nodes[0].get_set().lat_polygon().bounding_box(), (Rect{8, -2, 42, 7}));
 }
 
 TEST_F(PointMassPropagatorTest, Initialize) {

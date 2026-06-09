@@ -7,7 +7,7 @@ using namespace reach_flow::sets;
 BaseSet::BaseSet(ReachPolygon polygon_lon, ReachPolygon polygon_lat)
     : polygon_lon(std::move(polygon_lon)), polygon_lat(std::move(polygon_lat)) {}
 
-Rectangle BaseSet::position_rectangle() const {
+reach_flow::sets::Rectangle BaseSet::position_rectangle() const {
     return {.x_min = p_lon_min(), .y_min = p_lat_min(), .x_max = p_lon_max(), .y_max = p_lat_max()};
 }
 

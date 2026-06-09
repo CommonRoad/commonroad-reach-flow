@@ -10,7 +10,7 @@ class BreadthFirstFrontierTest : public testing::Test {
   protected:
     static constexpr int time_step{1};
 
-    const ReachNodeTrackers trackers;
+    const ReachNodeTrackers trackers{};
 
     reach_flow::executors::frontiers::BreadthFirstFrontier<reach_flow::nodes::DynamicReachNode> breadth_first_frontier;
 };

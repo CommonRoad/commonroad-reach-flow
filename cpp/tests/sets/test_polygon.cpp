@@ -19,7 +19,7 @@ TEST_F(PolygonTest, InitBoundingBox) {
     // has correct bounding box upon initialization
     std::vector<Vertex> vec_vertices = {{0, 0}, {5, -5}, {10, 10}};
     auto polygon = ReachPolygon{vec_vertices};
-    EXPECT_EQ(polygon.bounding_box(), Rectangle(0, -5, 10, 10));
+    EXPECT_EQ(polygon.bounding_box(), (reach_flow::sets::Rectangle{0, -5, 10, 10}));
 }
 
 TEST_F(PolygonTest, ConvexUnion) {

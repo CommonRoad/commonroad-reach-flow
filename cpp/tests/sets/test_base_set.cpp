@@ -3,16 +3,17 @@
 #include "cr_reach_flow/sets/rectangle.hpp"
 
 using namespace reach_flow::sets;
+using Rect = reach_flow::sets::Rectangle;
 
 TEST_F(BaseSetTest, ConvexUnion) {
     auto base_set_2 = BaseSet(ReachPolygon{-1, 3, 6, 16}, ReachPolygon{8, -4, 14, 4});
     auto unified = BaseSet::convex_union({base_set, base_set_2});
-    EXPECT_EQ(unified.position_rectangle(), Rectangle(-1, 7, 6, 15));
-    EXPECT_EQ(unified.lon_polygon().bounding_box(), Rectangle(-1, 0, 6, 16));
-    EXPECT_EQ(unified.lat_polygon().bounding_box(), Rectangle(7, -5, 15, 5));
+    EXPECT_EQ(unified.position_rectangle(), (Rect{-1, 7, 6, 15}));
+    EXPECT_EQ(unified.lon_polygon().bounding_box(), (Rect{-1, 0, 6, 16}));
+    EXPECT_EQ(unified.lat_polygon().bounding_box(), (Rect{7, -5, 15, 5}));
 }
 
-TEST_F(BaseSetTest, PositionRectangle) { EXPECT_EQ(base_set.position_rectangle(), Rectangle(0, 7, 5, 15)); }
+TEST_F(BaseSetTest, PositionRectangle) { EXPECT_EQ(base_set.position_rectangle(), (Rect{0, 7, 5, 15})); }
 
 TEST_F(BaseSetTest, Intersects) {
     EXPECT_TRUE(base_set.intersects(base_set));
@@ -71,13 +72,13 @@ TEST_F(BaseSetTest, Limits) {
 
 TEST_F(BaseSetTest, Clamps) {
     base_set.clamp_p_lon_min(1);
-    ASSERT_EQ(base_set.position_rectangle(), Rectangle(1, 7, 5, 15));
+    ASSERT_EQ(base_set.position_rectangle(), (Rect{1, 7, 5, 15}));
     base_set.clamp_p_lon_max(4);
-    ASSERT_EQ(base_set.position_rectangle(), Rectangle(1, 7, 4, 15));
+    ASSERT_EQ(base_set.position_rectangle(), (Rect{1, 7, 4, 15}));
     base_set.clamp_p_lat_min(8);
-    ASSERT_EQ(base_set.position_rectangle(), Rectangle(1, 8, 4, 15));
+    ASSERT_EQ(base_set.position_rectangle(), (Rect{1, 8, 4, 15}));
     base_set.clamp_p_lat_max(20);
-    ASSERT_EQ(base_set.position_rectangle(), Rectangle(1, 8, 4, 15));
+    ASSERT_EQ(base_set.position_rectangle(), (Rect{1, 8, 4, 15}));
 
     base_set.clamp_v_lon_min(1);
     ASSERT_EQ(base_set.v_lon_min(), 1);

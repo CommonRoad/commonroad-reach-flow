@@ -143,10 +143,10 @@ TEST_F(CoordinateTransformationTest, ConvertRectangleToCartesian) {
         double lon2 = dist_lon(gen);
         double lat1 = dist_lat(gen);
         double lat2 = dist_lat(gen);
-        Rectangle rectangle{.x_min = std::min(lon1, lon2),
-                            .y_min = std::min(lat1, lat2),
-                            .x_max = std::max(lon1, lon2),
-                            .y_max = std::max(lat1, lat2)};
+        reach_flow::sets::Rectangle rectangle{.x_min = std::min(lon1, lon2),
+                                              .y_min = std::min(lat1, lat2),
+                                              .x_max = std::max(lon1, lon2),
+                                              .y_max = std::max(lat1, lat2)};
         double x_min, x_max, y_min, y_max;
 
         const auto &rect_in_cart_from_ccs_large_eps2 =

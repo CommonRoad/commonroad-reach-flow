@@ -30,7 +30,7 @@ TEST_F(CutInPredicateTest, Positive) {
     // Splitting is not necessary for this predicate
     ASSERT_EQ(restricted2.size(), 1);
     const auto &restricted_node = restricted2.at(0);
-    EXPECT_EQ(restricted_node.position_rectangle(), reach_flow::sets::Rectangle(12, 2, 18, 4));
+    EXPECT_EQ(restricted_node.position_rectangle(), (reach_flow::sets::Rectangle{12, 2, 18, 4}));
     // Velocities should be unchanged
     EXPECT_EQ(restricted_node.v_lon_min(), base_set.v_lon_min());
     EXPECT_EQ(restricted_node.v_lon_max(), base_set.v_lon_max());
@@ -56,7 +56,7 @@ TEST_F(CutInPredicateTest, Negative) {
     // Splitting is not necessary for this predicate
     ASSERT_EQ(restricted2.size(), 1);
     const auto &restricted_node2 = restricted2.at(0);
-    EXPECT_EQ(restricted_node2.position_rectangle(), reach_flow::sets::Rectangle(12, 0, 18, 2));
+    EXPECT_EQ(restricted_node2.position_rectangle(), (reach_flow::sets::Rectangle{12, 0, 18, 2}));
     // Velocities should be unchanged
     EXPECT_EQ(restricted_node2.v_lon_min(), base_set.v_lon_min());
     EXPECT_EQ(restricted_node2.v_lon_max(), base_set.v_lon_max());

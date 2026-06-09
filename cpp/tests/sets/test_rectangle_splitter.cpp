@@ -8,7 +8,7 @@
 
 namespace bg = boost::geometry;
 using reach_flow::sets::BoostPolygon;
-using reach_flow::sets::Rectangle;
+using Rect = reach_flow::sets::Rectangle;
 using namespace reach_flow::sets::rectangle_splitter;
 
 TEST_F(RectangleSplitterTest, FromInteriorPolylines_ListOfInteriorPolylinesEmpty) {
@@ -44,7 +44,7 @@ TEST_F(RectangleSplitterTest, FromInteriorPolylines_IntersectionPointsOnWhichEdg
     Eigen::Vector2d p6{4, -0.5};               // bottom
     std::vector<geometry::EigenPolyline> polys{{p1, p2}, {p3, p4}, {p5, p6}};
     RectangleSplitter rectangle_splitter{rectangle, polys};
-    RectangleSplitterTestAccess rectangle_splitter_test_access(rectangle_splitter);
+    RectangleSplitterTestAccess rectangle_splitter_test_access{rectangle_splitter};
     const auto &intersection_points_on_top_edge = rectangle_splitter_test_access.get_intersection_points_on_top_edge();
     const auto &intersection_points_on_right_edge =
         rectangle_splitter_test_access.get_intersection_points_on_right_edge();
@@ -76,7 +76,7 @@ TEST_F(RectangleSplitterTest, FromInteriorPolylines_IntersectionPointsOnWhichEdg
 }
 
 TEST_F(RectangleSplitterTest, Intersect_StartInside_Throws) {
-    Rectangle rect{.x_min = 0, .y_min = 0, .x_max = 1, .y_max = 1};
+    Rect rect{.x_min = 0, .y_min = 0, .x_max = 1, .y_max = 1};
     geometry::EigenPolyline poly = {{0.5, 0.5}, // starts inside the rectangle
                                     {2, 2}};
 
@@ -84,7 +84,7 @@ TEST_F(RectangleSplitterTest, Intersect_StartInside_Throws) {
 }
 
 TEST_F(RectangleSplitterTest, Intersect_EndInside_Throws) {
-    Rectangle rect{.x_min = 0, .y_min = 0, .x_max = 1, .y_max = 1};
+    Rect rect{.x_min = 0, .y_min = 0, .x_max = 1, .y_max = 1};
     geometry::EigenPolyline poly = {
         {2, 2}, {0.5, 0.5} // ends inside the rectangle
     };
@@ -95,7 +95,7 @@ TEST_F(RectangleSplitterTest, Intersect_EndInside_Throws) {
 TEST_F(RectangleSplitterTest, Intersect_OutputIndicesValidAndOutside) {
     for (const auto &poly : polylines) {
         RectangleSplitter rectangle_splitter(rectangle, poly);
-        RectangleSplitterTestAccess rectangle_splitter_test_access(rectangle_splitter);
+        RectangleSplitterTestAccess rectangle_splitter_test_access{rectangle_splitter};
         size_t n_interior_polylines = rectangle_splitter_test_access.get_interior_polylines().size();
         const auto &intersection_points_on_top_edge =
             rectangle_splitter_test_access.get_intersection_points_on_top_edge();
@@ -128,7 +128,7 @@ TEST_F(RectangleSplitterTest, Intersect_OutputIndicesValidAndOutside) {
 TEST_F(RectangleSplitterTest, Intersect_InteriorPolylineIndexOrder) {
     for (const auto &poly : polylines) {
         RectangleSplitter rectangle_splitter{rectangle, poly};
-        RectangleSplitterTestAccess rectangle_splitter_test_access(rectangle_splitter);
+        RectangleSplitterTestAccess rectangle_splitter_test_access{rectangle_splitter};
         std::vector<std::pair<size_t, size_t>> interior_polyline_ranges;
         rectangle_splitter_test_access.rectangle_intersect_with_polyline(poly, interior_polyline_ranges);
 
@@ -141,7 +141,7 @@ TEST_F(RectangleSplitterTest, Intersect_InteriorPolylineIndexOrder) {
 TEST_F(RectangleSplitterTest, Intersect_ListsOfIntersectionPointsDisjointAndMatchInteriorPolylines) {
     for (const auto &poly : polylines) {
         RectangleSplitter rectangle_splitter{rectangle, poly};
-        RectangleSplitterTestAccess rectangle_splitter_test_access(rectangle_splitter);
+        RectangleSplitterTestAccess rectangle_splitter_test_access{rectangle_splitter};
         size_t n_interior_polylines = rectangle_splitter_test_access.get_interior_polylines().size();
         const auto &intersection_points_on_top_edge =
             rectangle_splitter_test_access.get_intersection_points_on_top_edge();
@@ -177,7 +177,7 @@ TEST_F(RectangleSplitterTest, Intersect_ListsOfIntersectionPointsDisjointAndMatc
 TEST_F(RectangleSplitterTest, Intersect_LengthInteriorPolyline) {
     for (const auto &poly : polylines) {
         RectangleSplitter rectangle_splitter{rectangle, poly};
-        RectangleSplitterTestAccess rectangle_splitter_test_access(rectangle_splitter);
+        RectangleSplitterTestAccess rectangle_splitter_test_access{rectangle_splitter};
         const auto &interior_polylines = rectangle_splitter_test_access.get_interior_polylines();
         for (auto interior_polyline : interior_polylines) {
             EXPECT_GE(interior_polyline.size(), 3);
@@ -188,7 +188,7 @@ TEST_F(RectangleSplitterTest, Intersect_LengthInteriorPolyline) {
 TEST_F(RectangleSplitterTest, Intersect_IntersectionPointsOnTopEdgeOnTopEdgeAndTightApprox) {
     for (const auto &poly : polylines) {
         RectangleSplitter rectangle_splitter{rectangle, poly};
-        RectangleSplitterTestAccess rectangle_splitter_test_access(rectangle_splitter);
+        RectangleSplitterTestAccess rectangle_splitter_test_access{rectangle_splitter};
         const auto &interior_polylines = rectangle_splitter_test_access.get_interior_polylines();
         const auto &intersection_points_on_top_edge =
             rectangle_splitter_test_access.get_intersection_points_on_top_edge();
@@ -214,7 +214,7 @@ TEST_F(RectangleSplitterTest, Intersect_IntersectionPointsOnTopEdgeOnTopEdgeAndT
 TEST_F(RectangleSplitterTest, Intersect_IntersectionPointsOnRightEdgeOnRightEdgeAndTightApprox) {
     for (const auto &poly : polylines) {
         RectangleSplitter rectangle_splitter{rectangle, poly};
-        RectangleSplitterTestAccess rectangle_splitter_test_access(rectangle_splitter);
+        RectangleSplitterTestAccess rectangle_splitter_test_access{rectangle_splitter};
         const auto &interior_polylines = rectangle_splitter_test_access.get_interior_polylines();
         const auto &intersection_points_on_right_edge =
             rectangle_splitter_test_access.get_intersection_points_on_right_edge();
@@ -240,7 +240,7 @@ TEST_F(RectangleSplitterTest, Intersect_IntersectionPointsOnRightEdgeOnRightEdge
 TEST_F(RectangleSplitterTest, Intersect_IntersectionPointsOnBottomEdgeOnBottomEdgeAndTightApprox) {
     for (const auto &poly : polylines) {
         RectangleSplitter rectangle_splitter{rectangle, poly};
-        RectangleSplitterTestAccess rectangle_splitter_test_access(rectangle_splitter);
+        RectangleSplitterTestAccess rectangle_splitter_test_access{rectangle_splitter};
         const auto &interior_polylines = rectangle_splitter_test_access.get_interior_polylines();
         const auto &intersection_points_on_bottom_edge =
             rectangle_splitter_test_access.get_intersection_points_on_bottom_edge();
@@ -267,7 +267,7 @@ TEST_F(RectangleSplitterTest, Intersect_IntersectionPointsOnBottomEdgeOnBottomEd
 TEST_F(RectangleSplitterTest, Intersect_IntersectionPointsOnLeftEdgeOnLeftEdgeAndTightApprox) {
     for (const auto &poly : polylines) {
         RectangleSplitter rectangle_splitter{rectangle, poly};
-        RectangleSplitterTestAccess rectangle_splitter_test_access(rectangle_splitter);
+        RectangleSplitterTestAccess rectangle_splitter_test_access{rectangle_splitter};
         const auto &interior_polylines = rectangle_splitter_test_access.get_interior_polylines();
         const auto &intersection_points_on_left_edge =
             rectangle_splitter_test_access.get_intersection_points_on_left_edge();

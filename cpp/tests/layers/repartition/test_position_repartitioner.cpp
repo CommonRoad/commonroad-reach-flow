@@ -10,7 +10,7 @@
 
 using reach_flow::sets::BaseSet;
 using reach_flow::sets::ReachPolygon;
-using reach_flow::sets::Rectangle;
+using Rect = reach_flow::sets::Rectangle;
 using testing::HasSubstr;
 using testing::UnorderedElementsAre;
 using testing::UnorderedElementsAreArray;
@@ -32,17 +32,15 @@ PositionRepartitionerTest::PositionRepartitionerTest() {
 }
 
 TEST_F(PositionRepartitionerTest, RepartitionDiscretizes) {
-    std::vector<Rectangle> rectangles{{0, 0, 0.9, 1}, {1, 0, 2, 1}, {0, 5, 0.7, 6}, {1, 5, 2, 6}};
+    std::vector<Rect> rectangles{{0, 0, 0.9, 1}, {1, 0, 2, 1}, {0, 5, 0.7, 6}, {1, 5, 2, 6}};
     auto repartitioned = repartitioner_base.create_repartitioned_rectangles(rectangles);
-    EXPECT_THAT(repartitioned,
-                UnorderedElementsAre(Rectangle{0, 0, 2, 1}, Rectangle{0, 5, 0.8, 6}, Rectangle{1, 5, 2, 6}));
+    EXPECT_THAT(repartitioned, UnorderedElementsAre(Rect{0, 0, 2, 1}, Rect{0, 5, 0.8, 6}, Rect{1, 5, 2, 6}));
 }
 
 TEST_F(PositionRepartitionerTest, RepartitionEliminatesOverlap) {
-    std::vector<Rectangle> rectangles{{0, 0, 2, 2}, {1, 1, 3, 3}};
+    std::vector<Rect> rectangles{{0, 0, 2, 2}, {1, 1, 3, 3}};
     auto repartitioned = repartitioner_base.create_repartitioned_rectangles(rectangles);
-    EXPECT_THAT(repartitioned,
-                UnorderedElementsAre(Rectangle{0, 0, 1, 2}, Rectangle{1, 0, 2, 3}, Rectangle{2, 1, 3, 3}));
+    EXPECT_THAT(repartitioned, UnorderedElementsAre(Rect{0, 0, 1, 2}, Rect{1, 0, 2, 3}, Rect{2, 1, 3, 3}));
 }
 
 TEST_F(PositionRepartitionerTest, Repartition) {
@@ -61,13 +59,13 @@ TEST_F(PositionRepartitionerTest, CreateBaseSetsParents) {
                              return std::make_tuple(std::get<0>(pair).position_rectangle(), std::get<1>(pair));
                          });
     using ParentVec = std::vector<size_t>;
-    std::vector<std::tuple<Rectangle, ParentVec>> rect_parents{_rect_parents.begin(), _rect_parents.end()};
-    EXPECT_THAT(rect_parents, UnorderedElementsAre(std::make_tuple(Rectangle{1, 3, 4, 7}, ParentVec{0, 1, 2}),
-                                                   std::make_tuple(Rectangle{4, 0, 5, 10}, ParentVec{0, 1, 2}),
-                                                   std::make_tuple(Rectangle{5, 6, 7, 10}, ParentVec{1, 2, 3}),
-                                                   std::make_tuple(Rectangle{5, 0, 7, 4}, ParentVec{0, 2, 3}),
-                                                   std::make_tuple(Rectangle{7, 0, 8, 10}, ParentVec{0, 1, 3}),
-                                                   std::make_tuple(Rectangle{8, 3, 11, 7}, ParentVec{0, 1, 3})));
+    std::vector<std::tuple<Rect, ParentVec>> rect_parents{_rect_parents.begin(), _rect_parents.end()};
+    EXPECT_THAT(rect_parents, UnorderedElementsAre(std::make_tuple(Rect{1, 3, 4, 7}, ParentVec{0, 1, 2}),
+                                                   std::make_tuple(Rect{4, 0, 5, 10}, ParentVec{0, 1, 2}),
+                                                   std::make_tuple(Rect{5, 6, 7, 10}, ParentVec{1, 2, 3}),
+                                                   std::make_tuple(Rect{5, 0, 7, 4}, ParentVec{0, 2, 3}),
+                                                   std::make_tuple(Rect{7, 0, 8, 10}, ParentVec{0, 1, 3}),
+                                                   std::make_tuple(Rect{8, 3, 11, 7}, ParentVec{0, 1, 3})));
 }
 
 TEST_F(PositionRepartitionerTest, CreateBaseSetsVelocity) {
@@ -75,9 +73,9 @@ TEST_F(PositionRepartitionerTest, CreateBaseSetsVelocity) {
         repartitioner_base.create_base_sets_with_parents(repartitioned_rectangles_simple, base_sets_simple);
     ASSERT_EQ(base_sets_with_parents.size(), 1);
     auto [base_set, parents] = base_sets_with_parents[0];
-    EXPECT_EQ(base_set.position_rectangle(), (Rectangle{0, 0, 2, 2}));
-    EXPECT_EQ(base_set.lon_polygon().bounding_box(), (Rectangle{0, 10, 2, 30}));
-    EXPECT_EQ(base_set.lat_polygon().bounding_box(), (Rectangle{0, -30, 2, -10}));
+    EXPECT_EQ(base_set.position_rectangle(), (Rect{0, 0, 2, 2}));
+    EXPECT_EQ(base_set.lon_polygon().bounding_box(), (Rect{0, 10, 2, 30}));
+    EXPECT_EQ(base_set.lat_polygon().bounding_box(), (Rect{0, -30, 2, -10}));
     EXPECT_THAT(parents, UnorderedElementsAre(0, 1));
 }
 
@@ -85,7 +83,7 @@ TEST_F(PositionRepartitionerTest, Process) {
     auto processed = repartitioner.process(0, nodes_simple[0], false);
     ASSERT_EQ(processed.size(), 1);
     auto &node = processed[0];
-    EXPECT_EQ(node.get_set().position_rectangle(), (Rectangle{0, 0, 1, 2}));
+    EXPECT_EQ(node.get_set().position_rectangle(), (Rect{0, 0, 1, 2}));
     EXPECT_THAT(node.get_parent_ids(), UnorderedElementsAre(0, 1));
 
     // Expect that a warning was logged
@@ -99,7 +97,7 @@ TEST_F(PositionRepartitionerTest, Initialize) {
     auto processed = repartitioner.process(0, nodes_simple[0], true);
     ASSERT_EQ(processed.size(), 1);
     auto &node = processed[0];
-    EXPECT_EQ(node.get_set().position_rectangle(), (Rectangle{0, 0, 1, 2}));
+    EXPECT_EQ(node.get_set().position_rectangle(), (Rect{0, 0, 1, 2}));
     EXPECT_THAT(node.get_parent_ids(), UnorderedElementsAre(0, 1));
 
     // Expect that a warning was logged
@@ -114,7 +112,7 @@ TEST_F(PositionRepartitionerTest, ProcessAll) {
     auto processed = repartitioner.process_all(0, nodes_simple, false);
     ASSERT_EQ(processed.size(), 1);
     auto &node = processed[0];
-    EXPECT_EQ(node.get_set().position_rectangle(), (Rectangle{0, 0, 2, 2}));
+    EXPECT_EQ(node.get_set().position_rectangle(), (Rect{0, 0, 2, 2}));
     EXPECT_THAT(node.get_parent_ids(), UnorderedElementsAre(0, 1, 3));
 }
 
@@ -123,6 +121,6 @@ TEST_F(PositionRepartitionerTest, InitializeAll) {
     auto processed = repartitioner.process_all(0, nodes_simple, true);
     ASSERT_EQ(processed.size(), 1);
     auto &node = processed[0];
-    EXPECT_EQ(node.get_set().position_rectangle(), (Rectangle{0, 0, 2, 2}));
+    EXPECT_EQ(node.get_set().position_rectangle(), (Rect{0, 0, 2, 2}));
     EXPECT_THAT(node.get_parent_ids(), UnorderedElementsAre(0, 1, 3));
 }

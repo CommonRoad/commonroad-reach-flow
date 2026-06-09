@@ -47,7 +47,7 @@ RectangleSplitter::RectangleSplitter(const Rectangle &rectangle, const geometry:
                            [](const auto &interior_polyline) { return compute_AABB_for_polyline(interior_polyline); });
 }
 
-std::vector<std::pair<Rectangle, Eigen::Vector2d>>
+std::vector<std::pair<reach_flow::sets::Rectangle, Eigen::Vector2d>>
 RectangleSplitter::split_and_get_AABB_and_representing_point_of_all_regions() const {
     const auto &regions = split_and_get_all_regions();
     std::vector<std::pair<Rectangle, Eigen::Vector2d>> bbox_and_rep_point_of_regions;
@@ -141,7 +141,8 @@ std::vector<RectangleSplitter::Region> RectangleSplitter::split_and_get_all_regi
     return regions;
 }
 
-Rectangle RectangleSplitter::compute_AABB_for_polyline(const std::span<const Eigen::Vector2d> &polyline) {
+reach_flow::sets::Rectangle
+RectangleSplitter::compute_AABB_for_polyline(const std::span<const Eigen::Vector2d> &polyline) {
     assert(!polyline.empty());
     Rectangle bbox;
 
@@ -406,7 +407,7 @@ RectangleSplitter::compute_region(const std::vector<vertex_type_alias> &vertices
     return region;
 }
 
-std::optional<Rectangle> RectangleSplitter::compute_AABB_for_region(const Region &region) const {
+std::optional<reach_flow::sets::Rectangle> RectangleSplitter::compute_AABB_for_region(const Region &region) const {
     assert(bboxes_of_interior_polylines.size() == interior_polylines.size());
     Rectangle bbox_of_region{0, 0, 0, 0};
     for (size_t interior_polyline_idx : region.interior_polyline_indices) {
