@@ -8,7 +8,7 @@ if ! whoami &>/dev/null; then
     echo "appuser:x:$(id -u):$(id -g):App User:/tmp/home:/bin/bash" >> /etc/passwd
     echo "[entrypoint] Registered UID $(id -u) in /etc/passwd"
 fi
- 
+
 # ── Config swap ───────────────────────────────────────────────────────────────
 CONFIG_INTERNAL="/app/src/irl/utils/config.py"
 CONFIG_EXTERNAL="${EXTERNAL_CONFIG:-}"  # optional env var override
@@ -25,4 +25,9 @@ fi
 SCRIPT="${1:-otf_extraction.py}"
 shift || true  # remaining args passed through
 
-exec python3 "$SCRIPT" "$@"
+# ── cd to the script's directory so relative paths resolve correctly ──────────
+SCRIPT_DIR="$(cd "$(dirname "/app/$SCRIPT")" && pwd)"
+echo "[entrypoint] Working directory: $SCRIPT_DIR"
+cd "$SCRIPT_DIR"
+
+exec python3 "/app/$SCRIPT" "$@"
