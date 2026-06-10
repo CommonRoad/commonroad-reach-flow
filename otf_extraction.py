@@ -366,6 +366,8 @@ class Runner:
         # dynamic obstacle id of ego vehicle = planning_problem_id - 90,000
         # reason: converter code planning_problem.py line 126: id = ego_vehicle_id + 100,000 and job_consumer.py line 172 dynamic obstacle id = obstacle_id + 10,000
         # prediction: trajectory contains the ground-truth trajectory of the obstacle
+        max_reassignments = 5  # when we did not find an ego vehicle after trying out 5, we will skip
+        reassignment_ct = 0
         while True:
             ego_vehicle_id = self.planning_problem.planning_problem_id - 90000
             ego_obstacle = self.scenario.obstacle_by_id(ego_vehicle_id)
@@ -420,6 +422,7 @@ class Runner:
                             ego_id=obstacle.obstacle_id,
                         )
                         found_long_trajectory = True
+                        reassignment_ct += 1
                         break
 
                 if not found_long_trajectory:
@@ -433,7 +436,7 @@ class Runner:
                 pass  # ego_obstacle and ego_trajectory_cartesian are valid as-is
 
             # If the new ego's initial time_step is non-zero, re-cut and loop again to re-evaluate
-            if ego_obstacle.initial_state.time_step != 0:
+            if ego_obstacle.initial_state.time_step != 0 and reassignment_ct < max_reassignments:
                 self.scenario, planning_problems = cut_scenario_and_planning_problems(self.scenario, planning_problems)
                 self.planning_problem = list(planning_problems.planning_problem_dict.values())[0]
                 # continue loop to re-check the new ego vehicle
