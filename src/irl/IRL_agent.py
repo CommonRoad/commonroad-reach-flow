@@ -102,6 +102,8 @@ class MaximumEntropyDeepIRL:
         # Pre-reshape reward for broadcasting: (n_states, 1)
         reward_vec = reward.view(-1, 1)
 
+        taken_iterations = max_iteration
+
         for iteration in range(max_iteration):
             Vt = V.clone()
             Vt[-1] = 0  # terminal state
@@ -119,11 +121,12 @@ class MaximumEntropyDeepIRL:
             V = torch.logsumexp(Q, dim=1)  # soft-max over actions
 
             if torch.max(torch.abs(V - Vt)) < epsilon:
+                taken_iterations = iteration
                 break
 
         policy = torch.exp(Q - V.reshape(-1, 1))
 
-        return policy, V
+        return policy, V, taken_iterations
 
     def propagate_policy(self, policy, epsilon=1e-6, max_iteration=1000):
         """
@@ -191,7 +194,9 @@ class MaximumEntropyDeepIRL:
             else:
                 reward_estimation = (reward_estimation - r_min) / (r_max - r_min) * (new_max - new_min) + new_min
 
-            policy, learned_value_function = self.approximate_value_iteration(reward_estimation.detach())
+            policy, learned_value_function, taken_iterations = self.approximate_value_iteration(
+                reward_estimation.detach()
+            )
             state_visitation_frequency = self.propagate_policy(policy)
 
             expected_value_difference = torch.abs(optimal_value_function - learned_value_function)
@@ -214,6 +219,7 @@ class MaximumEntropyDeepIRL:
             "losses": losses,
             "rewards": rewards,
             "policies": policies,
+            "taken_iterations": taken_iterations,
             # "value_functions": learned_value_function,
         }
 

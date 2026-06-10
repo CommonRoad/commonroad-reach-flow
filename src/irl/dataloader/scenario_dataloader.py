@@ -253,7 +253,7 @@ class ScenarioDataLoader:
             return self._demo_cache[cache_key]
 
         # Check disk cache second
-        if cache_path.exists():
+        if config.USE_DEMONSTRATION_CACHE and cache_path.exists():
             with open(cache_path, "rb") as f:
                 d = pickle.load(f)
                 # Store in cache
@@ -276,6 +276,7 @@ class ScenarioDataLoader:
             if self.enable_cache:
                 self._demo_cache[cache_key] = demonstrations
 
+            # always write the demonstrations to disk for possible later usage
             cache_path.parent.mkdir(exist_ok=True)
             with open(cache_path, "wb") as f:
                 pickle.dump(demonstrations, f)

@@ -28,6 +28,7 @@ DETERMINISTIC = True  # Set to True to enable deterministic behavior with fixed 
 
 
 # IRL settings
+FULL_TRAINING = True  # If true, the IRL agent will be trained on the entire dataset, otherwise only on a subset of it (for testing purposes)
 N_FEATURES = 8  # Manually defined to make iteration over multiple scenarios possible
 SEED = 1
 USE_TRANSFORMER = True  # Should a transformer be used as the Reward net
@@ -40,6 +41,8 @@ N_ITERATIONS_PER_SCENARIO = 5  # Training per scenario / datapoint - should be e
 assert (
     N_TRAJECTORIES == N_ITERATIONS_PER_SCENARIO
 ), "Number of trajectories should be equal to the number of iterations per scenario"
+USE_WARM_V_INITIALIZATION = True
+USE_DEMONSTRATION_CACHE = False
 ## Storage settings
 SAVE_NETWORK = True  # Bool if NN to be saved at end of training
 folder_path_net = "data/networks/"  # when not using relative paths, replace 'commonroad-reach-flow' with '..'

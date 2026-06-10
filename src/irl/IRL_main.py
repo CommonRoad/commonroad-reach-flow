@@ -86,7 +86,7 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
 
     verbose = config.verbose
     verbose_timings = False
-    full_training = False
+    full_training = config.FULL_TRAINING
     writer = create_writer()
 
     # # - Training setup -
@@ -112,7 +112,14 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
 
     # -- Reward network setup --
     tic = time.perf_counter()
-    hparams = {"discount": discount, "n_trajectories": n_trajectories, "seed": seed}
+    hparams = {
+        "full_training": full_training,
+        "discount": discount,
+        "n_trajectories": n_trajectories,
+        "seed": seed,
+        "warm_init_V_function": config.USE_WARM_V_INITIALIZATION,
+        "use_cached_demonstrations": config.USE_DEMONSTRATION_CACHE,
+    }
     if reward_net is None:
         print("No reward network provided, using default")
 
@@ -225,11 +232,12 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
             f"{dataset_sizes['val']} val, {dataset_sizes['test']} test scenarios"
         )
 
+    warm_start_V = {}  # persists across epochs, keyed by scenario index
     for epoch in range(n_epochs):
+        epoch_start_tic = time.perf_counter()
         print(f"\n=== Epoch {epoch+already_trained_epochs}/{n_epochs-1+already_trained_epochs} ===")
         # --- Training step ---
         i_train = 0  # Iterator used for tensorboard logging
-        previous_V = None
         for scenario_item, demonstrations in dataloader.iterate_train(
             generate_demonstrations_flag=True,
             n_trajectories=n_trajectories,
@@ -259,7 +267,7 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
                 iterations=n_iterations,
                 current_epoch=epoch + already_trained_epochs,
                 gamma=discount,
-                prev_estimated_V=previous_V,
+                prev_estimated_V=warm_start_V.get(i_train, None),
             )
             if verbose_timings:
                 print(f"\tInitializing IRL Agent took {time.perf_counter() - tic:3f} seconds")
@@ -267,9 +275,11 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
             training_phase_start = time.perf_counter()
             rewards, metrics, learned_V = maxent_deep_irl.train()
             train_time_total += time.perf_counter() - training_phase_start
-            # save value function from now for initialization of MEDIRL in next iteration
-            # for faster convergence
-            previous_V = learned_V
+            if config.USE_WARM_V_INITIALIZATION:
+                warm_start_V[i_train] = learned_V.detach()
+                # save value function from now for initialization of MEDIRL in next iteration
+                # for faster convergence
+                # otherwise it will just stay None and will be initialized as before
 
             if verbose_timings:
                 toc = time.perf_counter()
@@ -282,6 +292,7 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
             writer.add_scalar("Reward/std", rewards.std(), log_index)
             writer.add_scalar("Time/per_scenario_training", (time.perf_counter() - tic_time_per_scenario), log_index)
             writer.add_scalar("Time/n_states_training", (time.perf_counter() - tic_time_per_scenario), mdp.n_states)
+            writer.add_scalar("Time/VI_Taken_Iterations", metrics.pop("taken_iterations"), log_index)
             log_training_metrics(writer, log_index, metrics)
 
             if verbose:
@@ -338,6 +349,7 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
             sum(found_trajectories_list) / len(found_trajectories_list) if found_trajectories_list else 0,
             epoch + already_trained_epochs,
         )
+        writer.add_scalar("Time/Epoch_time", time.perf_counter() - epoch_start_tic, epoch)
 
         # --- Save reward network checkpoint ---
         if maxent_deep_irl_val is not None:
