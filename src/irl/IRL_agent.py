@@ -45,7 +45,7 @@ class MaximumEntropyDeepIRL:
         :param verbose: Whether to display the training progress.
         :param prev_estimated_V: Previously estimated Value function of the previous MEDIRL model, used to initialize the Value Interation in order to speed up training. ((source: Levine, S., Popovic, Z., & Koltun, V. (2010). Feature Construction for Inverse Reinforcement Learning. Advances in Neural Information Processing Systems, 23. https://proceedings.neurips.cc/paper/2010/hash/a8f15eda80c50adb0e71943adc8015cf-Abstract.html))
         """
-        self.prev_estimated_V = None
+        self.prev_estimated_V = prev_estimated_V
         self.env = env
         self.trajectories = trajectories
         if reward_net is None:
