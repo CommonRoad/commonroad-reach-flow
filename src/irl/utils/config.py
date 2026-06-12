@@ -36,7 +36,7 @@ USE_TRANSFORMER = True  # Should a transformer be used as the Reward net
 N_TRAJECTORIES = 5
 DISCOUNT_FACTOR = 0.90
 ## IRL Training settings
-N_EPOCHS = 10  # Training on entire dataset
+N_EPOCHS = 15  # Training on entire dataset
 N_ITERATIONS_PER_SCENARIO = 5  # Training per scenario / datapoint - should be equal to the number of trajectories
 assert (
     N_TRAJECTORIES == N_ITERATIONS_PER_SCENARIO
@@ -64,6 +64,10 @@ HEURISTIC = "trajectory"  # heuristic of deciding expert trajectory. Can be 'tra
 store_DF_csv = GENERATE_CSV or True  # If CSV is generated, the DF should also be stored
 folder_path_DF = "data/trajectories/"  # when not using relative paths change commonroad-reach-flow to .
 folder_path_DF_csv = f"{folder_path_DF}dataframes/csv_traj/"
-folder_path_DF_csv_train = f"{folder_path_DF}dataframes/csv_train/"
-folder_path_DF_csv_val = f"{folder_path_DF}dataframes/csv_val/"
-folder_path_DF_csv_test = f"{folder_path_DF}dataframes/csv_test/"
+
+# train val test settings
+data_fraction = 1.0  # Fraction of the dataset to use, if you don't want to use all your data
+suffix = f"_{int(data_fraction * 100)}pct" if data_fraction < 1.0 else ""
+folder_path_DF_csv_train = f"{folder_path_DF_csv}_train{suffix}/"
+folder_path_DF_csv_val = f"{folder_path_DF_csv}_val{suffix}/"
+folder_path_DF_csv_test = f"{folder_path_DF_csv}_test{suffix}/"
