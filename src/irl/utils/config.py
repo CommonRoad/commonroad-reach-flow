@@ -42,7 +42,7 @@ assert (
     N_TRAJECTORIES == N_ITERATIONS_PER_SCENARIO
 ), "Number of trajectories should be equal to the number of iterations per scenario"
 USE_WARM_V_INITIALIZATION = True
-USE_DEMONSTRATION_CACHE = False
+USE_DEMONSTRATION_CACHE = True
 ## Storage settings
 SAVE_NETWORK = True  # Bool if NN to be saved at end of training
 folder_path_net = "data/networks/"  # when not using relative paths, replace 'commonroad-reach-flow' with '..'
