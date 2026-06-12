@@ -1,4 +1,5 @@
 # IRL Relevant imports:
+import copy
 import os
 import time
 from typing import Iterator, List, Set, Tuple
@@ -10,8 +11,13 @@ import numpy as np
 import pandas as pd
 import torch
 from commonroad.common.file_reader import CommonRoadFileReader
-from commonroad.planning.planning_problem import PlanningProblem
+from commonroad.common.util import AngleInterval, Interval
+from commonroad.geometry.shape import Rectangle
+from commonroad.planning.goal import GoalRegion
+from commonroad.planning.planning_problem import PlanningProblem, PlanningProblemSet
 from commonroad.scenario.scenario import Scenario
+from commonroad.scenario.state import InitialState
+from commonroad.scenario.trajectory import Trajectory
 from commonroad_clcs.clcs import CurvilinearCoordinateSystem
 from commonroad_clcs.config import CLCSParams
 from commonroad_dc import pycrcc  # type: ignore
@@ -23,6 +29,87 @@ from irl import expert_trajectories
 from irl.transformer_net import TransformerRewardNetwork
 from irl.utils import config, verbose_info, visualize_costs
 from torch.utils.tensorboard import SummaryWriter
+
+
+def _set_deterministic_seeds(seed: int = config.RANDOM_SEED):
+    """Set seeds for numpy, torch, and other random sources for reproducibility.
+
+    Only executes if config.DETERMINISTIC flag is True.
+
+    :param seed: The seed value to use for all random number generators
+    """
+    if not config.DETERMINISTIC:
+        return
+
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed(seed)
+        torch.cuda.manual_seed_all(seed)
+    # Enable deterministic algorithms in PyTorch
+    torch.use_deterministic_algorithms(True)
+    torch.backends.cudnn.deterministic = True
+    torch.backends.cudnn.benchmark = False
+
+
+def _generate_next_seed(current_seed: int) -> int:
+    """Generate next deterministic seed using RNG seeded with current seed.
+
+    Only returns a new seed if config.DETERMINISTIC flag is True, otherwise returns the same seed.
+
+    :param current_seed: The current seed value
+    :return: A new deterministic seed derived from the current seed, or the same seed if not deterministic
+    """
+    if not config.DETERMINISTIC:
+        return current_seed
+
+    np.random.seed(current_seed)
+    return int(np.random.randint(0, 2**31 - 1))
+
+
+def _convert_final_state_to_goal_region(final_state):
+    """
+    Convert a final state from a trajectory to a GoalRegion.
+
+    GoalRegion requires:
+    - time_step as Interval
+    - position as Shape (Rectangle)
+    - velocity as optional Interval
+    - orientation as optional AngleInterval
+
+    :param final_state: The final state from a trajectory
+    :return: GoalRegion with the final state
+    """
+    # Create a Rectangle around the final position with vehicle dimensions
+    width = 4.0  # vehicle width (meters)
+    length = 5.0  # vehicle length (meters)
+    center = np.array(final_state.position)
+    goal_shape = Rectangle(length=length, width=width, center=center, orientation=0)
+
+    # Create a copy of the final state and convert to goal format
+    goal_state = copy.copy(final_state)
+
+    # Convert time_step to Interval
+    goal_state.time_step = Interval(final_state.time_step, final_state.time_step)
+
+    # Convert position to Shape
+    goal_state.position = goal_shape
+
+    # Convert velocity to Interval if present
+    if hasattr(goal_state, "velocity") and goal_state.velocity is not None:
+        goal_state.velocity = Interval(final_state.velocity, final_state.velocity)
+
+    # Convert orientation to AngleInterval if present
+    if hasattr(goal_state, "orientation") and goal_state.orientation is not None:
+        goal_state.orientation = AngleInterval(final_state.orientation, final_state.orientation)
+
+    # Remove non-goal fields (GoalRegion only allows time_step, position, velocity, orientation)
+    for attr in ["acceleration", "yaw_rate", "slip_angle", "center_lanelet", "lon_position", "lat_position"]:
+        if hasattr(goal_state, attr):
+            setattr(goal_state, attr, None)
+
+    # Create and return GoalRegion
+    return GoalRegion(state_list=[goal_state])
 
 
 class SizeCost(core.driving_corridor.cost_functions.DynamicDrivabilityCost):
@@ -87,7 +174,7 @@ class SizeCost(core.driving_corridor.cost_functions.DynamicDrivabilityCost):
                     conn_comp_area + node_area
                 )  # sum up the area of reachable sets for full Connected Component
 
-            cost = np.exp(conn_comp_area) * self._scaling  # compute e^(sum(area reachnodes)
+            cost = np.exp(-conn_comp_area) * self._scaling  # compute e^(sum(area reachnodes)
 
         if config.verbose:
             self.cost_visualizer.add_node(time_step, cost)
@@ -145,6 +232,66 @@ class SizeCost(core.driving_corridor.cost_functions.DynamicDrivabilityCost):
         return torch.tensor(training_features)
 
 
+def cut_scenario_and_planning_problems(
+    scenario: Scenario, planning_problems: PlanningProblemSet
+) -> tuple[Scenario, PlanningProblemSet]:
+    # currently we only take the first planning problem
+    # identify for first planning problem the ego vehicle
+    planning_problem: PlanningProblem = list(planning_problems.planning_problem_dict.values())[0]
+    ego_vehicle_id = planning_problem.planning_problem_id - 90000
+    ego_obstacle = scenario.obstacle_by_id(ego_vehicle_id)
+
+    # get starting timestep of ego_vehicle
+    ego_ts = ego_obstacle.initial_state.time_step
+
+    # cut the scenario so that we only start at the starting point of the ego vehicle
+    for obstacle in scenario.obstacles:
+        starts_before_ego = obstacle.initial_state.time_step < ego_ts
+        # cut the trajectory of the obstacle so that it only starts at ego_ts
+        if starts_before_ego:
+            # in this case the new initial state is in the state_list
+            states_to_remove = [
+                state for state in obstacle.prediction.trajectory.state_list if state.time_step < ego_ts
+            ]
+            # remove the cut-out states
+            for s in states_to_remove:
+                obstacle.prediction.trajectory.state_list.remove(s)
+
+            # when state_list is empty, remove the obstacle from the scenario
+            if len(obstacle.prediction.trajectory.state_list) == 0:
+                scenario.remove_obstacle(obstacle)
+                continue
+
+        # Shift all remaining trajectory timesteps
+        for s in obstacle.prediction.trajectory.state_list:
+            s.time_step -= ego_ts
+
+        if starts_before_ego:
+            # Initial state was cut away -> promote first trajectory state
+            new_initial_state = obstacle.prediction.trajectory.state_list.pop(0)
+            obstacle.initial_state = new_initial_state.convert_state_to_state(InitialState())
+            if len(obstacle.prediction.trajectory.state_list) == 0:
+                # when no trajectory is left anymore, set the prediction to None
+                obstacle.prediction = None
+        else:
+            # just update the timestep of the initial state as the initial state stays the initial state
+            obstacle.initial_state.time_step -= ego_ts
+
+        if obstacle.prediction:
+            # set initial timestep of trajectories to be consistent again
+            obstacle.prediction.trajectory.initial_time_step = obstacle.prediction.trajectory.state_list[0].time_step
+
+    # update the planning problem
+    planning_problem.initial_state.time_step = 0
+    assert planning_problem.initial_state.time_step == scenario.obstacle_by_id(ego_vehicle_id).initial_state.time_step
+    assert np.array_equal(
+        planning_problem.initial_state.position,
+        scenario.obstacle_by_id(ego_vehicle_id).initial_state.position,
+    )
+
+    return scenario, PlanningProblemSet([planning_problem])
+
+
 class Runner:
     dt: float
     planning_cycle_steps: int  # planning happens every x-th step
@@ -157,6 +304,7 @@ class Runner:
     scenario: Scenario
     world: World
     planning_problem: PlanningProblem
+    ego_vehicle_trajectory_groundtruth: Trajectory
     ccs: pycrccosy.CurvilinearCoordinateSystem
     collision_checker: pycrcc.CollisionChecker
     specs: List[str]
@@ -170,14 +318,21 @@ class Runner:
         )
 
     def __init__(self, scenario_path=None) -> None:
+        # Ensure deterministic behavior
+        _set_deterministic_seeds()
+
         # Verbose settings
         self.verbose = config.verbose
         self.verbose_timings = self.verbose or False  # Option to manually print timing information
         # config values
         self.dt = 0.2
         self.planning_cycle_steps = 2
+        self.min_planning_problem_length = (
+            12  # option for cutting the planning problem if expert trajectory is not long enough
+        )
+        self.planning_problem_length = 15
         self.step_start = 0
-        self.step_end = 15 - self.planning_cycle_steps
+        self.step_end = self.planning_problem_length - self.planning_cycle_steps
         self.initial_uncertainty = 0.01
         self.point_mass_params = core.layers.propagation.PointMassParameters()
         self.point_mass_params.a_lon_min = -9.5
@@ -186,9 +341,10 @@ class Runner:
         self.point_mass_params.a_lat_max = 2.0
         self.point_mass_params.v_lon_min = 0.0
         # self.point_mass_params.v_lon_min = 10.0
-        self.point_mass_params.v_lon_max = 50.8
-        self.point_mass_params.v_lat_min = -4.0
-        self.point_mass_params.v_lat_max = 4.0
+        # self.point_mass_params.v_lon_max = 50.8
+        self.point_mass_params.v_lon_max = 63.9  # increase as we are with highD on a highway
+        self.point_mass_params.v_lat_min = -10.0
+        self.point_mass_params.v_lat_max = 10.0
         self.predicate_config = core.model_checking.PredicateConfiguration()
         self.splitter_params = core.layers.semantic.SemanticSplitterParameters()
         self.splitter_params.minimum_region_area = 0.01
@@ -196,19 +352,100 @@ class Runner:
         if (
             scenario_path is None
         ):  # The method "identify_driving_corridors" uses this parameter to iterate over multiple scenarios, if left empty use hard-coded path
-            self.scenario_path = "scenarios/highD_converted/train/DEU_LocationEUpper18-1_185251_T-5400.xml"  # highD
-            # self.scenario_path = "scenarios/original/ZAM_Merge-1_1_T-1.xml"
-            # self.scenario_path = "scenarios/DEU_Test-1_1_T-1.xml"
-            # self.scenario_path = "scenarios/ZAM_Yield-1_1_T-1.xml"
-            # self.scenario_path = "scenarios/USA_US101-6_1_T-1.xml"
-            # self.scenario_path = "scenarios/ZAM_Tutorial-1_2_T-1.xml"
+            self.scenario_path = "scenarios/highD_converted_ego/DEU_LocationBLower2-1_21_T-150.xml"  # highD
         else:
             self.scenario_path = scenario_path  # Set scenario path to the path provided when calling the "Runner"
         self.scenario, planning_problems = CommonRoadFileReader(self.scenario_path).open()
         if self.verbose:
             print(f"\tdt: {self.dt}, scenario:{self.scenario.dt}, mod: {self.dt % self.scenario.dt}")
+        if list(planning_problems.planning_problem_dict.values())[0].initial_state.time_step != 0:
+            self.scenario, planning_problems = cut_scenario_and_planning_problems(self.scenario, planning_problems)
         self.scenario, planning_problems = resample_scenario(self.scenario, planning_problems, self.dt)
         self.planning_problem = list(planning_problems.planning_problem_dict.values())[0]
+
+        # dynamic obstacle id of ego vehicle = planning_problem_id - 90,000
+        # reason: converter code planning_problem.py line 126: id = ego_vehicle_id + 100,000 and job_consumer.py line 172 dynamic obstacle id = obstacle_id + 10,000
+        # prediction: trajectory contains the ground-truth trajectory of the obstacle
+        max_reassignments = 5  # when we did not find an ego vehicle after trying out 5, we will skip
+        reassignment_ct = 0
+        while True:
+            ego_vehicle_id = self.planning_problem.planning_problem_id - 90000
+            ego_obstacle = self.scenario.obstacle_by_id(ego_vehicle_id)
+            if ego_obstacle.initial_state.time_step != self.planning_problem.initial_state.time_step:
+                raise Exception(
+                    f"Ego Vehicle initial state {ego_obstacle.initial_state} is not fitting the "
+                    f"planning problem initial state {self.planning_problem.initial_state}"
+                )
+
+            ego_trajectory_cartesian = None
+            if ego_obstacle.prediction:
+                ego_trajectory_cartesian = ego_obstacle.prediction.trajectory
+
+            # Case 1: trajectory exists but is shorter than desired — cut planning problem length and stop
+            if (
+                ego_trajectory_cartesian
+                and len(ego_trajectory_cartesian.state_list) >= self.min_planning_problem_length
+                and len(ego_trajectory_cartesian.state_list) < self.planning_problem_length
+            ):
+                if self.verbose:
+                    print(
+                        f"Ego Vehicle trajectory too short. Planning Problem will be cut to "
+                        f"{len(ego_trajectory_cartesian.state_list)} timesteps."
+                    )
+                self.planning_problem_length = len(ego_trajectory_cartesian.state_list)
+                self.step_end = self.planning_problem_length - self.planning_cycle_steps
+                break  # planning_problem_length was cut — stop
+
+            # Case 2: no trajectory or below minimum — search for a replacement obstacle
+            elif (not ego_trajectory_cartesian) or (
+                len(ego_trajectory_cartesian.state_list) < self.min_planning_problem_length
+            ):
+                if self.verbose:
+                    print(
+                        "Ego Vehicle trajectory too short or does not exist. "
+                        "Ego vehicle will be exchanged to first obstacle with long enough trajectory."
+                    )
+                found_long_trajectory = False
+                for obstacle in self.scenario.obstacles:
+                    if (
+                        obstacle.prediction
+                        and len(obstacle.prediction.trajectory.state_list) >= self.planning_problem_length
+                    ):
+                        ego_obstacle = obstacle
+                        ego_trajectory_cartesian = obstacle.prediction.trajectory
+                        final_state = obstacle.prediction.trajectory.final_state
+                        goal_region = _convert_final_state_to_goal_region(final_state)
+                        self.planning_problem = PlanningProblem(
+                            planning_problem_id=obstacle.obstacle_id + 90000,
+                            initial_state=obstacle.initial_state,
+                            goal_region=goal_region,
+                            ego_id=obstacle.obstacle_id,
+                        )
+                        found_long_trajectory = True
+                        reassignment_ct += 1
+                        break
+
+                if not found_long_trajectory:
+                    raise ValueError(
+                        f"No obstacle with trajectory of at least {self.planning_problem_length} timesteps found. "
+                        f"Scenario {self.scenario.scenario_id} cannot be used for trajectory extraction."
+                    )
+
+            # Case 3: trajectory is long enough — nothing to do
+            else:
+                pass  # ego_obstacle and ego_trajectory_cartesian are valid as-is
+
+            # If the new ego's initial time_step is non-zero, re-cut and loop again to re-evaluate
+            if ego_obstacle.initial_state.time_step != 0 and reassignment_ct < max_reassignments:
+                self.scenario, planning_problems = cut_scenario_and_planning_problems(self.scenario, planning_problems)
+                self.planning_problem = list(planning_problems.planning_problem_dict.values())[0]
+                # continue loop to re-check the new ego vehicle
+            else:
+                break  # valid ego vehicle found with time_step == 0 — done
+
+        # we found a fitting ego vehicle, now we have to remove it from the scenario, so the ReachabilityAnalysis will not recognize it as an obstacle
+        self.scenario.remove_obstacle(ego_obstacle)
+
         self.world = World(self.scenario)
 
         # plan route and create CCS
@@ -219,31 +456,38 @@ class Runner:
         self.splitter_params.predicate_config = self.predicate_config
         self.ccs = CurvilinearCoordinateSystem(route.reference_path, CLCSParams())
 
+        # Convert ego vehicle trajectory from cartesian to curvilinear coordinates
+        self.ego_vehicle_trajectory_groundtruth = self._convert_trajectory_to_curvilinear(
+            ego_trajectory_cartesian, self.ccs
+        )
+
         # create collision checker
         self.collision_checker = CollisionCheckerFactory(
             self.step_start, self.step_end + self.planning_cycle_steps, self.inflation_radius
         ).create_curvilinear_collision_checker(self.scenario, self.ccs)
 
         # create specification automaton
-        ## Create specification to randomly stay in a lanelet at a random timestep
-        lanelets_list = []
-        for lanelet in self.scenario.lanelet_network.lanelets:
-            lanelets_list.append(lanelet.lanelet_id)
-            # lanelet.lanelet_id {I think these are all the possible lanelets}
-        random_lanelet = np.random.choice(lanelets_list)
-        random_step = np.random.randint(self.step_start + 2, self.step_end)
-        self.specs = [f"F[{random_step}, {random_step}] (!InLanelet_{random_lanelet} | G InLanelet_{random_lanelet})"]
+        # close the lane next to the ego vehicle trajectory
+        adjacent_lanelet_id = self._get_adjacent_lanelet(self.ego_vehicle_trajectory_groundtruth)
 
-        # self.specs = ["F[10,10] G (LeftOf_V8 -> (Behind_V8 | InFrontOf_V8))"]
-        # self.specs = [
-        #     """
-        #     G (OnMainCarriageway & Behind_V8 & OnAccessRamp_V8 & F OnMainCarriageway_V8 ->
-        #         !(!OnRightLane & F OnRightLane))
-        #     """
-        # ]
-        # self.specs = ["F[9, 9] (!InLanelet_1 | G InLanelet_1)"]
-        # self.specs = ["G (!InLanelet_2 & !InLanelet_4)"]
-        # self.specs = ["true"]
+        if adjacent_lanelet_id is not None:
+            random_step = np.random.randint(self.step_start + 2, self.step_end)
+            # lanelet is closed except you are already on it
+            self.specs = [
+                f"F[{random_step}, {random_step}] (!InLanelet_{adjacent_lanelet_id} | G InLanelet_{adjacent_lanelet_id})"
+            ]
+            if self.verbose:
+                print(f"\tClosing adjacent lanelet {adjacent_lanelet_id}")
+        else:
+            # Fallback: use random lanelet if no adjacent lane found
+            lanelets_list = [lanelet.lanelet_id for lanelet in self.scenario.lanelet_network.lanelets]
+            random_lanelet = np.random.choice(lanelets_list)
+            random_step = np.random.randint(self.step_start + 2, self.step_end)
+            self.specs = [
+                f"F[{random_step}, {random_step}] (!InLanelet_{random_lanelet} | G InLanelet_{random_lanelet})"
+            ]
+            if self.verbose:
+                print(f"\tNo adjacent lanelet found. Using random lanelet {random_lanelet}")
 
     def run_reach(
         self,
@@ -386,7 +630,10 @@ class Runner:
         try:  # Save CVS of ConnCompGraph, only when more than 1 driving corridor was found
             if config.GENERATE_CSV and len(driving_corridor_list) > 1:
                 expert_trajectories.save_conncomp_graph_as_dataframe(
-                    component_graph, driving_corridor_list, scenario_name=self.scenario.scenario_id
+                    component_graph,
+                    driving_corridor_list,
+                    scenario_name=self.scenario.scenario_id,
+                    expert_trajectory_ground_truth=self.ego_vehicle_trajectory_groundtruth,
                 )
         except Exception as e:
             print(f"Error saving expert trajectories: {e}")
@@ -396,6 +643,58 @@ class Runner:
         graph: core.graphs.DynamicReachGraph,
     ) -> None:
         draw_with_slider(self.step_start, self.step_end, self.scenario, self.planning_problem, graph, self.ccs)
+
+    def _get_adjacent_lanelet(self, trajectory: Trajectory) -> int:
+        """
+        Determine the lanelet ID adjacent to the ego vehicle trajectory.
+
+        Analyzes the trajectory to find which lanelet it's on and returns an adjacent lanelet.
+        In curvilinear coordinates, p_lat indicates the lateral position relative to the reference path.
+
+        :param trajectory: The ego vehicle trajectory in curvilinear coordinates
+        :return: The ID of an adjacent lanelet, or None if no adjacent lanelet exists
+        """
+        if not trajectory.state_list or not self.predicate_config.route_lanelet_ids:
+            return None
+
+        # Get the average lateral position from the trajectory
+        avg_p_lat = np.mean([state.position[1] for state in trajectory.state_list])
+
+        # Get the lanelet that the ego vehicle is on (from the route)
+        # knows where the ego vehicle is as the route knew the initial state of the planning problem
+        ego_lanelets = self.predicate_config.route_lanelet_ids
+
+        if not ego_lanelets:
+            return None
+
+        # Start with the first lanelet on the route (ego is likely on one of these)
+        current_lanelet_id = ego_lanelets[0]
+        current_lanelet = self.scenario.lanelet_network.find_lanelet_by_id(current_lanelet_id)
+
+        if current_lanelet is None:
+            return None
+
+        # Determine if we should look for left or right adjacent lanelet based on lateral position
+        # Positive p_lat typically means the ego is shifted to the right, so we look for a left adjacent
+        # Negative p_lat typically means the ego is shifted to the left, so we look for a right adjacent
+
+        adjacent_lanelet_id = None
+
+        if avg_p_lat > 0:  # Ego is on the right side, try to get left adjacent
+            if current_lanelet.adj_left is not None:
+                adjacent_lanelet_id = current_lanelet.adj_left
+        else:  # Ego is on the left side, try to get right adjacent
+            if current_lanelet.adj_right is not None:
+                adjacent_lanelet_id = current_lanelet.adj_right
+
+        # If no adjacent found on the preferred side, try the other side
+        if adjacent_lanelet_id is None:
+            if current_lanelet.adj_right is not None:
+                adjacent_lanelet_id = current_lanelet.adj_right
+            elif current_lanelet.adj_left is not None:
+                adjacent_lanelet_id = current_lanelet.adj_left
+
+        return adjacent_lanelet_id
 
     def _next_cycle(self) -> None:
         # update the planning problem to the next planning cycle
@@ -445,21 +744,83 @@ class Runner:
     def _create_drivability_cost(
         overlap_free: bool = True,
     ) -> core.driving_corridor.cost_functions.DynamicDrivabilityCost:
-        # cost_factory = core.driving_corridor.cost_functions.DynamicCostFactory
-        # return cost_factory.make_area_cost(0.001, overlap_free)
-        return SizeCost(0.001)
+        cost_factory = core.driving_corridor.cost_functions.DynamicCostFactory
+        return cost_factory.make_area_cost(0.001, overlap_free)
+        # return SizeCost(0.001)
+
+    @staticmethod
+    def _convert_trajectory_to_curvilinear(
+        trajectory_cartesian: Trajectory, ccs: CurvilinearCoordinateSystem
+    ) -> Trajectory:
+        """
+        Convert a trajectory from cartesian coordinates to curvilinear coordinates.
+
+        :param trajectory_cartesian: Trajectory in cartesian coordinates (x, y)
+        :param ccs: CurvilinearCoordinateSystem for coordinate conversion
+        :return: Trajectory with positions converted to curvilinear coordinates (p_lon, p_lat)
+        """
+        new_state_list = []
+
+        for state in trajectory_cartesian.state_list:
+            try:
+                # Convert position from cartesian (x, y) to curvilinear (p_lon, p_lat)
+                x_cart = state.position[0]
+                y_cart = state.position[1]
+                curv_coords = ccs.convert_to_curvilinear_coords(x_cart, y_cart)
+                p_lon = curv_coords[0]
+                p_lat = curv_coords[1]
+
+                # Create a new state with curvilinear position
+                new_state = state.__class__()
+                new_state.time_step = state.time_step
+                new_state.position = np.array([p_lon, p_lat])
+                new_state.velocity = state.velocity
+                if hasattr(state, "acceleration"):
+                    new_state.acceleration = state.acceleration
+                if hasattr(state, "orientation"):
+                    new_state.orientation = state.orientation
+                if hasattr(state, "yaw_rate"):
+                    new_state.yaw_rate = state.yaw_rate
+
+                new_state_list.append(new_state)
+
+            except Exception as e:
+                print(f"Warning: Could not convert state at time step {state.time_step}: {e}")
+                # Skip this state if conversion fails
+                continue
+
+        # Create new trajectory with converted states
+        trajectory_curvilinear = Trajectory(
+            initial_time_step=trajectory_cartesian.initial_time_step, state_list=new_state_list
+        )
+
+        return trajectory_curvilinear
 
 
 def identify_driving_corridors():
+    # Ensure deterministic behavior
+    _set_deterministic_seeds()
+
     convert_all_files_at_location = True
     convert_previously_unconverted_files = False
 
-    writer = SummaryWriter(f"runs/CSV_generation/{config.time_at_computation}")
+    writer = SummaryWriter(f"runs/CSV_generation/{config.time_at_computation}_{config.HEURISTIC}")
+    error_log: list[str] = []  # accumulates "scenario_name: exception message" entries
+    hparam_dict = {
+        "heuristic": config.HEURISTIC,
+        "deterministic": config.DETERMINISTIC,
+    }
+    if config.DETERMINISTIC:
+        hparam_dict["seed"] = config.RANDOM_SEED
+    writer.add_hparams(hparam_dict, {})  # Add hyperparameters to TensorBoard
+
     max_retries = 10
+
+    highD_scenario_folder = config.highD_scenario_folder
 
     if convert_all_files_at_location and not convert_previously_unconverted_files:
         i = 0
-        highD_scenario_folder = "scenarios/highD_converted/"
+        # target_scenario = "DEU_LocationBUpper2-1_212151_T-12300.xml"  # Target scenario for draw_with_slider
         with os.scandir(highD_scenario_folder) as file_iterator:
             for file in file_iterator:
                 scenario_name = file.name
@@ -467,6 +828,7 @@ def identify_driving_corridors():
                 n_corridors = 0
                 i += 1
                 try:
+                    current_seed = config.RANDOM_SEED
                     while n_corridors <= 1 and retries_generation >= 0:
                         highD_scenario_path = f"{highD_scenario_folder}{scenario_name}"
                         print("\n=====On-the-Fly Driving Corridor Extraction=====")
@@ -474,36 +836,64 @@ def identify_driving_corridors():
                             f"\t {i} Scenario: {scenario_name}. Try {max_retries-retries_generation} of {max_retries}"
                         )
 
+                        # Set new seed for each retry attempt
+                        _set_deterministic_seeds(current_seed)
+
                         runner_otf = Runner(scenario_path=highD_scenario_path)
+
+                        # Call draw_with_slider if this is the target scenario
+                        # if scenario_name == target_scenario:
+                        #     print(f"\t Drawing slider visualization for target scenario: {target_scenario}")
+                        #     graph_for_draw = runner_otf.run_reach()
+                        #     runner_otf.draw_with_slider(graph_for_draw)
+                        #     runner_otf._next_cycle()
+
                         driving_corridors = list(
                             runner_otf.run_otf_dc(min_violation=False)
                         )  # JVH: Cost calculated here
                         n_corridors = len(driving_corridors)
                         print(f"Found {n_corridors} driving corridors")
+
+                        # Generate next seed for next retry (deterministically derived from current seed)
+                        current_seed = _generate_next_seed(current_seed)
                         retries_generation -= 1
                     writer.add_scalar("Corridors", n_corridors, i)
+                    writer.add_scalar(
+                        "Szenario_Length", len(runner_otf.ego_vehicle_trajectory_groundtruth.state_list), i
+                    )
+                    if n_corridors > 1:
+                        writer.add_scalar("Valid_Corridors", n_corridors, i)
                     writer.add_scalar("Retries", 4 - retries_generation, i)
 
                 except Exception as e:
                     print(f"Error in scenario {scenario_name}: {e}")
                     writer.add_scalar("Corridors", 0, i)
                     writer.add_scalar("Error", 1, i)
+                    error_log.append(f"**{scenario_name}**: {e}")
+                    writer.add_text(
+                        "Errors",
+                        "\n\n".join(error_log),
+                        global_step=i,
+                    )
 
+            if error_log:
+                writer.add_text("Errors/Summary", f"Total errors: {len(error_log)}\n\n" + "\n\n".join(error_log))
             writer.flush()
 
     else:
-        highD_scenario_folder = "scenarios/highD_converted/"
         highD_scenario_names = pd.read_csv("data/trajectories/dataframes/unconverted_files.csv")
         print(highD_scenario_names)
         highD_scenario_names = highD_scenario_names["0"].tolist()
         print(f"Found {len(highD_scenario_names)} scenarios to convert")
         i = 0
+        # target_scenario = "DEU_LocationBUpper2-1_212151_T-12300.xml"  # Target scenario for draw_with_slider
 
         for scenario_name in highD_scenario_names:
             i += 1
             retries_generation = max_retries
             n_corridors = 0
             try:
+                current_seed = config.RANDOM_SEED
                 while n_corridors <= 1 and retries_generation >= 0:
                     highD_scenario_path = f"{highD_scenario_folder}{scenario_name}"
                     print("\n=====On-the-Fly Driving Corridor Extraction=====")
@@ -511,10 +901,24 @@ def identify_driving_corridors():
                         f"\t {i}/{len(highD_scenario_names)} Scenario: {scenario_name}. Try {max_retries-retries_generation} of {max_retries}"
                     )
 
+                    # Set new seed for each retry attempt
+                    _set_deterministic_seeds(current_seed)
+
                     runner_otf = Runner(scenario_path=highD_scenario_path)
+
+                    # Call draw_with_slider if this is the target scenario
+                    # if scenario_name == target_scenario:
+                    #     print(f"\t Drawing slider visualization for target scenario: {target_scenario}")
+                    #     graph_for_draw = runner_otf.run_reach()
+                    #     runner_otf.draw_with_slider(graph_for_draw)
+                    #     runner_otf._next_cycle()
+
                     driving_corridors = list(runner_otf.run_otf_dc(min_violation=False))  # JVH: Cost calculated here
                     n_corridors = len(driving_corridors)
                     print(f"Found {n_corridors} driving corridors")
+
+                    # Generate next seed for next retry (deterministically derived from current seed)
+                    current_seed = _generate_next_seed(current_seed)
                     retries_generation -= 1
 
                 writer.add_scalar("Corridors", n_corridors, i)
@@ -524,10 +928,21 @@ def identify_driving_corridors():
                 print(f"Error in scenario {scenario_name}: {e}")
                 writer.add_scalar("Corridors", 0, i)
                 writer.add_scalar("Error", 1, i)
+                error_log.append(f"**{scenario_name}**: {e}")
+                writer.add_text(
+                    "Errors",
+                    "\n\n".join(error_log),
+                    global_step=i,
+                )
+
+        if error_log:
+            writer.add_text("Errors/Summary", f"Total errors: {len(error_log)}\n\n" + "\n\n".join(error_log))
         writer.flush()
 
 
 def main() -> None:
+    # Ensure deterministic behavior from the start
+    _set_deterministic_seeds()
     identify_driving_corridors()
 
 

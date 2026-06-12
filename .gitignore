@@ -28,6 +28,8 @@ runs/
 
 # 2. Ignore everything inside highD_converted
 scenarios/highD_converted/*
+scenarios/highD_converted_ego/*
+scenarios/highD_converted_ego_fix/*
 scenarios/*.csv
 
 # 3. Explicitly allow (negate) the four specific files
@@ -39,3 +41,10 @@ scenarios/*.csv
 # boost and spot libraries
 boost_1_90_0/
 spot-2.14.1/
+.venv/
+
+# specific virtual env for tensorboard
+.vtens/
+
+# env file
+.env

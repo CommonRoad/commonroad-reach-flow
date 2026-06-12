@@ -39,9 +39,9 @@ def train_val_test_split(dataset_dir=None, train_size=0.7, val_size=0.2, test_si
     torch.manual_seed(random_state)
 
     file_format = "csv"
-    # Get all files NB change if using other file format
+    # Get all ConnCompGraph.csv files
     source_path = Path(dataset_dir)
-    source_files = sorted(list(source_path.glob(f"*.{file_format}")))  # Sort for consistency
+    source_files = sorted(list(source_path.glob(f"*ConnCompGraph.{file_format}")))  # Sort for consistency
 
     if len(source_files) == 0:
         raise ValueError(f"No {file_format} files found in {dataset_dir}")
@@ -68,9 +68,12 @@ def train_val_test_split(dataset_dir=None, train_size=0.7, val_size=0.2, test_si
 
     # Create output directories
     # output_path = Path(dataset_dir)
-    train_dir = Path(f"{dataset_dir[:-1]}_train")
-    val_dir = Path(f"{dataset_dir[:-1]}_val")
-    test_dir = Path(f"{dataset_dir[:-1]}_test")
+    # train_dir = Path(f"{dataset_dir[:-1]}_train")
+    # val_dir = Path(f"{dataset_dir[:-1]}_val")
+    # test_dir = Path(f"{dataset_dir[:-1]}_test")
+    train_dir = Path(f"../../../{config.folder_path_DF_csv_train}")
+    val_dir = Path(f"../../../{config.folder_path_DF_csv_val}")
+    test_dir = Path(f"../../../{config.folder_path_DF_csv_test}")
 
     for dir_path in [train_dir, val_dir, test_dir]:
         dir_path.mkdir(parents=True, exist_ok=True)
@@ -111,9 +114,9 @@ def find_unconverted_files(original_data_dir=None, converted_data_dir=None, save
     print("=" * 60)
 
     if original_data_dir is None:
-        original_data_dir = "scenarios/highD_converted"
+        original_data_dir = "scenarios/highD_converted_ego"
     if converted_data_dir is None:
-        converted_data_dir = "data/trajectories/dataframes/csv"
+        converted_data_dir = "data/trajectories/dataframes/csv_joakim"
 
     # Check if directories exist
     if not os.path.exists(original_data_dir):
@@ -191,8 +194,8 @@ if __name__ == "__main__":
 
     if collect_unconverted_files:
         print("Collecting unconverted files")
-        source_data_dir = "../scenarios/highD_converted"
-        converted_data_dir = "../data/trajectories/dataframes/csv"
+        source_data_dir = "../scenarios/highD_converted_ego"
+        converted_data_dir = "../data/trajectories/dataframes/csv_traj_2"
         find_unconverted_files(
             original_data_dir=source_data_dir, converted_data_dir=converted_data_dir, save_unconverted_as_csv=False
         )

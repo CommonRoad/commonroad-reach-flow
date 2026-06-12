@@ -20,8 +20,9 @@ The relative paths in the code are set according to an environment running in th
 If starting from the highD dataset, the scenarios need to be converted to the CommonRoad format first.
 This can be done by running the [dataset_converters](https://gitlab.lrz.de/cps/commonroad/commonroad-dataset-converter). Example command for converting the highD dataset (path to highD dataset has to be the folder containing the data folder containing the scenarios):
 ```bash
-crconvert --obstacles-start-at-zero /path/to/highD/dataset /path/to/output/directory highd
+crconvert --obstacles-start-at-zero --keep-ego /path/to/highD/dataset /path/to/output/directory highd
 ```
+It is important to keep the --keep-ego flag, as the IRL implementation relies on the ego vehicle being included in the scenario, as the expert trajectory will be extracted from the ego vehicle's trajectory. The Dynamic Obstacle will be removed during the training, but is required for the expert trajectory extraction.
 
 First, generate the training data by running the *otf_extraction.py* script.
     Hardcoded paths to training data will probably need to be changed.
@@ -36,6 +37,65 @@ There might be a problem due to relative paths, the current setup requires the u
 ```bash
 gdb -ex r --args python3 -m irl.IRL_main
 ```
+
+### How to run with Docker
+Build the docker image by:
+```bash
+docker build -t commonroad-reach-flow .
+```
+### Setup folder structure for persistent data
+Make sure to create the needed folder structure for the docker volumes, so the folders exist. For simplicity, use the `setup_persistent_folder.sh` script, where you only have to give the path to the base directory, which should contain your persistent data for csv files, networks and tensorboard logging.
+```bash
+./setup_persistent_folder.sh ~/base/path/to/persistent/data
+```
+
+For running the docker container as your user (instead of root, in order to have full rights on the data written from the container), you have to create a .env file containig your user ID and group ID. This is already done in the setup script as well.
+#### Docker CLI
+Mount all folders, that you want to contain persistent data. In the `dataframes` directory, we store the csv files of the `otf_extraction.py` script. In `networks` we store the neural networks after training with `IRL_main.py`. In the `scenarios` folder we store the xml files of the converted highD scenarios. In `runs` we save the logs from the tensorboard during CSV creation and IRL training.
+
+For the case you want to adjust some settings in the `config.py` file, but don't want to build the whole docker image again, just mount your current `config.py` file. If not mounted, the `config.py` from the docker image will be used.
+```bash
+docker run \
+  -v $(pwd)/data/trajectories/dataframes:/app/data/trajectories/dataframes \
+  -v $(pwd)/data/networks:/app/data/networks \
+  -v $(pwd)/scenarios:/app/scenarios \
+  -v $(pwd)/runs:/app/runs \
+  -v $(pwd)/my_config.py:/config/config.py \
+  commonroad-reach-flow
+```
+You can run different scripts with this setup. If you just use the command from above, you will start otf extraction.
+
+But you can also define the script to run, e.g. by:
+```bash
+docker run \
+  -v ... \
+  commonroad-reach-flow \
+  src/irl/IRL_main.py
+```
+#### Docker Compose
+The docker compose runs the docker container with your user ID, so you have full access on the files created during the runs of the container. If you used the `setup_persistent_folder.sh` script, the .env file containing your user ID and group ID, is already created. If not, you can also run the following command:
+```bash
+echo -e "UID=$(id -u)\nGID=$(id -g)" > .env
+```
+In order to reduce the lines of code on the CLI for running the docker container, a docker compose file was provided. With this docker compose file, you can start two different scripts:
+```bash
+docker compose run otf_extraction
+docker compose run irl_main
+```
+The volume mounts are predefined in the script, so please adjust before using it.
+
+#### Tensorboard with Docker on the Server
+Use SSH tunnels with port forwarding to run the Tensorboard server on the server but to access it from your browser. For this, log into the server with SSH as follows:
+```bash
+ssh -L 6006:localhost:6006 your-user@servername.cps.cit.tum.de
+```
+
+Logged in, run the following docker compose command in your repository folder:
+```bash
+docker compose up tensorboard
+```
+
+Now you can access the tensorboard from your browser by using [http://localhost:6006](http://localhost:6006)
 
 ### Data-flow for IRL training
 The data-flow for training the IRL model is shown in the following diagram.

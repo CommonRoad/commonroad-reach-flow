@@ -31,6 +31,9 @@ def resample_scenario(
 
     scenario_downsampled.dt = new_dt
     for obs in scenario_downsampled.dynamic_obstacles:
+        if not obs.prediction:
+            # print(f"Dynamic Obstacle {obs.obstacle_id} does not have a prediction. Continuing...")
+            continue
         prediction_state_list = obs.prediction.trajectory.state_list
         if not math.isclose(obs.initial_state.time_step % step_width, 0, abs_tol=1e-12):
             # find minimum time step in prediction that is a multiple of step_width
