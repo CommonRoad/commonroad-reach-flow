@@ -37,3 +37,16 @@ services:
         #- ./scenarios:/app/scenarios
       - /home/cappey/pers_data_4/runs:/app/runs
       - ./src/irl/utils/config.py:/config/config.py   # remove line if using bundled config
+
+  # ── TensorBoard ────────────────────────────────────────────────────────────
+  tensorboard:
+    build: .
+    image: commonroad-reach-flow
+    user: "${UID}:${GID}"
+    entrypoint: ["python3", "-m", "tensorboard.main"]
+    command: ["--logdir=/app/runs", "--host=0.0.0.0"]
+    ports:
+      - "6006:6006"
+    volumes:
+      - /home/cappey/pers_data_4/runs:/app/runs
+
