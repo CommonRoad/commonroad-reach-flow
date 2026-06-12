@@ -19,6 +19,7 @@ def train_val_test_split(
     test_size=0.1,
     random_state=42,
     data_fraction=1.0,
+    link_mode="copy",
 ):
     """
     Split XML files from the dataset directory into train, validation, and test sets using PyTorch.
@@ -95,16 +96,16 @@ def train_val_test_split(
         dir_path.mkdir(parents=True, exist_ok=True)
 
     # Copy files to respective directories
-    print("\nCopying files...")
+    print("\nCopying/linking files...")
 
     for file in files_train:
-        shutil.copy2(file, train_dir / file.name)
+        link_or_copy(file, train_dir / file.name, link_mode=link_mode)
 
     for file in files_val:
-        shutil.copy2(file, val_dir / file.name)
+        link_or_copy(file, val_dir / file.name, link_mode=link_mode)
 
     for file in files_test:
-        shutil.copy2(file, test_dir / file.name)
+        link_or_copy(file, test_dir / file.name, link_mode=link_mode)
 
     # Print summary
     print("\nSplit complete!")
@@ -173,6 +174,31 @@ def find_unconverted_files(original_data_dir=None, converted_data_dir=None, save
     return unconverted_files
 
 
+def link_or_copy(src: Path, dst: Path, link_mode: str = "copy"):
+    """
+    Place a file at dst, either by copying, symlinking, or hardlinking from src.
+
+    :param src: Source file path
+    :param dst: Destination file path
+    :param link_mode: One of "copy", "symlink", "hardlink"
+    """
+    if dst.exists() or dst.is_symlink():
+        dst.unlink()
+
+    if link_mode == "copy":
+        shutil.copy2(src, dst)
+    # currently don't support symlink to avoid deletion confusion
+    elif link_mode == "symlink":
+        raise ValueError(
+            "Currently not supporting symlinks to avoid confusion with deletion. If you want to use symlinks, please implement this case in the code."
+        )
+    #     os.symlink(src.resolve(), dst)
+    elif link_mode == "hardlink":
+        os.link(src.resolve(), dst)
+    else:
+        raise ValueError(f"Unknown link_mode: {link_mode}")
+
+
 def get_filenames(directory):
     """
     Get all filenames (without extension) from a directory.
@@ -209,6 +235,7 @@ if __name__ == "__main__":
                 test_size=0.10,
                 random_state=42,
                 data_fraction=config.data_fraction,
+                link_mode=config.link_mode,
             )
         except Exception as e:
             print(f"Error: {e}")

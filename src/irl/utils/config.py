@@ -66,6 +66,7 @@ folder_path_DF = "data/trajectories/"  # when not using relative paths change co
 folder_path_DF_csv = f"{folder_path_DF}dataframes/csv_traj/"
 
 # train val test settings
+link_mode = "symlink"  # "copy" to copy files, "hardlink" to create hard links (also saves disk space but may not be supported on all filesystems)
 data_fraction = 1.0  # Fraction of the dataset to use, if you don't want to use all your data
 suffix = f"_{int(data_fraction * 100)}pct" if data_fraction < 1.0 else ""
 folder_path_DF_csv_train = f"{folder_path_DF_csv}_train{suffix}/"
