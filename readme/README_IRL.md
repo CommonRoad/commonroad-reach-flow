@@ -49,9 +49,9 @@ Make sure to create the needed folder structure for the docker volumes, so the f
 ./setup_persistent_folder.sh ~/base/path/to/persistent/data
 ```
 
-For running the docker container as your user (instead of root, in order to have full rights on the data written from the container), you have to create a .env file containig your user ID and group ID. This is already done in the setup script as well. 
+For running the docker container as your user (instead of root, in order to have full rights on the data written from the container), you have to create a .env file containig your user ID and group ID. This is already done in the setup script as well.
 #### Docker CLI
-Mount all folders, that you want to contain persistent data. In the `dataframes` directory, we store the csv files of the `otf_extraction.py` script. In `networks` we store the neural networks after training with `IRL_main.py`. In the `scenarios` folder we store the xml files of the converted highD scenarios. In `runs` we save the logs from the tensorboard during CSV creation and IRL training. 
+Mount all folders, that you want to contain persistent data. In the `dataframes` directory, we store the csv files of the `otf_extraction.py` script. In `networks` we store the neural networks after training with `IRL_main.py`. In the `scenarios` folder we store the xml files of the converted highD scenarios. In `runs` we save the logs from the tensorboard during CSV creation and IRL training.
 
 For the case you want to adjust some settings in the `config.py` file, but don't want to build the whole docker image again, just mount your current `config.py` file. If not mounted, the `config.py` from the docker image will be used.
 ```bash
@@ -83,6 +83,19 @@ docker compose run otf_extraction
 docker compose run irl_main
 ```
 The volume mounts are predefined in the script, so please adjust before using it.
+
+#### Tensorboard with Docker on the Server
+Use SSH tunnels with port forwarding to run the Tensorboard server on the server but to access it from your browser. For this, log into the server with SSH as follows:
+```bash
+ssh -L 6006:localhost:6006 your-user@servername.cps.cit.tum.de
+```
+
+Logged in, run the following docker compose command in your repository folder:
+```bash
+docker compose up tensorboard
+```
+
+Now you can access the tensorboard from your browser by using [http://localhost:6006](http://localhost:6006)
 
 ### Data-flow for IRL training
 The data-flow for training the IRL model is shown in the following diagram.
