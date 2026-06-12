@@ -28,6 +28,8 @@ DETERMINISTIC = True  # Set to True to enable deterministic behavior with fixed 
 
 
 # IRL settings
+test_only = True  # only run test data on the already trained model in model_path
+model_path = "data/networks/26.06.12:16:30:16_IRLagent_epoch10_transformer-1.pth"
 FULL_TRAINING = True  # If true, the IRL agent will be trained on the entire dataset, otherwise only on a subset of it (for testing purposes)
 N_FEATURES = 8  # Manually defined to make iteration over multiple scenarios possible
 SEED = 1
@@ -66,9 +68,10 @@ folder_path_DF = "data/trajectories/"  # when not using relative paths change co
 folder_path_DF_csv = f"{folder_path_DF}dataframes/csv_traj/"
 
 # train val test settings
-link_mode = "symlink"  # "copy" to copy files, "hardlink" to create hard links (also saves disk space but may not be supported on all filesystems)
-data_fraction = 1.0  # Fraction of the dataset to use, if you don't want to use all your data
+link_mode = "hardlink"  # "copy" to copy files, "hardlink" to create hard links (also saves disk space but may not be supported on all filesystems)
+data_fraction = 0.4  # Fraction of the dataset to use, if you don't want to use all your data
 suffix = f"_{int(data_fraction * 100)}pct" if data_fraction < 1.0 else ""
-folder_path_DF_csv_train = f"{folder_path_DF_csv}_train{suffix}/"
-folder_path_DF_csv_val = f"{folder_path_DF_csv}_val{suffix}/"
-folder_path_DF_csv_test = f"{folder_path_DF_csv}_test{suffix}/"
+base = folder_path_DF_csv.rstrip("/")
+folder_path_DF_csv_train = f"{base}_train{suffix}/"
+folder_path_DF_csv_val = f"{base}_val{suffix}/"
+folder_path_DF_csv_test = f"{base}_test{suffix}/"

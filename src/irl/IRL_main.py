@@ -421,6 +421,101 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
     writer.flush()
 
 
+def run_test_only(model_path, run_name=None):
+    """
+    Load a specific reward network checkpoint from disk and run the test evaluation
+    on it, without any further training.
+
+    :param model_path: Path to the saved network checkpoint (.pth file)
+    :param run_name: Optional name for the tensorboard run. Defaults to a name based
+                      on the loaded checkpoint's epoch.
+    :return: expert_percentage (float) - fraction of test scenarios where the agent
+             found the expert trajectory under the loaded reward network
+    """
+    verbose = config.verbose
+
+    # -- Load the network and optimizer from checkpoint --
+    reward_net, optimizer, trained_epochs = load_network_checkpoint(model_path)
+    reward_net.eval()  # Ensure evaluation mode
+
+    # -- Setup --
+    seed = config.SEED
+    set_seed(seed)
+    discount = config.DISCOUNT_FACTOR
+
+    if run_name is None:
+        run_name = f"TestOnly_{model_path}_epoch{trained_epochs}"
+    writer = create_writer(run_name=run_name)
+
+    hparams = {
+        "model_path": str(model_path),
+        "loaded_trained_epochs": trained_epochs,
+        "discount": discount,
+        "seed": seed,
+    }
+    if isinstance(reward_net, TransformerRewardNetwork):
+        hparams.update(
+            {
+                "dim_model": reward_net.d_model,
+                "num_heads": reward_net.n_heads,
+                "num_layers": reward_net.n_layers,
+                "dim_feedforward": reward_net.d_feedforward,
+                "dropout": reward_net.dropout,
+                "use_positional_encoding": reward_net.use_positional_encoding,
+            }
+        )
+
+    # -- Dataloader setup (same as in main_training_handler) --
+    dataloader = ScenarioDataLoader(enable_cache=True, verbose=verbose)
+    dataset_sizes = dataloader.get_sizes()
+    hparams = {**hparams, **dataset_sizes}
+    if verbose:
+        print(f"Dataloader initialized with {dataset_sizes['test']} test scenarios")
+
+    # --- Test ---
+    test_phase_start = time.perf_counter()
+    i_test = 0
+    found_trajectories_list = []
+    with torch.no_grad():  # No gradients needed for testing
+        for scenario_item in dataloader.iterate_test(show_progress=True):
+            tic_time_per_scenario = time.perf_counter()
+            n_trajectories_test = 1  # no trajectories needed for test, but variable must be filled...
+
+            mdp = scenario_item.env
+            demonstrations = []  # Don't need demonstrations for test
+
+            maxent_deep_irl = MaximumEntropyDeepIRL(
+                mdp,
+                demonstrations,
+                reward_net,
+                optimizer,
+                iterations=n_trajectories_test,
+                current_epoch=trained_epochs,
+                gamma=discount,
+            )
+
+            agent_found_expert_traj = maxent_deep_irl.validate()
+            found_trajectories_list.append(agent_found_expert_traj)
+
+            log_index = trained_epochs * dataset_sizes["test"] + i_test
+            writer.add_scalar(f"Test/Expert_trajectory_Epoch{trained_epochs}", agent_found_expert_traj, i_test)
+            writer.add_scalar("Time/per_scenario_test", (time.perf_counter() - tic_time_per_scenario), log_index)
+            writer.add_scalar("Time/n_states_test", (time.perf_counter() - tic_time_per_scenario), mdp.n_states)
+
+            i_test += 1
+
+    test_time_total = time.perf_counter() - test_phase_start
+    expert_percentage = sum(found_trajectories_list) / len(found_trajectories_list)
+    print(f"Test/Percentage_Expert_Trajectory_Found: {expert_percentage}")
+    writer.add_scalar("Test/Percentage_Expert_Trajectory_Found", expert_percentage, trained_epochs)
+
+    hparams["runtime_test_sec"] = test_time_total
+    writer.add_hparams(hparams, metric_dict={"Test/Percentage_Expert_Trajectory_Found": expert_percentage})
+
+    writer.flush()
+    return expert_percentage
+
+
 def create_writer(base_dir=config.LOGDIR, experiment_name=None, run_name=None):
     """
     Create a tensorboard writer for logging.
@@ -546,7 +641,12 @@ def log_reward_comparison(writer, env, predicted_rewards, logging_index):
 
 if __name__ == "__main__":
     continue_training = False  # Bool if a pretrained network should be trained further NB: Check model path
-    if continue_training:
+    test_only = config.test_only
+
+    if test_only:
+        model_path = f"../../{config.model_path}"
+        run_test_only(model_path)
+    elif continue_training:
         model_path = "commonroad-reach-flow/data/networks/25.12.23:22:38:05_IRLagent_epoch4_transformer.pth"  # path to pretrained NN
         model, optimizer, trained_epochs = load_network_checkpoint(model_path)
         model.train()  # Ensure NN/model is set to training mode
