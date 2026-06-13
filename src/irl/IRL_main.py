@@ -639,19 +639,21 @@ def log_training_metrics(writer, logging_index, metrics, reward_net=None, optimi
     if reward_net is not None and optimizer is not None:
         grad_norms = [p.grad.norm().item() for p in reward_net.parameters() if p.grad is not None]
         if grad_norms:
-            writer.add_scalar("Metrics/grad_norm_sum", sum(grad_norms), logging_index)
-            writer.add_scalar("Metrics/grad_norm_mean", numpy.mean(grad_norms), logging_index)
-            writer.add_scalar("Metrics/grad_norm_max", max(grad_norms), logging_index)
+            writer.add_scalar("Gradients/grad_norm_sum", sum(grad_norms), logging_index)
+            writer.add_scalar("Gradients/grad_norm_mean", numpy.mean(grad_norms), logging_index)
+            writer.add_scalar("Gradients/grad_norm_max", max(grad_norms), logging_index)
 
         if metrics.get("grad_norms"):
-            writer.add_scalar("Metrics/grad_norm_sum_first_iter", metrics["grad_norms"][0], logging_index)
-            writer.add_scalar("Metrics/grad_norm_sum_last_iter", metrics["grad_norms"][-1], logging_index)
-            writer.add_scalar("Metrics/grad_norm_sum_mean_over_iters", numpy.mean(metrics["grad_norms"]), logging_index)
+            writer.add_scalar("Gradients/grad_norm_sum_first_iter", metrics["grad_norms"][0], logging_index)
+            writer.add_scalar("Gradients/grad_norm_sum_last_iter", metrics["grad_norms"][-1], logging_index)
+            writer.add_scalar(
+                "Gradients/grad_norm_sum_mean_over_iters", numpy.mean(metrics["grad_norms"]), logging_index
+            )
 
         if metrics.get("loss_gradient_norms"):
-            writer.add_scalar("Metrics/loss_gradient_norm_last", metrics["loss_gradient_norms"][-1], logging_index)
+            writer.add_scalar("Gradients/loss_gradient_norm_last", metrics["loss_gradient_norms"][-1], logging_index)
             writer.add_scalar(
-                "Metrics/loss_gradient_norm_mean", numpy.mean(metrics["loss_gradient_norms"]), logging_index
+                "Gradients/loss_gradient_norm_mean", numpy.mean(metrics["loss_gradient_norms"]), logging_index
             )
 
         if metrics.get("weight_update_norms"):
@@ -661,14 +663,14 @@ def log_training_metrics(writer, logging_index, metrics, reward_net=None, optimi
             )
 
         param_norms = [p.norm().item() for p in reward_net.parameters()]
-        writer.add_scalar("Metrics/param_norm_sum", sum(param_norms), logging_index)
+        writer.add_scalar("Parameters/param_norm_sum", sum(param_norms), logging_index)
 
-        writer.add_scalar("Metrics/optimizer_lr", optimizer.param_groups[0]["lr"], logging_index)
+        writer.add_scalar("Optimizer/optimizer_lr", optimizer.param_groups[0]["lr"], logging_index)
         effective_lr_mean, effective_lr_min, effective_lr_max = _compute_effective_lr_stats(optimizer)
         if effective_lr_mean is not None:
-            writer.add_scalar("Metrics/effective_lr_mean", effective_lr_mean, logging_index)
-            writer.add_scalar("Metrics/effective_lr_min", effective_lr_min, logging_index)
-            writer.add_scalar("Metrics/effective_lr_max", effective_lr_max, logging_index)
+            writer.add_scalar("Optimizer/effective_lr_mean", effective_lr_mean, logging_index)
+            writer.add_scalar("Optimizer/effective_lr_min", effective_lr_min, logging_index)
+            writer.add_scalar("Optimizer/effective_lr_max", effective_lr_max, logging_index)
 
     # # Policy entropy (useful metric for exploration)
     # policy_probs = torch.softmax(policy, dim=-1)
