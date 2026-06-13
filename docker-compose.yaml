@@ -49,4 +49,3 @@ services:
       - "6006:6006"
     volumes:
       - /home/cappey/pers_data_4/runs:/app/runs
-
