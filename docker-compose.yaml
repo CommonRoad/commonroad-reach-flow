@@ -13,7 +13,7 @@ services:
       - /home/cappey/pers_data_4/runs:/app/runs
       - ./src/irl/utils/config.py:/config/config.py   # remove line if using bundled config
 
-  # ── OTF Extraction (default script) ────────────────────────────────────────
+  # ── handle dataset to split into train, val, test  ────────────────────────────────────────
   handle_dataset:
     build: .
     image: commonroad-reach-flow
@@ -22,8 +22,8 @@ services:
     volumes:
       - /home/cappey/pers_data_4/data/trajectories/dataframes:/app/data/trajectories/dataframes
       #- /home/cappey/pers_data/data/networks:/app/data/networks
-      - /home/cappey/commonroad-dataset-converter/highD_converted:/app/scenarios/highD_converted_ego_fix
-      - /home/cappey/pers_data_4/runs:/app/runs
+      #- /home/cappey/commonroad-dataset-converter/highD_converted:/app/scenarios/highD_converted_ego_fix
+      #- /home/cappey/pers_data_4/runs:/app/runs
       - ./src/irl/utils/config.py:/config/config.py   # remove line if using bundled config
 
   # ── IRL Main ───────────────────────────────────────────────────────────────
