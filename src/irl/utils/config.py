@@ -56,7 +56,7 @@ DATASET_DIR = "csv_scenarios/joakim/"
 
 
 # Expert trajectories settings
-highD_scenario_folder = "scenarios/highD_converted_ego_fix/"
+highD_scenario_folder = "scenarios/highD_converted/"
 HEURISTIC = "trajectory"  # heuristic of deciding expert trajectory. Can be 'trajectory' or 'area'
 store_DF_csv = GENERATE_CSV or True  # If CSV is generated, the DF should also be stored
 folder_path_DF = "data/trajectories/"  # when not using relative paths change commonroad-reach-flow to .
