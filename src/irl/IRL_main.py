@@ -172,12 +172,18 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
         print("No optimizer provided, using default")
         if isinstance(reward_net, TransformerRewardNetwork):
             hparams["optimizer_lr"] = 1e-3
+            hparams["optimizer"] = "Adam"
             optimizer = torch.optim.Adam(reward_net.parameters(), lr=hparams["optimizer_lr"])
         else:
             hparams["optimizer_lr"] = 0.05
+            hparams["optimizer"] = "Adagrad"
             optimizer = torch.optim.Adagrad(reward_net.parameters(), lr=hparams["optimizer_lr"])
     else:
         hparams["optimizer_lr"] = optimizer.param_groups
+        if isinstance(optimizer, torch.optim.Adam):
+            hparams["optimizer"] = "Adam"
+        elif isinstance(optimizer, torch.optim.Adagrad):
+            hparams["optimizer"] = "Adagrad"
 
     if verbose_timings:
         print(f"\tReward net setup took {time.perf_counter() - tic:3f} seconds")
@@ -294,6 +300,7 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
             writer.add_scalar("Time/n_states_training", (time.perf_counter() - tic_time_per_scenario), mdp.n_states)
             writer.add_scalar("Time/VI_Taken_Iterations", metrics.pop("taken_iterations"), log_index)
             log_training_metrics(writer, log_index, metrics)
+            log_optimizer_and_network_metrics(writer, reward_net, optimizer, log_index, metrics)
 
             if verbose:
                 print(f"\tReal reward: {mdp.reward}")
@@ -538,6 +545,129 @@ def create_writer(base_dir=config.LOGDIR, experiment_name=None, run_name=None):
     log_dir = os.path.join(base_dir, experiment_name, run_name)
     print(f"Logging to {os.path.abspath(log_dir)}")
     return SummaryWriter(log_dir)
+
+
+def _sanitize_tensorboard_name(name):
+    return name.replace(".", "/").replace(" ", "_")
+
+
+def log_optimizer_and_network_metrics(writer, reward_net, optimizer, logging_index, metrics):
+    """
+    Log gradient norms, optimizer learning rates, and diagnostics for stalled training.
+    """
+    grad_norms_by_param = {}
+    params_with_grad = 0
+    params_without_grad = 0
+    for name, param in reward_net.named_parameters():
+        safe_name = _sanitize_tensorboard_name(name)
+        if param.grad is not None:
+            grad_norm = param.grad.norm().item()
+            grad_norms_by_param[safe_name] = grad_norm
+            params_with_grad += 1
+        else:
+            params_without_grad += 1
+
+    total_grad_norm = sum(grad_norms_by_param.values())
+    writer.add_scalar("Gradients/norm_sum", total_grad_norm, logging_index)
+    if grad_norms_by_param:
+        writer.add_scalar("Gradients/norm_mean", total_grad_norm / len(grad_norms_by_param), logging_index)
+        writer.add_scalar("Gradients/norm_max", max(grad_norms_by_param.values()), logging_index)
+        writer.add_scalars("Gradients/norm_per_param", grad_norms_by_param, logging_index)
+    writer.add_scalar("Gradients/params_with_grad", params_with_grad, logging_index)
+    writer.add_scalar("Gradients/params_without_grad", params_without_grad, logging_index)
+
+    if metrics.get("grad_norms"):
+        writer.add_scalar("Gradients/norm_sum_last_iter", metrics["grad_norms"][-1], logging_index)
+        writer.add_scalar("Gradients/norm_sum_first_iter", metrics["grad_norms"][0], logging_index)
+        writer.add_scalar(
+            "Gradients/norm_sum_mean_over_iters",
+            numpy.mean(metrics["grad_norms"]),
+            logging_index,
+        )
+
+    if metrics.get("loss_gradient_norms"):
+        writer.add_scalar("Gradients/loss_gradient_norm_last", metrics["loss_gradient_norms"][-1], logging_index)
+        writer.add_scalar(
+            "Gradients/loss_gradient_norm_mean",
+            numpy.mean(metrics["loss_gradient_norms"]),
+            logging_index,
+        )
+
+    if metrics.get("weight_update_norms"):
+        writer.add_scalar("Updates/weight_norm_sum_last", metrics["weight_update_norms"][-1], logging_index)
+        writer.add_scalar(
+            "Updates/weight_norm_sum_mean",
+            numpy.mean(metrics["weight_update_norms"]),
+            logging_index,
+        )
+
+    param_norms = {
+        _sanitize_tensorboard_name(name): param.norm().item() for name, param in reward_net.named_parameters()
+    }
+    writer.add_scalar("Parameters/norm_sum", sum(param_norms.values()), logging_index)
+    writer.add_scalars("Parameters/norm_per_param", param_norms, logging_index)
+
+    for group_idx, group in enumerate(optimizer.param_groups):
+        writer.add_scalar(f"Optimizer/lr_group_{group_idx}", group["lr"], logging_index)
+
+    effective_lrs = {}
+    for group in optimizer.param_groups:
+        base_lr = group["lr"]
+        eps = group.get("eps", 1e-10)
+        beta1 = group.get("betas", (0.9, 0.999))[0]
+        beta2 = group.get("betas", (0.9, 0.999))[1]
+
+        for param in group["params"]:
+            param_name = next(
+                (
+                    _sanitize_tensorboard_name(name)
+                    for name, module_param in reward_net.named_parameters()
+                    if module_param is param
+                ),
+                str(id(param)),
+            )
+
+            if param not in optimizer.state:
+                effective_lrs[param_name] = base_lr
+                continue
+
+            state = optimizer.state[param]
+            if isinstance(optimizer, torch.optim.Adagrad) and "sum" in state:
+                effective_lr = base_lr / (torch.sqrt(state["sum"]) + eps)
+            elif isinstance(optimizer, torch.optim.Adam) and "exp_avg_sq" in state:
+                step = state.get("step", 1)
+                bias_correction1 = 1 - beta1**step
+                bias_correction2 = 1 - beta2**step
+                m_hat = state["exp_avg"] / bias_correction1
+                v_hat = state["exp_avg_sq"] / bias_correction2
+                effective_lr = base_lr * m_hat.abs() / (torch.sqrt(v_hat) + eps)
+            else:
+                effective_lr = torch.full_like(param, base_lr)
+
+            effective_lrs[param_name] = effective_lr.mean().item()
+
+    if effective_lrs:
+        writer.add_scalars("Optimizer/effective_lr_per_param", effective_lrs, logging_index)
+        writer.add_scalar("Optimizer/effective_lr_mean", numpy.mean(list(effective_lrs.values())), logging_index)
+        writer.add_scalar("Optimizer/effective_lr_min", min(effective_lrs.values()), logging_index)
+        writer.add_scalar("Optimizer/effective_lr_max", max(effective_lrs.values()), logging_index)
+
+    losses = metrics["losses"]
+    loss_means = [numpy.mean(loss) for loss in losses]
+    writer.add_scalar("Loss/first_iter_mean", loss_means[0], logging_index)
+    writer.add_scalar("Loss/last_iter_mean", loss_means[-1], logging_index)
+    writer.add_scalar("Loss/delta_first_to_last", loss_means[0] - loss_means[-1], logging_index)
+    writer.add_scalar("Loss/std_across_iters", numpy.std(loss_means), logging_index)
+
+    last_rewards = metrics["rewards"][-1]
+    writer.add_scalar("Reward/min", numpy.min(last_rewards), logging_index)
+    writer.add_scalar("Reward/max", numpy.max(last_rewards), logging_index)
+    writer.add_scalar("Reward/range", numpy.max(last_rewards) - numpy.min(last_rewards), logging_index)
+
+    evd_means = [numpy.mean(evd) for evd in metrics["expected_value_differences"]]
+    writer.add_scalar("Metrics/ExpectedValueDiff_first_iter", evd_means[0], logging_index)
+    writer.add_scalar("Metrics/ExpectedValueDiff_last_iter", evd_means[-1], logging_index)
+    writer.add_scalar("Metrics/ExpectedValueDiff_delta", evd_means[0] - evd_means[-1], logging_index)
 
 
 def log_training_metrics(writer, logging_index, metrics):

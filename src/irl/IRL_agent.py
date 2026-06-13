@@ -175,6 +175,9 @@ class MaximumEntropyDeepIRL:
         losses = []
         policies = []
         rewards = []
+        grad_norms = []
+        loss_gradient_norms = []
+        weight_update_norms = []
         if self.verbose:
             print("\tTraining IRL Reward Network")
             print("\tScenario iteration: ", end="")
@@ -205,9 +208,21 @@ class MaximumEntropyDeepIRL:
             loss = -torch.sum(torch.log(policy + 1e-6) * state_action_freq, dim=0)
             loss_gradient = feature_expectation - state_visitation_frequency
 
+            params_before = {name: param.data.clone() for name, param in self.reward_net.named_parameters()}
+
             self.optimizer.zero_grad()
             reward_estimation.backward(-loss_gradient)
+            grad_norms.append(
+                sum(param.grad.norm().item() for param in self.reward_net.parameters() if param.grad is not None)
+            )
+            loss_gradient_norms.append(loss_gradient.norm().item())
             self.optimizer.step()
+            weight_update_norms.append(
+                sum(
+                    (param.data - params_before[name]).norm().item()
+                    for name, param in self.reward_net.named_parameters()
+                )
+            )
 
             # Logging data in lists
             expected_value_differences.append(expected_value_difference.detach().numpy())
@@ -221,6 +236,9 @@ class MaximumEntropyDeepIRL:
             "rewards": rewards,
             "policies": policies,
             "taken_iterations": taken_iterations,
+            "grad_norms": grad_norms,
+            "loss_gradient_norms": loss_gradient_norms,
+            "weight_update_norms": weight_update_norms,
             # "value_functions": learned_value_function,
         }
 

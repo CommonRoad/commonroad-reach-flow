@@ -28,8 +28,8 @@ DETERMINISTIC = True  # Set to True to enable deterministic behavior with fixed 
 
 
 # IRL settings
-test_only = True  # only run test data on the already trained model in model_path
-model_path = "data/networks/26.06.12:16:30:16_IRLagent_epoch10_transformer-1.pth"
+test_only = False  # only run test data on the already trained model in model_path
+model_path = "data/networks/26.06.10:11:55:09_IRLagent_epoch5_transformer-1.pth"
 FULL_TRAINING = True  # If true, the IRL agent will be trained on the entire dataset, otherwise only on a subset of it (for testing purposes)
 N_FEATURES = 8  # Manually defined to make iteration over multiple scenarios possible
 SEED = 1
@@ -38,7 +38,7 @@ USE_TRANSFORMER = True  # Should a transformer be used as the Reward net
 N_TRAJECTORIES = 5
 DISCOUNT_FACTOR = 0.90
 ## IRL Training settings
-N_EPOCHS = 15  # Training on entire dataset
+N_EPOCHS = 2  # Training on entire dataset
 N_ITERATIONS_PER_SCENARIO = 5  # Training per scenario / datapoint - should be equal to the number of trajectories
 assert (
     N_TRAJECTORIES == N_ITERATIONS_PER_SCENARIO
