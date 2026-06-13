@@ -30,6 +30,7 @@ services:
   irl_main:
     build: .
     image: commonroad-reach-flow
+    user: "${UID}:${GID}"
     command: ["src/irl/IRL_main.py"]
     volumes:
       - /home/cappey/pers_data_4/data/trajectories/dataframes:/app/data/trajectories/dataframes
