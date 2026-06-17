@@ -311,7 +311,7 @@ class ScenarioDataLoader:
             Tuple[ScenarioItem, List] - (scenario, demonstrations or empty list)
         """
         if self.train_dataset is None:
-            raise ValueError("Training dataset not available")
+            raise ValueError(f"Training dataset {self.train_folder} not available")
 
         iterator = tqdm.tqdm(range(len(self.train_dataset))) if show_progress else range(len(self.train_dataset))
 

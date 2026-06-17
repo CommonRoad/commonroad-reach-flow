@@ -38,13 +38,18 @@ USE_TRANSFORMER = True  # Should a transformer be used as the Reward net
 N_TRAJECTORIES = 5
 DISCOUNT_FACTOR = 0.90
 ## IRL Training settings
-N_EPOCHS = 2  # Training on entire dataset
+N_EPOCHS = 10  # Training on entire dataset
 N_ITERATIONS_PER_SCENARIO = 5  # Training per scenario / datapoint - should be equal to the number of trajectories
 assert (
     N_TRAJECTORIES == N_ITERATIONS_PER_SCENARIO
 ), "Number of trajectories should be equal to the number of iterations per scenario"
-USE_WARM_V_INITIALIZATION = True
-USE_DEMONSTRATION_CACHE = True
+USE_WARM_V_INITIALIZATION = True  # initialize value function in value iteration with value function from prev. iteration/epoch to speed up convergence
+USE_DEMONSTRATION_CACHE = (
+    True  # use saved demonstrations in order to reload already generated demonstrations - speed up
+)
+EARLY_STOPPING = True  # Enable or disable early stopping logic during training
+EARLY_STOPPING_PATIENCE = 5  # Number of epochs without improvement before stopping
+EARLY_STOPPING_DELTA = 1e-4  # Minimum validation improvement required to reset patience
 ## Storage settings
 SAVE_NETWORK = True  # Bool if NN to be saved at end of training
 folder_path_net = "data/networks/"  # when not using relative paths, replace 'commonroad-reach-flow' with '..'
@@ -65,16 +70,16 @@ highD_scenario_folder = "scenarios/highD_converted/"
 HEURISTIC = "trajectory"  # heuristic of deciding expert trajectory. Can be 'trajectory' or 'area'
 store_DF_csv = GENERATE_CSV or True  # If CSV is generated, the DF should also be stored
 folder_path_DF = "data/trajectories/"  # when not using relative paths change commonroad-reach-flow to .
-folder_path_DF_csv = f"{folder_path_DF}dataframes/csv_joakim/"
+folder_path_DF_csv = f"{folder_path_DF}dataframes/csv_traj/"
 
 # train val test settings
 link_mode = "hardlink"  # "copy" to copy files, "hardlink" to create hard links (also saves disk space but may not be supported on all filesystems)
 data_fraction = 0.4  # Fraction of the dataset to use, if you don't want to use all your data
 suffix = f"_{int(data_fraction * 100)}pct" if data_fraction < 1.0 else ""
 base = folder_path_DF_csv.rstrip("/")
-#folder_path_DF_csv_train = f"{base}_train{suffix}/"
-#folder_path_DF_csv_val = f"{base}_val{suffix}/"
-#folder_path_DF_csv_test = f"{base}_test{suffix}/"
-folder_path_DF_csv_train = "data/trajectories/dataframes/csv_train_joakim"
-folder_path_DF_csv_val = "data/trajectories/dataframes/csv_val_joakim"
-folder_path_DF_csv_test = "data/trajectories/dataframes/csv_test_joakim"
+folder_path_DF_csv_train = f"{base}_train{suffix}/"
+folder_path_DF_csv_val = f"{base}_val{suffix}/"
+folder_path_DF_csv_test = f"{base}_test{suffix}/"
+# folder_path_DF_csv_train = "data/trajectories/dataframes/csv_train_joakim"
+# folder_path_DF_csv_val = "data/trajectories/dataframes/csv_val_joakim"
+# folder_path_DF_csv_test = "data/trajectories/dataframes/csv_test_joakim"

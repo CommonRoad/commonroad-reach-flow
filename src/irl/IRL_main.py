@@ -14,6 +14,7 @@ import torch
 from torch.utils.tensorboard import SummaryWriter
 
 from irl.dataloader import ScenarioDataLoader
+from irl.early_stopping import EarlyStopping, _compute_effective_lr_stats, check_optimizer_collapse
 from irl.IRL_agent import MaximumEntropyDeepIRL, load_network_checkpoint
 from irl.transformer_net import TransformerRewardNetwork
 from irl.utils import config
@@ -95,6 +96,17 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
 
     n_epochs = config.N_EPOCHS  # This is the number of epochs to be trained (not the total if pretrained)
     n_iterations = config.N_ITERATIONS_PER_SCENARIO
+    use_early_stopping = getattr(config, "EARLY_STOPPING", True)
+    early_stopping = (
+        EarlyStopping(
+            patience=getattr(config, "EARLY_STOPPING_PATIENCE", 5),
+            min_delta=getattr(config, "EARLY_STOPPING_DELTA", 1e-4),
+            mode="max",
+        )
+        if use_early_stopping
+        else None
+    )
+    optimizer_collapse_threshold = getattr(config, "OPTIMIZER_COLLAPSE_THRESHOLD", 1e-12)
     if already_trained_epochs == 0:
         print("Starting new training run")
     else:  # The model will still train for n_epochs epochs, but the tensorboard logging will start at epoch
@@ -355,11 +367,51 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
             sum(found_trajectories_list) / len(found_trajectories_list) if found_trajectories_list else 0,
             epoch + already_trained_epochs,
         )
+        if use_early_stopping:
+            validation_score = (
+                sum(found_trajectories_list) / len(found_trajectories_list) if found_trajectories_list else 0
+            )
+            is_best_epoch = early_stopping.step(validation_score, epoch + already_trained_epochs, reward_net)
+            writer.add_scalar(
+                "EarlyStopping/best_validation_score", early_stopping.best_score, epoch + already_trained_epochs
+            )
+            writer.add_scalar("EarlyStopping/patience_counter", early_stopping.counter, epoch + already_trained_epochs)
+            writer.add_scalar("EarlyStopping/is_best_epoch", int(is_best_epoch), epoch + already_trained_epochs)
+            writer.add_scalar(
+                "EarlyStopping/should_stop", int(early_stopping.should_stop), epoch + already_trained_epochs
+            )
         writer.add_scalar("Time/Epoch_time", time.perf_counter() - epoch_start_tic, epoch)
 
         # --- Save reward network checkpoint ---
         if maxent_deep_irl_val is not None:
             maxent_deep_irl_val.save_network_checkpoint(epoch=epoch + already_trained_epochs)
+
+        optimizer_collapsed = check_optimizer_collapse(optimizer, threshold=optimizer_collapse_threshold)
+        writer.add_scalar(
+            "Optimizer/effective_lr_collapsed",
+            int(optimizer_collapsed),
+            epoch + already_trained_epochs,
+        )
+        if optimizer_collapsed:
+            print(
+                "Optimizer effective learning rate collapsed below threshold "
+                f"({optimizer_collapse_threshold}). Stopping training early."
+            )
+            break
+
+        if use_early_stopping and early_stopping.should_stop:
+            print(
+                f"Early stopping triggered at epoch {epoch + already_trained_epochs}. "
+                f"Best validation score {early_stopping.best_score:.6f} at epoch {early_stopping.best_epoch}."
+            )
+            break
+
+    if use_early_stopping and early_stopping.best_state_dict is not None:
+        reward_net = early_stopping.load_best(reward_net)
+        print(
+            f"Loaded best model from epoch {early_stopping.best_epoch} "
+            f"with validation score {early_stopping.best_score:.6f} before test evaluation."
+        )
 
     # --- Test (after all epochs) ---
     test_phase_start = time.perf_counter()
@@ -544,40 +596,6 @@ def create_writer(base_dir=config.LOGDIR, experiment_name=None, run_name=None):
     log_dir = os.path.join(base_dir, experiment_name, run_name)
     print(f"Logging to {os.path.abspath(log_dir)}")
     return SummaryWriter(log_dir)
-
-
-def _compute_effective_lr_stats(optimizer):
-    """Return mean/min/max effective learning rate across all parameters."""
-    effective_lrs = []
-    for group in optimizer.param_groups:
-        base_lr = group["lr"]
-        eps = group.get("eps", 1e-10)
-        beta1 = group.get("betas", (0.9, 0.999))[0]
-        beta2 = group.get("betas", (0.9, 0.999))[1]
-
-        for param in group["params"]:
-            if param not in optimizer.state:
-                effective_lrs.append(base_lr)
-                continue
-
-            state = optimizer.state[param]
-            if isinstance(optimizer, torch.optim.Adagrad) and "sum" in state:
-                effective_lr = base_lr / (torch.sqrt(state["sum"]) + eps)
-            elif isinstance(optimizer, torch.optim.Adam) and "exp_avg_sq" in state:
-                step = state.get("step", 1)
-                bias_correction1 = 1 - beta1**step
-                bias_correction2 = 1 - beta2**step
-                m_hat = state["exp_avg"] / bias_correction1
-                v_hat = state["exp_avg_sq"] / bias_correction2
-                effective_lr = base_lr * m_hat.abs() / (torch.sqrt(v_hat) + eps)
-            else:
-                effective_lr = torch.full_like(param, base_lr)
-
-            effective_lrs.append(effective_lr.mean().item())
-
-    if not effective_lrs:
-        return None, None, None
-    return numpy.mean(effective_lrs), min(effective_lrs), max(effective_lrs)
 
 
 def log_training_metrics(writer, logging_index, metrics, reward_net=None, optimizer=None):
