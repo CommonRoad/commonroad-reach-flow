@@ -48,6 +48,7 @@ USE_DEMONSTRATION_CACHE = (
     True  # use saved demonstrations in order to reload already generated demonstrations - speed up
 )
 EARLY_STOPPING = True  # Enable or disable early stopping logic during training
+EARLY_STOPPING_ON_OPT_COLLAPSE = True  # stop training if the optimizer seems to have collapsed
 EARLY_STOPPING_PATIENCE = 5  # Number of epochs without improvement before stopping
 EARLY_STOPPING_DELTA = 1e-4  # Minimum validation improvement required to reset patience
 ## Storage settings

@@ -397,7 +397,8 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
                 "Optimizer effective learning rate collapsed below threshold "
                 f"({optimizer_collapse_threshold}). Stopping training early."
             )
-            break
+            if config.EARLY_STOPPING_ON_OPT_COLLAPSE:
+                break
 
         if use_early_stopping and early_stopping.should_stop:
             print(
