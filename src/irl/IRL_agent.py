@@ -200,7 +200,9 @@ class MaximumEntropyDeepIRL:
             policy, learned_value_function, taken_iterations = self.approximate_value_iteration(
                 reward_estimation.detach()
             )
-            self.prev_estimated_V = learned_value_function
+            if config.USE_WARM_V_INITIALIZATION:
+                # only reuse value function for next iteration, if warm initialization is enabled
+                self.prev_estimated_V = learned_value_function
             state_visitation_frequency = self.propagate_policy(policy)
 
             expected_value_difference = torch.abs(optimal_value_function - learned_value_function)
