@@ -65,13 +65,16 @@ highD_scenario_folder = "scenarios/highD_converted/"
 HEURISTIC = "trajectory"  # heuristic of deciding expert trajectory. Can be 'trajectory' or 'area'
 store_DF_csv = GENERATE_CSV or True  # If CSV is generated, the DF should also be stored
 folder_path_DF = "data/trajectories/"  # when not using relative paths change commonroad-reach-flow to .
-folder_path_DF_csv = f"{folder_path_DF}dataframes/csv_traj/"
+folder_path_DF_csv = f"{folder_path_DF}dataframes/csv_joakim/"
 
 # train val test settings
 link_mode = "hardlink"  # "copy" to copy files, "hardlink" to create hard links (also saves disk space but may not be supported on all filesystems)
 data_fraction = 0.4  # Fraction of the dataset to use, if you don't want to use all your data
 suffix = f"_{int(data_fraction * 100)}pct" if data_fraction < 1.0 else ""
 base = folder_path_DF_csv.rstrip("/")
-folder_path_DF_csv_train = f"{base}_train{suffix}/"
-folder_path_DF_csv_val = f"{base}_val{suffix}/"
-folder_path_DF_csv_test = f"{base}_test{suffix}/"
+#folder_path_DF_csv_train = f"{base}_train{suffix}/"
+#folder_path_DF_csv_val = f"{base}_val{suffix}/"
+#folder_path_DF_csv_test = f"{base}_test{suffix}/"
+folder_path_DF_csv_train = "data/trajectories/dataframes/csv_train_joakim"
+folder_path_DF_csv_val = "data/trajectories/dataframes/csv_val_joakim"
+folder_path_DF_csv_test = "data/trajectories/dataframes/csv_test_joakim"

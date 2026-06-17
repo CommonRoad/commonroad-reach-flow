@@ -7,10 +7,10 @@ services:
     user: "${UID}:${GID}"
     command: ["otf_extraction.py"]
     volumes:
-      - /home/cappey/pers_data_4/data/trajectories/dataframes:/app/data/trajectories/dataframes
+      - /home/cappey/pers_data/data/trajectories/dataframes:/app/data/trajectories/dataframes
         #- /home/cappey/pers_data/data/networks:/app/data/networks
       - /home/cappey/commonroad-dataset-converter/highD_converted:/app/scenarios/highD_converted_ego_fix
-      - /home/cappey/pers_data_4/runs:/app/runs
+      - /home/cappey/pers_data/runs:/app/runs
       - ./src/irl/utils/config.py:/config/config.py   # remove line if using bundled config
 
   # ── handle dataset to split into train, val, test  ────────────────────────────────────────
@@ -20,10 +20,10 @@ services:
     user: "${UID}:${GID}"
     command: [ "src/irl/utils/handle_dataset.py" ]
     volumes:
-      - /home/cappey/pers_data_4/data/trajectories/dataframes:/app/data/trajectories/dataframes
+      - /home/cappey/pers_data/data/trajectories/:/app/data/trajectories/
       #- /home/cappey/pers_data/data/networks:/app/data/networks
       #- /home/cappey/commonroad-dataset-converter/highD_converted:/app/scenarios/highD_converted_ego_fix
-      #- /home/cappey/pers_data_4/runs:/app/runs
+      #- /home/cappey/pers_data/runs:/app/runs
       - ./src/irl/utils/config.py:/config/config.py   # remove line if using bundled config
 
   # ── IRL Main ───────────────────────────────────────────────────────────────
@@ -33,10 +33,10 @@ services:
     user: "${UID}:${GID}"
     command: ["src/irl/IRL_main.py"]
     volumes:
-      - /home/cappey/pers_data_4/data/trajectories/dataframes:/app/data/trajectories/dataframes
-      - /home/cappey/pers_data_4/data/networks:/app/data/networks
+      - /home/cappey/pers_data/data/trajectories:/app/data/trajectories
+      - /home/cappey/pers_data/data/networks:/app/data/networks
         #- ./scenarios:/app/scenarios
-      - /home/cappey/pers_data_4/runs:/app/runs
+      - /home/cappey/pers_data/runs:/app/runs
       - ./src/irl/utils/config.py:/config/config.py   # remove line if using bundled config
 
   # ── TensorBoard ────────────────────────────────────────────────────────────
@@ -49,4 +49,4 @@ services:
     ports:
       - "6006:6006"
     volumes:
-      - /home/cappey/pers_data_4/runs:/app/runs
+      - /home/cappey/pers_data/runs:/app/runs
