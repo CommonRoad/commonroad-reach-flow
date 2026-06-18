@@ -7,7 +7,6 @@
 using reach_flow::collision_checker::CollisionCheckerFactory;
 using reach_flow::nodes::SemanticReachNode;
 using reach_flow::sets::BaseSet;
-using reach_flow::sets::Rectangle;
 using testing::Each;
 using testing::UnorderedElementsAre;
 using testing::UnorderedPointwise;

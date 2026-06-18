@@ -8,7 +8,7 @@
 
 class TimeStepCostTest : public testing::Test {
   protected:
-    const ReachNodes reach_nodes;
+    const ReachNodes reach_nodes{};
 
     reach_flow::driving_corridor::cost_functions::connected_component::TimeStepCost<reach_flow::nodes::DynamicReachNode>
         time_step_cost;

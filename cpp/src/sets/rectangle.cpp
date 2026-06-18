@@ -1,19 +1,18 @@
 #include "cr_reach_flow/sets/rectangle.hpp"
 
 #include <boost/graph/adjacency_list.hpp>
-#include <boost/polygon/polygon.hpp>
-
 #include <boost/graph/connected_components.hpp>
+#include <boost/polygon/polygon.hpp>
 #include <cmath>
 #include <set>
 
-using namespace reach_flow::sets;
+using namespace reach_flow;
 
-double Rectangle::diagonal() const { return sqrt(diagonal_squared()); }
+double sets::Rectangle::diagonal() const { return sqrt(diagonal_squared()); }
 
-double Rectangle::diagonal_squared() const { return pow(length(), 2) + pow(width(), 2); }
+double sets::Rectangle::diagonal_squared() const { return pow(length(), 2) + pow(width(), 2); }
 
-bool Rectangle::intersects(const std::shared_ptr<Shape> &shape) const {
+bool sets::Rectangle::intersects(const std::shared_ptr<Shape> &shape) const {
     switch (shape->getType()) {
         //    case ShapeType::rectangle: {
         //        auto [x, y] = shape->getCenter(); // TODO: Rectangles do not have a center in the env model!?
@@ -36,7 +35,8 @@ bool Rectangle::intersects(const std::shared_ptr<Shape> &shape) const {
     }
 }
 
-std::vector<std::unordered_set<size_t>> Rectangle::connected_components(const std::vector<Rectangle> &rectangles) {
+std::vector<std::unordered_set<size_t>>
+sets::Rectangle::connected_components(const std::vector<Rectangle> &rectangles) {
     constexpr double enlargement_coeff = 10e2;
     auto num_rectangles = rectangles.size();
 

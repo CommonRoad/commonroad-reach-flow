@@ -6,7 +6,7 @@
 
 using namespace reach_flow::layers::semantic::regions;
 using reach_flow::sets::BaseSet;
-using reach_flow::sets::Rectangle;
+using Rect = reach_flow::sets::Rectangle;
 using testing::Eq;
 using testing::UnorderedElementsAreArray;
 using testing::UnorderedPointwise;
@@ -61,13 +61,13 @@ TEST_F(RegionizerTest, Regionize) {
         regionized | std::views::transform([](const auto &pair) {
             return std::make_pair(pair.first.position_rectangle(), pair.second->get_lanelet_ids());
         });
-    std::vector<std::pair<Rectangle, std::unordered_set<size_t>>> position_rectangles{position_rectangles_.begin(),
-                                                                                      position_rectangles_.end()};
+    std::vector<std::pair<Rect, std::unordered_set<size_t>>> position_rectangles{position_rectangles_.begin(),
+                                                                                 position_rectangles_.end()};
     EXPECT_THAT(position_rectangles,
                 UnorderedPointwise(
                     AlmostEqRectangleAndEqSet(0.001),
                     std::vector{
-                        std::pair{Rectangle{19, 1, 21, 3},
+                        std::pair{Rect{19, 1, 21, 3},
                                   std::unordered_set<size_t>{TestEnvironments::two_id_lb, TestEnvironments::two_id_lt,
                                                              TestEnvironments::two_id_rb, TestEnvironments::two_id_rt}},
                         {{15, 1, 19, 3}, {TestEnvironments::two_id_lb, TestEnvironments::two_id_lt}},
