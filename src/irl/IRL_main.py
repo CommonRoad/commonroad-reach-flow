@@ -322,7 +322,8 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
 
             i_train += 1
 
-        if epoch == 0:
+        if epoch == 0 and config.USE_DEMONSTRATION_CACHE:
+            # only write violations if we actually generated demonstrations
             # we only generate the demostrations in the first epoch and then reuse them in the later epochs
             # therefore we can already log the action mask validation errors after epoch 0, as they are only thrown here
             log_action_mask_violations(writer, global_step=already_trained_epochs)

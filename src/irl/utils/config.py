@@ -46,7 +46,7 @@ assert (
 # initialize value function in value iteration with value function from prev. iteration/epoch to speed up convergence
 USE_WARM_V_INITIALIZATION = True
 # use saved demonstrations in order to reload already generated demonstrations - speed up
-USE_DEMONSTRATION_CACHE = False
+USE_DEMONSTRATION_CACHE = True
 EARLY_STOPPING = True  # Enable or disable early stopping logic during training
 EARLY_STOPPING_ON_OPT_COLLAPSE = True  # stop training if the optimizer seems to have collapsed
 EARLY_STOPPING_PATIENCE = 5  # Number of epochs without improvement before stopping
