@@ -12,7 +12,15 @@ import pandas as pd
 import torch
 
 
-def train_val_test_split(dataset_dir=None, train_size=0.7, val_size=0.2, test_size=0.1, random_state=42):
+def train_val_test_split(
+    dataset_dir=None,
+    train_size=0.7,
+    val_size=0.2,
+    test_size=0.1,
+    random_state=42,
+    data_fraction=1.0,
+    link_mode="copy",
+):
     """
     Split XML files from the dataset directory into train, validation, and test sets using PyTorch.
 
@@ -23,17 +31,22 @@ def train_val_test_split(dataset_dir=None, train_size=0.7, val_size=0.2, test_si
     train_size : float
         Proportion of files for training (default: 0.7)
     val_size : float
-        Proportion of files for validation (default: 0.15)
+        Proportion of files for validation (default: 0.2)
     test_size : float
-        Proportion of files for testing (default: 0.15)
+        Proportion of files for testing (default: 0.1)
     random_state : int
         Random seed for reproducibility
+    data_fraction : float
+        Fraction of the *total* dataset to use before splitting (default: 1.0, i.e. all files).
+        E.g. 0.1 will randomly select 10% of the available files, and only those
+        will be divided into train/val/test according to the given proportions.
     """
     if dataset_dir is None:
         dataset_dir = f"../../../{config.folder_path_DF_csv}"  # todo: geht das smoother?
 
     # Validate split sizes
     assert abs(train_size + val_size + test_size - 1.0) < 1e-10, "Split sizes must sum to 1.0"
+    assert 0.0 < data_fraction <= 1.0, "data_fraction must be in (0, 1]"
 
     # Set random seed for reproducibility
     torch.manual_seed(random_state)
@@ -48,7 +61,15 @@ def train_val_test_split(dataset_dir=None, train_size=0.7, val_size=0.2, test_si
 
     print(f"Found {len(source_files)} {file_format} files")
 
-    # Create random permutation of indices
+    # --- Subsample the dataset before splitting ---
+    n_total = len(source_files)
+    if data_fraction < 1.0:
+        n_subset = max(1, int(n_total * data_fraction))
+        subset_indices = torch.randperm(n_total)[:n_subset].tolist()
+        source_files = [source_files[i] for i in subset_indices]
+        print(f"Using {len(source_files)} of {n_total} files ({data_fraction * 100:.1f}%)")
+
+    # Create random permutation of indices (now over the subset)
     n_files = len(source_files)
     indices = torch.randperm(n_files).tolist()
 
@@ -67,10 +88,6 @@ def train_val_test_split(dataset_dir=None, train_size=0.7, val_size=0.2, test_si
     files_test = [source_files[i] for i in test_indices]
 
     # Create output directories
-    # output_path = Path(dataset_dir)
-    # train_dir = Path(f"{dataset_dir[:-1]}_train")
-    # val_dir = Path(f"{dataset_dir[:-1]}_val")
-    # test_dir = Path(f"{dataset_dir[:-1]}_test")
     train_dir = Path(f"../../../{config.folder_path_DF_csv_train}")
     val_dir = Path(f"../../../{config.folder_path_DF_csv_val}")
     test_dir = Path(f"../../../{config.folder_path_DF_csv_test}")
@@ -79,16 +96,16 @@ def train_val_test_split(dataset_dir=None, train_size=0.7, val_size=0.2, test_si
         dir_path.mkdir(parents=True, exist_ok=True)
 
     # Copy files to respective directories
-    print("\nCopying files...")
+    print("\nCopying/linking files...")
 
     for file in files_train:
-        shutil.copy2(file, train_dir / file.name)
+        link_or_copy(file, train_dir / file.name, link_mode=link_mode)
 
     for file in files_val:
-        shutil.copy2(file, val_dir / file.name)
+        link_or_copy(file, val_dir / file.name, link_mode=link_mode)
 
     for file in files_test:
-        shutil.copy2(file, test_dir / file.name)
+        link_or_copy(file, test_dir / file.name, link_mode=link_mode)
 
     # Print summary
     print("\nSplit complete!")
@@ -157,6 +174,31 @@ def find_unconverted_files(original_data_dir=None, converted_data_dir=None, save
     return unconverted_files
 
 
+def link_or_copy(src: Path, dst: Path, link_mode: str = "copy"):
+    """
+    Place a file at dst, either by copying, symlinking, or hardlinking from src.
+
+    :param src: Source file path
+    :param dst: Destination file path
+    :param link_mode: One of "copy", "symlink", "hardlink"
+    """
+    if dst.exists() or dst.is_symlink():
+        dst.unlink()
+
+    if link_mode == "copy":
+        shutil.copy2(src, dst)
+    # currently don't support symlink to avoid deletion confusion
+    elif link_mode == "symlink":
+        raise ValueError(
+            "Currently not supporting symlinks to avoid confusion with deletion. If you want to use symlinks, please implement this case in the code."
+        )
+    #     os.symlink(src.resolve(), dst)
+    elif link_mode == "hardlink":
+        os.link(src.resolve(), dst)
+    else:
+        raise ValueError(f"Unknown link_mode: {link_mode}")
+
+
 def get_filenames(directory):
     """
     Get all filenames (without extension) from a directory.
@@ -187,7 +229,13 @@ if __name__ == "__main__":
         # Perform the split
         try:
             train_files, val_files, test_files = train_val_test_split(
-                dataset_dir=None, train_size=0.70, val_size=0.20, test_size=0.10, random_state=42
+                dataset_dir=None,
+                train_size=0.70,
+                val_size=0.20,
+                test_size=0.10,
+                random_state=42,
+                data_fraction=config.data_fraction,
+                link_mode=config.link_mode,
             )
         except Exception as e:
             print(f"Error: {e}")

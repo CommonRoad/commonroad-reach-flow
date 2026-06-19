@@ -6,7 +6,7 @@ import torch
 
 
 def deterministic_value_iteration(
-    transition_probabilities, reward, gamma, epsilon, max_iteration=1000, save_value_functions=False
+    transition_probabilities, reward, gamma, epsilon, max_iteration=1000, save_value_functions=False, initial_V=None
 ):
     """
     Based on R. S. Sutton et A. G. Barto, Reinforcement learning: an introduction, Second edition. in Adaptive
@@ -21,13 +21,13 @@ def deterministic_value_iteration(
     :param epsilon: A small threshold epsilon > 0 determining the accuracy of the estimation.
     :param max_iteration: The maximum number of iterations to perform.
     :param save_value_functions: A boolean indicating whether to save the value functions at each iteration.
+    :param initial_V: The initial value function. Used to initialize the value function.
 
     :return: The optimal value function of shape (n_states), the optimal policy of shape (n_states, n_actions) and the
         value functions at each iteration (None if save_value_functions is False).
     """
     n_states, _, n_actions = transition_probabilities.shape
-
-    V = torch.zeros(n_states)
+    V = initial_V.clone() if initial_V is not None else torch.zeros(n_states)
 
     value_functions = None
     if save_value_functions:

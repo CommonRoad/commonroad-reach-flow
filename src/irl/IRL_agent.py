@@ -29,6 +29,7 @@ class MaximumEntropyDeepIRL:
         gamma: float,
         device="cpu",
         verbose: bool = config.verbose,
+        prev_estimated_V=None,
     ):
         """
         Initialize the Maximum Entropy Deep Inverse Reinforcement Learning (MaxEnt Deep IRL) algorithm.
@@ -42,7 +43,9 @@ class MaximumEntropyDeepIRL:
         :param gamma: The discount factor gamma in [0, 1].
         :param device: The device to use.
         :param verbose: Whether to display the training progress.
+        :param prev_estimated_V: Previously estimated Value function of the previous MEDIRL model, used to initialize the Value Interation in order to speed up training. ((source: Levine, S., Popovic, Z., & Koltun, V. (2010). Feature Construction for Inverse Reinforcement Learning. Advances in Neural Information Processing Systems, 23. https://proceedings.neurips.cc/paper/2010/hash/a8f15eda80c50adb0e71943adc8015cf-Abstract.html))
         """
+        self.prev_estimated_V = prev_estimated_V
         self.env = env
         self.trajectories = trajectories
         if reward_net is None:
@@ -89,10 +92,17 @@ class MaximumEntropyDeepIRL:
 
         :return: The policy of shape (n_states, n_actions) and the value function of shape (n_states,).
         """
-        V = torch.full((self.env.n_states,), -1e6)
+        # warm initialization in order to speed up convergence (source: Levine, S., Popovic, Z., & Koltun, V. (2010). Feature Construction for Inverse Reinforcement Learning. Advances in Neural Information Processing Systems, 23. https://proceedings.neurips.cc/paper/2010/hash/a8f15eda80c50adb0e71943adc8015cf-Abstract.html)
+        V = (
+            self.prev_estimated_V.clone()
+            if self.prev_estimated_V is not None
+            else torch.full((self.env.n_states,), -1e6)
+        )
 
         # Pre-reshape reward for broadcasting: (n_states, 1)
         reward_vec = reward.view(-1, 1)
+
+        taken_iterations = max_iteration
 
         for iteration in range(max_iteration):
             Vt = V.clone()
@@ -111,11 +121,12 @@ class MaximumEntropyDeepIRL:
             V = torch.logsumexp(Q, dim=1)  # soft-max over actions
 
             if torch.max(torch.abs(V - Vt)) < epsilon:
+                taken_iterations = iteration
                 break
 
         policy = torch.exp(Q - V.reshape(-1, 1))
 
-        return policy, V
+        return policy, V, taken_iterations
 
     def propagate_policy(self, policy, epsilon=1e-6, max_iteration=1000):
         """
@@ -164,6 +175,9 @@ class MaximumEntropyDeepIRL:
         losses = []
         policies = []
         rewards = []
+        grad_norms = []
+        loss_gradient_norms = []
+        weight_update_norms = []
         if self.verbose:
             print("\tTraining IRL Reward Network")
             print("\tScenario iteration: ", end="")
@@ -183,7 +197,12 @@ class MaximumEntropyDeepIRL:
             else:
                 reward_estimation = (reward_estimation - r_min) / (r_max - r_min) * (new_max - new_min) + new_min
 
-            policy, learned_value_function = self.approximate_value_iteration(reward_estimation.detach())
+            policy, learned_value_function, taken_iterations = self.approximate_value_iteration(
+                reward_estimation.detach()
+            )
+            if config.USE_WARM_V_INITIALIZATION:
+                # only reuse value function for next iteration, if warm initialization is enabled
+                self.prev_estimated_V = learned_value_function
             state_visitation_frequency = self.propagate_policy(policy)
 
             expected_value_difference = torch.abs(optimal_value_function - learned_value_function)
@@ -191,9 +210,21 @@ class MaximumEntropyDeepIRL:
             loss = -torch.sum(torch.log(policy + 1e-6) * state_action_freq, dim=0)
             loss_gradient = feature_expectation - state_visitation_frequency
 
+            params_before = {name: param.data.clone() for name, param in self.reward_net.named_parameters()}
+
             self.optimizer.zero_grad()
             reward_estimation.backward(-loss_gradient)
+            grad_norms.append(
+                sum(param.grad.norm().item() for param in self.reward_net.parameters() if param.grad is not None)
+            )
+            loss_gradient_norms.append(loss_gradient.norm().item())
             self.optimizer.step()
+            weight_update_norms.append(
+                sum(
+                    (param.data - params_before[name]).norm().item()
+                    for name, param in self.reward_net.named_parameters()
+                )
+            )
 
             # Logging data in lists
             expected_value_differences.append(expected_value_difference.detach().numpy())
@@ -206,12 +237,16 @@ class MaximumEntropyDeepIRL:
             "losses": losses,
             "rewards": rewards,
             "policies": policies,
+            "taken_iterations": taken_iterations,
+            "grad_norms": grad_norms,
+            "loss_gradient_norms": loss_gradient_norms,
+            "weight_update_norms": weight_update_norms,
             # "value_functions": learned_value_function,
         }
 
         reward = self.reward_net(features).flatten()  # Final reward prediction
 
-        return reward, metrics
+        return reward, metrics, learned_value_function
 
     def do_single_inference(self):
         """
