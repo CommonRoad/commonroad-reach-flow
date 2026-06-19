@@ -1,8 +1,14 @@
 workflow:
   rules:
-    # Disable entire pipeline for pushes on sub-branches for master thesis branch
+    # Always create a pipeline for merge requests, regardless of source branch
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      when: always
+
+    # Disable pipelines for pushes to daria's thesis branches
     - if: $CI_COMMIT_REF_NAME =~ /^develop_daria_mt_/
       when: never
+
+    # Everything else behaves normally
     - when: always
 
 stages:
