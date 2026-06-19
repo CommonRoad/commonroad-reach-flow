@@ -37,12 +37,19 @@ def resample_scenario(
         prediction_state_list = obs.prediction.trajectory.state_list
         if not math.isclose(obs.initial_state.time_step % step_width, 0, abs_tol=1e-12):
             # find minimum time step in prediction that is a multiple of step_width
-            step = min(
+            candidates = [
                 state.time_step
                 for state in prediction_state_list
                 if math.isclose(state.time_step % step_width, 0, abs_tol=1e-12)
                 and state.time_step >= obs.initial_state.time_step
-            )
+            ]
+            if not candidates:
+                # no aligned future state — remove obstacle and continue
+                scenario_downsampled.dynamic_obstacles.remove(obs)
+                continue
+
+            step = min(candidates)
+
             initial_state = obs.prediction.trajectory.state_at_time_step(step)
             prediction_state_list.remove(initial_state)
             obs.initial_state = initial_state.convert_state_to_state(InitialState())
