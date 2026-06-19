@@ -7,6 +7,7 @@ by: Joakim Vik Haukedal
 
 import typing
 from ast import literal_eval
+from pathlib import Path
 
 import gymnasium
 import numpy as np
@@ -23,6 +24,29 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
     """
 
     metadata = {"render_modes": ["human", "rgb_array"], "render_fps": 200}
+    _action_mask_violation_scenarios: set[str] = set()
+
+    @classmethod
+    def clear_action_mask_violations(cls) -> None:
+        cls._action_mask_violation_scenarios.clear()
+
+    @classmethod
+    def get_action_mask_violation_scenarios(cls) -> list[str]:
+        return sorted(cls._action_mask_violation_scenarios)
+
+    @classmethod
+    def format_action_mask_violations_report(cls) -> str:
+        scenarios = cls.get_action_mask_violation_scenarios()
+        if not scenarios:
+            return "No action mask violations detected."
+
+        lines = [f"{len(scenarios)} scenario(s) with masked-action violations:", ""]
+        lines.extend(f"- {Path(scenario).name}" for scenario in scenarios)
+        return "\n".join(lines)
+
+    @classmethod
+    def _record_action_mask_violation(cls, scenario: str) -> None:
+        cls._action_mask_violation_scenarios.add(scenario)
 
     def __init__(
         self,
@@ -32,8 +56,10 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
     ):
         if csv_filepath is None:
             csv_filename = "2025.11.07:17:07:57_ConnCompGraph.csv"
+            self.csv_file = csv_filename
             self.connCompGraph_as_dataframe = pd.read_csv(f"../.{config.folder_path_DF_csv}{csv_filename}")
         else:
+            self.csv_file = csv_filepath
             self.connCompGraph_as_dataframe = pd.read_csv(csv_filepath)
 
         if initial_state_distribution is None:
@@ -195,7 +221,9 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
         if validate_action and self.action_mask[self.current_state, action] == 0:
             import warnings
 
+            self._record_action_mask_violation(scenario=self.csv_file)
             warnings.warn(
+                f"Scenario {self.csv_file}: "
                 f"Action {action} is masked in state {self.current_state}. "
                 f"This may indicate a problem with your expert demonstrations."
             )

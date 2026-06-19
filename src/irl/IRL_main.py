@@ -15,6 +15,7 @@ from torch.utils.tensorboard import SummaryWriter
 
 from irl.dataloader import ScenarioDataLoader
 from irl.early_stopping import EarlyStopping, _compute_effective_lr_stats, check_optimizer_collapse
+from irl.environmets.cr_mdp import ReachGraphMDP
 from irl.IRL_agent import MaximumEntropyDeepIRL, load_network_checkpoint
 from irl.transformer_net import TransformerRewardNetwork
 from irl.utils import config
@@ -89,6 +90,7 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
     verbose_timings = False
     full_training = config.FULL_TRAINING
     writer = create_writer()
+    ReachGraphMDP.clear_action_mask_violations()
 
     # # - Training setup -
     seed = config.SEED
@@ -213,26 +215,26 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
     else:
         # Shorter training with a few hardcoded scenarios
         training_files = [
-            "DEU_LocationBLower2-1_210304_T-10350_ConnCompGraph.csv",
-            "DEU_LocationBLower2-1_223401_T-23550_ConnCompGraph.csv",
-            "DEU_LocationBLower2-1_219951_T-20100_ConnCompGraph.csv",
-            "DEU_LocationBUpper2-1_2451_T-600_ConnCompGraph.csv",
-            "DEU_LocationBLower2-1_26301_T-6450_ConnCompGraph.csv",
+            "DEU_LocationBLower2-1_216801_T-16950_ConnCompGraph.csv",
+            "DEU_LocationBLower2-1_219351_T-19500_ConnCompGraph.csv",
+            "DEU_LocationBLower2-1_220101_T-20250_ConnCompGraph.csv",
+            "DEU_LocationBLower2-1_221301_T-21450_ConnCompGraph.csv",
+            # "DEU_LocationBLower2-1_26301_T-6450_ConnCompGraph.csv",
         ]
-        validation_files = [
-            "DEU_LocationBLower2-1_24201_T-4350_ConnCompGraph.csv",
-            "DEU_LocationBUpper2-1_21801_T-1950_ConnCompGraph.csv",
-        ]
-        test_files = [
-            "DEU_LocationBLower2-1_222651_T-22800_ConnCompGraph.csv",
-            "DEU_LocationBUpper2-1_211401_T-11550_ConnCompGraph.csv",
-            "DEU_LocationBUpper2-1_220401_T-20550_ConnCompGraph.csv",
-        ]
+        # validation_files = [
+        #     "DEU_LocationBLower2-1_24201_T-4350_ConnCompGraph.csv",
+        #     "DEU_LocationBUpper2-1_21801_T-1950_ConnCompGraph.csv",
+        # ]
+        # test_files = [
+        #     "DEU_LocationBLower2-1_222651_T-22800_ConnCompGraph.csv",
+        #     "DEU_LocationBUpper2-1_211401_T-11550_ConnCompGraph.csv",
+        #     "DEU_LocationBUpper2-1_220401_T-20550_ConnCompGraph.csv",
+        # ]
 
         dataloader = ScenarioDataLoader(
             train_files=training_files,
-            val_files=validation_files,
-            test_files=test_files,
+            # val_files=validation_files,
+            # test_files=test_files,
             enable_cache=True,
             verbose=verbose,
         )
@@ -319,6 +321,11 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
                 print("-" * 80)
 
             i_train += 1
+
+        if epoch == 0:
+            # we only generate the demostrations in the first epoch and then reuse them in the later epochs
+            # therefore we can already log the action mask validation errors after epoch 0, as they are only thrown here
+            log_action_mask_violations(writer, global_step=already_trained_epochs)
 
         # --- Validation ---
         reward_net.eval()  # Change to evaluation mode during Validation.
@@ -573,6 +580,17 @@ def run_test_only(model_path, run_name=None):
 
     writer.flush()
     return expert_percentage
+
+
+def log_action_mask_violations(writer, global_step=0):
+    """
+    Log scenarios with masked-action violations from ReachGraphMDP to TensorBoard.
+    """
+    scenarios_with_violations = ReachGraphMDP.get_action_mask_violation_scenarios()
+    writer.add_scalar("Validation/action_mask_violation_scenarios", len(scenarios_with_violations), global_step)
+    writer.add_text(
+        "Validation/action_mask_violations", ReachGraphMDP.format_action_mask_violations_report(), global_step
+    )
 
 
 def create_writer(base_dir=config.LOGDIR, experiment_name=None, run_name=None):
