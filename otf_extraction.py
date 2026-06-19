@@ -835,7 +835,9 @@ def identify_driving_corridors():
         i = 0
         # target_scenario = "DEU_LocationBUpper2-1_212151_T-12300.xml"  # Target scenario for draw_with_slider
         with os.scandir(highD_scenario_folder) as file_iterator:
-            for file in file_iterator:
+            files_list = list(file_iterator)
+            print(f"Found {len(files_list)} files in {highD_scenario_folder}")
+            for file in files_list:
                 scenario_name = file.name
                 retries_generation = max_retries
                 n_corridors = 0
