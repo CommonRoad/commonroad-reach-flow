@@ -14,7 +14,7 @@ import torch
 from torch.utils.tensorboard import SummaryWriter
 
 from irl.dataloader import ScenarioDataLoader
-from irl.early_stopping import EarlyStopping, _compute_effective_lr_stats, check_optimizer_collapse
+from irl.early_stopping import EarlyStopping, _compute_effective_lr_stats
 from irl.environmets.cr_mdp import ReachGraphMDP
 from irl.IRL_agent import MaximumEntropyDeepIRL, load_network_checkpoint
 from irl.transformer_net import TransformerRewardNetwork
@@ -251,11 +251,15 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
         f"{dataset_sizes['val']} val, {dataset_sizes['test']} test scenarios"
     )
 
+    collapse_counter = 0
+    collapse_patience = config.EARLY_STOPPING_PATIENCE
+
     warm_start_V = {}  # persists across epochs, keyed by scenario index
     for epoch in range(n_epochs):
         epoch_start_tic = time.perf_counter()
         print(f"\n=== Epoch {epoch+already_trained_epochs}/{n_epochs-1+already_trained_epochs} ===")
         # --- Training step ---
+        effective_lr_history = []
         i_train = 0  # Iterator used for tensorboard logging
         for scenario_item, demonstrations in dataloader.iterate_train(
             generate_demonstrations_flag=True,
@@ -305,6 +309,10 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
                 print(
                     f"\tTraining for {n_iterations} iterations took {toc - tic:3f} seconds, per iteration: {(toc-tic)/n_iterations:3f} seconds"
                 )
+
+            effective_lr_mean, _, _ = _compute_effective_lr_stats(optimizer)
+            if effective_lr_mean is not None:
+                effective_lr_history.append(effective_lr_mean)
 
             log_index = (epoch + already_trained_epochs) * dataset_sizes["train"] + i_train
             writer.add_scalar("Reward/mean", rewards.mean(), log_index)
@@ -393,19 +401,22 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
         if maxent_deep_irl_val is not None:
             maxent_deep_irl_val.save_network_checkpoint(epoch=epoch + already_trained_epochs)
 
-        optimizer_collapsed = check_optimizer_collapse(optimizer, threshold=optimizer_collapse_threshold)
+        if effective_lr_history:
+            # for effective lr we take a look over all lrs over the whole epoch to prevent us from early stopping at just a spike
+            epoch_median_lr = numpy.median(effective_lr_history)
+            optimizer_collapsed = epoch_median_lr < optimizer_collapse_threshold
+
         writer.add_scalar(
             "Optimizer/effective_lr_collapsed",
             int(optimizer_collapsed),
             epoch + already_trained_epochs,
         )
         if optimizer_collapsed:
-            print(
-                "Optimizer effective learning rate collapsed below threshold "
-                f"({optimizer_collapse_threshold}). Stopping training early."
-            )
-            if config.EARLY_STOPPING_ON_OPT_COLLAPSE:
+            collapse_counter += 1
+            if collapse_counter >= collapse_patience and config.EARLY_STOPPING_ON_OPT_COLLAPSE:
                 break
+        else:
+            collapse_counter = 0
 
         if use_early_stopping and early_stopping.should_stop:
             print(
