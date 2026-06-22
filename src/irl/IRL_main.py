@@ -246,11 +246,10 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
     # Get dataset sizes for logging
     dataset_sizes = dataloader.get_sizes()
     hparams = {**hparams, **dataset_sizes}  # Combine hparams with dataset sizes for logging
-    if verbose:
-        print(
-            f"Dataloader initialized with {dataset_sizes['train']} train, "
-            f"{dataset_sizes['val']} val, {dataset_sizes['test']} test scenarios"
-        )
+    print(
+        f"Dataloader initialized with {dataset_sizes['train']} train, "
+        f"{dataset_sizes['val']} val, {dataset_sizes['test']} test scenarios"
+    )
 
     warm_start_V = {}  # persists across epochs, keyed by scenario index
     for epoch in range(n_epochs):
