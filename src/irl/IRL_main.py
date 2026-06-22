@@ -325,6 +325,7 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
         if config.USE_TRANSFORMER:
             hparams = {
                 **hparams,
+                "input_dim": input_dim,
                 "dim_model": 64,
                 "num_heads": 4,
                 "num_layers": 2,
@@ -667,15 +668,23 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
 
 
 def run_test_only(model_path, run_name=None):
-    verbose = config.verbose
+    """
+    Load a specific reward network checkpoint from disk and run the test evaluation
+    on it, without any further training.
+    :param model_path: Path to the saved network checkpoint (.pth file)
+    :param run_name: Optional name for the tensorboard run. Defaults to a name based
+                      on the loaded checkpoint's epoch.
+    :return: expert_percentage (float) - fraction of test scenarios where the agent
+             found the expert trajectory under the loaded reward network
+    """
+    from collections import defaultdict
 
+    verbose = config.verbose
     reward_net, optimizer, trained_epochs = load_network_checkpoint(model_path)
     reward_net.eval()
-
     seed = config.SEED
     set_seed(seed)
     discount = config.DISCOUNT_FACTOR
-
     if run_name is None:
         run_name = f"TestOnly_{model_path.split('/')[-1]}_epoch{trained_epochs}"
     writer = create_writer(run_name=run_name, use_mlflow=False)
@@ -685,6 +694,8 @@ def run_test_only(model_path, run_name=None):
         "loaded_trained_epochs": trained_epochs,
         "discount": discount,
         "seed": seed,
+        "use_history_augmented_mdp": getattr(config, "USE_HISTORY_AUGMENTED_MDP", False),
+        "history_depth": getattr(config, "HISTORY_DEPTH", 0),
     }
     if isinstance(reward_net, TransformerRewardNetwork):
         transformer_params = {
@@ -696,51 +707,122 @@ def run_test_only(model_path, run_name=None):
             "use_positional_encoding": reward_net.use_positional_encoding,
         }
         hparams.update(transformer_params)
-
     dataloader = ScenarioDataLoader(enable_cache=True, verbose=verbose)
     dataset_sizes = dataloader.get_sizes()
     hparams = {**hparams, **dataset_sizes}
     if verbose:
         print(f"Dataloader initialized with {dataset_sizes['test']} test scenarios")
 
+    uses_history = getattr(config, "USE_HISTORY_AUGMENTED_MDP", False)
+
+    # Accumulators across all scenarios
+    found_trajectories_list = []
+    split_state_reward_diffs = []  # max reward diff among split states, per scenario
+    scenarios_with_splits = 0
+    scenarios_with_diverging_rewards = 0
+    total_base_states = 0
+    total_aug_states = 0
+
     test_phase_start = time.perf_counter()
     i_test = 0
-    found_trajectories_list = []
+
     with torch.no_grad():
         for scenario_item in dataloader.iterate_test(show_progress=True):
             tic_time_per_scenario = time.perf_counter()
-
             mdp = scenario_item.env
-            demonstrations = []  # Don't need demonstrations for test
 
             maxent_deep_irl = MaximumEntropyDeepIRL(
                 mdp,
-                demonstrations,
-                reward_net,
-                optimizer,
-                None,
+                [],
+                reward_net=reward_net,
+                optimizer=optimizer,
+                scheduler=None,
                 iterations=1,
                 current_epoch=trained_epochs,
                 gamma=discount,
             )
-
             agent_found_expert_traj = maxent_deep_irl.validate()
             found_trajectories_list.append(agent_found_expert_traj)
 
             log_index = trained_epochs * dataset_sizes["test"] + i_test
             writer.add_scalar(f"Test/Expert_trajectory_Epoch{trained_epochs}", agent_found_expert_traj, i_test)
-            writer.add_scalar("Time/per_scenario_test", (time.perf_counter() - tic_time_per_scenario), log_index)
-            writer.add_scalar("Time/n_states_test", (time.perf_counter() - tic_time_per_scenario), mdp.n_states)
+            writer.add_scalar("Time/per_scenario_test", time.perf_counter() - tic_time_per_scenario, log_index)
+            writer.add_scalar("Time/n_states_test", time.perf_counter() - tic_time_per_scenario, mdp.n_states)
+
+            # --- History-augmented MDP diagnostics ---
+            if uses_history and hasattr(mdp, "_aug_keys"):
+                n_base = mdp.n_base_states
+                n_aug = mdp.n_states
+                total_base_states += n_base
+                total_aug_states += n_aug
+
+                writer.add_scalar("History/base_states", n_base, log_index)
+                writer.add_scalar("History/augmented_states", n_aug, log_index)
+                writer.add_scalar("History/augmented_minus_base", n_aug - n_base, log_index)
+
+                # Find split states and compare their reward estimates
+                base_to_aug = defaultdict(list)
+                for aug_idx, key in enumerate(mdp._aug_keys):
+                    base_to_aug[key[0]].append(aug_idx)
+
+                features = mdp.feature_matrix
+                rewards = reward_net(features).flatten()
+
+                scenario_has_split = False
+                scenario_max_diff = 0.0
+
+                for base_state, aug_indices in base_to_aug.items():
+                    if len(aug_indices) > 1:
+                        scenario_has_split = True
+                        aug_rewards = [rewards[i].item() for i in aug_indices]
+                        reward_diff = max(aug_rewards) - min(aug_rewards)
+                        scenario_max_diff = max(scenario_max_diff, reward_diff)
+
+                        # Log per split state
+                        for aug_idx in aug_indices:
+                            key = mdp._aug_keys[aug_idx]
+                            history_label = tuple("start" if h == mdp.sentinel else h for h in key[1:])
+                            if verbose:
+                                print(
+                                    f"  Scenario {i_test} | base={base_state} "
+                                    f"prev={history_label} | reward={rewards[aug_idx].item():.4f}"
+                                )
+
+                if scenario_has_split:
+                    scenarios_with_splits += 1
+                    split_state_reward_diffs.append(scenario_max_diff)
+                    writer.add_scalar("History/max_reward_diff_split_states", scenario_max_diff, log_index)
+                    if scenario_max_diff > 1e-3:
+                        scenarios_with_diverging_rewards += 1
+
+                writer.add_scalar("History/scenario_has_split_states", int(scenario_has_split), log_index)
+
             i_test += 1
 
     test_time_total = time.perf_counter() - test_phase_start
     expert_percentage = sum(found_trajectories_list) / len(found_trajectories_list)
+
     print(f"Test/Percentage_Expert_Trajectory_Found: {expert_percentage}")
     writer.add_scalar("Test/Percentage_Expert_Trajectory_Found", expert_percentage, trained_epochs)
 
+    # --- Summary stats for history diagnostics ---
+    if uses_history and scenarios_with_splits > 0:
+        avg_reward_diff = sum(split_state_reward_diffs) / len(split_state_reward_diffs)
+        print(f"History/scenarios_with_split_states: {scenarios_with_splits}/{i_test}")
+        print(f"History/scenarios_with_diverging_rewards: {scenarios_with_diverging_rewards}/{scenarios_with_splits}")
+        print(f"History/avg_max_reward_diff_split_states: {avg_reward_diff:.4f}")
+        print(f"History/total_base_states: {total_base_states}, total_aug_states: {total_aug_states}")
+        writer.add_scalar("History/scenarios_with_split_states", scenarios_with_splits, trained_epochs)
+        writer.add_scalar("History/scenarios_with_diverging_rewards", scenarios_with_diverging_rewards, trained_epochs)
+        writer.add_scalar("History/avg_max_reward_diff_split_states", avg_reward_diff, trained_epochs)
+        writer.add_scalar(
+            "History/aug_to_base_state_ratio",
+            total_aug_states / max(total_base_states, 1),
+            trained_epochs,
+        )
+
     hparams["runtime_test_sec"] = test_time_total
     writer.add_hparams(hparams, metric_dict={"Test/Percentage_Expert_Trajectory_Found": expert_percentage})
-
     writer.flush()
     return expert_percentage
 

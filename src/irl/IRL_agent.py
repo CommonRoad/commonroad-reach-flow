@@ -458,7 +458,7 @@ def load_network_checkpoint(model_path=None):
         print("Loading Transformer Reward Network")
         # model parameters have to be hardcoded for the transformer
         model = TransformerRewardNetwork(  # TODO central storage of architecture
-            num_features=8,
+            num_features=8 + config.HISTORY_AUGMENTED_DEPTH * 8,
             dim_model=64,  # Transformer hidden dimension
             num_heads=4,  # Number of attention heads
             num_layers=2,  # Number of transformer layers
