@@ -166,6 +166,8 @@ class ScenarioDataLoader:
             "n_trajectories": n_trajectories,
             "discount_factor": discount_factor,
             "seed": seed,
+            "use_history_augmented_mdp": getattr(config, "USE_HISTORY_AUGMENTED_MDP", False),
+            "history_length": getattr(config, "HISTORY_AUGMENTED_DEPTH", 1),
         }
 
         fingerprint_str = json.dumps(fingerprint, sort_keys=True)

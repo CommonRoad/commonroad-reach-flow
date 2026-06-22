@@ -18,6 +18,7 @@ from irl.dataloader import ScenarioDataLoader
 from irl.dataloader.mlflow_datasource import LocalFileSystemDatasetSource
 from irl.early_stopping import EarlyStopping, _compute_effective_lr_stats
 from irl.environmets.cr_mdp import ReachGraphMDP
+from irl.environmets.history_augmented_mdp import reward_input_dim
 from irl.IRL_agent import MaximumEntropyDeepIRL, load_network_checkpoint
 from irl.transformer_net import TransformerRewardNetwork
 from irl.utils import config
@@ -316,7 +317,9 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
         "lr_min_factor": config.LR_MIN_FACTOR,
         "use_lr_warmup": config.USE_LR_SCHEDULER_WARMUP,
         "lr_warmup_percentage": config.LR_SCHEDULER_WARMUP,
+        "use_history_augmented_mdp": getattr(config, "USE_HISTORY_AUGMENTED_MDP", False),
     }
+    input_dim = reward_input_dim()
     if reward_net is None:
         print("No reward network provided, using default")
         if config.USE_TRANSFORMER:
@@ -330,7 +333,7 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
                 "use_positional_encoding": False,
             }
             reward_net = TransformerRewardNetwork(
-                num_features=config.N_FEATURES,
+                num_features=input_dim,
                 dim_model=hparams["dim_model"],
                 num_heads=hparams["num_heads"],
                 num_layers=hparams["num_layers"],
@@ -342,7 +345,7 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
             reward_net = torch.nn.Sequential(
                 OrderedDict(
                     [
-                        ("input_layer", torch.nn.Linear(config.N_FEATURES, 8)),
+                        ("input_layer", torch.nn.Linear(input_dim, 8)),
                         ("relu1", torch.nn.ReLU()),
                         ("hidden_layer", torch.nn.Linear(8, 16)),
                         ("relu2", torch.nn.ReLU()),

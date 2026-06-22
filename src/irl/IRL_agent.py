@@ -17,6 +17,10 @@ from irl.utils import config
 from irl.value_iteration import deterministic_value_iteration
 
 
+def _uses_history_augmented_mdp(env) -> bool:
+    return hasattr(env, "get_augmented_successor") and hasattr(env, "get_base_state")
+
+
 class MaximumEntropyDeepIRL:
     def __init__(
         self,
@@ -73,12 +77,40 @@ class MaximumEntropyDeepIRL:
         self.device = device
         self.verbose = verbose
 
+
         self.grad_clip_norm = grad_clip_norm
 
         self.norm_momentum = norm_momentum
         self.norm_k = norm_k
         self.running_mean = None  # initialized on first iteration
         self.running_std = None
+
+    def _resolve_state_index(self, state: int) -> int:
+        if _uses_history_augmented_mdp(self.env):
+            return self.env.get_base_state(state)
+        return state
+
+    def _score_successor_actions(self, state: int) -> tuple[list[float], bool]:
+        rewards_at_step = []
+        terminal_state = True
+        base_state = self._resolve_state_index(state)
+
+        for action_index, successor in enumerate(
+            literal_eval(self.env.connCompGraph_as_dataframe.iloc[base_state]["Successor"])
+        ):
+            if _uses_history_augmented_mdp(self.env):
+                feature_index = self.env.get_augmented_successor(state, action_index)
+            else:
+                feature_index = self.env.connCompGraph_as_dataframe.index[
+                    self.env.connCompGraph_as_dataframe["ConnComp_id"] == successor
+                ][0]
+
+            features_at_step = self.env.feature_matrix[feature_index]
+            rewards_at_step.append(self.reward_net(features_at_step).flatten().detach().numpy()[0])
+            terminal_state = False
+
+        return rewards_at_step, terminal_state
+
 
     def state_action_frequency(self):
         """
@@ -297,22 +329,13 @@ class MaximumEntropyDeepIRL:
         trajectory = []
         trajectory_full_info = []
         while True:
-            costs_at_step = []
-            for successor in literal_eval(self.env.connCompGraph_as_dataframe.iloc[state]["Successor"]):
-                successor_state = self.env.connCompGraph_as_dataframe.index[
-                    self.env.connCompGraph_as_dataframe["ConnComp_id"] == successor
-                ]
-
-                features_at_step = self.env.feature_matrix[successor_state]
-                costs_at_step.append(
-                    self.reward_net(features_at_step).flatten().detach().numpy()[0]
-                )  # Convert Tensor to float
+            costs_at_step, terminal_state = self._score_successor_actions(state)
 
             # Check if terminal state (no successors)
-            if not costs_at_step:
-                # Terminal state reached - add final state info without cost
+            if terminal_state:
+                base_state = self._resolve_state_index(state)
                 trajectory_full_info.append(
-                    f"C{self.env.connCompGraph_as_dataframe.iloc[state]['ConnComp_id']} (Terminal)"
+                    f"C{self.env.connCompGraph_as_dataframe.iloc[base_state]['ConnComp_id']} (Terminal)"
                 )
                 break
 
@@ -320,8 +343,9 @@ class MaximumEntropyDeepIRL:
             # the order of successors in this method, is the same as in the environment -> order of action is equal
 
             if self.verbose:
+                base_state = self._resolve_state_index(state)
                 print(
-                    f"Successors of {state}, C{self.env.connCompGraph_as_dataframe.iloc[state]['ConnComp_id']} \n\tCost: {costs_at_step}"
+                    f"Successors of {state}, C{self.env.connCompGraph_as_dataframe.iloc[base_state]['ConnComp_id']} \n\tCost: {costs_at_step}"
                 )
 
             trajectory.append((state, action))  # Which action was taken when leaving the state
@@ -329,7 +353,7 @@ class MaximumEntropyDeepIRL:
             next_state, reward, terminated, truncated, info = self.env.step(action)
 
             trajectory_full_info.append(  # What was the cost of entering the new state
-                f"C{self.env.connCompGraph_as_dataframe.iloc[next_state]['ConnComp_id']}, Cost {max(costs_at_step):.{config.precision}f}, Reward {reward} ->"
+                f"C{self.env.connCompGraph_as_dataframe.iloc[self._resolve_state_index(next_state)]['ConnComp_id']}, Cost {max(costs_at_step):.{config.precision}f}, Reward {reward} ->"
             )
 
             state = next_state
@@ -352,20 +376,7 @@ class MaximumEntropyDeepIRL:
 
         state, _ = self.env.reset(seed=seed)
         while True:
-            rewards_at_step = []
-            terminal_state = True
-
-            # - Iterate over all successors of the current state -
-            for successor in literal_eval(self.env.connCompGraph_as_dataframe.iloc[state]["Successor"]):
-                successor_state = self.env.connCompGraph_as_dataframe.index[
-                    self.env.connCompGraph_as_dataframe["ConnComp_id"] == successor
-                ]
-
-                features_at_step = self.env.feature_matrix[successor_state]
-                rewards_at_step.append(
-                    self.reward_net(features_at_step).flatten().detach().numpy()[0]
-                )  # Convert Tensor to float
-                terminal_state = False  # If successors found, then not in a terminal state
+            rewards_at_step, terminal_state = self._score_successor_actions(state)
 
             if terminal_state:
                 return 1
@@ -375,7 +386,7 @@ class MaximumEntropyDeepIRL:
 
             next_state, reward, terminated, truncated, info = self.env.step(action)
 
-            is_on_expert_trajectory = self.env.connCompGraph_as_dataframe.iloc[next_state][
+            is_on_expert_trajectory = self.env.connCompGraph_as_dataframe.iloc[self._resolve_state_index(next_state)][
                 "Expert_trajectory"
             ]  # 0 or 1
             if not is_on_expert_trajectory:

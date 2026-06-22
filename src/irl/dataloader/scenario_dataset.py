@@ -6,6 +6,7 @@ from collections import namedtuple
 from pathlib import Path
 
 from irl.environmets.cr_mdp import ReachGraphMDP
+from irl.environmets.history_augmented_mdp import maybe_wrap_with_history
 from irl.utils import config
 
 ScenarioItem = namedtuple(
@@ -99,11 +100,12 @@ class ScenarioDataset:
 
         try:
             # Create the MDP environment for this scenario
-            env = ReachGraphMDP(
+            base_env = ReachGraphMDP(
                 initial_state_distribution=self.initial_state_distribution,
                 render_mode=self.render_mode,
                 csv_filepath=str(csv_filepath),
             )
+            env = maybe_wrap_with_history(base_env)
 
             # Extract scenario data from the environment
             scenario_item = ScenarioItem(
