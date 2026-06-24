@@ -371,6 +371,7 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
         if isinstance(reward_net, TransformerRewardNetwork):
             hparams["optimizer_lr"] = config.LR
             hparams["optimizer"] = "Adam"
+            # TODO: lr scheduler - auch in den papern schauen von tobias
             optimizer = torch.optim.Adam(reward_net.parameters(), lr=hparams["optimizer_lr"])
         else:
             hparams["optimizer_lr"] = config.LR
@@ -677,7 +678,17 @@ def run_test_only(model_path, run_name=None):
     :return: expert_percentage (float) - fraction of test scenarios where the agent
              found the expert trajectory under the loaded reward network
     """
+    import re
     from collections import defaultdict
+
+    match = re.search(r"_HISTORY_(True|False)_DEPTH_(\d+)", model_path)
+
+    if match is None:
+        config.USE_HISTORY_AUGMENTED_MDP = False
+        config.HISTORY_AUGMENTED_DEPTH = 1
+    else:
+        config.USE_HISTORY_AUGMENTED_MDP = match.group(1) == "True"
+        config.HISTORY_AUGMENTED_DEPTH = int(match.group(2))
 
     verbose = config.verbose
     reward_net, optimizer, trained_epochs = load_network_checkpoint(model_path)

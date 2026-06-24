@@ -409,7 +409,8 @@ class MaximumEntropyDeepIRL:
         """
         if savepath is None:
             if config.USE_TRANSFORMER:
-                savepath = f"../../{config.folder_path_net}{config.time_at_computation}_IRLagent_epoch{epoch}_transformer-{config.SEED}.pth"
+                savepath = f"../../{config.folder_path_net}{config.time_at_computation}_IRLagent_epoch{epoch}_transformer-{config.SEED}_HISTORY_{config.USE_HISTORY_AUGMENTED_MDP}_DEPTH_{config.HISTORY_AUGMENTED_DEPTH}.pth"  # .pth is pytorch convention, is a pickle file
+
                 torch.save(
                     {
                         "model_state_dict": self.reward_net.state_dict(),
@@ -427,9 +428,7 @@ class MaximumEntropyDeepIRL:
                     savepath,
                 )
             else:
-                savepath = (
-                    f"{config.folder_path_net}{config.time_at_computation}_IRLagent_epoch{epoch}_FCN-{config.SEED}.pth"
-                )
+                savepath = f"{config.folder_path_net}{config.time_at_computation}_IRLagent_epoch{epoch}_FCN-{config.SEED}_HISTORY_{config.USE_HISTORY_AUGMENTED_MDP}_DEPTH_{config.HISTORY_AUGMENTED_DEPTH}.pth"  # .pth is pytorch convention, is a pickle file
                 torch.save(
                     {
                         "model_state_dict": self.reward_net.state_dict(),
@@ -439,7 +438,6 @@ class MaximumEntropyDeepIRL:
                     },
                     savepath,
                 )
-
         print(f"Checkpoint NN saved to {savepath}, at epoch: {epoch}")
         return savepath
 
@@ -458,7 +456,7 @@ def load_network_checkpoint(model_path=None):
         print("Loading Transformer Reward Network")
         # model parameters have to be hardcoded for the transformer
         model = TransformerRewardNetwork(  # TODO central storage of architecture
-            num_features=8 + config.HISTORY_AUGMENTED_DEPTH * 8,
+            num_features=8 + (config.HISTORY_AUGMENTED_DEPTH * 8 if config.USE_HISTORY_AUGMENTED_MDP else 0),
             dim_model=64,  # Transformer hidden dimension
             num_heads=4,  # Number of attention heads
             num_layers=2,  # Number of transformer layers
