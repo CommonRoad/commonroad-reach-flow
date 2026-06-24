@@ -33,10 +33,10 @@ scenarios/highD_converted_ego_fix/*
 scenarios/*.csv
 
 # 3. Explicitly allow (negate) the four specific files
-!scenarios/highD_converted/DEU_LocationBUpper2-1_27501_T-7650.xml
-!scenarios/highD_converted/DEU_LocationBUpper2-1_27951_T-8100.xml
-!scenarios/highD_converted/DEU_LocationBUpper2-1_24351_T-4500.xml
-!scenarios/highD_converted/DEU_LocationBUpper2-1_24651_T-4800.xml
+!scenarios/highD_converted/DEU_LocationBLower2-1_21_T-150.xml
+!scenarios/highD_converted/DEU_LocationBLower2-1_21801_T-1950.xml
+!scenarios/highD_converted/DEU_LocationBLower2-1_23151_T-3300.xml
+!scenarios/highD_converted/DEU_LocationBLower2-1_24951_T-5100.xml
 
 # boost and spot libraries
 boost_1_90_0/
