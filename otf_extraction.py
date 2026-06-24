@@ -833,7 +833,7 @@ def identify_driving_corridors():
     # Ensure deterministic behavior
     _set_deterministic_seeds()
 
-    convert_all_files_at_location = False
+    convert_all_files_at_location = True
     convert_previously_unconverted_files = False
 
     writer = SummaryWriter(f"runs/CSV_generation/{config.time_at_computation}_{config.HEURISTIC}")
