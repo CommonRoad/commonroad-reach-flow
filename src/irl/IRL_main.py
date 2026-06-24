@@ -638,8 +638,8 @@ def create_writer(base_dir=config.LOGDIR, experiment_name=None, run_name=None):
     suffix = (
         f"{config.time_at_computation}"
         f"_Seed{config.SEED}"
-        f"_HISTORY_{config.USE_HISTORY_AUGMENTED_MDP}"
-        f"_DEPTH_{config.HISTORY_AUGMENTED_DEPTH}"
+        # f"_HISTORY_{config.USE_HISTORY_AUGMENTED_MDP}"
+        # f"_DEPTH_{config.HISTORY_AUGMENTED_DEPTH}"
         f"_GIT_{git_hash}"
     )
 

@@ -135,6 +135,24 @@ def _find_replacement_ego_obstacle(
     )
 
 
+class StaticCost(core.driving_corridor.cost_functions.DynamicDrivabilityCost):
+    static_cost: float
+
+    def __init__(self, static_cost: float = 1.0) -> None:
+        core.driving_corridor.cost_functions.DynamicDrivabilityCost.__init__(self)
+        self.static_cost = static_cost
+
+    def compute_cost(self, conn_comp: Set[core.nodes.DynamicReachNode], time_step: int) -> float:
+        """
+        Return a static value in order to sort all components independent of any outside factors.
+
+        :param conn_comp: Set of ReachNodes, totaling one Connected Component
+        :param time_step: The time step from which the ConnComp was computed
+        :return: Computed cost as a float
+        """
+        return self.static_cost
+
+
 class SizeCost(core.driving_corridor.cost_functions.DynamicDrivabilityCost):
     _scaling: float
     last_step: int
@@ -757,8 +775,9 @@ class Runner:
     def _create_drivability_cost(
         overlap_free: bool = True,
     ) -> core.driving_corridor.cost_functions.DynamicDrivabilityCost:
-        cost_factory = core.driving_corridor.cost_functions.DynamicCostFactory
-        return cost_factory.make_area_cost(0.001, overlap_free)
+        return StaticCost(1.0)
+        # cost_factory = core.driving_corridor.cost_functions.DynamicCostFactory
+        # return cost_factory.make_area_cost(0.001, overlap_free)
         # return SizeCost(0.001)
 
     @staticmethod
