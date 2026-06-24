@@ -604,24 +604,49 @@ def log_action_mask_violations(writer, global_step=0):
     )
 
 
+def get_git_commit_hash(short=True):
+    """Return the current git commit hash or 'unknown' if not in a git repo."""
+    import subprocess
+
+    try:
+        args = ["git", "rev-parse"]
+        if short:
+            args.append("--short")
+        args.append("HEAD")
+
+        return subprocess.check_output(
+            args,
+            stderr=subprocess.DEVNULL,
+            text=True,
+        ).strip()
+    except subprocess.CalledProcessError:
+        return "no_commit"
+    except FileNotFoundError:
+        return "no_git"
+
+
 def create_writer(base_dir=config.LOGDIR, experiment_name=None, run_name=None):
     """
     Create a tensorboard writer for logging.
      base_dir/experiment_name/run_name_timestamp
-    :param base_dir: The base directory used for logging
-    :param experiment_name: Name of the experiment, defaults FCN_IRL/Transformer_IRL
-    :param run_name: Name of the run, defaults to the current time
-    :return: a tensorboard SummaryWriter object
     """
     if experiment_name is None:
-        if config.USE_TRANSFORMER:
-            experiment_name = "Transformer_IRL"
-        else:
-            experiment_name = "FCN_IRL"
+        experiment_name = "Transformer_IRL" if config.USE_TRANSFORMER else "FCN_IRL"
+
+    git_hash = get_git_commit_hash()
+
+    suffix = (
+        f"{config.time_at_computation}"
+        f"_Seed{config.SEED}"
+        f"_HISTORY_{config.USE_HISTORY_AUGMENTED_MDP}"
+        f"_DEPTH_{config.HISTORY_AUGMENTED_DEPTH}"
+        f"_GIT_{git_hash}"
+    )
+
     if run_name is None:
-        run_name = f"{config.time_at_computation}_Seed{config.SEED}"
+        run_name = suffix
     else:
-        run_name = f"{run_name}_{config.time_at_computation}_Seed{config.SEED}"
+        run_name = f"{run_name}_{suffix}"
 
     log_dir = os.path.join(base_dir, experiment_name, run_name)
     print(f"Logging to {os.path.abspath(log_dir)}")
