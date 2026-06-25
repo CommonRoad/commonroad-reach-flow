@@ -28,8 +28,10 @@ DETERMINISTIC = True  # Set to True to enable deterministic behavior with fixed 
 
 
 # IRL settings
-test_only = False  # only run test data on the already trained model in model_path
-model_path = "data/networks/26.06.10:11:55:09_IRLagent_epoch5_transformer-1.pth"
+test_only = True  # only run test data on the already trained model in model_path
+# model_path = "data/networks/26.06.10:11:55:09_IRLagent_epoch3_transformer-1.pth"  # best training on small dataset (excluding min() arg error)
+# model_path = "data/networks/26.06.23:15:59:05_IRLagent_epoch1_transformer-1.pth"  # first training on large dataset with area cost cost function
+model_path = "data/networks/26.06.24:19:01:51_IRLagent_epoch1_transformer-1.pth"  # first training on new large dataset with static cost function in otf extraction
 FULL_TRAINING = True  # If true, the IRL agent will be trained on the entire dataset, otherwise only on a subset of it (for testing purposes)
 N_FEATURES = 8  # Manually defined to make iteration over multiple scenarios possible
 SEED = 1
@@ -71,7 +73,7 @@ highD_scenario_folder = "scenarios/highD_converted/"
 HEURISTIC = "trajectory"  # heuristic of deciding expert trajectory. Can be 'trajectory' or 'area'
 store_DF_csv = GENERATE_CSV or True  # If CSV is generated, the DF should also be stored
 folder_path_DF = "data/trajectories/"  # when not using relative paths change commonroad-reach-flow to .
-folder_path_DF_csv = f"{folder_path_DF}dataframes/csv_traj/"
+folder_path_DF_csv = f"{folder_path_DF}dataframes/csv_traj_static_costs/"
 
 # train val test settings
 link_mode = "hardlink"  # "copy" to copy files, "hardlink" to create hard links (also saves disk space but may not be supported on all filesystems)
@@ -81,6 +83,7 @@ base = folder_path_DF_csv.rstrip("/")
 folder_path_DF_csv_train = f"{base}_train{suffix}/"
 folder_path_DF_csv_val = f"{base}_val{suffix}/"
 folder_path_DF_csv_test = f"{base}_test{suffix}/"
+folder_path_DF_csv_test = "data/trajectories/dataframes/test_server_with_min_with_static_costf/"
 # folder_path_DF_csv_train = "data/trajectories/dataframes/csv_train_joakim"
 # folder_path_DF_csv_val = "data/trajectories/dataframes/csv_val_joakim"
 # folder_path_DF_csv_test = "data/trajectories/dataframes/csv_test_joakim"
