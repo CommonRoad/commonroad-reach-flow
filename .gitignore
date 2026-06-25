@@ -22,6 +22,7 @@ uv.lock
 # Directories not needed on git
 data/
 runs/
+mlflow/
 # 1. Allow the directories themselves so Git can look inside
 !scenarios/
 !scenarios/highD_converted/

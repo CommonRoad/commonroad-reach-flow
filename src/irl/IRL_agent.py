@@ -352,7 +352,7 @@ class MaximumEntropyDeepIRL:
             # - Go to the next state -
             state = next_state
 
-    def save_network_checkpoint(self, epoch, savepath=None):
+    def save_network_checkpoint(self, epoch, savepath=None) -> str:
         """
         Saves the current state of the IRL agent for continued training later
         :param epoch: The current epoch
@@ -360,18 +360,19 @@ class MaximumEntropyDeepIRL:
         :param savepath: The file path where the checkpoint should be saved. If not provided, default path values
                          will be used.
         :type savepath: str
-        :return: None
+        :return: The path where the checkpoint was saved
+        :rtype: str
         """
         if savepath is None:
             if config.USE_TRANSFORMER:
-                savepath = f"../../{config.folder_path_net}{config.time_at_computation}_IRLagent_epoch{epoch}_transformer-{config.SEED}.pth"  # .pth is pytorch convention, is a pickle file
+                savepath = f"../../{config.folder_path_net}{config.time_at_computation}_IRLagent_epoch{epoch}_transformer-{config.SEED}.pth"
                 torch.save(
                     {
                         "model_state_dict": self.reward_net.state_dict(),
                         "optimizer_state_dict": self.optimizer.state_dict(),
                         "epoch": epoch,
-                        # 'loss': loss, # TODO figure out if loss should be available in this function
                         "n_features": self.reward_net.n_features,
+                        # 'loss': loss, # TODO figure out if loss should be available in this function
                         "d_model": self.reward_net.d_model,
                         "n_heads": self.reward_net.n_heads,
                         "n_layers": self.reward_net.n_layers,
@@ -382,18 +383,21 @@ class MaximumEntropyDeepIRL:
                     savepath,
                 )
             else:
-                savepath = f"{config.folder_path_net}{config.time_at_computation}_IRLagent_epoch{epoch}_FCN-{config.SEED}.pth"  # .pth is pytorch convention, is a pickle file
-            torch.save(
-                {
-                    "model_state_dict": self.reward_net.state_dict(),
-                    "optimizer_state_dict": self.optimizer.state_dict(),
-                    "epoch": epoch,
-                    # 'loss': loss, # TODO figure out if loss should be available in this function
-                },
-                savepath,
-            )
+                savepath = (
+                    f"{config.folder_path_net}{config.time_at_computation}_IRLagent_epoch{epoch}_FCN-{config.SEED}.pth"
+                )
+                torch.save(
+                    {
+                        "model_state_dict": self.reward_net.state_dict(),
+                        "optimizer_state_dict": self.optimizer.state_dict(),
+                        "epoch": epoch,
+                        # 'loss': loss, # TODO figure out if loss should be available in this function
+                    },
+                    savepath,
+                )
+
         print(f"Checkpoint NN saved to {savepath}, at epoch: {epoch}")
-        return None
+        return savepath
 
 
 def load_network_checkpoint(model_path=None):

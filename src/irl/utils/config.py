@@ -32,6 +32,7 @@ test_only = True  # only run test data on the already trained model in model_pat
 # model_path = "data/networks/26.06.10:11:55:09_IRLagent_epoch3_transformer-1.pth"  # best training on small dataset (excluding min() arg error)
 # model_path = "data/networks/26.06.23:15:59:05_IRLagent_epoch1_transformer-1.pth"  # first training on large dataset with area cost cost function
 model_path = "data/networks/26.06.24:19:01:51_IRLagent_epoch1_transformer-1.pth"  # first training on new large dataset with static cost function in otf extraction
+model_path = "data/networks/tmp/26.06.25_21_38_07_IRLagent_epoch1_transformer-1.pth"
 FULL_TRAINING = True  # If true, the IRL agent will be trained on the entire dataset, otherwise only on a subset of it (for testing purposes)
 N_FEATURES = 8  # Manually defined to make iteration over multiple scenarios possible
 SEED = 1
@@ -62,6 +63,7 @@ CMAP = "viridis"
 
 # Tensorboard settings
 LOGDIR = "../../runs/"  # when not using relative paths, replace 'commonroad-reach-flow' with '..'
+MLFLOW_DIR = "../../mlflow/"
 
 
 # Dataset settings
@@ -83,7 +85,7 @@ base = folder_path_DF_csv.rstrip("/")
 folder_path_DF_csv_train = f"{base}_train{suffix}/"
 folder_path_DF_csv_val = f"{base}_val{suffix}/"
 folder_path_DF_csv_test = f"{base}_test{suffix}/"
-folder_path_DF_csv_test = "data/trajectories/dataframes/test_server_with_min_with_static_costf/"
+# folder_path_DF_csv_test = "data/trajectories/dataframes/test_server_with_min_with_static_costf/"
 # folder_path_DF_csv_train = "data/trajectories/dataframes/csv_train_joakim"
 # folder_path_DF_csv_val = "data/trajectories/dataframes/csv_val_joakim"
 # folder_path_DF_csv_test = "data/trajectories/dataframes/csv_test_joakim"

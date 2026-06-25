@@ -60,3 +60,15 @@ services:
       - "6006:6006"
     volumes:
       - /home/cappey/pers_data/runs:/app/runs
+
+  # ── MLflow ────────────────────────────────────────────────────────────────
+  mlflow:
+    build: .
+    image: commonroad-reach-flow
+    user: "${UID}:${GID}"
+    entrypoint: [ "mlflow" ]
+    command: [ "ui", "--backend-store-uri", "/app/mlflow", "--host", "0.0.0.0", "--port", "5000" ]
+    ports:
+      - "5005:5000"
+    volumes:
+      - /home/cappey/pers_data/mlflow:/app/mlflow

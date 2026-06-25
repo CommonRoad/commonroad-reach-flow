@@ -13,6 +13,7 @@ import numpy
 import torch
 from torch.utils.tensorboard import SummaryWriter
 
+import mlflow
 from irl.dataloader import ScenarioDataLoader
 from irl.early_stopping import EarlyStopping, _compute_effective_lr_stats
 from irl.environmets.cr_mdp import ReachGraphMDP
@@ -22,30 +23,14 @@ from irl.utils import config
 
 
 def set_seed(seed):
-    """
-    Define the seed for reproducibility
-    :param seed: integer for the seed, used for reproducibility
-    """
     torch.manual_seed(seed)
     torch.backends.cudnn.deterministic = True
     torch.backends.cudnn.benchmark = False
-
     numpy.random.seed(seed)
 
 
 def add_rewards_to_csv(mdp, rewards, epoch, filepath, csv_filename):
-    """
-    Adds the trained rewards to the scenario DataFrames, and saves the DataFrames.
-    Currently not included in the main Training loop, but left due to the benefits offered by saving the trained rewards
-    :param mdp: Environment of the current scenario
-    :param rewards: The true rewards
-    :param epoch: Current Epoch
-    :param filepath: Filepath where the new CSV file should be saved
-    :param csv_filename: Current filename of CSV file
-    :return: None, but saves a CSV file at location
-    """
     verbose = config.verbose
-    ## Add rewards to dataframe, and save the dataframe
     mdp.connCompGraph_as_dataframe["true_reward"] = mdp.reward
     mdp.connCompGraph_as_dataframe[f"estimated_reward_epoch_{epoch}"] = rewards.detach().numpy()
 
@@ -71,15 +56,135 @@ def add_rewards_to_csv(mdp, rewards, epoch, filepath, csv_filename):
     mdp.connCompGraph_as_dataframe.to_csv(f"{filepath_mod}{csv_filename_mod}", index=False)
 
 
+# ── Environment / provenance helpers ─────────────────────────────────────────
+
+
+def get_git_commit_hash(short=True):
+    """Return the git commit hash, preferring the build-time env var."""
+    import subprocess
+
+    env_hash = os.environ.get("GIT_COMMIT_HASH")
+    if env_hash and env_hash != "unknown":
+        return env_hash[:7] if short else env_hash
+
+    try:
+        args = ["git", "rev-parse"]
+        if short:
+            args.append("--short")
+        args.append("HEAD")
+        return subprocess.check_output(args, stderr=subprocess.DEVNULL, text=True).strip()
+    except subprocess.CalledProcessError:
+        return "no_commit"
+    except FileNotFoundError:
+        return "no_git"
+
+
+def get_git_branch() -> str:
+    """Return the git branch, preferring the build-time env var."""
+    import subprocess
+
+    env_branch = os.environ.get("GIT_BRANCH")
+    if env_branch and env_branch != "unknown":
+        return env_branch
+
+    try:
+        return subprocess.check_output(
+            ["git", "rev-parse", "--abbrev-ref", "HEAD"],
+            stderr=subprocess.DEVNULL,
+            text=True,
+        ).strip()
+    except Exception:
+        return "unknown"
+
+
+def get_docker_image_tag() -> str:
+    """
+    Return the Docker image tag baked in at build time via the IMAGE_TAG env var.
+    Falls back to 'not-in-docker' when running outside a container so the rest
+    of the code can call this unconditionally without branching.
+    """
+    return os.environ.get("IMAGE_TAG", "not-in-docker")
+
+
+def _collect_run_tags() -> dict:
+    """Gather provenance + config values that should be attached to every MLflow run."""
+    tags = {
+        # ── provenance ────────────────────────────────────────────────────────
+        "git.commit_short": get_git_commit_hash(short=True),
+        "git.commit_full": get_git_commit_hash(short=False),
+        "git.branch": get_git_branch(),
+        "docker.image_tag": get_docker_image_tag(),
+        # ── training config ───────────────────────────────────────────────────
+        "config.N_EPOCHS": str(config.N_EPOCHS),
+        "config.N_ITERATIONS_PER_SCENARIO": str(config.N_ITERATIONS_PER_SCENARIO),
+        "config.USE_WARM_V_INITIALIZATION": str(config.USE_WARM_V_INITIALIZATION),
+        "config.EARLY_STOPPING_ON_OPT_COLLAPSE": str(getattr(config, "EARLY_STOPPING_ON_OPT_COLLAPSE", False)),
+        "config.SEED": str(config.SEED),
+        "config.DISCOUNT_FACTOR": str(config.DISCOUNT_FACTOR),
+        "config.USE_TRANSFORMER": str(config.USE_TRANSFORMER),
+        "config.FULL_TRAINING": str(config.FULL_TRAINING),
+        # ── data paths ────────────────────────────────────────────────────────
+        "data.base_folder": str(getattr(config, "base", "unknown")),
+        "data.data_fraction": str(getattr(config, "data_fraction", "unknown")),
+    }
+    return tags
+
+
+# ── Writer / MLflow setup ─────────────────────────────────────────────────────
+
+
+def create_writer(
+    tensorboard_base_dir=config.LOGDIR, mlflow_base_dir=config.MLFLOW_DIR, experiment_name=None, run_name=None
+):
+    """
+    Create a TensorBoard SummaryWriter *and* start an MLflow run.
+    Both are keyed to the same run_name so results are easy to correlate.
+
+    The active MLflow run is left open so callers can keep logging into it;
+    call  mlflow.end_run()  when the training/test loop finishes.
+    """
+    from mlflow.data.filesystem_dataset_source import FileSystemDatasetSource
+
+    if experiment_name is None:
+        experiment_name = "Transformer_IRL" if config.USE_TRANSFORMER else "FCN_IRL"
+
+    git_hash = get_git_commit_hash()
+    suffix = f"{config.time_at_computation}" f"_Seed{config.SEED}" f"_GIT_{git_hash}"
+    run_name = f"{run_name}_{suffix}" if run_name else suffix
+
+    # ── TensorBoard ──────────────────────────────────────────────────────────
+    log_dir = os.path.join(tensorboard_base_dir, experiment_name, run_name)
+    print(f"Logging to {os.path.abspath(log_dir)}")
+    writer = SummaryWriter(log_dir)
+
+    # ── MLflow ───────────────────────────────────────────────────────────────
+    mlflow_tracking_uri = getattr(config, "MLFLOW_TRACKING_URI", f"file:{mlflow_base_dir}")
+    mlflow.set_tracking_uri(mlflow_tracking_uri)
+    mlflow.set_experiment(experiment_name)
+    mlflow.start_run(run_name=run_name, tags=_collect_run_tags())
+    mlflow.log_param("tensorboard_log_dir", os.path.abspath(log_dir))
+
+    for split, folder_attr in [
+        ("train", "folder_path_DF_csv_train"),
+        ("val", "folder_path_DF_csv_val"),
+        ("test", "folder_path_DF_csv_test"),
+    ]:
+        folder = getattr(config, folder_attr, None)
+        if folder:
+            source = FileSystemDatasetSource(uri=str(folder))
+            dataset = mlflow.data.meta_dataset.MetaDataset(
+                source=source,
+                name=f"{split}_scenarios",
+            )
+            mlflow.log_input(dataset, context=split)
+
+    return writer
+
+
+# ── Main training loop ────────────────────────────────────────────────────────
+
+
 def main_training_handler(reward_net=None, optimizer=None, already_trained_epochs=0):
-    """
-    Main Method to conduct IRL training, sets up the Envs and keeps track of the reward network.
-        Also handles tensorboard logging
-    :param reward_net: Input pretrained NN if existing
-    :param optimizer: Input optimizer used during NN pretraining if existing
-    :param epoch: Number of already trained epochs, used to name the checkpoint files, and tensorboard logging
-    :return:
-    """
     tic = time.perf_counter()
     total_training_start = time.perf_counter()
 
@@ -89,14 +194,13 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
     verbose = config.verbose
     verbose_timings = False
     full_training = config.FULL_TRAINING
-    writer = create_writer()
+    writer = create_writer()  # also opens an MLflow run
     ReachGraphMDP.clear_action_mask_violations()
 
-    # # - Training setup -
     seed = config.SEED
     set_seed(seed)
 
-    n_epochs = config.N_EPOCHS  # This is the number of epochs to be trained (not the total if pretrained)
+    n_epochs = config.N_EPOCHS
     n_iterations = config.N_ITERATIONS_PER_SCENARIO
     use_early_stopping = getattr(config, "EARLY_STOPPING", True)
     early_stopping = (
@@ -111,20 +215,20 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
     optimizer_collapse_threshold = getattr(config, "OPTIMIZER_COLLAPSE_THRESHOLD", 1e-12)
     if already_trained_epochs == 0:
         print("Starting new training run")
-    else:  # The model will still train for n_epochs epochs, but the tensorboard logging will start at epoch
-        already_trained_epochs += 1  # adjustment due to range stopping at n-1
+    else:
+        already_trained_epochs += 1
         print(
-            f"Resuming training run, already trained for {already_trained_epochs} epochs, will train for {n_epochs} more epochs"
+            f"Resuming training run, already trained for {already_trained_epochs} epochs, "
+            f"will train for {n_epochs} more epochs"
         )
 
-    # -- Expert agent --
     discount = config.DISCOUNT_FACTOR
     n_trajectories = config.N_TRAJECTORIES
 
     if verbose_timings:
         print(f"\tInitialization took {time.perf_counter() - tic:3f} seconds")
 
-    # -- Reward network setup --
+    # ── Reward network setup ─────────────────────────────────────────────────
     tic = time.perf_counter()
     hparams = {
         "full_training": full_training,
@@ -136,7 +240,6 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
     }
     if reward_net is None:
         print("No reward network provided, using default")
-
         if config.USE_TRANSFORMER:
             hparams = {
                 **hparams,
@@ -147,7 +250,6 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
                 "dropout": 0.1,
                 "use_positional_encoding": False,
             }
-
             reward_net = TransformerRewardNetwork(
                 num_features=config.N_FEATURES,
                 dim_model=hparams["dim_model"],
@@ -170,7 +272,6 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
                 )
             )
     else:
-        # extract hparams from the network
         if isinstance(reward_net, TransformerRewardNetwork):
             hparams = {
                 **hparams,
@@ -194,10 +295,13 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
             optimizer = torch.optim.Adagrad(reward_net.parameters(), lr=hparams["optimizer_lr"])
     else:
         hparams["optimizer_lr"] = optimizer.param_groups
-        if isinstance(optimizer, torch.optim.Adam):
-            hparams["optimizer"] = "Adam"
-        elif isinstance(optimizer, torch.optim.Adagrad):
-            hparams["optimizer"] = "Adagrad"
+        hparams["optimizer"] = (
+            "Adam"
+            if isinstance(optimizer, torch.optim.Adam)
+            else "Adagrad"
+            if isinstance(optimizer, torch.optim.Adagrad)
+            else "unknown"
+        )
 
     if verbose_timings:
         print(f"\tReward net setup took {time.perf_counter() - tic:3f} seconds")
@@ -205,36 +309,18 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
     tic = time.perf_counter()
     model_init_time = tic - total_training_start
 
-    # Initialize dataloader
+    # ── Dataloader ───────────────────────────────────────────────────────────
     if full_training:
-        # Train on all available scenarios
-        dataloader = ScenarioDataLoader(
-            enable_cache=True,
-            verbose=verbose,
-        )
+        dataloader = ScenarioDataLoader(enable_cache=True, verbose=verbose)
     else:
-        # Shorter training with a few hardcoded scenarios
         training_files = [
             "DEU_LocationBLower2-1_216801_T-16950_ConnCompGraph.csv",
             "DEU_LocationBLower2-1_219351_T-19500_ConnCompGraph.csv",
             "DEU_LocationBLower2-1_220101_T-20250_ConnCompGraph.csv",
             "DEU_LocationBLower2-1_221301_T-21450_ConnCompGraph.csv",
-            # "DEU_LocationBLower2-1_26301_T-6450_ConnCompGraph.csv",
         ]
-        # validation_files = [
-        #     "DEU_LocationBLower2-1_24201_T-4350_ConnCompGraph.csv",
-        #     "DEU_LocationBUpper2-1_21801_T-1950_ConnCompGraph.csv",
-        # ]
-        # test_files = [
-        #     "DEU_LocationBLower2-1_222651_T-22800_ConnCompGraph.csv",
-        #     "DEU_LocationBUpper2-1_211401_T-11550_ConnCompGraph.csv",
-        #     "DEU_LocationBUpper2-1_220401_T-20550_ConnCompGraph.csv",
-        # ]
-
         dataloader = ScenarioDataLoader(
             train_files=training_files,
-            # val_files=validation_files,
-            # test_files=test_files,
             enable_cache=True,
             verbose=verbose,
         )
@@ -243,24 +329,34 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
         print(f"\tDataloader setup took {time.perf_counter() - tic:3f} seconds")
     dataloader_init_time = time.perf_counter() - tic
 
-    # Get dataset sizes for logging
     dataset_sizes = dataloader.get_sizes()
-    hparams = {**hparams, **dataset_sizes}  # Combine hparams with dataset sizes for logging
+    hparams = {**hparams, **dataset_sizes}
     print(
         f"Dataloader initialized with {dataset_sizes['train']} train, "
         f"{dataset_sizes['val']} val, {dataset_sizes['test']} test scenarios"
     )
 
+    # Log everything we know so far to MLflow
+    mlflow.log_params(hparams)
+    mlflow.log_params(
+        {
+            "dataset.n_train": dataset_sizes["train"],
+            "dataset.n_val": dataset_sizes["val"],
+            "dataset.n_test": dataset_sizes["test"],
+        }
+    )
+
     collapse_counter = 0
     collapse_patience = config.EARLY_STOPPING_PATIENCE
 
-    warm_start_V = {}  # persists across epochs, keyed by scenario index
+    warm_start_V = {}
+    optimizer_collapsed = False  # initialise so the writer.add_scalar below is always safe
     for epoch in range(n_epochs):
         epoch_start_tic = time.perf_counter()
         print(f"\n=== Epoch {epoch+already_trained_epochs}/{n_epochs-1+already_trained_epochs} ===")
-        # --- Training step ---
+
         effective_lr_history = []
-        i_train = 0  # Iterator used for tensorboard logging
+        i_train = 0
         for scenario_item, demonstrations in dataloader.iterate_train(
             generate_demonstrations_flag=True,
             n_trajectories=n_trajectories,
@@ -268,19 +364,12 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
             seed=seed,
             show_progress=True,
         ):
-            # reset seed to be independent of demonstration generation or demonstration loading from disk
             set_seed(seed + i_train)
-
-            reward_net.train()  # Ensure the reward network is in training mode
+            reward_net.train()
             tic = time.perf_counter()
             tic_time_per_scenario = time.perf_counter()
-
             mdp = scenario_item.env
 
-            if verbose_timings:
-                print(f"\tEnvironment setup (from dataloader) took {time.perf_counter() - tic:3f} seconds")
-
-            # ---- Training the Reward Network ----
             tic = time.perf_counter()
             maxent_deep_irl = MaximumEntropyDeepIRL(
                 mdp,
@@ -292,23 +381,11 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
                 gamma=discount,
                 prev_estimated_V=warm_start_V.get(i_train, None),
             )
-            if verbose_timings:
-                print(f"\tInitializing IRL Agent took {time.perf_counter() - tic:3f} seconds")
-            tic = time.perf_counter()
             training_phase_start = time.perf_counter()
             rewards, metrics, learned_V = maxent_deep_irl.train()
             train_time_total += time.perf_counter() - training_phase_start
             if config.USE_WARM_V_INITIALIZATION:
                 warm_start_V[i_train] = learned_V.detach()
-                # save value function from now for initialization of MEDIRL in next iteration
-                # for faster convergence
-                # otherwise it will just stay None and will be initialized as before
-
-            if verbose_timings:
-                toc = time.perf_counter()
-                print(
-                    f"\tTraining for {n_iterations} iterations took {toc - tic:3f} seconds, per iteration: {(toc-tic)/n_iterations:3f} seconds"
-                )
 
             effective_lr_mean, _, _ = _compute_effective_lr_stats(optimizer)
             if effective_lr_mean is not None:
@@ -330,32 +407,26 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
             i_train += 1
 
         if epoch == 0 and config.USE_DEMONSTRATION_CACHE:
-            # only write violations if we actually generated demonstrations
-            # we only generate the demostrations in the first epoch and then reuse them in the later epochs
-            # therefore we can already log the action mask validation errors after epoch 0, as they are only thrown here
             log_action_mask_violations(writer, global_step=already_trained_epochs)
 
-        # --- Validation ---
-        reward_net.eval()  # Change to evaluation mode during Validation.
-        i_val = 0  # Iterator used for tensorboard logging
+        # ── Validation ───────────────────────────────────────────────────────
+        reward_net.eval()
+        i_val = 0
         found_trajectories_list = []
-        maxent_deep_irl_val = None  # Store last validator for checkpoint saving
+        maxent_deep_irl_val = None
         validation_phase_start = time.perf_counter()
         with torch.no_grad():  # Optimization: No gradients needed for final testing
             for scenario_item in dataloader.iterate_val(show_progress=True):
                 tic_time_per_scenario = time.perf_counter()
-                n_trajectories_val = 1  # no Trajectories needed for validation, but variable must be filled...
-
                 mdp = scenario_item.env
                 demonstrations = []  # Dont need demonstrations for validation
 
-                # ---- Validating the Reward Network ----
                 maxent_deep_irl_val = MaximumEntropyDeepIRL(
                     mdp,
                     demonstrations,
                     reward_net,
                     optimizer,
-                    iterations=n_trajectories_val,
+                    iterations=1,
                     current_epoch=epoch + already_trained_epochs,
                     gamma=discount,
                 )
@@ -375,18 +446,19 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
                 writer.add_scalar(
                     "Time/n_states_validation", (time.perf_counter() - tic_time_per_scenario), mdp.n_states
                 )
-
                 i_val += 1
+
+        val_score = sum(found_trajectories_list) / len(found_trajectories_list) if found_trajectories_list else 0.0
         writer.add_scalar(
             "Validation/Percentage_Expert_Trajectory_Found",
-            sum(found_trajectories_list) / len(found_trajectories_list) if found_trajectories_list else 0,
+            val_score,
             epoch + already_trained_epochs,
         )
+        # Mirror epoch-level validation score to MLflow
+        mlflow.log_metric("val/expert_trajectory_pct", val_score, step=epoch + already_trained_epochs)
+
         if use_early_stopping:
-            validation_score = (
-                sum(found_trajectories_list) / len(found_trajectories_list) if found_trajectories_list else 0
-            )
-            is_best_epoch = early_stopping.step(validation_score, epoch + already_trained_epochs, reward_net)
+            is_best_epoch = early_stopping.step(val_score, epoch + already_trained_epochs, reward_net)
             writer.add_scalar(
                 "EarlyStopping/best_validation_score", early_stopping.best_score, epoch + already_trained_epochs
             )
@@ -395,14 +467,17 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
             writer.add_scalar(
                 "EarlyStopping/should_stop", int(early_stopping.should_stop), epoch + already_trained_epochs
             )
+
         writer.add_scalar("Time/Epoch_time", time.perf_counter() - epoch_start_tic, epoch)
 
-        # --- Save reward network checkpoint ---
         if maxent_deep_irl_val is not None:
-            maxent_deep_irl_val.save_network_checkpoint(epoch=epoch + already_trained_epochs)
+            checkpoint_path = maxent_deep_irl_val.save_network_checkpoint(epoch=epoch + already_trained_epochs)
+            # Log the checkpoint file as an MLflow artifact so every epoch's
+            # weights are traceable back to this run / git commit.
+            if checkpoint_path is not None:
+                mlflow.log_artifact(str(checkpoint_path), artifact_path="checkpoints")
 
         if effective_lr_history:
-            # for effective lr we take a look over all lrs over the whole epoch to prevent us from early stopping at just a spike
             epoch_median_lr = numpy.median(effective_lr_history)
             optimizer_collapsed = epoch_median_lr < optimizer_collapse_threshold
 
@@ -411,6 +486,8 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
             int(optimizer_collapsed),
             epoch + already_trained_epochs,
         )
+        mlflow.log_metric("optimizer/collapsed", int(optimizer_collapsed), step=epoch + already_trained_epochs)
+
         if optimizer_collapsed:
             collapse_counter += 1
             if collapse_counter >= collapse_patience and config.EARLY_STOPPING_ON_OPT_COLLAPSE:
@@ -431,27 +508,26 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
             f"Loaded best model from epoch {early_stopping.best_epoch} "
             f"with validation score {early_stopping.best_score:.6f} before test evaluation."
         )
+        mlflow.log_param("early_stopping.best_epoch", early_stopping.best_epoch)
+        mlflow.log_metric("val/best_expert_trajectory_pct", early_stopping.best_score)
 
-    # --- Test (after all epochs) ---
+    # ── Test ─────────────────────────────────────────────────────────────────
     test_phase_start = time.perf_counter()
     reward_net.eval()
     i_test = 0  # Iterator used for tensorboard logging
     found_trajectories_list = []
-    with torch.no_grad():  # Optimization: No gradients needed for final testing
+    with torch.no_grad():
         for scenario_item in dataloader.iterate_test(show_progress=True):
             tic_time_per_scenario = time.perf_counter()
-            n_trajectories_test = 1  # no Trajectories needed for test, but variable must be filled...
-
             mdp = scenario_item.env
             demonstrations = []  # Dont need demonstrations for test
 
-            # ---- Validating the Reward Network ----
             maxent_deep_irl = MaximumEntropyDeepIRL(
                 mdp,
                 demonstrations,
                 reward_net,
                 optimizer,
-                iterations=n_trajectories_test,
+                iterations=1,
                 current_epoch=n_epochs - 1 + already_trained_epochs,
                 gamma=discount,
             )
@@ -465,57 +541,55 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
             )
             writer.add_scalar("Time/per_scenario_test", (time.perf_counter() - tic_time_per_scenario), log_index)
             writer.add_scalar("Time/n_states_test", (time.perf_counter() - tic_time_per_scenario), mdp.n_states)
-
             i_test += 1
 
-        # time logging for tensorboard
-        test_time_total = time.perf_counter() - test_phase_start
-        total_runtime = time.perf_counter() - total_training_start
-        hparams.update(
-            {
-                "runtime_total_sec": total_runtime,
-                "runtime_model_init": model_init_time,
-                "runtime_dataloader_init": dataloader_init_time,
-                "runtime_training_sec": train_time_total,
-                "runtime_validation_sec": validation_time_total,
-                "runtime_test_sec": test_time_total,
-                "runtime_total_min": total_runtime / 60,
-            }
-        )
+    test_time_total = time.perf_counter() - test_phase_start
+    total_runtime = time.perf_counter() - total_training_start
+    hparams.update(
+        {
+            "runtime_total_sec": total_runtime,
+            "runtime_model_init": model_init_time,
+            "runtime_dataloader_init": dataloader_init_time,
+            "runtime_training_sec": train_time_total,
+            "runtime_validation_sec": validation_time_total,
+            "runtime_test_sec": test_time_total,
+            "runtime_total_min": total_runtime / 60,
+        }
+    )
 
-        expert_percentage = sum(found_trajectories_list) / len(found_trajectories_list)
-        print(f"Test/Percentage_Expert_Trajectory_Found: {expert_percentage}")
-        writer.add_scalar(
-            "Test/Percentage_Expert_Trajectory_Found",
-            expert_percentage,
-            n_epochs - 1 + already_trained_epochs,
-        )
-        # write params with test metrics for easier comparison in the end
-        writer.add_hparams(
-            hparams, metric_dict={"Test/Percentage_Expert_Trajectory_Found": expert_percentage}
-        )  # Log hyperparameters to tensorboard for tracking and comparison
+    expert_percentage = sum(found_trajectories_list) / len(found_trajectories_list)
+    print(f"Test/Percentage_Expert_Trajectory_Found: {expert_percentage}")
+    writer.add_scalar(
+        "Test/Percentage_Expert_Trajectory_Found",
+        expert_percentage,
+        n_epochs - 1 + already_trained_epochs,
+    )
+    writer.add_hparams(hparams, metric_dict={"Test/Percentage_Expert_Trajectory_Found": expert_percentage})
+
+    # ── Final MLflow logging ──────────────────────────────────────────────────
+    mlflow.log_metric("test/expert_trajectory_pct", expert_percentage)
+    mlflow.log_metrics(
+        {
+            "runtime/total_sec": total_runtime,
+            "runtime/total_min": total_runtime / 60,
+            "runtime/training_sec": train_time_total,
+            "runtime/validation_sec": validation_time_total,
+            "runtime/test_sec": test_time_total,
+        }
+    )
+    # Log the final model weights so they're permanently tied to this run
+    mlflow.pytorch.log_model(reward_net, artifact_path="final_model")
 
     writer.flush()
+    mlflow.end_run()
 
 
 def run_test_only(model_path, run_name=None):
-    """
-    Load a specific reward network checkpoint from disk and run the test evaluation
-    on it, without any further training.
-
-    :param model_path: Path to the saved network checkpoint (.pth file)
-    :param run_name: Optional name for the tensorboard run. Defaults to a name based
-                      on the loaded checkpoint's epoch.
-    :return: expert_percentage (float) - fraction of test scenarios where the agent
-             found the expert trajectory under the loaded reward network
-    """
     verbose = config.verbose
 
-    # -- Load the network and optimizer from checkpoint --
     reward_net, optimizer, trained_epochs = load_network_checkpoint(model_path)
-    reward_net.eval()  # Ensure evaluation mode
+    reward_net.eval()
 
-    # -- Setup --
     seed = config.SEED
     set_seed(seed)
     discount = config.DISCOUNT_FACTOR
@@ -531,32 +605,28 @@ def run_test_only(model_path, run_name=None):
         "seed": seed,
     }
     if isinstance(reward_net, TransformerRewardNetwork):
-        hparams.update(
-            {
-                "dim_model": reward_net.d_model,
-                "num_heads": reward_net.n_heads,
-                "num_layers": reward_net.n_layers,
-                "dim_feedforward": reward_net.d_feedforward,
-                "dropout": reward_net.dropout,
-                "use_positional_encoding": reward_net.use_positional_encoding,
-            }
-        )
+        transformer_params = {
+            "dim_model": reward_net.d_model,
+            "num_heads": reward_net.n_heads,
+            "num_layers": reward_net.n_layers,
+            "dim_feedforward": reward_net.d_feedforward,
+            "dropout": reward_net.dropout,
+            "use_positional_encoding": reward_net.use_positional_encoding,
+        }
+        hparams.update(transformer_params)
 
-    # -- Dataloader setup (same as in main_training_handler) --
     dataloader = ScenarioDataLoader(enable_cache=True, verbose=verbose)
     dataset_sizes = dataloader.get_sizes()
     hparams = {**hparams, **dataset_sizes}
     if verbose:
         print(f"Dataloader initialized with {dataset_sizes['test']} test scenarios")
 
-    # --- Test ---
     test_phase_start = time.perf_counter()
     i_test = 0
     found_trajectories_list = []
-    with torch.no_grad():  # No gradients needed for testing
+    with torch.no_grad():
         for scenario_item in dataloader.iterate_test(show_progress=True):
             tic_time_per_scenario = time.perf_counter()
-            n_trajectories_test = 1  # no trajectories needed for test, but variable must be filled...
 
             mdp = scenario_item.env
             demonstrations = []  # Don't need demonstrations for test
@@ -566,7 +636,7 @@ def run_test_only(model_path, run_name=None):
                 demonstrations,
                 reward_net,
                 optimizer,
-                iterations=n_trajectories_test,
+                iterations=1,
                 current_epoch=trained_epochs,
                 gamma=discount,
             )
@@ -578,7 +648,6 @@ def run_test_only(model_path, run_name=None):
             writer.add_scalar(f"Test/Expert_trajectory_Epoch{trained_epochs}", agent_found_expert_traj, i_test)
             writer.add_scalar("Time/per_scenario_test", (time.perf_counter() - tic_time_per_scenario), log_index)
             writer.add_scalar("Time/n_states_test", (time.perf_counter() - tic_time_per_scenario), mdp.n_states)
-
             i_test += 1
 
     test_time_total = time.perf_counter() - test_phase_start
@@ -593,10 +662,10 @@ def run_test_only(model_path, run_name=None):
     return expert_percentage
 
 
+# ── TensorBoard helpers ──────────────────────────────────────────
+
+
 def log_action_mask_violations(writer, global_step=0):
-    """
-    Log scenarios with masked-action violations from ReachGraphMDP to TensorBoard.
-    """
     scenarios_with_violations = ReachGraphMDP.get_action_mask_violation_scenarios()
     writer.add_scalar("Validation/action_mask_violation_scenarios", len(scenarios_with_violations), global_step)
     writer.add_text(
@@ -604,79 +673,13 @@ def log_action_mask_violations(writer, global_step=0):
     )
 
 
-def get_git_commit_hash(short=True):
-    """Return the current git commit hash or 'unknown' if not in a git repo."""
-    import subprocess
-
-    env_hash = os.environ.get("GIT_COMMIT_HASH")
-    if env_hash and env_hash != "unknown":
-        return env_hash[:7] if short else env_hash
-
-    try:
-        args = ["git", "rev-parse"]
-        if short:
-            args.append("--short")
-        args.append("HEAD")
-
-        return subprocess.check_output(
-            args,
-            stderr=subprocess.DEVNULL,
-            text=True,
-        ).strip()
-    except subprocess.CalledProcessError:
-        return "no_commit"
-    except FileNotFoundError:
-        return "no_git"
-
-
-def create_writer(base_dir=config.LOGDIR, experiment_name=None, run_name=None):
-    """
-    Create a tensorboard writer for logging.
-     base_dir/experiment_name/run_name_timestamp
-    """
-    if experiment_name is None:
-        experiment_name = "Transformer_IRL" if config.USE_TRANSFORMER else "FCN_IRL"
-
-    git_hash = get_git_commit_hash()
-
-    suffix = (
-        f"{config.time_at_computation}"
-        f"_Seed{config.SEED}"
-        # f"_HISTORY_{config.USE_HISTORY_AUGMENTED_MDP}"
-        # f"_DEPTH_{config.HISTORY_AUGMENTED_DEPTH}"
-        f"_GIT_{git_hash}"
-    )
-
-    if run_name is None:
-        run_name = suffix
-    else:
-        run_name = f"{run_name}_{suffix}"
-
-    log_dir = os.path.join(base_dir, experiment_name, run_name)
-    print(f"Logging to {os.path.abspath(log_dir)}")
-    return SummaryWriter(log_dir)
-
-
 def log_training_metrics(writer, logging_index, metrics, reward_net=None, optimizer=None):
-    """
-    Logging relevant tensorboard metrics during training.
-        It is expected that 'metrics' contains the following keys: expected_value_difference, losses, rewards, policies
-    :param writer: a Tensorboard SummaryWriter object
-    :param logging_index: The logging index used for logging
-    :param metrics: a dict containing the metrics to log
-    :return:
-    """
     log_individial_values = False
 
-    expected_value_difference = metrics["expected_value_differences"][-1]  # only take use last iteration of training
-    loss = metrics["losses"][-1]  # only take use last iteration of training
-    reward_estimation = metrics["rewards"][-1]  # only take use last iteration of training
-    # policy = metrics["policies"]
+    expected_value_difference = metrics["expected_value_differences"][-1]
+    loss = metrics["losses"][-1]
+    reward_estimation = metrics["rewards"][-1]
 
-    # print(f"Policy: {policy}")
-
-    # Expected Value Difference
-    ## Log mean and std for overview and per-state values
     writer.add_scalar("Metrics/ExpectedValueDiff_mean", expected_value_difference.mean(), logging_index)
     writer.add_scalar("Metrics/ExpectedValueDiff_std", expected_value_difference.std(), logging_index)
     if log_individial_values:
@@ -685,14 +688,11 @@ def log_training_metrics(writer, logging_index, metrics, reward_net=None, optimi
         }
         writer.add_scalars("Metrics/ExpectedValueDiff", expected_value_difference_dict, logging_index)
 
-    # Loss
-    ## Log loss per action in one plot, and mean loss
     if log_individial_values:
         loss_dict = {f"action_{i}": loss[i] for i in range(len(loss))}
         writer.add_scalars("Loss", loss_dict, logging_index)
     writer.add_scalar("Loss/mean", loss.mean(), logging_index)
 
-    # Reward mean, std, and per state values
     writer.add_scalar("Reward/mean", reward_estimation.mean(), logging_index)
     writer.add_scalar("Reward/std", reward_estimation.std(), logging_index)
     writer.add_scalar("Reward/min", numpy.min(reward_estimation), logging_index)
@@ -749,20 +749,8 @@ def log_training_metrics(writer, logging_index, metrics, reward_net=None, optimi
             writer.add_scalar("Optimizer/effective_lr_min", effective_lr_min, logging_index)
             writer.add_scalar("Optimizer/effective_lr_max", effective_lr_max, logging_index)
 
-    # # Policy entropy (useful metric for exploration)
-    # policy_probs = torch.softmax(policy, dim=-1)
-    # entropy = -(policy_probs * torch.log(policy_probs + 1e-10)).sum(dim=-1).mean()
-    # writer.add_scalar("Policy/entropy", entropy, logging_index)
-
 
 def log_network_mertrics(writer, neural_net, logging_index):
-    """
-    An expensive logging metric, used to visualize parameters and gradients of the NN
-    :param writer: a Tensorboard SummaryWriter object
-    :param neural_net: a pytorch neural network object
-    :param logging_index: The logging index used for logging, if done once per epoch, this is the epoch
-    """
-    # 3. HISTOGRAM LOGGING - Very expensive, do sparingly
     for name, param in neural_net.named_parameters():
         writer.add_histogram(f"Parameters/{name}", param, logging_index)
         if param.grad is not None:
@@ -770,15 +758,6 @@ def log_network_mertrics(writer, neural_net, logging_index):
 
 
 def log_reward_comparison(writer, env, predicted_rewards, logging_index):
-    """
-    Method to compare the true reward and the predicted reward.
-        Currently unused, but can be a nice visual tool to identify if the NN is learning properly
-    :param writer: a Tensorboard SummaryWriter object
-    :param env: The environment used for training
-    :param predicted_rewards: Rewards predicted by the NN
-    :param logging_index: The logging index used for logging, if done once per epoch, this is the epoch
-    """
-    # Final Reward compared to true reward
     num_states = env.n_states
     fig, axes = plt.subplots(1, 2)
 
@@ -807,16 +786,16 @@ def log_reward_comparison(writer, env, predicted_rewards, logging_index):
 
 
 if __name__ == "__main__":
-    continue_training = False  # Bool if a pretrained network should be trained further NB: Check model path
+    continue_training = False
     test_only = config.test_only
 
     if test_only:
         model_path = f"../../{config.model_path}"
         run_test_only(model_path)
     elif continue_training:
-        model_path = "commonroad-reach-flow/data/networks/25.12.23:22:38:05_IRLagent_epoch4_transformer.pth"  # path to pretrained NN
+        model_path = "commonroad-reach-flow/data/networks/25.12.23:22:38:05_IRLagent_epoch4_transformer.pth"
         model, optimizer, trained_epochs = load_network_checkpoint(model_path)
-        model.train()  # Ensure NN/model is set to training mode
+        model.train()
         main_training_handler(model, optimizer, trained_epochs)
     else:
         main_training_handler()

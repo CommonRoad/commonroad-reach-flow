@@ -97,6 +97,20 @@ docker compose up tensorboard
 
 Now you can access the tensorboard from your browser by using [http://localhost:6006](http://localhost:6006)
 
+#### MLFlow to keep track of your experiments
+MLFlow is a tool to keep track of your experiments. It can be used to log metrics, parameters, and artifacts. It can be used to compare different runs of your experiments and to visualize the results. It can be used to keep track of your experiments and to compare different runs of your experiments. It can be used to visualize the results and to keep track of your experiments.
+
+You can run it locally by using the following command:
+```bash
+mlflow ui --backend-store-uri ./path/to/mlruns --port 5000
+```
+
+Or you run it with the docker compose file provided in the repository. The docker compose file will run the mlflow server and the mlflow ui. You can access the mlflow ui from your browser by using [http://localhost:5000](http://localhost:5000)
+
+```bash
+docker compose up mlflow
+```
+
 ### Data-flow for IRL training
 The data-flow for training the IRL model is shown in the following diagram.
 
