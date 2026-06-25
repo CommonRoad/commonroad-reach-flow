@@ -25,6 +25,15 @@ RUN mkdir -p /spot && \
 # ── Stage 2: Runtime image ────────────────────────────────────────────────────
 FROM ubuntu:22.04
 
+# env variables for git information inside container
+ARG GIT_COMMIT_HASH=unknown
+ARG GIT_COMMIT_DATE=unknown
+ARG GIT_BRANCH=unknown
+
+ENV GIT_COMMIT_HASH=${GIT_COMMIT_HASH}
+ENV GIT_COMMIT_DATE=${GIT_COMMIT_DATE}
+ENV GIT_BRANCH=${GIT_BRANCH}
+
 # Copy spot installation from builder
 COPY --from=spot-builder /usr/local /usr/local
 

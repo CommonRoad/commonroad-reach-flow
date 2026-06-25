@@ -608,6 +608,10 @@ def get_git_commit_hash(short=True):
     """Return the current git commit hash or 'unknown' if not in a git repo."""
     import subprocess
 
+    env_hash = os.environ.get("GIT_COMMIT_HASH")
+    if env_hash and env_hash != "unknown":
+        return env_hash[:7] if short else env_hash
+
     try:
         args = ["git", "rev-parse"]
         if short:
