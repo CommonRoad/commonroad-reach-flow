@@ -49,9 +49,9 @@ assert (
 # initialize value function in value iteration with value function from prev. iteration/epoch to speed up convergence
 USE_WARM_V_INITIALIZATION = True
 # use saved demonstrations in order to reload already generated demonstrations - speed up
-USE_DEMONSTRATION_CACHE = True
-EARLY_STOPPING = True  # Enable or disable early stopping logic during training
-EARLY_STOPPING_ON_OPT_COLLAPSE = True  # stop training if the optimizer seems to have collapsed
+USE_DEMONSTRATION_CACHE = False
+EARLY_STOPPING = False  # Enable or disable early stopping logic during training
+EARLY_STOPPING_ON_OPT_COLLAPSE = False  # stop training if the optimizer seems to have collapsed
 EARLY_STOPPING_PATIENCE = 5  # Number of epochs without improvement before stopping
 EARLY_STOPPING_DELTA = 1e-4  # Minimum validation improvement required to reset patience
 ## Storage settings
@@ -79,7 +79,7 @@ folder_path_DF_csv = f"{folder_path_DF}dataframes/csv_traj_static_costs/"
 
 # train val test settings
 link_mode = "hardlink"  # "copy" to copy files, "hardlink" to create hard links (also saves disk space but may not be supported on all filesystems)
-data_fraction = 0.4  # Fraction of the dataset to use, if you don't want to use all your data
+data_fraction = 1.0  # Fraction of the dataset to use, if you don't want to use all your data
 suffix = f"_{int(data_fraction * 100)}pct" if data_fraction < 1.0 else ""
 base = folder_path_DF_csv.rstrip("/")
 folder_path_DF_csv_train = f"{base}_train{suffix}/"
