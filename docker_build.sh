@@ -7,9 +7,6 @@ GIT_COMMIT_DATE=$(git log -1 --format="%cd" --date=iso-strict)
 GIT_BRANCH=$(git rev-parse --abbrev-ref HEAD)
 IMAGE_TAG="${GIT_BRANCH}-${GIT_COMMIT_HASH:0:7}"
 
-export UID="${UID:-$(id -u)}"
-export GID="${GID:-$(id -g)}"
-
 echo "Building image commonroad-reach-flow"
 echo "  Branch : ${GIT_BRANCH}"
 echo "  Commit : ${GIT_COMMIT_HASH}"
