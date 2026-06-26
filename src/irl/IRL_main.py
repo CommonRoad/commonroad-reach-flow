@@ -134,7 +134,11 @@ def _collect_run_tags() -> dict:
 
 
 def create_writer(
-    tensorboard_base_dir=config.LOGDIR, mlflow_base_dir=config.MLFLOW_DIR, experiment_name=None, run_name=None
+    tensorboard_base_dir=config.LOGDIR,
+    mlflow_base_dir=config.MLFLOW_DIR,
+    experiment_name=None,
+    run_name=None,
+    use_mlflow=True,
 ):
     """
     Create a TensorBoard SummaryWriter *and* start an MLflow run.
@@ -157,26 +161,27 @@ def create_writer(
     print(f"Logging to {os.path.abspath(log_dir)}")
     writer = SummaryWriter(log_dir)
 
-    # ── MLflow ───────────────────────────────────────────────────────────────
-    mlflow_tracking_uri = getattr(config, "MLFLOW_TRACKING_URI", f"file:{mlflow_base_dir}")
-    mlflow.set_tracking_uri(mlflow_tracking_uri)
-    mlflow.set_experiment(experiment_name)
-    mlflow.start_run(run_name=run_name, tags=_collect_run_tags())
-    mlflow.log_param("tensorboard_log_dir", os.path.abspath(log_dir))
+    if use_mlflow:
+        # ── MLflow ───────────────────────────────────────────────────────────────
+        mlflow_tracking_uri = getattr(config, "MLFLOW_TRACKING_URI", f"file:{mlflow_base_dir}")
+        mlflow.set_tracking_uri(mlflow_tracking_uri)
+        mlflow.set_experiment(experiment_name)
+        mlflow.start_run(run_name=run_name, tags=_collect_run_tags())
+        mlflow.log_param("tensorboard_log_dir", os.path.abspath(log_dir))
 
-    for split, folder_attr in [
-        ("train", "folder_path_DF_csv_train"),
-        ("val", "folder_path_DF_csv_val"),
-        ("test", "folder_path_DF_csv_test"),
-    ]:
-        folder = getattr(config, folder_attr, None)
-        if folder:
-            source = FileSystemDatasetSource(uri=str(folder))
-            dataset = mlflow.data.meta_dataset.MetaDataset(
-                source=source,
-                name=f"{split}_scenarios",
-            )
-            mlflow.log_input(dataset, context=split)
+        for split, folder_attr in [
+            ("train", "folder_path_DF_csv_train"),
+            ("val", "folder_path_DF_csv_val"),
+            ("test", "folder_path_DF_csv_test"),
+        ]:
+            folder = getattr(config, folder_attr, None)
+            if folder:
+                source = FileSystemDatasetSource(uri=str(folder))
+                dataset = mlflow.data.meta_dataset.MetaDataset(
+                    source=source,
+                    name=f"{split}_scenarios",
+                )
+                mlflow.log_input(dataset, context=split)
 
     return writer
 
@@ -203,14 +208,12 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
     n_epochs = config.N_EPOCHS
     n_iterations = config.N_ITERATIONS_PER_SCENARIO
     use_early_stopping = getattr(config, "EARLY_STOPPING", True)
-    early_stopping = (
-        EarlyStopping(
-            patience=getattr(config, "EARLY_STOPPING_PATIENCE", 5),
-            min_delta=getattr(config, "EARLY_STOPPING_DELTA", 1e-4),
-            mode="max",
-        )
-        if use_early_stopping
-        else None
+    # Always instantiate so best-model tracking works regardless of early stopping.
+    # The should_stop flag is only consulted when use_early_stopping=True.
+    early_stopping = EarlyStopping(
+        patience=getattr(config, "EARLY_STOPPING_PATIENCE", 5),
+        min_delta=getattr(config, "EARLY_STOPPING_DELTA", 1e-4),
+        mode="max",
     )
     optimizer_collapse_threshold = getattr(config, "OPTIMIZER_COLLAPSE_THRESHOLD", 1e-12)
     if already_trained_epochs == 0:
@@ -457,16 +460,13 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
         # Mirror epoch-level validation score to MLflow
         mlflow.log_metric("val/expert_trajectory_pct", val_score, step=epoch + already_trained_epochs)
 
-        if use_early_stopping:
-            is_best_epoch = early_stopping.step(val_score, epoch + already_trained_epochs, reward_net)
-            writer.add_scalar(
-                "EarlyStopping/best_validation_score", early_stopping.best_score, epoch + already_trained_epochs
-            )
-            writer.add_scalar("EarlyStopping/patience_counter", early_stopping.counter, epoch + already_trained_epochs)
-            writer.add_scalar("EarlyStopping/is_best_epoch", int(is_best_epoch), epoch + already_trained_epochs)
-            writer.add_scalar(
-                "EarlyStopping/should_stop", int(early_stopping.should_stop), epoch + already_trained_epochs
-            )
+        is_best_epoch = early_stopping.step(val_score, epoch + already_trained_epochs, reward_net)
+        writer.add_scalar(
+            "EarlyStopping/best_validation_score", early_stopping.best_score, epoch + already_trained_epochs
+        )
+        writer.add_scalar("EarlyStopping/patience_counter", early_stopping.counter, epoch + already_trained_epochs)
+        writer.add_scalar("EarlyStopping/is_best_epoch", int(is_best_epoch), epoch + already_trained_epochs)
+        writer.add_scalar("EarlyStopping/should_stop", int(early_stopping.should_stop), epoch + already_trained_epochs)
 
         writer.add_scalar("Time/Epoch_time", time.perf_counter() - epoch_start_tic, epoch)
 
@@ -502,7 +502,7 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
             )
             break
 
-    if use_early_stopping and early_stopping.best_state_dict is not None:
+    if early_stopping.best_state_dict is not None:
         reward_net = early_stopping.load_best(reward_net)
         print(
             f"Loaded best model from epoch {early_stopping.best_epoch} "
@@ -577,6 +577,7 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
             "runtime/test_sec": test_time_total,
         }
     )
+    mlflow.set_tag("finished", True)  # set this tag to filter out all experiment runs, which were aborted
     # Log the final model weights so they're permanently tied to this run
     mlflow.pytorch.log_model(reward_net, artifact_path="final_model")
 
@@ -596,7 +597,7 @@ def run_test_only(model_path, run_name=None):
 
     if run_name is None:
         run_name = f"TestOnly_{model_path}_epoch{trained_epochs}"
-    writer = create_writer(run_name=run_name)
+    writer = create_writer(run_name=run_name, use_mlflow=False)
 
     hparams = {
         "model_path": str(model_path),
