@@ -85,3 +85,15 @@ services:
     volumes:
       - /home/cappey/pers_data/mlflow:/app/mlflow
 
+
+  # ── MLflow retroactive import ────────────────────────────────────────────────────────────────
+  retroactive-mlflow-import:
+    build: .
+    image: commonroad-reach-flow
+    user: "${UID}:${GID}"
+    command: ["src/irl/utils/retroactive_mlflow_import.py"]
+    volumes:
+      - /home/cappey/pers_data/data/:/app/data
+      - /home/cappey/pers_data/runs:/app/runs
+      - /home/cappey/pers_data/mlflow:/app/mlflow
+      - ./src/irl/utils/config.py:/config/config.py   # remove line if using bundled config
