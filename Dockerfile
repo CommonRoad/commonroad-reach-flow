@@ -28,12 +28,14 @@ FROM ubuntu:22.04
 # env variables for git information inside container
 ARG GIT_COMMIT_HASH=unknown
 ARG GIT_COMMIT_DATE=unknown
+ARG GIT_COMMIT_MESSAGE=unknown
 ARG GIT_BRANCH=unknown
 ARG IMAGE_TAG=unknown
 
 ENV IMAGE_TAG=${IMAGE_TAG}
 ENV GIT_COMMIT_HASH=${GIT_COMMIT_HASH}
 ENV GIT_COMMIT_DATE=${GIT_COMMIT_DATE}
+ENV GIT_COMMIT_MESSAGE=${GIT_COMMIT_MESSAGE}
 ENV GIT_BRANCH=${GIT_BRANCH}
 
 # Copy spot installation from builder

@@ -81,20 +81,44 @@ def get_git_commit_hash(short=True):
         return "no_git"
 
 
-def get_git_branch() -> str:
-    """Return the git branch, preferring the build-time env var."""
+def get_git_info(field: str) -> str:
+    """
+    Return git metadata with optional environment-variable override.
+
+    Args:
+        field: "branch" or "commit_message"
+    """
     import subprocess
 
-    env_branch = os.environ.get("GIT_BRANCH")
-    if env_branch and env_branch != "unknown":
-        return env_branch
+    if field not in ["branch", "commit_message"]:
+        return "unknown"
+
+    env_map = {
+        "branch": "GIT_BRANCH",
+        "commit_message": "GIT_COMMIT_MESSAGE",
+    }
+
+    cmd_map = {
+        "branch": ["git", "rev-parse", "--abbrev-ref", "HEAD"],
+        "commit_message": ["git", "log", "-1", "--pretty=%B"],
+    }
+
+    env_value = os.environ.get(env_map[field])
+    if env_value and env_value != "unknown":
+        return env_value
 
     try:
-        return subprocess.check_output(
-            ["git", "rev-parse", "--abbrev-ref", "HEAD"],
+        value = subprocess.check_output(
+            cmd_map[field],
             stderr=subprocess.DEVNULL,
             text=True,
         ).strip()
+
+        if field == "commit_message":
+            value = " ".join(value.split())  # normalize whitespace
+
+        return value
+
     except Exception:
         return "unknown"
 
@@ -114,7 +138,8 @@ def _collect_run_tags() -> dict:
         # ── provenance ────────────────────────────────────────────────────────
         "git.commit_short": get_git_commit_hash(short=True),
         "git.commit_full": get_git_commit_hash(short=False),
-        "git.branch": get_git_branch(),
+        "git.commit_message": get_git_info("commit_message"),
+        "git.branch": get_git_info("branch"),
         "docker.image_tag": get_docker_image_tag(),
         # ── training config ───────────────────────────────────────────────────
         "config.N_EPOCHS": str(config.N_EPOCHS),
