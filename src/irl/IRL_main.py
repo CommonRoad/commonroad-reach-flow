@@ -144,6 +144,9 @@ def _collect_run_tags() -> dict:
         # ── training config ───────────────────────────────────────────────────
         "config.N_EPOCHS": str(config.N_EPOCHS),
         "config.N_ITERATIONS_PER_SCENARIO": str(config.N_ITERATIONS_PER_SCENARIO),
+        "config.LR": str(config.LR),
+        "config.LR_SCHEDULER": str(config.USE_LR_SCHEDULER),
+        "config.LR_SCHEDULER_WARMUP": str(config.USE_LR_SCHEDULER_WARMUP),
         "config.USE_WARM_V_INITIALIZATION": str(config.USE_WARM_V_INITIALIZATION),
         "config.EARLY_STOPPING_ON_OPT_COLLAPSE": str(getattr(config, "EARLY_STOPPING_ON_OPT_COLLAPSE", False)),
         "config.SEED": str(config.SEED),
