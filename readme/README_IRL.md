@@ -39,10 +39,19 @@ gdb -ex r --args python3 -m irl.IRL_main
 ```
 
 ### How to run with Docker
-Build the docker image by:
+As there are many dependencies regarding env variables for getting git commit hashes and docker image information into the container to log them in mlflow, it is recommended to build the docker image with the provided `docker_build.sh`:
+```bash
+./docker_build.sh
+```
+If none of this information is required from your side, you can also build the docker image with the provided Dockerfile.
 ```bash
 docker build -t commonroad-reach-flow .
 ```
+or with docker compose:
+```bash
+docker compose build
+```
+
 ### Setup folder structure for persistent data
 Make sure to create the needed folder structure for the docker volumes, so the folders exist. For simplicity, use the `setup_persistent_folder.sh` script, where you only have to give the path to the base directory, which should contain your persistent data for csv files, networks and tensorboard logging.
 ```bash
@@ -106,7 +115,9 @@ mlflow ui --backend-store-uri ./path/to/mlruns --port 5000
 ```
 
 Or you run it with the docker compose file provided in the repository. The docker compose file will run the mlflow server and the mlflow ui. You can access the mlflow ui from your browser by using [http://localhost:5000](http://localhost:5000)
-
+```bash
+ssh -L 5005:localhost:5005 your-user@servername.cps.cit.tum.de
+```
 ```bash
 docker compose up mlflow
 ```
