@@ -637,7 +637,7 @@ def run_test_only(model_path, run_name=None):
     discount = config.DISCOUNT_FACTOR
 
     if run_name is None:
-        run_name = f"TestOnly_{model_path}_epoch{trained_epochs}"
+        run_name = f"TestOnly_{model_path.split('/')[-1]}_epoch{trained_epochs}"
     writer = create_writer(run_name=run_name, use_mlflow=False)
 
     hparams = {
