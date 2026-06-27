@@ -45,6 +45,7 @@ services:
     volumes:
       - /home/cappey/pers_data/data/trajectories:/app/data/trajectories
       - /home/cappey/pers_data/data/networks:/app/data/networks
+      - /home/cappey/pers_data/mlflow:/app/mlflow
         #- ./scenarios:/app/scenarios
       - /home/cappey/pers_data/runs:/app/runs
       - ./src/irl/utils/config.py:/config/config.py   # remove line if using bundled config
