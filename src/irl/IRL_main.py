@@ -15,11 +15,13 @@ from torch.utils.tensorboard import SummaryWriter
 
 import mlflow
 from irl.dataloader import ScenarioDataLoader
+from irl.dataloader.mlflow_datasource import LocalFileSystemDatasetSource
 from irl.early_stopping import EarlyStopping, _compute_effective_lr_stats
 from irl.environmets.cr_mdp import ReachGraphMDP
 from irl.IRL_agent import MaximumEntropyDeepIRL, load_network_checkpoint
 from irl.transformer_net import TransformerRewardNetwork
 from irl.utils import config
+from mlflow.data.dataset import Dataset
 
 
 def set_seed(seed):
@@ -147,7 +149,6 @@ def create_writer(
     The active MLflow run is left open so callers can keep logging into it;
     call  mlflow.end_run()  when the training/test loop finishes.
     """
-    from mlflow.data.filesystem_dataset_source import FileSystemDatasetSource
 
     if experiment_name is None:
         experiment_name = "Transformer_IRL" if config.USE_TRANSFORMER else "FCN_IRL"
@@ -169,21 +170,23 @@ def create_writer(
         mlflow.start_run(run_name=run_name, tags=_collect_run_tags())
         mlflow.log_param("tensorboard_log_dir", os.path.abspath(log_dir))
 
-        for split, folder_attr in [
-            ("train", "folder_path_DF_csv_train"),
-            ("val", "folder_path_DF_csv_val"),
-            ("test", "folder_path_DF_csv_test"),
-        ]:
-            folder = getattr(config, folder_attr, None)
-            if folder:
-                source = FileSystemDatasetSource(uri=str(folder))
-                dataset = mlflow.data.meta_dataset.MetaDataset(
-                    source=source,
-                    name=f"{split}_scenarios",
-                )
-                mlflow.log_input(dataset, context=split)
-
     return writer
+
+
+def mlflow_dataset_get_digest(data_source: LocalFileSystemDatasetSource) -> str:
+    import hashlib
+
+    h = hashlib.sha256()
+
+    for folder in [data_source.train_folder, data_source.val_folder, data_source.test_folder]:
+        if not folder.exists():
+            continue
+
+        for file in sorted(folder.rglob("*")):
+            if file.is_file():
+                h.update(str(file.relative_to(folder)).encode())
+
+    return h.hexdigest()
 
 
 # ── Main training loop ────────────────────────────────────────────────────────
@@ -231,9 +234,47 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
     if verbose_timings:
         print(f"\tInitialization took {time.perf_counter() - tic:3f} seconds")
 
+    # ── Dataloader ───────────────────────────────────────────────────────────
+    if full_training:
+        dataloader = ScenarioDataLoader(enable_cache=True, verbose=verbose)
+    else:
+        training_files = [
+            "DEU_LocationBLower2-1_216801_T-16950_ConnCompGraph.csv",
+            "DEU_LocationBLower2-1_219351_T-19500_ConnCompGraph.csv",
+            "DEU_LocationBLower2-1_220101_T-20250_ConnCompGraph.csv",
+            "DEU_LocationBLower2-1_221301_T-21450_ConnCompGraph.csv",
+        ]
+        dataloader = ScenarioDataLoader(
+            train_files=training_files,
+            enable_cache=True,
+            verbose=verbose,
+        )
+
+    if verbose_timings:
+        print(f"\tDataloader setup took {time.perf_counter() - tic:3f} seconds")
+    dataloader_init_time = time.perf_counter() - tic
+
+    dataset_sizes = dataloader.get_sizes()
+    hparams = dataset_sizes
+    print(
+        f"Dataloader initialized with {dataset_sizes['train']} train, "
+        f"{dataset_sizes['val']} val, {dataset_sizes['test']} test scenarios"
+    )
+
+    datasource = LocalFileSystemDatasetSource(
+        dataset_name=config.base.split("/")[-1],
+        train_folder=config.folder_path_DF_csv_train,
+        val_folder=config.folder_path_DF_csv_val,
+        test_folder=config.folder_path_DF_csv_test,
+        data_fraction=config.data_fraction,
+    )
+    dataset = Dataset(datasource, datasource.uri, digest=mlflow_dataset_get_digest(datasource))
+    mlflow.log_input(dataset)
+
     # ── Reward network setup ─────────────────────────────────────────────────
     tic = time.perf_counter()
     hparams = {
+        **hparams,
         "full_training": full_training,
         "discount": discount,
         "n_trajectories": n_trajectories,
@@ -289,11 +330,11 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
     if optimizer is None:
         print("No optimizer provided, using default")
         if isinstance(reward_net, TransformerRewardNetwork):
-            hparams["optimizer_lr"] = 1e-3
+            hparams["optimizer_lr"] = config.LR
             hparams["optimizer"] = "Adam"
             optimizer = torch.optim.Adam(reward_net.parameters(), lr=hparams["optimizer_lr"])
         else:
-            hparams["optimizer_lr"] = 0.05
+            hparams["optimizer_lr"] = config.LR
             hparams["optimizer"] = "Adagrad"
             optimizer = torch.optim.Adagrad(reward_net.parameters(), lr=hparams["optimizer_lr"])
     else:
@@ -306,38 +347,34 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
             else "unknown"
         )
 
+    scheduler = None
+    if config.USE_LR_SCHEDULER:
+        iterations_max = config.N_EPOCHS * dataset_sizes["train"]
+
+        assert config.LR_SCHEDULER_WARMUP >= 0 and config.LR_SCHEDULER_WARMUP <= 1
+        milestone_warmup_finished = int(iterations_max * config.LR_SCHEDULER_WARMUP)
+
+        cosine = torch.optim.lr_scheduler.CosineAnnealingLR(
+            optimizer, T_max=iterations_max, eta_min=config.LR / config.LR_MIN_FACTOR
+        )
+
+        if config.USE_LR_SCHEDULER_WARMUP:
+            warmup = torch.optim.lr_scheduler.LinearLR(
+                optimizer, start_factor=config.LR, total_iters=milestone_warmup_finished
+            )
+            scheduler = torch.optim.lr_scheduler.SequentialLR(
+                optimizer,
+                schedulers=[warmup, cosine],
+                milestones=[milestone_warmup_finished],
+            )
+        else:
+            scheduler = cosine
+
     if verbose_timings:
         print(f"\tReward net setup took {time.perf_counter() - tic:3f} seconds")
 
     tic = time.perf_counter()
     model_init_time = tic - total_training_start
-
-    # ── Dataloader ───────────────────────────────────────────────────────────
-    if full_training:
-        dataloader = ScenarioDataLoader(enable_cache=True, verbose=verbose)
-    else:
-        training_files = [
-            "DEU_LocationBLower2-1_216801_T-16950_ConnCompGraph.csv",
-            "DEU_LocationBLower2-1_219351_T-19500_ConnCompGraph.csv",
-            "DEU_LocationBLower2-1_220101_T-20250_ConnCompGraph.csv",
-            "DEU_LocationBLower2-1_221301_T-21450_ConnCompGraph.csv",
-        ]
-        dataloader = ScenarioDataLoader(
-            train_files=training_files,
-            enable_cache=True,
-            verbose=verbose,
-        )
-
-    if verbose_timings:
-        print(f"\tDataloader setup took {time.perf_counter() - tic:3f} seconds")
-    dataloader_init_time = time.perf_counter() - tic
-
-    dataset_sizes = dataloader.get_sizes()
-    hparams = {**hparams, **dataset_sizes}
-    print(
-        f"Dataloader initialized with {dataset_sizes['train']} train, "
-        f"{dataset_sizes['val']} val, {dataset_sizes['test']} test scenarios"
-    )
 
     # Log everything we know so far to MLflow
     mlflow.log_params(hparams)
@@ -352,6 +389,7 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
     collapse_counter = 0
     collapse_patience = config.EARLY_STOPPING_PATIENCE
 
+    # ── Training ─────────────────────────────────────────────────────────────
     warm_start_V = {}
     optimizer_collapsed = False  # initialise so the writer.add_scalar below is always safe
     for epoch in range(n_epochs):
@@ -379,6 +417,7 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
                 demonstrations,
                 reward_net,
                 optimizer,
+                scheduler,
                 iterations=n_iterations,
                 current_epoch=epoch + already_trained_epochs,
                 gamma=discount,
@@ -429,6 +468,7 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
                     demonstrations,
                     reward_net,
                     optimizer,
+                    scheduler,
                     iterations=1,
                     current_epoch=epoch + already_trained_epochs,
                     gamma=discount,
@@ -527,6 +567,7 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
                 demonstrations,
                 reward_net,
                 optimizer,
+                scheduler,
                 iterations=1,
                 current_epoch=n_epochs - 1 + already_trained_epochs,
                 gamma=discount,
@@ -637,6 +678,7 @@ def run_test_only(model_path, run_name=None):
                 demonstrations,
                 reward_net,
                 optimizer,
+                None,
                 iterations=1,
                 current_epoch=trained_epochs,
                 gamma=discount,

@@ -24,6 +24,7 @@ class MaximumEntropyDeepIRL:
         trajectories,
         reward_net: torch.nn.Module,
         optimizer: torch.optim.Optimizer,
+        scheduler: torch.optim.lr_scheduler,
         iterations: int,
         current_epoch: int,
         gamma: float,
@@ -39,6 +40,7 @@ class MaximumEntropyDeepIRL:
             the last dimension is the state-action pair.
         :param reward_net: The reward network as a torch.nn.Module that return a tensor of shape (n_states,).
         :param optimizer: The optimizer to use for training the reward network.
+        :param scheduler: The learning rate scheduler
         :param iterations: The number of iterations to train the reward network on a certain scenario, usually is equal to the number of trajectories.
         :param gamma: The discount factor gamma in [0, 1].
         :param device: The device to use.
@@ -59,6 +61,7 @@ class MaximumEntropyDeepIRL:
             )
         self.reward_net = reward_net
         self.optimizer = optimizer
+        self.scheduler = scheduler
         self.iterations = iterations
         self.current_epoch = current_epoch
         self.gamma = gamma
@@ -219,6 +222,8 @@ class MaximumEntropyDeepIRL:
             )
             loss_gradient_norms.append(loss_gradient.norm().item())
             self.optimizer.step()
+            if self.scheduler:
+                self.scheduler.step()
             weight_update_norms.append(
                 sum(
                     (param.data - params_before[name]).norm().item()

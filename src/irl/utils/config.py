@@ -45,6 +45,12 @@ N_ITERATIONS_PER_SCENARIO = 5  # Training per scenario / datapoint - should be e
 assert (
     N_TRAJECTORIES == N_ITERATIONS_PER_SCENARIO
 ), "Number of trajectories should be equal to the number of iterations per scenario"
+# learning rate configurations
+LR = 1e-3
+USE_LR_SCHEDULER = True  # If true, the learning rate will be adjusted during training according to a scheduler
+LR_MIN_FACTOR = 3  # used to determine how low the learning rate can go during training (LR_MIN = LR / LR_MIN_FACTOR)
+USE_LR_SCHEDULER_WARMUP = True  # If true, the learning rate will be warmed up during the first few epochs
+LR_SCHEDULER_WARMUP = 0.05  # percentage of all iterations used for warmup - has to be between 0 and 1
 # initialize value function in value iteration with value function from prev. iteration/epoch to speed up convergence
 USE_WARM_V_INITIALIZATION = True
 # use saved demonstrations in order to reload already generated demonstrations - speed up
@@ -78,7 +84,7 @@ folder_path_DF_csv = f"{folder_path_DF}dataframes/csv_traj_static_costs/"
 
 # train val test settings
 link_mode = "hardlink"  # "copy" to copy files, "hardlink" to create hard links (also saves disk space but may not be supported on all filesystems)
-data_fraction = 1.0  # Fraction of the dataset to use, if you don't want to use all your data
+data_fraction = 0.4  # Fraction of the dataset to use, if you don't want to use all your data
 suffix = f"_{int(data_fraction * 100)}pct" if data_fraction < 1.0 else ""
 base = folder_path_DF_csv.rstrip("/")
 folder_path_DF_csv_train = f"{base}_train{suffix}/"
