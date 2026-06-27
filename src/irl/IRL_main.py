@@ -309,6 +309,11 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
         "seed": seed,
         "warm_init_V_function": config.USE_WARM_V_INITIALIZATION,
         "use_cached_demonstrations": config.USE_DEMONSTRATION_CACHE,
+        "lr": config.LR,
+        "use_lr_scheduler": config.USE_LR_SCHEDULER,
+        "lr_min_factor": config.LR_MIN_FACTOR,
+        "use_lr_warmup": config.USE_LR_SCHEDULER_WARMUP,
+        "lr_warmup_percentage": config.LR_SCHEDULER_WARMUP,
     }
     if reward_net is None:
         print("No reward network provided, using default")
