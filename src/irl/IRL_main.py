@@ -321,6 +321,8 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
         "lr_warmup_percentage": config.LR_SCHEDULER_WARMUP,
         "use_history_augmented_mdp": getattr(config, "USE_HISTORY_AUGMENTED_MDP", False),
     }
+    if config.USE_HISTORY_AUGMENTED_MDP:
+        hparams["history_depth"] = config.HISTORY_AUGMENTED_DEPTH
     input_dim = reward_input_dim()
     if reward_net is None:
         print("No reward network provided, using default")
