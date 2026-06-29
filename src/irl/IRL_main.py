@@ -316,7 +316,7 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
         "use_cached_demonstrations": config.USE_DEMONSTRATION_CACHE,
         "lr": config.LR,
         "use_lr_scheduler": config.USE_LR_SCHEDULER,
-        "lr_min_factor": config.LR_MIN_FACTOR,
+        "lr_min": config.LR / config.LR_MIN_FACTOR,
         "use_lr_warmup": config.USE_LR_SCHEDULER_WARMUP,
         "lr_warmup_percentage": config.LR_SCHEDULER_WARMUP,
         "use_history_augmented_mdp": getattr(config, "USE_HISTORY_AUGMENTED_MDP", False),
