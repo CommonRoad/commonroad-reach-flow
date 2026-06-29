@@ -185,6 +185,8 @@ def create_writer(
 
     git_hash = get_git_commit_hash()
     suffix = f"{config.time_at_computation}" f"_Seed{config.SEED}" f"_GIT_{git_hash}"
+    if config.USE_HISTORY_AUGMENTED_MDP:
+        suffix += "_HISTORY_True_DEPTH_" + str(config.HISTORY_AUGMENTED_DEPTH)
     run_name = f"{run_name}_{suffix}" if run_name else suffix
 
     # ── TensorBoard ──────────────────────────────────────────────────────────
@@ -449,11 +451,9 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
         ):
             set_seed(seed + i_train)
             reward_net.train()
-            tic = time.perf_counter()
             tic_time_per_scenario = time.perf_counter()
             mdp = scenario_item.env
 
-            tic = time.perf_counter()
             maxent_deep_irl = MaximumEntropyDeepIRL(
                 mdp,
                 demonstrations,

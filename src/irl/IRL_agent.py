@@ -60,7 +60,7 @@ class MaximumEntropyDeepIRL:
         self.env = env
         self.trajectories = trajectories
         if reward_net is None:
-            self.reward_net = torch.nn.Sequential(
+            reward_net = torch.nn.Sequential(
                 torch.nn.Linear(self.env.n_features, 8),
                 torch.nn.ReLU(),
                 torch.nn.Linear(8, 16),

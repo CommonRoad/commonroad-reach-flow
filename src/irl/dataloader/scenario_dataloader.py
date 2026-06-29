@@ -376,7 +376,7 @@ class ScenarioDataLoader:
             ScenarioItem - test scenario
         """
         if self.test_dataset is None:
-            raise ValueError("Test dataset not available")
+            raise ValueError(f"Test dataset {self.test_folder} not available")
 
         iterator = tqdm.tqdm(range(len(self.test_dataset))) if show_progress else range(len(self.test_dataset))
 

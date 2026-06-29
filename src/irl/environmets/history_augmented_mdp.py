@@ -214,6 +214,9 @@ class HistoryAugmentedMDP(BaseMDP):
                     continue
                 next_key = self._shift_key(key, base_next)
                 next_aug = key_to_index[next_key]
+                # transition here is always 1.0, even if there are multiple valid actions in one state
+                # this is because the base MDP does the decision for us (maps the probability to get into state s' when coming from s - P(s'|s))
+                # but here, we already get the action from the base MDP and therefore, we will always have a deterministic next state - P(s'|s,a) = 1.0
                 transitions[next_aug, aug_idx, action] = 1.0
 
         init_distribution = torch.zeros(n_aug, dtype=init_probs.dtype)
