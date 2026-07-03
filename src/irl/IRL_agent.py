@@ -31,6 +31,9 @@ class MaximumEntropyDeepIRL:
         device="cpu",
         verbose: bool = config.verbose,
         prev_estimated_V=None,
+        norm_momentum: float = 0.05,  # EMA update rate for running mean/std
+        norm_k: float = 3.0,  # clamp range in std-devs either side of mean
+        grad_clip_norm: float = 1.0,
     ):
         """
         Initialize the Maximum Entropy Deep Inverse Reinforcement Learning (MaxEnt Deep IRL) algorithm.
@@ -46,6 +49,8 @@ class MaximumEntropyDeepIRL:
         :param device: The device to use.
         :param verbose: Whether to display the training progress.
         :param prev_estimated_V: Previously estimated Value function of the previous MEDIRL model, used to initialize the Value Interation in order to speed up training. ((source: Levine, S., Popovic, Z., & Koltun, V. (2010). Feature Construction for Inverse Reinforcement Learning. Advances in Neural Information Processing Systems, 23. https://proceedings.neurips.cc/paper/2010/hash/a8f15eda80c50adb0e71943adc8015cf-Abstract.html))
+        :param norm_momentum: EMA update rate in [0, 1] for the running mean/std used to normalize rewards before value iteration; low values (e.g. 0.01-0.05) smooth out iteration-to-iteration reward scale drift, values near 1.0 approach plain per-iteration min-max normalization.
+        :param norm_k: Half-width, in running standard deviations, of the clamp window [running_mean - norm_k*running_std, running_mean + norm_k*running_std] applied to rewards before rescaling to [0, 1] for value iteration; smaller values clamp outliers more aggressively, larger values widen the window.
         """
         self.prev_estimated_V = prev_estimated_V
         self.env = env
@@ -67,6 +72,13 @@ class MaximumEntropyDeepIRL:
         self.gamma = gamma
         self.device = device
         self.verbose = verbose
+
+        self.grad_clip_norm = grad_clip_norm
+
+        self.norm_momentum = norm_momentum
+        self.norm_k = norm_k
+        self.running_mean = None  # initialized on first iteration
+        self.running_std = None
 
     def state_action_frequency(self):
         """
@@ -179,6 +191,7 @@ class MaximumEntropyDeepIRL:
         policies = []
         rewards = []
         grad_norms = []
+        grad_norms_clipped = []
         loss_gradient_norms = []
         weight_update_norms = []
         if self.verbose:
@@ -188,27 +201,30 @@ class MaximumEntropyDeepIRL:
             if self.verbose:
                 print(f"{iteration + 1}/{self.iterations}", end=", ")
             reward_estimation = self.reward_net(features).flatten()
-            # Normalize the rewards before value iteration, backprop, policy extraction, etc.
-            # min-max normalization
-            new_max = 1
-            new_min = 0
-            r_min = reward_estimation.min()
-            r_max = reward_estimation.max()
-            # Avoid division by zero
-            # TODO: wir normalisieren auf ein fixes minimum und maximum
-            #  aber die reward scala kann driften großer oder kleiner -> REWARD SCALE DRIFT
-            #  mal schauen was man da so machen kann (zb mit einem Laufeden Durchschnitt)
-            #  oder schauen ob wir die weights vom reward network clippen oder normalisieren
-            #  oder (reward - durchschnitt) / var
-            #  in loss weight regularization könnte Sinn machen - Gemini kann gut beraten
-            if r_max == r_min:
-                reward_estimation = (reward_estimation - r_min) * 0.5 * (new_max - new_min) + (new_max + new_min) / 2
-            else:
-                reward_estimation = (reward_estimation - r_min) / (r_max - r_min) * (new_max - new_min) + new_min
+            reward_estimation = self.reward_net(features).flatten()
 
-            policy, learned_value_function, taken_iterations = self.approximate_value_iteration(
-                reward_estimation.detach()
-            )
+            with torch.no_grad():
+                batch_mean = reward_estimation.mean()
+                batch_std = reward_estimation.std()
+
+                if self.running_mean is None:
+                    # first iteration: initialize directly from the batch
+                    self.running_mean = batch_mean.clone()
+                    self.running_std = batch_std.clone()
+                else:
+                    self.running_mean = (1 - self.norm_momentum) * self.running_mean + self.norm_momentum * batch_mean
+                    self.running_std = (1 - self.norm_momentum) * self.running_std + self.norm_momentum * batch_std
+
+                # avoid divide-by-zero if the network collapses to a near-constant output
+                safe_std = torch.clamp(self.running_std, min=1e-4)
+
+                # clamp to running mean +/- k*std, then rescale that fixed window to [0, 1]
+                lower = self.running_mean - self.norm_k * safe_std
+                upper = self.running_mean + self.norm_k * safe_std
+                clamped = torch.clamp(reward_estimation, min=lower, max=upper)
+                reward_for_vi = (clamped - lower) / (upper - lower)
+
+            policy, learned_value_function, taken_iterations = self.approximate_value_iteration(reward_for_vi)
             if config.USE_WARM_V_INITIALIZATION:
                 # only reuse value function for next iteration, if warm initialization is enabled
                 self.prev_estimated_V = learned_value_function
@@ -227,6 +243,11 @@ class MaximumEntropyDeepIRL:
                 sum(param.grad.norm().item() for param in self.reward_net.parameters() if param.grad is not None)
             )
             loss_gradient_norms.append(loss_gradient.norm().item())
+            torch.nn.utils.clip_grad_norm_(self.reward_net.parameters(), max_norm=self.grad_clip_norm)
+            grad_norms_clipped.append(
+                sum(param.grad.norm().item() for param in self.reward_net.parameters() if param.grad is not None)
+            )
+
             self.optimizer.step()
             if self.scheduler:
                 self.scheduler.step()
@@ -250,6 +271,7 @@ class MaximumEntropyDeepIRL:
             "policies": policies,
             "taken_iterations": taken_iterations,
             "grad_norms": grad_norms,
+            "grad_norms_clipped": grad_norms_clipped,
             "loss_gradient_norms": loss_gradient_norms,
             "weight_update_norms": weight_update_norms,
             # "value_functions": learned_value_function,
