@@ -437,6 +437,8 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
             discount_factor=discount,
             seed=seed,
             show_progress=True,
+            shuffle=True,
+            epoch=epoch + already_trained_epochs,
         ):
             set_seed(seed + i_train)
             reward_net.train()
@@ -460,7 +462,7 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
             rewards, metrics, learned_V = maxent_deep_irl.train()
             train_time_total += time.perf_counter() - training_phase_start
             if config.USE_WARM_V_INITIALIZATION:
-                warm_start_V[i_train] = learned_V.detach()
+                warm_start_V[scenario_item] = learned_V.detach()
 
             effective_lr_mean, _, _ = _compute_effective_lr_stats(optimizer)
             if effective_lr_mean is not None:

@@ -195,6 +195,12 @@ class MaximumEntropyDeepIRL:
             r_min = reward_estimation.min()
             r_max = reward_estimation.max()
             # Avoid division by zero
+            # TODO: wir normalisieren auf ein fixes minimum und maximum
+            #  aber die reward scala kann driften großer oder kleiner -> REWARD SCALE DRIFT
+            #  mal schauen was man da so machen kann (zb mit einem Laufeden Durchschnitt)
+            #  oder schauen ob wir die weights vom reward network clippen oder normalisieren
+            #  oder (reward - durchschnitt) / var
+            #  in loss weight regularization könnte Sinn machen - Gemini kann gut beraten
             if r_max == r_min:
                 reward_estimation = (reward_estimation - r_min) * 0.5 * (new_max - new_min) + (new_max + new_min) / 2
             else:

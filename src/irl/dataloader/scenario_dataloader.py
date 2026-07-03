@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import pickle
+import random
 from pathlib import Path
 from typing import List, Optional
 
@@ -296,6 +297,8 @@ class ScenarioDataLoader:
         discount_factor: Optional[float] = None,
         seed: Optional[int] = None,
         show_progress: bool = True,
+        shuffle: bool = True,
+        epoch: Optional[int] = None,
     ):
         """
         Iterate over training scenarios.
@@ -304,8 +307,11 @@ class ScenarioDataLoader:
             generate_demonstrations_flag: Whether to generate demonstrations
             n_trajectories: Number of trajectories per scenario
             discount_factor: Discount factor for expert agent
-            seed: Random seed
+            seed: Random seed (also used to seed the shuffle order)
             show_progress: Whether to show progress bar
+            shuffle: Whether to shuffle scenario order each call
+            epoch: Optional epoch number; if given, combined with seed so each
+                epoch gets a different (but reproducible) shuffle order
 
         Yields:
             Tuple[ScenarioItem, List] - (scenario, demonstrations or empty list)
@@ -313,7 +319,14 @@ class ScenarioDataLoader:
         if self.train_dataset is None:
             raise ValueError(f"Training dataset {self.train_folder} not available")
 
-        iterator = tqdm.tqdm(range(len(self.train_dataset))) if show_progress else range(len(self.train_dataset))
+        base_seed = seed if seed is not None else config.SEED
+        indices = list(range(len(self.train_dataset)))
+
+        if shuffle:
+            shuffle_seed = base_seed + epoch if epoch is not None else base_seed
+            random.Random(shuffle_seed).shuffle(indices)
+
+        iterator = tqdm.tqdm(indices) if show_progress else indices
 
         for idx in iterator:
             scenario_item = self.get_scenario("train", idx)
