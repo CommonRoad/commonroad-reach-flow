@@ -56,6 +56,9 @@ USE_LR_SCHEDULER_WARMUP = True  # If true, the learning rate will be warmed up d
 LR_SCHEDULER_WARMUP = 0.05  # percentage of all iterations used for warmup - has to be between 0 and 1
 # initialize value function in value iteration with value function from prev. iteration/epoch to speed up convergence
 USE_WARM_V_INITIALIZATION = True
+# If this is set to true, we carry the previous V across epochs as well
+# might be helpful for smaller datasets, where the reward function is not changing much between epochs, but might be harmful for larger datasets, where the reward function is changing more between epochs
+USE_WARM_V_INITIALIZATION_ACROSS_EPOCHS = False
 # use saved demonstrations in order to reload already generated demonstrations - speed up
 USE_DEMONSTRATION_CACHE = True
 EARLY_STOPPING = False  # Enable or disable early stopping logic during training

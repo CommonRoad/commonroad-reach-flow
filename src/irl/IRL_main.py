@@ -148,6 +148,7 @@ def _collect_run_tags() -> dict:
         "config.LR_SCHEDULER": str(config.USE_LR_SCHEDULER),
         "config.LR_SCHEDULER_WARMUP": str(config.USE_LR_SCHEDULER_WARMUP),
         "config.USE_WARM_V_INITIALIZATION": str(config.USE_WARM_V_INITIALIZATION),
+        "config.USE_WARM_V_INITIALIZATION_ACROSS_EPOCHS": str(config.USE_WARM_V_INITIALIZATION_ACROSS_EPOCHS),
         "config.EARLY_STOPPING_ON_OPT_COLLAPSE": str(getattr(config, "EARLY_STOPPING_ON_OPT_COLLAPSE", False)),
         "config.SEED": str(config.SEED),
         "config.DISCOUNT_FACTOR": str(config.DISCOUNT_FACTOR),
@@ -308,6 +309,7 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
         "n_trajectories": n_trajectories,
         "seed": seed,
         "warm_init_V_function": config.USE_WARM_V_INITIALIZATION,
+        "warm_init_V_function_across_epochs": config.USE_WARM_V_INITIALIZATION_ACROSS_EPOCHS,
         "use_cached_demonstrations": config.USE_DEMONSTRATION_CACHE,
         "lr": config.LR,
         "use_lr_scheduler": config.USE_LR_SCHEDULER,
@@ -461,7 +463,7 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
             training_phase_start = time.perf_counter()
             rewards, metrics, learned_V = maxent_deep_irl.train()
             train_time_total += time.perf_counter() - training_phase_start
-            if config.USE_WARM_V_INITIALIZATION:
+            if config.USE_WARM_V_INITIALIZATION and config.USE_WARM_V_INITIALIZATION_ACROSS_EPOCHS:
                 warm_start_V[scenario_item] = learned_V.detach()
 
             effective_lr_mean, _, _ = _compute_effective_lr_stats(optimizer)
