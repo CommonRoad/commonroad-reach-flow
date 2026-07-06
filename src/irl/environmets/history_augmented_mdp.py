@@ -54,7 +54,13 @@ class HistoryAugmentedMDP(BaseMDP):
 
     @property
     def n_features(self) -> int:
-        return self.n_base_features + self.history_dim  # current + k * prev
+        # Returns per-token feature size. The sequence dimension (seq_len)
+        # is separate — the feature matrix is now 3D: (n_aug, seq_len, n_base_features).
+        return self.n_base_features
+
+    @property
+    def seq_len(self) -> int:
+        return 1 + self.history_depth
 
     @property
     def reward(self) -> torch.Tensor:
@@ -185,7 +191,8 @@ class HistoryAugmentedMDP(BaseMDP):
         n_aug = len(aug_keys)
         aug_to_base = torch.zeros(n_aug, dtype=torch.long)
         reward = torch.zeros(n_aug, dtype=base_reward.dtype)
-        feature_matrix = torch.zeros(n_aug, self.n_features, dtype=base_features.dtype)
+        seq_len = self.seq_len
+        feature_matrix = torch.zeros(n_aug, seq_len, self.n_base_features, dtype=base_features.dtype)
         action_mask = torch.zeros(n_aug, self._n_actions, dtype=torch.float32)
         transitions = torch.zeros(n_aug, n_aug, self._n_actions, dtype=base_transitions.dtype)
 
@@ -197,14 +204,11 @@ class HistoryAugmentedMDP(BaseMDP):
             reward[aug_idx] = base_reward[base_state]
             action_mask[aug_idx] = torch.as_tensor(base_action_mask[base_state], dtype=torch.float32)
 
-            # Current state features
-            feature_matrix[aug_idx, : self.n_base_features] = base_features[base_state]
-            # History features — zeros for sentinel slots
-            for depth, prev_state in enumerate(history):
+            feature_matrix[aug_idx, 0] = base_features[base_state]  # token 0: current
+            for depth_idx, prev_state in enumerate(history):
                 if prev_state != self.sentinel:
-                    start = self.n_base_features + depth * self.n_base_features
-                    end = start + self.n_base_features
-                    feature_matrix[aug_idx, start:end] = base_features[prev_state]
+                    feature_matrix[aug_idx, depth_idx + 1] = base_features[prev_state]
+                # sentinel slots stay as zeros — the model sees a zero token for "no history yet"
 
             for action in range(self._n_actions):
                 if base_action_mask[base_state, action] == 0:
@@ -244,12 +248,11 @@ def maybe_wrap_with_history(mdp: ReachGraphMDP) -> typing.Union[ReachGraphMDP, H
 
 
 def reward_input_dim(base_n_features=None) -> int:
-    from irl.utils import config
-
+    """Returns the per-token feature dimension for the reward network.
+    With 3D feature matrices, seq_len is handled by the matrix shape
+    — not by concatenation — so this is always just n_base_features.
+    """
     base = base_n_features if base_n_features is not None else config.N_FEATURES
-    if getattr(config, "USE_HISTORY_AUGMENTED_MDP", False):
-        depth = getattr(config, "HISTORY_AUGMENTED_DEPTH", 1)
-        return base * (1 + depth)
     return base
 
 

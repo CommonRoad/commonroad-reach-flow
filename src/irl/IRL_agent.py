@@ -77,7 +77,6 @@ class MaximumEntropyDeepIRL:
         self.device = device
         self.verbose = verbose
 
-
         self.grad_clip_norm = grad_clip_norm
 
         self.norm_momentum = norm_momentum
@@ -106,11 +105,10 @@ class MaximumEntropyDeepIRL:
                 ][0]
 
             features_at_step = self.env.feature_matrix[feature_index]
-            rewards_at_step.append(self.reward_net(features_at_step).flatten().detach().numpy()[0])
+            rewards_at_step.append(self.reward_net(features_at_step.unsqueeze(0)).flatten().detach().numpy()[0])
             terminal_state = False
 
         return rewards_at_step, terminal_state
-
 
     def state_action_frequency(self):
         """
@@ -232,7 +230,6 @@ class MaximumEntropyDeepIRL:
         for iteration in range(self.iterations):
             if self.verbose:
                 print(f"{iteration + 1}/{self.iterations}", end=", ")
-            reward_estimation = self.reward_net(features).flatten()
             reward_estimation = self.reward_net(features).flatten()
 
             with torch.no_grad():
@@ -452,11 +449,79 @@ def load_network_checkpoint(model_path=None):
     :rtype: Tuple[torch.nn.Module, torch.optim.Optimizer, int]
     """
     assert model_path is not None, "Checkpoint path not specified"
+
+    checkpoint = torch.load(model_path, weights_only=False)
+    print(f"Checkpoint loaded from {model_path}.\n\tKeys: {checkpoint.keys()}")
+
+    if config.USE_TRANSFORMER:
+        print("Loading Transformer Reward Network")
+
+        # Read architecture from checkpoint — avoids silent mismatches
+        # if hyperparameters were changed since the checkpoint was saved.
+        num_features = checkpoint.get("n_features", config.N_FEATURES)
+        dim_model = checkpoint.get("d_model", 64)
+        num_heads = checkpoint.get("n_heads", 4)
+        num_layers = checkpoint.get("n_layers", 2)
+        dim_feedforward = checkpoint.get("d_feedforward", 128)
+        dropout = checkpoint.get("dropout", 0.1)
+        use_pos_enc = checkpoint.get("use_positional_encoding", False)
+
+        # n_features in the checkpoint was saved before the 3D refactor and
+        # may encode the old flat size (n_base * (1 + depth)).  Normalise it.
+        n_base = config.N_FEATURES  # e.g. 8
+        if num_features > n_base:
+            # old flat checkpoint: strip the history dimension back out
+            print(
+                f"  Checkpoint n_features={num_features} looks like a flat (pre-3D) value. "
+                f"Normalising to n_base_features={n_base}."
+            )
+            num_features = n_base
+
+        model = TransformerRewardNetwork(
+            num_features=num_features,
+            dim_model=dim_model,
+            num_heads=num_heads,
+            num_layers=num_layers,
+            dim_feedforward=dim_feedforward,
+            dropout=dropout,
+            use_positional_encoding=use_pos_enc,
+        )
+
+        try:
+            model.load_state_dict(checkpoint["model_state_dict"])
+        except Exception as e:
+            print(f"Error loading model state dict: {e}")
+
+        optimizer = torch.optim.Adam(model.parameters(), lr=1e-3)
+
+    else:
+        print("Loading Fully Connected Reward Network")
+        model = torch.nn.Sequential()  # placeholder; state dict restores the layers
+        checkpoint = torch.load(model_path, weights_only=False)
+        model.load_state_dict(checkpoint["model_state_dict"])
+        optimizer = torch.optim.Adagrad(model.parameters(), lr=0.05)
+
+    optimizer.load_state_dict(checkpoint["optimizer_state_dict"])
+    epoch = checkpoint["epoch"]
+    print(f"  epoch={epoch}")
+    return model, optimizer, epoch
+
+
+def load_network_checkpoint_old(model_path=None):
+    """
+    Loads the IRL agent from a checkpoint file. The agent should then be able to continue training
+    Currently optimizer and reward net parameters are hardcoded
+    :param model_path: The path to the checkpoint file. If not specified, no loading possible
+    :type model_path: str
+    :return: A tuple containing the loaded model, the optimizer, and the last saved epoch.
+    :rtype: Tuple[torch.nn.Module, torch.optim.Optimizer, int]
+    """
+    assert model_path is not None, "Checkpoint path not specified"
     if config.USE_TRANSFORMER:
         print("Loading Transformer Reward Network")
         # model parameters have to be hardcoded for the transformer
         model = TransformerRewardNetwork(  # TODO central storage of architecture
-            num_features=8 + (config.HISTORY_AUGMENTED_DEPTH * 8 if config.USE_HISTORY_AUGMENTED_MDP else 0),
+            num_features=8,
             dim_model=64,  # Transformer hidden dimension
             num_heads=4,  # Number of attention heads
             num_layers=2,  # Number of transformer layers

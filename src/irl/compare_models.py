@@ -155,6 +155,26 @@ def compare_models(model_path_a, model_path_b, run_name=None, name_a="Model A", 
             )
             result_b = irl_b.validate()
 
+            # ── Attention weight logging (first 20 scenarios, then every 50th) ────────────
+            ATTN_LOG_SCENARIOS = set(range(20)) | set(range(0, dataset_sizes["test"], 50))
+
+            if i_test in ATTN_LOG_SCENARIOS:
+                for net, mdp, uses_history, depth, name in [
+                    (reward_net_a, mdp_a, use_history_a, depth_a, name_a),
+                    (reward_net_b, mdp_b, use_history_b, depth_b, name_b),
+                ]:
+                    features = mdp.feature_matrix  # 3D if history, 2D if not
+                    seq_len = (1 + depth) if uses_history else 1
+
+                    attn = extract_attention_weights(net, features)
+                    print_attention_summary(
+                        attn,
+                        seq_len=seq_len,
+                        model_name=name,
+                        writer=writer,
+                        global_step=i_test,
+                    )
+
             # --- Tally outcomes ---
             if result_a and result_b:
                 both_correct += 1
@@ -282,9 +302,130 @@ def compare_models(model_path_a, model_path_b, run_name=None, name_a="Model A", 
     return results
 
 
+# ── Attention weight extraction ───────────────────────────────────────────────
+
+
+def extract_attention_weights(net: torch.nn.Module, x: torch.Tensor) -> list[torch.Tensor]:
+    """
+    Run a manual forward pass through each TransformerEncoderLayer,
+    calling self_attn directly with need_weights=True so we can capture
+    the weights. This bypasses the internal F.multi_head_attention_forward
+    call that ignores need_weights when patching self_attn.forward.
+
+    Returns list of (batch, n_heads, seq_len, seq_len) tensors, one per layer.
+    """
+    if not hasattr(net, "transformer_encoder"):
+        return []
+
+    captured_weights = []
+
+    with torch.no_grad():
+        # Replicate TransformerRewardNetwork.forward up to the encoder
+        if x.dim() == 1:
+            x = x.unsqueeze(0).unsqueeze(0)
+        elif x.dim() == 2:
+            x = x.unsqueeze(1)
+        # x is now (batch, seq_len, n_features)
+
+        x = net.input_projection(x)  # (batch, seq_len, d_model)
+
+        if net.use_positional_encoding:
+            seq_len = x.size(1)
+            positions = torch.arange(seq_len, device=x.device)
+            x = x + net.pos_embedding(positions)
+
+        # Manually step through each encoder layer
+        for layer in net.transformer_encoder.layers:
+            # Call self_attn directly — this is the only way to pass
+            # need_weights=True and actually get weights back
+            attn_out, attn_weights = layer.self_attn(
+                x,
+                x,
+                x,
+                need_weights=True,
+                average_attn_weights=False,  # keep per-head: (batch, n_heads, seq, seq)
+            )
+            captured_weights.append(attn_weights.detach().cpu())
+
+            # Now complete the rest of the layer manually
+            # (mirrors TransformerEncoderLayer.forward with norm_first=True)
+            if layer.norm_first:
+                x = x + layer.dropout1(attn_out)
+                x = layer.norm1(x)
+                x = x + layer.dropout2(layer.linear2(layer.dropout(layer.activation(layer.linear1(x)))))
+                x = layer.norm2(x)
+            else:
+                x = layer.norm1(x + layer.dropout1(attn_out))
+                x = layer.norm2(x + layer.dropout2(layer.linear2(layer.dropout(layer.activation(layer.linear1(x))))))
+
+    return captured_weights
+
+
+def print_attention_summary(
+    attn_weights_list: list,
+    seq_len: int,
+    model_name: str,
+    writer=None,
+    global_step: int = 0,
+):
+    """
+    Print per-layer mean attention matrices and log key scalars to TensorBoard.
+
+    attn_weights_list: output of extract_attention_weights()
+                       each entry: (batch, n_heads, seq_len, seq_len)
+    """
+    token_names = ["current"] + [f"prev_{i}" for i in range(1, seq_len)]
+    col_w = 9
+
+    print(f"\n  [{model_name}] Attention weights (mean over batch and heads):")
+
+    for layer_idx, weights in enumerate(attn_weights_list):
+        if weights is None:
+            print(f"    Layer {layer_idx}: no weights captured")
+            continue
+
+        # (batch, n_heads, seq_len, seq_len) → (seq_len, seq_len)
+        mean_w = weights.mean(dim=(0, 1))
+
+        # Header row
+        header = " " * 10 + "  ".join(f"{n:>{col_w}}" for n in token_names)
+        print(f"\n    Layer {layer_idx} — row = query token, col = key token")
+        print(f"    {header}")
+
+        for i, row_name in enumerate(token_names):
+            row_vals = "  ".join(f"{mean_w[i, j].item():{col_w}.4f}" for j in range(seq_len))
+            print(f"    {row_name:>9}: {row_vals}")
+
+        # Per-head breakdown (useful to spot specialised heads)
+        n_heads = weights.shape[1]
+        if seq_len > 1:
+            per_head = weights.mean(dim=0)  # (n_heads, seq_len, seq_len)
+            print("    Per-head weight from 'current' → history tokens:")
+            for h in range(n_heads):
+                history_w = per_head[h, 0, 1:].tolist()
+                bars = " | ".join(f"prev_{j+1}: {'█' * int(w * 20):.<20} {w:.3f}" for j, w in enumerate(history_w))
+                print(f"      head {h}: {bars}")
+
+        # Key summary scalar: how much does the current-state token attend to history?
+        if seq_len > 1:
+            self_w = mean_w[0, 0].item()
+            hist_w = mean_w[0, 1:].sum().item()
+            print(f"\n    → current state attends: {self_w:.1%} to itself, {hist_w:.1%} to history")
+
+            if writer is not None:
+                writer.add_scalar(f"Attention_{model_name}/layer{layer_idx}_current_self", self_w, global_step)
+                writer.add_scalar(f"Attention_{model_name}/layer{layer_idx}_current_to_history", hist_w, global_step)
+                for j in range(1, seq_len):
+                    writer.add_scalar(
+                        f"Attention_{model_name}/layer{layer_idx}_current_to_prev{j}",
+                        mean_w[0, j].item(),
+                        global_step,
+                    )
+
+
 if __name__ == "__main__":
-    model_without_history = "26.06.27:18:04:36_IRLagent_epoch9_transformer-1_HISTORY_False_DEPTH_10.pth"
-    model_with_history = "26.06.27:17:55:06_IRLagent_epoch7_transformer-1_HISTORY_True_DEPTH_10.pth"
+    model_without_history = "26.07.05:19:25:35_IRLagent_epoch5_transformer-1_HISTORY_False_DEPTH_10.pth"
+    model_with_history = "26.07.05:20:13:24_IRLagent_epoch1_transformer-1_HISTORY_True_DEPTH_10.pth"
     model_path_without_history = f"../../data/networks/{model_without_history}"
     model_path_with_history = f"../../data/networks/{model_with_history}"
 
