@@ -35,7 +35,7 @@ model_path = "data/networks/26.06.23:15:59:05_IRLagent_epoch1_transformer-1.pth"
 FULL_TRAINING = True  # If true, the IRL agent will be trained on the entire dataset, otherwise only on a subset of it (for testing purposes)
 N_FEATURES = 8  # Manually defined to make iteration over multiple scenarios possible
 # Augment MDP states as (s, previous_states) for Markov history encoding in MEDIRL
-USE_HISTORY_AUGMENTED_MDP = False
+USE_HISTORY_AUGMENTED_MDP = True
 HISTORY_AUGMENTED_DEPTH = 10
 SEED = 1
 USE_TRANSFORMER = True  # Should a transformer be used as the Reward net

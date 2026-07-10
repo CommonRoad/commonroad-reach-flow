@@ -16,43 +16,60 @@ class TransformerRewardNetwork(nn.Module):
         self,
         num_features: int,
         dim_model: int = 64,
+        dim_history: int = 32,
         num_heads: int = 4,
         num_layers: int = 2,
         dim_feedforward: int = 128,
         dropout: float = 0.1,
         use_positional_encoding: bool = True,
-        max_seq_len: int = 16,
+        max_history_len: int = 15,
     ):
         """
         :param num_features: Per-token feature size (n_base_features, NOT multiplied by history depth)
         :param dim_model: Transformer hidden dimension (must be divisible by num_heads)
+        :param dim_history: Multiheadattention dimenstion used for creating embedding of history states
         :param num_heads: Number of attention heads
         :param num_layers: Number of transformer encoder layers
         :param dim_feedforward: FFN hidden dimension
         :param dropout: Dropout rate
         :param use_positional_encoding: Learnable position embedding over history tokens
-        :param max_seq_len: Maximum sequence length (1 + max history_depth)
+        :param max_history_len: Maximum history length
         """
         super().__init__()
 
         self.n_features = num_features
         self.d_model = dim_model
+        self.d_history = dim_history
         self.n_heads = num_heads
         self.n_layers = num_layers
         self.d_feedforward = dim_feedforward
         self.dropout = dropout
         self.use_positional_encoding = use_positional_encoding
+        self.no_history = nn.Parameter(
+            torch.randn(self.d_history)
+        )  # random filler if there is no history given in the input
 
-        # Projects each token from n_base_features → d_model.
-        # nn.Linear operates on the last dimension, so this works for both
-        # 2D (batch, n_features) and 3D (batch, seq_len, n_features) inputs.
-        self.input_projection = nn.Linear(num_features, dim_model)
+        # separate history from the current state
+        self.history_projection = nn.Linear(num_features, dim_history)
 
-        # Learnable positional embedding — position 0 = current state,
-        # 1 = prev_1, 2 = prev_2, ... Sinusoidal PE is designed for long
-        # sequences; for 2-5 history tokens, learned embeddings work better.
+        self.history_attention = nn.MultiheadAttention(
+            embed_dim=dim_history,
+            num_heads=1,
+            dropout=dropout,
+            batch_first=True,
+        )
+
         if use_positional_encoding:
-            self.pos_embedding = nn.Embedding(max_seq_len, dim_model)
+            # use learnable Embedding as positional encoding
+            self.pos_embedding = nn.Embedding(max_history_len, dim_model)
+
+        # the input projection is now in a new format as we separate the current state from the history embedding
+        # therefore the new input dimension is num_features + size of history embedding
+        # the output size should then only be dim_model, so that the Transformer Encoder Layer stays untouched
+        self.input_projection = nn.Linear(
+            num_features + dim_history,
+            dim_model,
+        )
 
         encoder_layer = nn.TransformerEncoderLayer(
             d_model=self.d_model,
@@ -102,20 +119,59 @@ class TransformerRewardNetwork(nn.Module):
             x = x.unsqueeze(1)  # → (n_states, 1, n_features)
         # dim == 3: (n_states, seq_len, n_features) — already correct
 
-        # Project each token: (n_states, seq_len, n_features) → (n_states, seq_len, d_model)
-        x = self.input_projection(x)
+        # split current state from the history
+        current = x[:, 0]  # (batch, num_features)
+        # even if there is no history included, this will not throw an error as pytorch slicing can handle this and will just return (batch_size, 0, num_features)
+        history = x[:, 1:]  # (batch, history_len, num_features)
 
-        if self.use_positional_encoding:
-            seq_len = x.size(1)
-            positions = torch.arange(seq_len, device=x.device)
-            x = x + self.pos_embedding(positions)  # broadcasts over batch
+        if history.size(1) == 0:
+            history_embedding = (
+                self.no_history.unsqueeze(0).expand(  # (dim_model,)  # (1, dim_model)
+                    current.size(0), -1
+                )  # (batch, dim_model) - -1 tells to keep second dimension the same
+            )
+        else:
+            # project the history
+            history = self.history_projection(history)
+            if self.use_positional_encoding:
+                history_len = history.size(1)
+                positions = torch.arange(
+                    history_len,
+                    device=x.device,
+                )
+                history = history + self.pos_embedding(positions)
 
-        # Self-attention across the sequence (history) dimension
-        x = self.transformer_encoder(x)  # (n_states, seq_len, d_model)
+            # apply self-attention to the history
+            # as we use history for Q,K, and V, we have genuine self-attention, even though MHA is originally a cross-attention mechanism
+            history, attn_weights = self.history_attention(
+                history,
+                history,
+                history,
+            )
 
-        # Mean pool over seq_len — replaces the old squeeze(1) which only
-        # worked for seq_len=1 and would silently break for longer sequences
-        x = x.mean(dim=1)  # (n_states, d_model)
+            # now obtain one history embedding
+            history_embedding = history.mean(dim=1)  # (batch, d_model)
+
+        # concatenate with the current state - suggestion of Tobias
+        # Todo: check if there are also other options to combine these two (eg give them as two sequences into the encoder instead of one sequence
+        #  so the transformer can decide himself with the inbuild self attention, which sequence is how important
+        combined = torch.cat(
+            [current, history_embedding],
+            dim=-1,
+        )  # (batch, num_features + d_model)
+
+        # Project each token of the combined sequence and unsqueeze: (batch, d_model) → (batch,1,d_model) (as our sequence length here is only 1)
+        combined = self.input_projection(combined)
+
+        # Encode now the combined sequence - no self attention done as our seq_len is only 1
+        x = self.transformer_encoder(combined)  # (n_states, 1, d_model)
+
+        # Mean pool over seq_len — can be used if we want to use the transformer encoder for the history as well,
+        # but currently we only have a sequence length of 1, so this is not necessary
+        # x = x.mean(dim=1)  # (n_states, d_model)
+
+        # squeeze as this works for sequence length 1
+        x = x.squeeze(1)
 
         reward = self.output_head(x)  # (n_states, 1)
 
