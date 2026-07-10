@@ -59,9 +59,15 @@ class TransformerRewardNetwork(nn.Module):
             batch_first=True,
         )
 
+        self.history_norm = nn.LayerNorm(dim_history)
+
+        self.history_cls = nn.Parameter(torch.randn(1, 1, dim_history))
+
+        self.i = 0
+
         if use_positional_encoding:
             # use learnable Embedding as positional encoding
-            self.pos_embedding = nn.Embedding(max_history_len, dim_model)
+            self.pos_embedding = nn.Embedding(max_history_len, dim_history)
 
         # the input projection is now in a new format as we separate the current state from the history embedding
         # therefore the new input dimension is num_features + size of history embedding
@@ -124,6 +130,10 @@ class TransformerRewardNetwork(nn.Module):
         # even if there is no history included, this will not throw an error as pytorch slicing can handle this and will just return (batch_size, 0, num_features)
         history = x[:, 1:]  # (batch, history_len, num_features)
 
+        # if self.i%50 ==0:
+        #     print("history: ", history.mean(), history.std())
+        #     print("current: ", current.mean(), current.std())
+
         if history.size(1) == 0:
             history_embedding = (
                 self.no_history.unsqueeze(0).expand(  # (dim_model,)  # (1, dim_model)
@@ -131,26 +141,39 @@ class TransformerRewardNetwork(nn.Module):
                 )  # (batch, dim_model) - -1 tells to keep second dimension the same
             )
         else:
+            # create mask for attention layer to not pay attention to sentinel tokens in the history
+            mask = torch.all(history == 0, dim=-1)
             # project the history
             history = self.history_projection(history)
+
+            batch_size = history.size(0)
+            cls = self.history_cls.expand(batch_size, -1, -1)
+            history = torch.cat([cls, history], dim=1)
+
+            # pad mask with a False column for CLS so shapes match
+            cls_mask = torch.zeros(batch_size, 1, dtype=torch.bool, device=mask.device)
+            mask = torch.cat([cls_mask, mask], dim=1)  # (batch, 1+history_len)
+
             if self.use_positional_encoding:
-                history_len = history.size(1)
+                history_len = history.size(1) - 1  # exclude CLS
                 positions = torch.arange(
                     history_len,
                     device=x.device,
                 )
-                history = history + self.pos_embedding(positions)
+                history[:, 1:] += self.pos_embedding(positions)
 
             # apply self-attention to the history
             # as we use history for Q,K, and V, we have genuine self-attention, even though MHA is originally a cross-attention mechanism
-            history, attn_weights = self.history_attention(
-                history,
-                history,
-                history,
-            )
+            attn_out, _ = self.history_attention(history, history, history, key_padding_mask=mask)
+            history = self.history_norm(history + attn_out)  # nn.LayerNorm(dim_history)
 
             # now obtain one history embedding
-            history_embedding = history.mean(dim=1)  # (batch, d_model)
+            # instead of history_embedding = history.mean(dim=1) we use the learned CLS representation
+            history_embedding = history[:, 0]  # (batch, d_model)
+
+            # # test to remove MHA
+            # history = self.history_projection(history)
+            # history_embedding = history.mean(dim=1)
 
         # concatenate with the current state - suggestion of Tobias
         # Todo: check if there are also other options to combine these two (eg give them as two sequences into the encoder instead of one sequence
@@ -161,7 +184,7 @@ class TransformerRewardNetwork(nn.Module):
         )  # (batch, num_features + d_model)
 
         # Project each token of the combined sequence and unsqueeze: (batch, d_model) → (batch,1,d_model) (as our sequence length here is only 1)
-        combined = self.input_projection(combined)
+        combined = self.input_projection(combined).unsqueeze(1)  # (batch, 1, d_model)
 
         # Encode now the combined sequence - no self attention done as our seq_len is only 1
         x = self.transformer_encoder(combined)  # (n_states, 1, d_model)
@@ -174,6 +197,8 @@ class TransformerRewardNetwork(nn.Module):
         x = x.squeeze(1)
 
         reward = self.output_head(x)  # (n_states, 1)
+
+        self.i += 1
 
         if single_sample:
             return reward.squeeze(0)  # → scalar tensor, matches old behaviour
