@@ -72,10 +72,18 @@ class TransformerRewardNetwork(nn.Module):
         # the input projection is now in a new format as we separate the current state from the history embedding
         # therefore the new input dimension is num_features + size of history embedding
         # the output size should then only be dim_model, so that the Transformer Encoder Layer stays untouched
-        self.input_projection = nn.Linear(
-            num_features + dim_history,
-            dim_model,
-        )
+        # self.input_projection = nn.Linear(
+        #     num_features + dim_history,
+        #     dim_model,
+        # )
+
+        # use new input projection as we want to treat current and history as two different sequences
+        # separate projections, one per token type, both landing in d_model
+        self.current_projection = nn.Linear(num_features, dim_model)
+        self.history_embed_projection = nn.Linear(dim_history, dim_model)
+        # learned token-type embedding so self-attention can tell the two tokens apart
+        # (index 0 = current, index 1 = history)
+        self.token_type_embedding = nn.Embedding(2, dim_model)
 
         encoder_layer = nn.TransformerEncoderLayer(
             d_model=self.d_model,
@@ -171,30 +179,19 @@ class TransformerRewardNetwork(nn.Module):
             # instead of history_embedding = history.mean(dim=1) we use the learned CLS representation
             history_embedding = history[:, 0]  # (batch, d_model)
 
-            # # test to remove MHA
-            # history = self.history_projection(history)
-            # history_embedding = history.mean(dim=1)
+        # combine both projections into later one single input
+        current_token = self.current_projection(current)  # (batch, d_model)
+        history_token = self.history_embed_projection(history_embedding)  # (batch, d_model)
 
-        # concatenate with the current state - suggestion of Tobias
-        # Todo: check if there are also other options to combine these two (eg give them as two sequences into the encoder instead of one sequence
-        #  so the transformer can decide himself with the inbuild self attention, which sequence is how important
-        combined = torch.cat(
-            [current, history_embedding],
-            dim=-1,
-        )  # (batch, num_features + d_model)
+        tokens = torch.stack([current_token, history_token], dim=1)  # (batch, 2, d_model)
 
-        # Project each token of the combined sequence and unsqueeze: (batch, d_model) → (batch,1,d_model) (as our sequence length here is only 1)
-        combined = self.input_projection(combined).unsqueeze(1)  # (batch, 1, d_model)
+        type_ids = torch.arange(2, device=x.device)
+        tokens = tokens + self.token_type_embedding(type_ids)  # broadcast over batch
 
-        # Encode now the combined sequence - no self attention done as our seq_len is only 1
-        x = self.transformer_encoder(combined)  # (n_states, 1, d_model)
+        x = self.transformer_encoder(tokens)  # (batch, 2, d_model)
 
-        # Mean pool over seq_len — can be used if we want to use the transformer encoder for the history as well,
-        # but currently we only have a sequence length of 1, so this is not necessary
-        # x = x.mean(dim=1)  # (n_states, d_model)
-
-        # squeeze as this works for sequence length 1
-        x = x.squeeze(1)
+        # pool the two tokens into one representation for the reward head
+        x = x.mean(dim=1)  # (batch, d_model)
 
         reward = self.output_head(x)  # (n_states, 1)
 
