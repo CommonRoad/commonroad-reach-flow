@@ -4,6 +4,7 @@ Then modified by Joakim Vik Haukedal
 """
 
 import os
+import re
 import time
 from collections import OrderedDict
 from pathlib import Path
@@ -163,8 +164,6 @@ def _collect_run_tags() -> dict:
 
 
 # ── Writer / MLflow setup ─────────────────────────────────────────────────────
-
-
 def create_writer(
     tensorboard_base_dir=config.LOGDIR,
     mlflow_base_dir=config.MLFLOW_DIR,
@@ -183,14 +182,39 @@ def create_writer(
     if experiment_name is None:
         experiment_name = "Transformer_IRL" if config.USE_TRANSFORMER else "FCN_IRL"
 
+    # ── Determine Next Experiment Number ─────────────────────────────────────
+    exp_dir = os.path.join(tensorboard_base_dir, experiment_name)
+    next_exp_num = 1
+
+    if os.path.exists(exp_dir):
+        existing_nums = []
+        # Look for directories/files starting with exactly 4 digits followed by an underscore
+        pattern = re.compile(r"^(\d{4})_")
+
+        for name in os.listdir(exp_dir):
+            match = pattern.match(name)
+            if match:
+                existing_nums.append(int(match.group(1)))
+
+        if existing_nums:
+            next_exp_num = max(existing_nums) + 1
+
+    # Format as a 4-digit zero-padded string (e.g., 0001, 0012)
+    exp_prefix = f"{next_exp_num:04d}"
+
+    # ── Build the Run Name ───────────────────────────────────────────────────
     git_hash = get_git_commit_hash()
     suffix = f"{config.time_at_computation}" f"_Seed{config.SEED}" f"_GIT_{git_hash}"
     if config.USE_HISTORY_AUGMENTED_MDP:
         suffix += "_HISTORY_True_DEPTH_" + str(config.HISTORY_AUGMENTED_DEPTH)
-    run_name = f"{run_name}_{suffix}" if run_name else suffix
+
+    base_run_name = f"{run_name}_{suffix}" if run_name else suffix
+
+    # Prepend the experiment number to the final run name
+    run_name = f"{exp_prefix}_{base_run_name}"
 
     # ── TensorBoard ──────────────────────────────────────────────────────────
-    log_dir = os.path.join(tensorboard_base_dir, experiment_name, run_name)
+    log_dir = os.path.join(exp_dir, run_name)
     print(f"Logging to {os.path.abspath(log_dir)}")
     writer = SummaryWriter(log_dir)
 
