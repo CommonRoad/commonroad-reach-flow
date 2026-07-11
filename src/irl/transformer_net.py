@@ -61,6 +61,14 @@ class TransformerRewardNetwork(nn.Module):
 
         self.history_norm = nn.LayerNorm(dim_history)
 
+        self.cross_attn = nn.MultiheadAttention(
+            embed_dim=dim_model,
+            num_heads=num_heads,
+            dropout=dropout,
+            batch_first=True,
+        )
+        self.fusion_norm = nn.LayerNorm(dim_model)
+
         self.history_cls = nn.Parameter(torch.randn(1, 1, dim_history))
 
         self.i = 0
@@ -81,9 +89,6 @@ class TransformerRewardNetwork(nn.Module):
         # separate projections, one per token type, both landing in d_model
         self.current_projection = nn.Linear(num_features, dim_model)
         self.history_embed_projection = nn.Linear(dim_history, dim_model)
-        # learned token-type embedding so self-attention can tell the two tokens apart
-        # (index 0 = current, index 1 = history)
-        self.token_type_embedding = nn.Embedding(2, dim_model)
 
         encoder_layer = nn.TransformerEncoderLayer(
             d_model=self.d_model,
@@ -138,10 +143,6 @@ class TransformerRewardNetwork(nn.Module):
         # even if there is no history included, this will not throw an error as pytorch slicing can handle this and will just return (batch_size, 0, num_features)
         history = x[:, 1:]  # (batch, history_len, num_features)
 
-        # if self.i%50 ==0:
-        #     print("history: ", history.mean(), history.std())
-        #     print("current: ", current.mean(), current.std())
-
         if history.size(1) == 0:
             history_embedding = (
                 self.no_history.unsqueeze(0).expand(  # (dim_model,)  # (1, dim_model)
@@ -179,19 +180,21 @@ class TransformerRewardNetwork(nn.Module):
             # instead of history_embedding = history.mean(dim=1) we use the learned CLS representation
             history_embedding = history[:, 0]  # (batch, d_model)
 
-        # combine both projections into later one single input
-        current_token = self.current_projection(current)  # (batch, d_model)
-        history_token = self.history_embed_projection(history_embedding)  # (batch, d_model)
+        current_token = self.current_projection(current).unsqueeze(1)  # (batch, 1, d_model) — query
+        history_token = self.history_embed_projection(history_embedding).unsqueeze(1)  # (batch, 1, d_model) — key/value
 
-        tokens = torch.stack([current_token, history_token], dim=1)  # (batch, 2, d_model)
+        # no key_padding_mask needed here: history_token is always a single valid
+        # fused vector (real history summary, or the no_history filler) — never padding
+        attn_out, attn_weights = self.cross_attn(
+            query=current_token,
+            key=history_token,
+            value=history_token,
+        )
 
-        type_ids = torch.arange(2, device=x.device)
-        tokens = tokens + self.token_type_embedding(type_ids)  # broadcast over batch
+        fused = self.fusion_norm(current_token + attn_out)  # residual: easy to learn "ignore history"
 
-        x = self.transformer_encoder(tokens)  # (batch, 2, d_model)
-
-        # pool the two tokens into one representation for the reward head
-        x = x.mean(dim=1)  # (batch, d_model)
+        x = self.transformer_encoder(fused)  # (batch, 1, d_model)
+        x = x.squeeze(1)
 
         reward = self.output_head(x)  # (n_states, 1)
 
