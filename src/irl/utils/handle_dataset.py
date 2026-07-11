@@ -84,6 +84,11 @@ def train_val_test_split(
     val_dir = Path(f"../../../{config.folder_path_DF_csv_val}")
     test_dir = Path(f"../../../{config.folder_path_DF_csv_test}")
 
+    verify_directory_empty(val_dir)
+    verify_directory_empty(test_dir)
+    if write_train:
+        verify_directory_empty(train_dir)
+
     # Always create val/test directories; create train only if requested
     for dir_path in [val_dir, test_dir]:
         dir_path.mkdir(parents=True, exist_ok=True)
@@ -208,6 +213,8 @@ def create_training_subset(
 
     print(f"Using {len(subset_files)} files " f"({fraction * 100:.1f}% of training data)")
 
+    verify_directory_empty(output_dir)
+
     # Create output directory
     output_dir.mkdir(parents=True, exist_ok=True)
 
@@ -225,6 +232,15 @@ def create_training_subset(
     print(f"Subset location: {output_dir}")
 
     return subset_files
+
+
+def verify_directory_empty(dir_path: Path):
+    """Raises FileExistsError if the directory exists and is not empty."""
+    if dir_path.exists() and any(dir_path.iterdir()):
+        raise FileExistsError(
+            f"Directory '{dir_path}' already exists and contains files. "
+            f"Please clear or delete it before running the script to prevent overwriting."
+        )
 
 
 def find_unconverted_files(original_data_dir=None, converted_data_dir=None, save_unconverted_as_csv=True):
