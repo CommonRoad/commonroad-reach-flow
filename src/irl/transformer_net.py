@@ -144,58 +144,21 @@ class TransformerRewardNetwork(nn.Module):
         history = x[:, 1:]  # (batch, history_len, num_features)
 
         if history.size(1) == 0:
-            history_embedding = (
-                self.no_history.unsqueeze(0).expand(  # (dim_model,)  # (1, dim_model)
-                    current.size(0), -1
-                )  # (batch, dim_model) - -1 tells to keep second dimension the same
-            )
+            history_embedding = self.no_history.unsqueeze(0).expand(current.size(0), -1)
         else:
-            # create mask for attention layer to not pay attention to sentinel tokens in the history
-            mask = torch.all(history == 0, dim=-1)
-            # project the history
-            history = self.history_projection(history)
+            history_proj = self.history_projection(history)  # (batch, hist_len, d_history)
+            mask = torch.all(history == 0, dim=-1)  # (batch, hist_len)
+            # zero out padded positions before mean, then divide by true count
+            valid = (~mask).unsqueeze(-1).float()
+            history_embedding = (history_proj * valid).sum(dim=1) / valid.sum(dim=1).clamp(min=1)
 
-            batch_size = history.size(0)
-            cls = self.history_cls.expand(batch_size, -1, -1)
-            history = torch.cat([cls, history], dim=1)
+        current_token = self.current_projection(current).unsqueeze(1)
+        history_token = self.history_embed_projection(history_embedding).unsqueeze(1)
 
-            # pad mask with a False column for CLS so shapes match
-            cls_mask = torch.zeros(batch_size, 1, dtype=torch.bool, device=mask.device)
-            mask = torch.cat([cls_mask, mask], dim=1)  # (batch, 1+history_len)
+        attn_out, attn_weights = self.cross_attn(current_token, history_token, history_token)
+        fused = self.fusion_norm(current_token + attn_out)
 
-            if self.use_positional_encoding:
-                history_len = history.size(1) - 1  # exclude CLS
-                positions = torch.arange(
-                    history_len,
-                    device=x.device,
-                )
-                history[:, 1:] += self.pos_embedding(positions)
-
-            # apply self-attention to the history
-            # as we use history for Q,K, and V, we have genuine self-attention, even though MHA is originally a cross-attention mechanism
-            attn_out, _ = self.history_attention(history, history, history, key_padding_mask=mask)
-            history = self.history_norm(history + attn_out)  # nn.LayerNorm(dim_history)
-
-            # now obtain one history embedding
-            # instead of history_embedding = history.mean(dim=1) we use the learned CLS representation
-            history_embedding = history[:, 0]  # (batch, d_model)
-
-        current_token = self.current_projection(current).unsqueeze(1)  # (batch, 1, d_model) — query
-        history_token = self.history_embed_projection(history_embedding).unsqueeze(1)  # (batch, 1, d_model) — key/value
-
-        # no key_padding_mask needed here: history_token is always a single valid
-        # fused vector (real history summary, or the no_history filler) — never padding
-        attn_out, attn_weights = self.cross_attn(
-            query=current_token,
-            key=history_token,
-            value=history_token,
-        )
-
-        fused = self.fusion_norm(current_token + attn_out)  # residual: easy to learn "ignore history"
-
-        x = self.transformer_encoder(fused)  # (batch, 1, d_model)
-        x = x.squeeze(1)
-
+        x = fused.squeeze(1)
         reward = self.output_head(x)  # (n_states, 1)
 
         self.i += 1
