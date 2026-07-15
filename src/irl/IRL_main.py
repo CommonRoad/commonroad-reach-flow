@@ -17,10 +17,10 @@ from torch.utils.tensorboard import SummaryWriter
 import mlflow
 from irl.dataloader import ScenarioDataLoader
 from irl.dataloader.mlflow_datasource import LocalFileSystemDatasetSource
-from irl.early_stopping import EarlyStopping, _compute_effective_lr_stats
+from irl.early_stopping import EarlyStopping, _compute_effective_lr_stats, _compute_effective_lr_stats_by_group
 from irl.environmets.cr_mdp import ReachGraphMDP
 from irl.environmets.history_augmented_mdp import reward_input_dim
-from irl.IRL_agent import MaximumEntropyDeepIRL, load_network_checkpoint
+from irl.IRL_agent import MaximumEntropyDeepIRL, _is_history_param, load_network_checkpoint
 from irl.transformer_net import TransformerRewardNetwork
 from irl.utils import config
 from mlflow.data.dataset import Dataset
@@ -940,6 +940,20 @@ def log_training_metrics(writer, logging_index, metrics, reward_net=None, optimi
             writer.add_scalar(
                 "Metrics/weight_update_norm_mean", numpy.mean(metrics["weight_update_norms"]), logging_index
             )
+
+        named = list(reward_net.named_parameters())
+        hist_mean, hist_min, hist_max = _compute_effective_lr_stats_by_group(optimizer, named, _is_history_param)
+        back_mean, back_min, back_max = _compute_effective_lr_stats_by_group(
+            optimizer, named, lambda n: not _is_history_param(n)
+        )
+        if hist_mean is not None:
+            writer.add_scalar("Optimizer/history_effective_lr_mean", hist_mean, logging_index)
+            writer.add_scalar("Optimizer/history_effective_lr_min", hist_min, logging_index)
+            writer.add_scalar("Optimizer/history_effective_lr_max", hist_max, logging_index)
+        if back_mean is not None:
+            writer.add_scalar("Optimizer/backbone_effective_lr_mean", back_mean, logging_index)
+            writer.add_scalar("Optimizer/backbone_effective_lr_min", back_min, logging_index)
+            writer.add_scalar("Optimizer/backbone_effective_lr_max", back_max, logging_index)
 
         param_norms = [p.norm().item() for p in reward_net.parameters()]
         writer.add_scalar("Parameters/param_norm_sum", sum(param_norms), logging_index)

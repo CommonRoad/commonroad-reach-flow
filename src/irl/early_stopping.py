@@ -38,6 +38,42 @@ def _compute_effective_lr_stats(optimizer):
     return numpy.mean(effective_lrs), min(effective_lrs), max(effective_lrs)
 
 
+def _compute_effective_lr_stats_by_group(optimizer, named_params, predicate):
+    """Same computation as _compute_effective_lr_stats, restricted to params
+    whose name matches `predicate`. named_params = list(model.named_parameters())."""
+    id_to_name = {id(p): n for n, p in named_params}
+    effective_lrs = []
+    for group in optimizer.param_groups:
+        base_lr = group["lr"]
+        eps = group.get("eps", 1e-10)
+        beta1, beta2 = group.get("betas", (0.9, 0.999))
+        for param in group["params"]:
+            name = id_to_name.get(id(param))
+            if name is None or not predicate(name):
+                continue
+
+            if param not in optimizer.state:
+                effective_lrs.append(base_lr)
+                continue
+            state = optimizer.state[param]
+            if isinstance(optimizer, torch.optim.Adagrad) and "sum" in state:
+                effective_lr = base_lr / (torch.sqrt(state["sum"]) + eps)
+            elif isinstance(optimizer, torch.optim.Adam) and "exp_avg_sq" in state:
+                step = state.get("step", 1)
+                bias_correction1 = 1 - beta1**step
+                bias_correction2 = 1 - beta2**step
+                m_hat = state["exp_avg"] / bias_correction1
+                v_hat = state["exp_avg_sq"] / bias_correction2
+                effective_lr = base_lr * m_hat.abs() / (torch.sqrt(v_hat) + eps)
+            else:
+                effective_lr = torch.full_like(param, base_lr)
+            effective_lrs.append(effective_lr.mean().item())
+
+    if not effective_lrs:
+        return None, None, None
+    return numpy.mean(effective_lrs), min(effective_lrs), max(effective_lrs)
+
+
 class EarlyStopping:
     """
     Tracks validation performance (lower is better, e.g. Expected Value Difference)

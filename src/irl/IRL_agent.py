@@ -21,6 +21,10 @@ def _uses_history_augmented_mdp(env) -> bool:
     return hasattr(env, "get_augmented_successor") and hasattr(env, "get_base_state")
 
 
+def _is_history_param(name: str) -> bool:
+    return "history" in name or "pos_embedding" in name
+
+
 class MaximumEntropyDeepIRL:
     def __init__(
         self,
@@ -222,6 +226,10 @@ class MaximumEntropyDeepIRL:
         rewards = []
         grad_norms = []
         grad_norms_clipped = []
+        history_grad_norms = []
+        history_grad_norms_clipped = []
+        backbone_grad_norms = []
+        backbone_grad_norms_clipped = []
         loss_gradient_norms = []
         weight_update_norms = []
         if self.verbose:
@@ -266,16 +274,23 @@ class MaximumEntropyDeepIRL:
 
             params_before = {name: param.data.clone() for name, param in self.reward_net.named_parameters()}
 
+            def _grad_norm(named_params, predicate):
+                return sum(p.grad.norm().item() for n, p in named_params if p.grad is not None and predicate(n))
+
             self.optimizer.zero_grad()
             reward_estimation.backward(-loss_gradient)
-            grad_norms.append(
-                sum(param.grad.norm().item() for param in self.reward_net.parameters() if param.grad is not None)
-            )
+
+            named = list(self.reward_net.named_parameters())
+            grad_norms.append(_grad_norm(named, lambda n: True))
+            history_grad_norms.append(_grad_norm(named, _is_history_param))
+            backbone_grad_norms.append(_grad_norm(named, lambda n: not _is_history_param(n)))
+
             loss_gradient_norms.append(loss_gradient.norm().item())
             torch.nn.utils.clip_grad_norm_(self.reward_net.parameters(), max_norm=self.grad_clip_norm)
-            grad_norms_clipped.append(
-                sum(param.grad.norm().item() for param in self.reward_net.parameters() if param.grad is not None)
-            )
+
+            grad_norms_clipped.append(_grad_norm(named, lambda n: True))
+            history_grad_norms_clipped.append(_grad_norm(named, _is_history_param))
+            backbone_grad_norms_clipped.append(_grad_norm(named, lambda n: not _is_history_param(n)))
 
             self.optimizer.step()
             if self.scheduler:
@@ -300,7 +315,11 @@ class MaximumEntropyDeepIRL:
             "policies": policies,
             "taken_iterations": taken_iterations,
             "grad_norms": grad_norms,
+            "history_grad_norms": history_grad_norms,
+            "backbone_grad_norms": backbone_grad_norms,
             "grad_norms_clipped": grad_norms_clipped,
+            "history_grad_norms_clipped": history_grad_norms_clipped,
+            "backbone_grad_norms_clipped": backbone_grad_norms_clipped,
             "loss_gradient_norms": loss_gradient_norms,
             "weight_update_norms": weight_update_norms,
             # "value_functions": learned_value_function,
