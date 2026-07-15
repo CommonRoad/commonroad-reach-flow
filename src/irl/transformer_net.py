@@ -61,14 +61,6 @@ class TransformerRewardNetwork(nn.Module):
 
         self.history_norm = nn.LayerNorm(dim_history)
 
-        self.cross_attn = nn.MultiheadAttention(
-            embed_dim=dim_model,
-            num_heads=num_heads,
-            dropout=dropout,
-            batch_first=True,
-        )
-        self.fusion_norm = nn.LayerNorm(dim_model)
-
         self.history_cls = nn.Parameter(torch.randn(1, 1, dim_history))
 
         self.i = 0
@@ -80,15 +72,10 @@ class TransformerRewardNetwork(nn.Module):
         # the input projection is now in a new format as we separate the current state from the history embedding
         # therefore the new input dimension is num_features + size of history embedding
         # the output size should then only be dim_model, so that the Transformer Encoder Layer stays untouched
-        # self.input_projection = nn.Linear(
-        #     num_features + dim_history,
-        #     dim_model,
-        # )
-
-        # use new input projection as we want to treat current and history as two different sequences
-        # separate projections, one per token type, both landing in d_model
-        self.current_projection = nn.Linear(num_features, dim_model)
-        self.history_embed_projection = nn.Linear(dim_history, dim_model)
+        self.input_projection = nn.Linear(
+            num_features + dim_history,
+            dim_model,
+        )
 
         encoder_layer = nn.TransformerEncoderLayer(
             d_model=self.d_model,
@@ -144,21 +131,61 @@ class TransformerRewardNetwork(nn.Module):
         history = x[:, 1:]  # (batch, history_len, num_features)
 
         if history.size(1) == 0:
-            history_embedding = self.no_history.unsqueeze(0).expand(current.size(0), -1)
+            history_embedding = (
+                self.no_history.unsqueeze(0).expand(  # (dim_model,)  # (1, dim_model)
+                    current.size(0), -1
+                )  # (batch, dim_model) - -1 tells to keep second dimension the same
+            )
         else:
-            history_proj = self.history_projection(history)  # (batch, hist_len, d_history)
-            mask = torch.all(history == 0, dim=-1)  # (batch, hist_len)
-            # zero out padded positions before mean, then divide by true count
-            valid = (~mask).unsqueeze(-1).float()
-            history_embedding = (history_proj * valid).sum(dim=1) / valid.sum(dim=1).clamp(min=1)
+            # create mask for attention layer to not pay attention to sentinel tokens in the history
+            mask = torch.all(history == 0, dim=-1)
+            # project the history
+            history = self.history_projection(history)
 
-        current_token = self.current_projection(current).unsqueeze(1)
-        history_token = self.history_embed_projection(history_embedding).unsqueeze(1)
+            batch_size = history.size(0)
+            cls = self.history_cls.expand(batch_size, -1, -1)
+            history = torch.cat([cls, history], dim=1)
 
-        attn_out, attn_weights = self.cross_attn(current_token, history_token, history_token)
-        fused = self.fusion_norm(current_token + attn_out)
+            # pad mask with a False column for CLS so shapes match
+            cls_mask = torch.zeros(batch_size, 1, dtype=torch.bool, device=mask.device)
+            mask = torch.cat([cls_mask, mask], dim=1)  # (batch, 1+history_len)
 
-        x = fused.squeeze(1)
+            if self.use_positional_encoding:
+                history_len = history.size(1) - 1  # exclude CLS
+                positions = torch.arange(
+                    history_len,
+                    device=x.device,
+                )
+                history[:, 1:] += self.pos_embedding(positions)
+
+            # apply self-attention to the history
+            # as we use history for Q,K, and V, we have genuine self-attention, even though MHA is originally a cross-attention mechanism
+            attn_out, _ = self.history_attention(history, history, history, key_padding_mask=mask)
+            history = self.history_norm(history + attn_out)  # nn.LayerNorm(dim_history)
+
+            # now obtain one history embedding
+            # instead of history_embedding = history.mean(dim=1) we use the learned CLS representation
+            history_embedding = history[:, 0]  # (batch, d_model)
+
+        # concatenate with the current state - suggestion of Tobias
+        combined = torch.cat(
+            [current, history_embedding],
+            dim=-1,
+        )  # (batch, num_features + d_model)
+
+        # Project each token of the combined sequence and unsqueeze: (batch, d_model) → (batch,1,d_model) (as our sequence length here is only 1)
+        combined = self.input_projection(combined).unsqueeze(1)  # (batch, 1, d_model)
+
+        # Encode now the combined sequence - no self attention done as our seq_len is only 1
+        x = self.transformer_encoder(combined)  # (n_states, 1, d_model)
+
+        # Mean pool over seq_len — can be used if we want to use the transformer encoder for the history as well,
+        # but currently we only have a sequence length of 1, so this is not necessary
+        # x = x.mean(dim=1)  # (n_states, d_model)
+
+        # squeeze as this works for sequence length 1
+        x = x.squeeze(1)
+
         reward = self.output_head(x)  # (n_states, 1)
 
         self.i += 1
