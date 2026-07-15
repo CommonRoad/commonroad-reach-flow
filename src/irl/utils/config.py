@@ -35,8 +35,8 @@ model_path = "data/networks/26.06.23:15:59:05_IRLagent_epoch1_transformer-1.pth"
 FULL_TRAINING = True  # If true, the IRL agent will be trained on the entire dataset, otherwise only on a subset of it (for testing purposes)
 N_FEATURES = 8  # Manually defined to make iteration over multiple scenarios possible
 # Augment MDP states as (s, previous_states) for Markov history encoding in MEDIRL
-USE_HISTORY_AUGMENTED_MDP = True
-HISTORY_AUGMENTED_DEPTH = 10
+USE_HISTORY_AUGMENTED_MDP = False
+HISTORY_AUGMENTED_DEPTH = 15
 SEED = 1
 USE_TRANSFORMER = True  # Should a transformer be used as the Reward net
 ## Expert agent settings
@@ -92,7 +92,7 @@ folder_path_DF_csv = f"{folder_path_DF}dataframes/csv_traj_static_costs/"
 
 # train val test settings
 link_mode = "hardlink"  # "copy" to copy files, "hardlink" to create hard links (also saves disk space but may not be supported on all filesystems)
-data_fraction = 0.4  # Fraction of the dataset to use, if you don't want to use all your data
+data_fraction = 0.8  # Fraction of the dataset to use, if you don't want to use all your data
 suffix = f"_{int(data_fraction * 100)}pct" if data_fraction < 1.0 else ""
 base = folder_path_DF_csv.rstrip("/")
 folder_path_DF_csv_train = f"{base}_train{suffix}/"
