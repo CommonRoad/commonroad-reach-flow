@@ -53,13 +53,6 @@ class TransformerRewardNetwork(nn.Module):
         self.dropout = dropout
         self.use_positional_encoding = use_positional_encoding
 
-        # filler value used only when there is no history at all in the input;
-        # it gets masked out in the final encoder, so its value never influences
-        # the output — it just needs to exist so we always have a tensor to project.
-        self.no_history = nn.Parameter(
-            torch.randn(self.d_history)
-        )
-
         # separate history from the current state
         self.history_projection = nn.Linear(num_features, dim_history)
 
@@ -142,23 +135,20 @@ class TransformerRewardNetwork(nn.Module):
         batch_size = current.size(0)
 
         if history.size(1) == 0:
-            # no history dimension present at all → filler embedding, will be
-            # fully masked out below so its actual value is irrelevant
-            history_embedding = self.no_history.unsqueeze(0).expand(batch_size, -1)  # (batch, dim_history)
+            # no history dimension present at all → history token is fully masked
+            # out below, so we skip the projection entirely and just use zeros
+            history_token = torch.zeros(batch_size, self.d_model, device=x.device)  # (batch, d_model)
             history_token_mask = torch.ones(batch_size, 1, dtype=torch.bool, device=x.device)  # True = ignore
         else:
             # create mask for attention layer to not pay attention to sentinel tokens in the history
             mask = torch.all(history == 0, dim=-1)  # (batch, history_len)
             # project the history
             history_proj = self.history_projection(history)
-
             cls = self.history_cls.expand(batch_size, -1, -1)
             history_seq = torch.cat([cls, history_proj], dim=1)
-
             # pad mask with a False column for CLS so shapes match
             cls_mask = torch.zeros(batch_size, 1, dtype=torch.bool, device=mask.device)
             full_mask = torch.cat([cls_mask, mask], dim=1)  # (batch, 1+history_len)
-
             if self.use_positional_encoding:
                 history_len = history_seq.size(1) - 1  # exclude CLS
                 positions = torch.arange(
@@ -166,24 +156,17 @@ class TransformerRewardNetwork(nn.Module):
                     device=x.device,
                 )
                 history_seq[:, 1:] += self.pos_embedding(positions)
-
             # apply self-attention to the history
-            # as we use history for Q,K, and V, we have genuine self-attention, even though MHA is originally a cross-attention mechanism
             attn_out, _ = self.history_attention(history_seq, history_seq, history_seq, key_padding_mask=full_mask)
             history_seq = self.history_norm(history_seq + attn_out)  # nn.LayerNorm(dim_history)
-
-            # now obtain one history embedding
-            # instead of history_embedding = history.mean(dim=1) we use the learned CLS representation
             history_embedding = history_seq[:, 0]  # (batch, dim_history)
-
+            history_token = self.history_to_model(history_embedding)  # (batch, d_model)
             # per-sample: if a given sample's entire history is sentinel-padding,
             # mask its history token out in the final encoder too
             history_token_mask = mask.all(dim=1, keepdim=True)  # (batch, 1), True = ignore
 
-        # project current state and history embedding into separate tokens
-        current_token = self.current_projection(current)          # (batch, d_model)
-        history_token = self.history_to_model(history_embedding)  # (batch, d_model)
-
+        # project current state into its own token
+        current_token = self.current_projection(current)  # (batch, d_model)
         tokens = torch.stack([current_token, history_token], dim=1)  # (batch, 2, d_model)
 
         # current token is never masked; history token is masked per the logic above
