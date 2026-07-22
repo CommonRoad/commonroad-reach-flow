@@ -23,7 +23,7 @@ ConnCompGraph_costGraphTitle = "Cost graph"
 # oft extraction settings
 GENERATE_CSV = True
 USE_COST_NN = False  # NB should be false during CSV file generation
-RANDOM_SEED = 42
+RANDOM_SEED = 42  # seed used for dataset creation and splitting into train,val,test
 DETERMINISTIC = True  # Set to True to enable deterministic behavior with fixed seeds
 
 
@@ -37,7 +37,7 @@ N_FEATURES = 8  # Manually defined to make iteration over multiple scenarios pos
 # Augment MDP states as (s, previous_states) for Markov history encoding in MEDIRL
 USE_HISTORY_AUGMENTED_MDP = True
 HISTORY_AUGMENTED_DEPTH = 15
-SEED = 1
+SEED = 42  # seed used for training (irl main, dataloader)
 USE_TRANSFORMER = True  # Should a transformer be used as the Reward net
 ## Expert agent settings
 N_TRAJECTORIES = 5

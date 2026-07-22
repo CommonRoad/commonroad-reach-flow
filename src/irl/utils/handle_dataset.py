@@ -312,7 +312,7 @@ if __name__ == "__main__":
                 train_size=0.70,
                 val_size=0.20,
                 test_size=0.10,
-                random_state=42,
+                random_state=config.RANDOM_SEED,
                 write_train=False,
                 link_mode=config.link_mode,
             )

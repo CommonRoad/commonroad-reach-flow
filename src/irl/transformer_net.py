@@ -2,6 +2,40 @@ import torch
 import torch.nn as nn
 
 
+class PolylineLayer(nn.Module):
+    """VectorNet polyline layer: g_enc (Linear+LN+ReLU) -> concat with maxpool(g_enc)."""
+
+    def __init__(self, dim_in: int, dim_q: int):
+        super().__init__()
+        self.linear = nn.Linear(dim_in, dim_q // 2)
+        self.norm = nn.LayerNorm(dim_q // 2)
+        self.act = nn.ReLU()
+
+    def forward(self, h, mask):
+        g_enc = self.act(self.norm(self.linear(h)))  # (batch, seq_len, q/2)
+        g_masked = g_enc.masked_fill(
+            mask.unsqueeze(-1), float("-inf")
+        )  # used only that padded states (where history is not given), don't influence the max pool
+        g = g_masked.max(dim=1, keepdim=True).values  # (batch, 1, q/2)
+        g = torch.where(
+            torch.isinf(g), torch.zeros_like(g), g
+        )  # this is for the case when the whole history is only padding, so max would be -inf which would propagate badly
+        return torch.cat([g_enc, g.expand(-1, h.size(1), -1)], dim=-1)  # (batch, seq_len, q)
+
+
+class PolylineEncoder(nn.Module):
+    def __init__(self, dim_in: int, dim_q: int, num_layers: int = 3):
+        super().__init__()
+        layers = [PolylineLayer(dim_in, dim_q)]
+        layers += [PolylineLayer(dim_q, dim_q) for _ in range(num_layers - 1)]
+        self.layers = nn.ModuleList(layers)
+
+    def forward(self, x, mask):
+        for layer in self.layers:
+            x = layer(x, mask)
+        return x  # (batch, seq_len, dim_q) — constant width, no final projection needed
+
+
 class TransformerRewardNetwork(nn.Module):
     """
     Transformer-based reward network for MaxEnt Deep IRL.
@@ -46,6 +80,7 @@ class TransformerRewardNetwork(nn.Module):
 
         self.n_features = num_features
         self.d_model = dim_model
+        dim_history = dim_model  # for now set history and model dimensions to the same
         self.d_history = dim_history
         self.n_heads = num_heads
         self.n_layers = num_layers
@@ -53,8 +88,7 @@ class TransformerRewardNetwork(nn.Module):
         self.dropout = dropout
         self.use_positional_encoding = use_positional_encoding
 
-        # separate history from the current state
-        self.history_projection = nn.Linear(num_features, dim_history)
+        self.polyline_encoder_history = PolylineEncoder(dim_in=num_features, dim_q=dim_history, num_layers=3)
 
         self.history_attention = nn.MultiheadAttention(
             embed_dim=dim_history,
@@ -77,7 +111,7 @@ class TransformerRewardNetwork(nn.Module):
         # instead of being concatenated into one, so the final transformer
         # encoder actually has a sequence (len=2) to attend/mask over.
         self.current_projection = nn.Linear(num_features, dim_model)
-        self.history_to_model = nn.Linear(dim_history, dim_model)
+        # self.polyline_encoder_current = PolylineEncoder(dim_in=num_features, dim_q=dim_model, num_layers=3)
 
         encoder_layer = nn.TransformerEncoderLayer(
             d_model=self.d_model,
@@ -141,11 +175,13 @@ class TransformerRewardNetwork(nn.Module):
             history_token_mask = torch.ones(batch_size, 1, dtype=torch.bool, device=x.device)  # True = ignore
         else:
             # create mask for attention layer to not pay attention to sentinel tokens in the history
-            mask = torch.all(history == 0, dim=-1)  # (batch, history_len)
-            # project the history
-            history_proj = self.history_projection(history)
+            mask = torch.all(history == 0, dim=-1)  # (batch, k), True = pad
+            history_tokens = self.polyline_encoder_history(
+                history, mask
+            )  # (batch, k, dim_history)  <-- this is your k x q
+
             cls = self.history_cls.expand(batch_size, -1, -1)
-            history_seq = torch.cat([cls, history_proj], dim=1)
+            history_seq = torch.cat([cls, history_tokens], dim=1)
             # pad mask with a False column for CLS so shapes match
             cls_mask = torch.zeros(batch_size, 1, dtype=torch.bool, device=mask.device)
             full_mask = torch.cat([cls_mask, mask], dim=1)  # (batch, 1+history_len)
@@ -159,14 +195,19 @@ class TransformerRewardNetwork(nn.Module):
             # apply self-attention to the history
             attn_out, _ = self.history_attention(history_seq, history_seq, history_seq, key_padding_mask=full_mask)
             history_seq = self.history_norm(history_seq + attn_out)  # nn.LayerNorm(dim_history)
-            history_embedding = history_seq[:, 0]  # (batch, dim_history)
-            history_token = self.history_to_model(history_embedding)  # (batch, d_model)
+            history_token = history_seq[:, 0]  # (batch, dim_history)
             # per-sample: if a given sample's entire history is sentinel-padding,
-            # mask its history token out in the final encoder too
+            #  mask its history token out in the final encoder too
             history_token_mask = mask.all(dim=1, keepdim=True)  # (batch, 1), True = ignore
 
         # project current state into its own token
         current_token = self.current_projection(current)  # (batch, d_model)
+        # project current state into its own token via PE
+        # current_seq = current.unsqueeze(1)  # (batch, 1, num_features)
+        # current_mask = torch.zeros(batch_size, 1, dtype=torch.bool, device=x.device)  # nothing to mask
+        # current_token = self.polyline_encoder_current(current_seq, current_mask)  # (batch, 1, dim_model)
+        # current_token = current_token.squeeze(1)  # (batch, dim_model)
+
         tokens = torch.stack([current_token, history_token], dim=1)  # (batch, 2, d_model)
 
         # current token is never masked; history token is masked per the logic above
