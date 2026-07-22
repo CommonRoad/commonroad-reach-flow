@@ -110,7 +110,13 @@ class TransformerRewardNetwork(nn.Module):
         # current state and history are now projected into two SEPARATE tokens
         # instead of being concatenated into one, so the final transformer
         # encoder actually has a sequence (len=2) to attend/mask over.
-        self.current_projection = nn.Linear(num_features, dim_model)
+        # self.current_projection = nn.Linear(num_features, dim_model)
+        self.current_projection = nn.Sequential(  # MLP structure
+            nn.Linear(num_features, dim_model),
+            nn.LayerNorm(dim_model),
+            nn.ReLU(),
+            # nn.Linear(dim_model, dim_model),  # just to give comparable depth to multiple PL layers in PE module
+        )
         # self.polyline_encoder_current = PolylineEncoder(dim_in=num_features, dim_q=dim_model, num_layers=3)
 
         encoder_layer = nn.TransformerEncoderLayer(
