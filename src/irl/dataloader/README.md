@@ -6,11 +6,11 @@ The `ScenarioDataLoader` provides a unified interface for loading scenarios with
 
 ### Components
 
-1. **ScenarioDataset**: Base dataset class that loads individual scenarios from CSV files and creates `ReachGraphMDP` environments.
+1. **ScenarioDataset**: Base dataset class that loads individual scenarios from dataframe files and creates `ReachGraphMDP` environments.
 
 2. **ScenarioItem**: Named tuple containing:
    - `env`: ReachGraphMDP environment instance
-   - `filename`: Original CSV filename
+   - `filename`: Original dataframe filename
    - `features`: Feature matrix (n_states, n_features)
    - `transition_probabilities`: Transition probabilities (n_states, n_states, n_actions)
    - `reward`: Reward vector (n_states,)
@@ -30,9 +30,9 @@ dataloader = ScenarioDataLoader(enable_cache=True, verbose=True)
 
 # Or specify custom folders/files
 dataloader = ScenarioDataLoader(
-    train_files=["scenario1.csv", "scenario2.csv"],
-    val_files=["scenario3.csv"],
-    test_files=["scenario4.csv"],
+    train_files=["scenario1.parquet", "scenario2.parquet"],
+    val_files=["scenario3.parquet"],
+    test_files=["scenario4.parquet"],
     enable_cache=True,
 )
 ```
@@ -139,9 +139,9 @@ dataloader.clear_cache()
 
 ### Default Folders (from config.py)
 
-- Train: `data/trajectories/dataframes/csv_train/`
-- Val: `data/trajectories/dataframes/csv_val/`
-- Test: `data/trajectories/dataframes/csv_test/`
+- Train: `data/trajectories/dataframes/dataset_folder_train/`
+- Val: `data/trajectories/dataframes/dataset_folder_val/`
+- Test: `data/trajectories/dataframes/dataset_folder_test/`
 
 ### Environment Parameters
 

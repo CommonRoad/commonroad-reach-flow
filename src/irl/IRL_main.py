@@ -7,7 +7,6 @@ import os
 import re
 import time
 from collections import OrderedDict
-from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy
@@ -31,33 +30,6 @@ def set_seed(seed):
     torch.backends.cudnn.deterministic = True
     torch.backends.cudnn.benchmark = False
     numpy.random.seed(seed)
-
-
-def add_rewards_to_csv(mdp, rewards, epoch, filepath, csv_filename):
-    verbose = config.verbose
-    mdp.connCompGraph_as_dataframe["true_reward"] = mdp.reward
-    mdp.connCompGraph_as_dataframe[f"estimated_reward_epoch_{epoch}"] = rewards.detach().numpy()
-
-    component_reward_dict = {}
-    component_reward_dict_str = {}
-    info_list = []
-    for i in mdp.connCompGraph_as_dataframe.index:
-        component_id = mdp.connCompGraph_as_dataframe.loc[i, "ConnComp_id"]
-        estimated_reward = mdp.connCompGraph_as_dataframe.loc[i, f"estimated_reward_epoch_{epoch}"]
-        if verbose:
-            component_reward_dict[component_id] = estimated_reward
-            component_reward_dict_str[f"C{component_id}"] = f"Cost:{estimated_reward:.{config.precision}f}"
-            info_list.append(f"idx:{i}, C:{component_id}, r:{estimated_reward:.{config.precision}f}")
-
-    if verbose:
-        print(f"Calculated Cost per Connected Component:\n\t{component_reward_dict_str}")
-        print(f"Simplified reward per Connected Component:\n{component_reward_dict}")
-        print(f"Reward per Connected Component with indexes:\n{info_list}")
-
-    csv_filename_mod = f"{csv_filename[:-4]}_{config.time_at_computation}.csv"  # add identifier, but keep old filename
-    filepath_mod = Path(f"{filepath}_AfterTraining/")
-    filepath_mod.mkdir(parents=True, exist_ok=True)
-    mdp.connCompGraph_as_dataframe.to_csv(f"{filepath_mod}{csv_filename_mod}", index=False)
 
 
 # ── Environment / provenance helpers ─────────────────────────────────────────
@@ -320,9 +292,9 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
 
     datasource = LocalFileSystemDatasetSource(
         dataset_name=config.base.split("/")[-1],
-        train_folder=config.folder_path_DF_csv_train,
-        val_folder=config.folder_path_DF_csv_val,
-        test_folder=config.folder_path_DF_csv_test,
+        train_folder=config.folder_path_DF_train,
+        val_folder=config.folder_path_DF_val,
+        test_folder=config.folder_path_DF_test,
         data_fraction=config.data_fraction,
     )
     dataset = Dataset(datasource, datasource.uri, digest=mlflow_dataset_get_digest(datasource))

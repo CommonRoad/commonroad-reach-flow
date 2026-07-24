@@ -64,7 +64,7 @@ class LocalFileSystemDatasetSource(FileSystemDatasetSource):
             ["train", "val", "test"], [self.train_folder, self.val_folder, self.test_folder]
         ):
             if folder.exists() and folder.is_dir():
-                self.dataset_sizes[folder_name] = len(list(folder.glob("*ConnCompGraph.csv")))
+                self.dataset_sizes[folder_name] = len(list(folder.glob("*ConnCompGraph.parquet")))
             else:
                 self.dataset_sizes[folder_name] = 0
 
