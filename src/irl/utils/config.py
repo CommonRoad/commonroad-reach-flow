@@ -25,6 +25,10 @@ GENERATE_CSV = True
 USE_COST_NN = False  # NB should be false during CSV file generation
 RANDOM_SEED = 42  # seed used for dataset creation and splitting into train,val,test
 DETERMINISTIC = True  # Set to True to enable deterministic behavior with fixed seeds
+# Road Network Feature settings
+SP = 10  # Number of points to sample per polyline
+SL = 128  # Number of nearest polylines to select
+DL = 32  # dimension for one-hot encoded lane marking attributes
 
 
 # IRL settings
@@ -73,6 +77,7 @@ CMAP = "viridis"
 
 
 # Tensorboard settings
+EXPERIMENT_NUMBER = "0000"  # will be set automatically during Tensorboard run creation
 LOGDIR = "../../runs/"  # when not using relative paths, replace 'commonroad-reach-flow' with '..'
 MLFLOW_DIR = "../../mlflow/"
 
@@ -87,7 +92,7 @@ HEURISTIC = "trajectory"  # heuristic of deciding expert trajectory. Can be 'tra
 store_DF_csv = GENERATE_CSV or True  # If CSV is generated, the DF should also be stored
 folder_path_DF = "data/trajectories/"  # when not using relative paths change commonroad-reach-flow to .
 # folder_path_DF_csv = f"{folder_path_DF}dataframes/csv_traj_min_error_fixed/"
-folder_path_DF_csv = f"{folder_path_DF}dataframes/csv_traj_static_costs/"
+folder_path_DF_csv = f"{folder_path_DF}dataframes/csv_traj_static_costs_road_network/"
 
 
 # train val test settings

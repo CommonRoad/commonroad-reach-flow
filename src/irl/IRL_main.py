@@ -201,6 +201,7 @@ def create_writer(
 
     # Format as a 4-digit zero-padded string (e.g., 0001, 0012)
     exp_prefix = f"{next_exp_num:04d}"
+    config.EXPERIMENT_NUMBER = exp_prefix  # needed for usage later on when saving network
 
     # ── Build the Run Name ───────────────────────────────────────────────────
     git_hash = get_git_commit_hash()
@@ -350,6 +351,12 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
     input_dim = reward_input_dim()
     if reward_net is None:
         print("No reward network provided, using default")
+        sample_road_network = get_sample_road_network(dataloader)
+        if sample_road_network is None:
+            raise RuntimeError("Could not find a scenario with a road_network to infer coord_dim/marking_dim.")
+
+        coord_dim = sample_road_network["coordinates"].shape[-1]
+        marking_dim = sample_road_network["markings"].shape[-1]
         if config.USE_TRANSFORMER:
             hparams = {
                 **hparams,
@@ -360,6 +367,8 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
                 "dim_feedforward": 128,
                 "dropout": 0.1,
                 "use_positional_encoding": False,
+                "coord_dim": coord_dim,
+                "marking_dim": marking_dim,
             }
             reward_net = TransformerRewardNetwork(
                 num_features=input_dim,
@@ -369,6 +378,8 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
                 dim_feedforward=hparams["dim_feedforward"],
                 dropout=hparams["dropout"],
                 use_positional_encoding=hparams["use_positional_encoding"],
+                coord_dim=hparams["coord_dim"],
+                marking_dim=hparams["marking_dim"],
             )
         else:
             reward_net = torch.nn.Sequential(
@@ -386,12 +397,14 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
         if isinstance(reward_net, TransformerRewardNetwork):
             hparams = {
                 **hparams,
-                "dim_model": reward_net.dim_model,
-                "num_heads": reward_net.num_heads,
-                "num_layers": reward_net.num_layers,
-                "dim_feedforward": reward_net.dim_feedforward,
+                "dim_model": reward_net.d_model,
+                "num_heads": reward_net.n_heads,
+                "num_layers": reward_net.n_layers,
+                "dim_feedforward": reward_net.d_feedforward,
                 "dropout": reward_net.dropout,
                 "use_positional_encoding": reward_net.use_positional_encoding,
+                "coord_dim": reward_net.coord_dim,
+                "marking_dim": reward_net.marking_dim,
             }
 
     if optimizer is None:
@@ -742,6 +755,8 @@ def run_test_only(model_path, run_name=None):
             "dim_feedforward": reward_net.d_feedforward,
             "dropout": reward_net.dropout,
             "use_positional_encoding": reward_net.use_positional_encoding,
+            "coord_dim": reward_net.coord_dim,
+            "marking_dim": reward_net.marking_dim,
         }
         hparams.update(transformer_params)
     dataloader = ScenarioDataLoader(enable_cache=True, verbose=verbose)
@@ -862,6 +877,38 @@ def run_test_only(model_path, run_name=None):
     writer.add_hparams(hparams, metric_dict={"Test/Percentage_Expert_Trajectory_Found": expert_percentage})
     writer.flush()
     return expert_percentage
+
+
+def get_sample_road_network(dataloader):
+    """
+    Grab one scenario's road_network from the dataloader, purely to read off
+    coord_dim/marking_dim before the reward network is constructed.
+
+    Pulls the road_network straight off the underlying ReachGraphMDP (unwrapping
+    the history-augmented wrapper if present), without generating demonstrations —
+    we only need the static geometry, not trajectories, so this should be cheap
+    regardless of dataset size.
+
+    :param dataloader: A ScenarioDataLoader instance (already constructed).
+    :return: dict with "coordinates" (sl, coord_dim) and "markings" (sl, marking_dim)
+             torch tensors, or None if no scenario/road_network could be found.
+    """
+    for scenario_item, _ in dataloader.iterate_train(
+        generate_demonstrations_flag=False,
+        show_progress=False,
+        shuffle=False,
+    ):
+        env = scenario_item.env
+
+        base_env = env
+        while hasattr(base_env, "base_mdp"):  # adjust to your actual wrapper attribute name
+            base_env = base_env.base_mdp
+
+        road_network = getattr(base_env, "road_network", None)
+        if road_network is not None:
+            return road_network
+
+    return None
 
 
 # ── TensorBoard helpers ──────────────────────────────────────────

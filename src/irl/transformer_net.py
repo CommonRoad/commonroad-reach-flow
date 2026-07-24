@@ -36,6 +36,58 @@ class PolylineEncoder(nn.Module):
         return x  # (batch, seq_len, dim_q) — constant width, no final projection needed
 
 
+class RoadNetworkEncoder(nn.Module):
+    """
+    Encodes the static, per-scenario road network as a sequence of `sl` polyline
+    tokens. Each polyline token is built from its flattened sampled-point
+    coordinates (coord_dim = 2*sp) concatenated with its one-hot lane-marking
+    encoding (marking_dim = dl), i.e. coordinates[i] and markings[i] describe
+    the SAME polyline and must be fused per-token, not treated as separate
+    sequences.
+
+    Padded/empty polylines (sl reached without enough real lanelets) have both
+    coordinates and markings all-zero, so they're masked out via `mask` before
+    the maxpool/self-attention, matching how the history branch masks sentinel
+    padding.
+    """
+
+    def __init__(self, coord_dim: int, marking_dim: int, dim_road: int, dropout: float = 0.1):
+        super().__init__()
+        self.input_proj = nn.Linear(coord_dim + marking_dim, dim_road)
+
+        self.polyline_encoder = PolylineEncoder(dim_in=dim_road, dim_q=dim_road, num_layers=3)
+
+        self.self_attention = nn.MultiheadAttention(embed_dim=dim_road, num_heads=1, dropout=dropout, batch_first=True)
+        self.norm = nn.LayerNorm(dim_road)
+        self.cls = nn.Parameter(torch.randn(1, 1, dim_road))
+
+    def forward(self, coordinates, markings):
+        """
+        :param coordinates: (1, sl, coord_dim)
+        :param markings:    (1, sl, marking_dim)
+        :return: tokens (1, 1 + sl, dim_road), key_padding_mask (1, 1 + sl), True = ignore
+        """
+        batch = coordinates.size(0)
+
+        # padded polylines are all-zero in BOTH coordinates and markings
+        mask = torch.all(coordinates == 0, dim=-1) & torch.all(markings == 0, dim=-1)  # (1, sl)
+
+        fused = torch.cat([coordinates, markings], dim=-1)  # (1, sl, coord_dim+marking_dim)
+        tok = self.input_proj(fused)  # (1, sl, dim_road)
+
+        tok = self.polyline_encoder(tok, mask)  # (1, sl, dim_road) — per-polyline + maxpool context
+
+        cls = self.cls.expand(batch, -1, -1)
+        seq = torch.cat([cls, tok], dim=1)
+        cls_mask = torch.zeros(batch, 1, dtype=torch.bool, device=mask.device)
+        full_mask = torch.cat([cls_mask, mask], dim=1)  # (1, 1+sl)
+
+        attn_out, _ = self.self_attention(seq, seq, seq, key_padding_mask=full_mask)
+        seq = self.norm(seq + attn_out)
+
+        return seq, full_mask
+
+
 class TransformerRewardNetwork(nn.Module):
     """
     Transformer-based reward network for MaxEnt Deep IRL.
@@ -64,6 +116,8 @@ class TransformerRewardNetwork(nn.Module):
         dropout: float = 0.1,
         use_positional_encoding: bool = True,
         max_history_len: int = 15,
+        coord_dim: int | None = None,
+        marking_dim: int | None = None,
     ):
         """
         :param num_features: Per-token feature size (n_base_features, NOT multiplied by history depth)
@@ -111,13 +165,26 @@ class TransformerRewardNetwork(nn.Module):
         # instead of being concatenated into one, so the final transformer
         # encoder actually has a sequence (len=2) to attend/mask over.
         # self.current_projection = nn.Linear(num_features, dim_model)
-        self.current_projection = nn.Sequential(  # MLP structure
-            nn.Linear(num_features, dim_model),
-            nn.LayerNorm(dim_model),
-            nn.ReLU(),
-            # nn.Linear(dim_model, dim_model),  # just to give comparable depth to multiple PL layers in PE module
-        )
-        # self.polyline_encoder_current = PolylineEncoder(dim_in=num_features, dim_q=dim_model, num_layers=3)
+        # self.current_projection = nn.Sequential(  # MLP structure
+        #     nn.Linear(num_features, dim_model),
+        #     nn.LayerNorm(dim_model),
+        #     nn.ReLU(),
+        #     # nn.Linear(dim_model, dim_model),  # just to give comparable depth to multiple PL layers in PE module
+        # )
+        self.polyline_encoder_current = PolylineEncoder(dim_in=num_features, dim_q=dim_model, num_layers=3)
+
+        self.coord_dim = coord_dim
+        self.marking_dim = marking_dim
+        if coord_dim is not None and marking_dim is not None:
+            self.road_encoder = RoadNetworkEncoder(
+                coord_dim=coord_dim, marking_dim=marking_dim, dim_road=dim_model, dropout=dropout
+            )
+            self.road_cross_attention = nn.MultiheadAttention(
+                embed_dim=dim_model, num_heads=self.n_heads, dropout=dropout, batch_first=True
+            )
+            self.road_cross_norm = nn.LayerNorm(dim_model)
+        else:
+            self.road_encoder = None
 
         encoder_layer = nn.TransformerEncoderLayer(
             d_model=self.d_model,
@@ -143,7 +210,7 @@ class TransformerRewardNetwork(nn.Module):
             if p.dim() > 1:
                 nn.init.xavier_uniform_(p)
 
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
+    def forward(self, x: torch.Tensor, road_network: dict | None = None) -> torch.Tensor:
         """
         Args:
             x: One of:
@@ -154,6 +221,13 @@ class TransformerRewardNetwork(nn.Module):
                For single-state history inference, callers must unsqueeze(0) first
                so the 2D ambiguity between (n_states, n_features) and (seq_len, n_features)
                is resolved by the caller, not guessed here.
+            road_network: optional dict with "coordinates" (1, n_c, coord_dim) and
+            "markings" (1, n_m, marking_dim) tensors describing the static scenario
+            geometry. Shared across the whole batch (it's the same scenario for every
+            state passed in a given call) — internally broadcast to batch_size via
+            .expand(), so no memory is duplicated and gradients accumulate correctly.
+            If None, or if the network wasn't built with coord_dim/marking_dim, the
+            road branch is skipped entirely (fully backward compatible).
         Returns:
             (n_states, 1)  or  scalar tensor for single-sample input
         """
@@ -207,12 +281,12 @@ class TransformerRewardNetwork(nn.Module):
             history_token_mask = mask.all(dim=1, keepdim=True)  # (batch, 1), True = ignore
 
         # project current state into its own token
-        current_token = self.current_projection(current)  # (batch, d_model)
+        # current_token = self.current_projection(current)  # (batch, d_model)
         # project current state into its own token via PE
-        # current_seq = current.unsqueeze(1)  # (batch, 1, num_features)
-        # current_mask = torch.zeros(batch_size, 1, dtype=torch.bool, device=x.device)  # nothing to mask
-        # current_token = self.polyline_encoder_current(current_seq, current_mask)  # (batch, 1, dim_model)
-        # current_token = current_token.squeeze(1)  # (batch, dim_model)
+        current_seq = current.unsqueeze(1)  # (batch, 1, num_features)
+        current_mask = torch.zeros(batch_size, 1, dtype=torch.bool, device=x.device)  # nothing to mask
+        current_token = self.polyline_encoder_current(current_seq, current_mask)  # (batch, 1, dim_model)
+        current_token = current_token.squeeze(1)  # (batch, dim_model)
 
         tokens = torch.stack([current_token, history_token], dim=1)  # (batch, 2, d_model)
 
@@ -225,16 +299,28 @@ class TransformerRewardNetwork(nn.Module):
         # it entirely (via the mask) when there is none.
         x = self.transformer_encoder(tokens, src_key_padding_mask=src_key_padding_mask)  # (batch, 2, d_model)
 
+        # cross-attend into the road network, if available
+        if self.road_encoder is not None and road_network is not None:
+            road_tokens, road_mask = self.road_encoder(
+                road_network["coordinates"], road_network["markings"]
+            )  # (1, n_road_tokens, d_model), (1, n_road_tokens)
+
+            road_tokens = road_tokens.expand(batch_size, -1, -1)
+            road_mask = road_mask.expand(batch_size, -1)
+
+            cross_out, _ = self.road_cross_attention(
+                query=x, key=road_tokens, value=road_tokens, key_padding_mask=road_mask
+            )
+            x = self.road_cross_norm(x + cross_out)
+
         # We only ever need the current-state representation, not the history
         # token's own representation. When history is masked, current_token's
         # output is computed from itself alone; when unmasked, self-attention
         # has already folded the history token's information into it.
-        x = x[:, 0]  # (batch, d_model)
-
-        reward = self.output_head(x)  # (n_states, 1)
+        x = x[:, 0]  # (batch, d_model) — current-state representation
+        reward = self.output_head(x)
 
         self.i += 1
-
         if single_sample:
-            return reward.squeeze(0)  # → scalar tensor, matches old behaviour
+            return reward.squeeze(0)
         return reward

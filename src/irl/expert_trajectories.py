@@ -5,14 +5,198 @@ Created on 13.10.25
 by: Joakim Vik Haukedal
 """
 
+import json
 import os
 import time
 from typing import Literal
 
+import numpy as np
 import pandas as pd
 from commonroad.scenario.trajectory import Trajectory
 
 from irl.utils import config
+
+
+def _extract_polylines_from_lanelet_network(
+    scenario, initial_position, sp=config.SP, sl=config.SL, dl=config.DL, ccs=None
+):
+    """
+    Extract road network as spatial sequences of lane boundaries (polylines).
+
+    Follows the reference paper approach:
+    - Extract lane boundaries from all lanelets in the scenario
+    - Sample each boundary uniformly into SP points
+    - One-hot encode lane marking attributes (dashed/solid)
+    - Select the SL nearest polylines to the initial ego state
+    - Return tensor of shape SL × (2*SP + DL)
+
+    :param scenario: CommonRoad scenario containing lanelet network
+    :param initial_position: Initial position of ego vehicle [p_lon, p_lat] (curvilinear coords)
+    :param sp: Number of points to sample per polyline
+    :param sl: Number of nearest polylines to select
+    :param dl: Dimension for one-hot encoded lane marking attributes
+    :param ccs: Curvilinear coordinate system for coordinate conversion (optional)
+    :return: Flattened numpy array representing the road network tensor, or None if no polylines found
+    """
+    try:
+        lanelet_network = scenario.lanelet_network
+        if lanelet_network is None or len(lanelet_network.lanelets) == 0:
+            return None
+
+        polylines_with_info = []  # List of (polyline, distance_to_ego, marking_type)
+
+        # Extract polylines from each lanelet's boundaries
+        for lanelet in lanelet_network.lanelets:
+            # Get left and right boundaries
+            left_vertices = lanelet.left_vertices
+            right_vertices = lanelet.right_vertices
+
+            # Get lane marking information
+            left_marking = lanelet.line_marking_left_vertices.value
+            right_marking = lanelet.line_marking_right_vertices.value
+
+            for vertices, marking in [(left_vertices, left_marking), (right_vertices, right_marking)]:
+                if vertices is None or len(vertices) < 2:
+                    continue
+
+                # Convert vertices to numpy array (Cartesian coordinates)
+                polyline_cartesian = np.array(vertices)
+
+                # Convert to curvilinear coordinates if CCS is provided
+                if ccs is not None:
+                    polyline_curvilinear = np.zeros_like(polyline_cartesian)
+                    for i, point_cartesian in enumerate(polyline_cartesian):
+                        try:
+                            curv_coords = ccs.convert_to_curvilinear_coords(point_cartesian[0], point_cartesian[1])
+                            polyline_curvilinear[i] = [curv_coords[0], curv_coords[1]]
+                        except Exception:
+                            # If conversion fails for a point, skip this polyline
+                            if i == 0:
+                                # Skip the entire polyline if first point fails
+                                polyline_curvilinear = None
+                                break
+                    if polyline_curvilinear is None:
+                        continue
+                    polyline_to_sample = polyline_curvilinear
+                else:
+                    # Use Cartesian coordinates if no CCS provided
+                    polyline_to_sample = polyline_cartesian
+
+                # Uniformly sample the polyline to SP points
+                sampled_polyline = _sample_polyline_uniformly(polyline_to_sample, sp)
+                if sampled_polyline is None:
+                    continue
+
+                # Calculate distance from initial ego position to polyline start
+                # Use Euclidean distance in curvilinear coordinates if CCS available, else Cartesian
+                distance_to_ego = np.linalg.norm(sampled_polyline[0] - initial_position[:2])
+
+                # Encode lane marking attribute (dashed vs solid)
+                marking_encoding = _encode_lane_marking(marking, dl)
+
+                polylines_with_info.append(
+                    {"polyline": sampled_polyline, "distance": distance_to_ego, "marking": marking_encoding}
+                )
+
+        if not polylines_with_info:
+            return None
+
+        # Sort by distance and select SL nearest polylines
+        polylines_with_info.sort(key=lambda x: x["distance"])
+        polylines_with_info = polylines_with_info[:sl]
+
+        # Pad with zeros if fewer than SL polylines found
+        while len(polylines_with_info) < sl:
+            empty_polyline = np.zeros((sp, 2))
+            empty_marking = np.zeros(dl)
+            polylines_with_info.append({"polyline": empty_polyline, "distance": np.inf, "marking": empty_marking})
+
+        # keep coordinates and markings separate - later better for learning
+        road_network = {"coordinates": np.zeros((sl, 2 * sp)), "markings": np.zeros((sl, dl))}
+
+        for i, poly_info in enumerate(polylines_with_info):
+            road_network["coordinates"][i] = poly_info["polyline"].flatten()
+            road_network["markings"][i] = poly_info["marking"]
+
+        return road_network
+
+    except Exception as e:
+        print(f"Error extracting polylines from lanelet network: {e}")
+        return None
+
+
+def _sample_polyline_uniformly(polyline, num_points):
+    """
+    Uniformly sample a polyline (sequence of vertices) into a fixed number of points.
+
+    :param polyline: Numpy array of shape (N, 2) representing the polyline vertices
+    :param num_points: Target number of points to sample
+    :return: Numpy array of shape (num_points, 2), or None if sampling fails
+    """
+    try:
+        if len(polyline) < 2:
+            return None
+
+        if len(polyline) == num_points:
+            return polyline
+
+        # Calculate cumulative distances along the polyline
+        segments = np.diff(polyline, axis=0)  # Shape: (N-1, 2)
+        segment_lengths = np.linalg.norm(segments, axis=1)
+        cumulative_lengths = np.concatenate(([0], np.cumsum(segment_lengths)))
+        total_length = cumulative_lengths[-1]
+
+        if total_length == 0:
+            return None
+
+        # Define target distances for uniform sampling
+        target_distances = np.linspace(0, total_length, num_points)
+
+        # Interpolate vertices at target distances
+        sampled_points = np.interp(target_distances, cumulative_lengths, polyline[:, 0])[:, np.newaxis]
+        sampled_points = np.concatenate(
+            [sampled_points, np.interp(target_distances, cumulative_lengths, polyline[:, 1])[:, np.newaxis]], axis=1
+        )
+
+        return sampled_points
+
+    except Exception as e:
+        print(f"Error sampling polyline uniformly: {e}")
+        return None
+
+
+def _encode_lane_marking(marking, num_features):
+    """
+    One-hot encode lane marking attributes.
+
+    For now, supports dashed vs solid marking types.
+    Can be extended to support more marking types up to num_features.
+
+    :param marking: CommonRoad LaneMarking object
+    :param num_features: Dimension of one-hot encoding (DL)
+    :return: Numpy array of shape (num_features,) with one-hot encoding
+    """
+    encoding = np.zeros(num_features)
+
+    try:
+        if marking is None:
+            # Unknown marking defaults to position 0
+            encoding[0] = 1.0
+        else:
+            # Check marking type
+            marking_type = str(marking)
+            if "dashed" in marking_type.lower():
+                encoding[1] = 1.0  # Position 1 for dashed
+            elif "solid" in marking_type.lower():
+                encoding[2] = 1.0  # Position 2 for solid
+            else:
+                # Other marking types or unknown
+                encoding[0] = 1.0  # Position 0 for other/unknown
+    except Exception as e:
+        print(f"Error encoding lane marking: {e}")
+        encoding[0] = 1.0  # Default to unknown
+
+    return encoding
 
 
 def generate_demonstrations(agent, mdp, n_trajectories, jitter=0, seed=0, full_coverage: bool = False):
@@ -59,16 +243,25 @@ def generate_demonstrations(agent, mdp, n_trajectories, jitter=0, seed=0, full_c
 
 
 def save_conncomp_graph_as_dataframe(
-    component_graph, driving_corridors, scenario_name=None, expert_trajectory_ground_truth: Trajectory = None
+    component_graph,
+    driving_corridors,
+    scenario_name=None,
+    expert_trajectory_ground_truth: Trajectory = None,
+    scenario=None,
+    ccs=None,
 ):
     """
     Method to save connectedComponents graphs as Dataframes stored as CSV files
         method is to be called after the complete connected component graph has been calculated by otf_extraction
     The input for the IRL agent is also computed and stored in the CSV file.
+    Road network information is included if scenario and CCS are provided.
+
     :param component_graph: The Connected Component Graph generated by otf_extraction
     :param driving_corridors: List of driving corridors generated by otf_extraction
     :param scenario_name: Name of the current scenario, used to save the CSV files
     :param expert_trajectory_ground_truth: Original trajectory of the expert vehicle from the scenario
+    :param scenario: CommonRoad scenario containing lanelet network (optional, for road network extraction)
+    :param ccs: Curvilinear coordinate system (optional, for coordinate conversions)
     :return: None
     """
     verbose = config.verbose
@@ -121,6 +314,44 @@ def save_conncomp_graph_as_dataframe(
     for info_column in node_info_used_in_training:
         reach_graph_dataframe[info_column] = None
     reach_graph_dataframe["Timestep"] = None
+
+    # Extract and add road network information if scenario is provided
+    if scenario is not None and expert_trajectory_ground_truth is not None:
+        print("=====Extracting road network information=====")
+        # Get initial ego position from ground truth trajectory
+        initial_state = expert_trajectory_ground_truth.state_list[0]
+        initial_position = np.array(initial_state.position)  # Already in curvilinear coords
+
+        # Extract road network as polylines (with CCS for coordinate conversion)
+        road_network_tensor = _extract_polylines_from_lanelet_network(
+            scenario, initial_position, sp=10, sl=128, dl=256, ccs=ccs
+        )
+
+        if road_network_tensor is not None:
+            # Add road network column to comp_graph_dataframe
+            comp_graph_dataframe["RoadNetwork"] = None
+            serialized = json.dumps(
+                {
+                    "coordinates": road_network_tensor["coordinates"].tolist(),
+                    "markings": road_network_tensor["markings"].tolist(),
+                }
+            )
+
+            for idx in comp_graph_dataframe.index:
+                comp_graph_dataframe.at[idx, "RoadNetwork"] = serialized
+
+            print(
+                f"Coordinates shape: {road_network_tensor['coordinates'].shape}, "
+                f"Markings shape: {road_network_tensor['markings'].shape}"
+            )
+        else:
+            print("Warning: Could not extract road network from scenario")
+    elif scenario is None and expert_trajectory_ground_truth is not None:
+        print("Warning: Scenario not provided. Road network information will not be extracted.")
+    elif ccs is None and scenario is not None and expert_trajectory_ground_truth is not None:
+        print(
+            "Warning: Curvilinear coordinate system (CCS) not provided. Road network will be extracted in Cartesian coordinates."
+        )
 
     if verbose:
         print(reach_graph_dataframe)
@@ -619,3 +850,51 @@ def _cleanup_expert_trajectory_outliers(df, verbose=False, max_outliers=2):
             print(f"{num_outliers} outliers were corrected - dataframe will be saved")
 
     return df, should_save
+
+
+def load_road_network_from_dataframe(road_network_data, sl=128, sp=10, dl=256):
+    """
+    Load and reshape road network data from a flattened numpy array or string representation.
+
+    Converts from flattened 1D array back to structured format:
+    - Original shape when flattened: SL × (2*SP + DL) flattened to (SL * (2*SP + DL),)
+    - Returns: Dictionary with separate polylines and markings
+
+    :param road_network_data: Flattened road network array from dataframe
+    :param sl: Number of polylines (default: 128)
+    :param sp: Points per polyline (default: 10)
+    :param dl: Lane marking features (default: 256)
+    :return: Dictionary containing reshaped polylines and markings
+    """
+    try:
+        # Convert to numpy array if it's a string representation
+        if isinstance(road_network_data, str):
+            road_network_data = np.fromstring(road_network_data.strip("[]"), sep=" ")
+        elif not isinstance(road_network_data, np.ndarray):
+            road_network_data = np.array(road_network_data)
+
+        # Reshape back to SL × (2*SP + DL)
+        road_network_tensor = road_network_data.reshape((sl, 2 * sp + dl))
+
+        polylines = []
+        markings = []
+
+        for i in range(sl):
+            # Extract coordinates (first 2*SP elements)
+            coords_flat = road_network_tensor[i, : 2 * sp]
+            coords = coords_flat.reshape((sp, 2))
+            polylines.append(coords)
+
+            # Extract marking encoding (remaining DL elements)
+            marking = road_network_tensor[i, 2 * sp :]
+            markings.append(marking)
+
+        return {
+            "polylines": polylines,
+            "markings": markings,
+            "tensor": road_network_tensor,
+            "dimensions": {"SL": sl, "SP": sp, "DL": dl},
+        }
+    except Exception as e:
+        print(f"Error loading road network from dataframe: {e}")
+        return None

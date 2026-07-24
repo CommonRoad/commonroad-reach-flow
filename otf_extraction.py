@@ -665,6 +665,8 @@ class Runner:
                     driving_corridor_list,
                     scenario_name=self.scenario.scenario_id,
                     expert_trajectory_ground_truth=self.ego_vehicle_trajectory_groundtruth,
+                    scenario=self.scenario,
+                    ccs=self.ccs,
                 )
         except Exception as e:
             print(f"Error saving expert trajectories: {e}")

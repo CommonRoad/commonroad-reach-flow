@@ -5,6 +5,7 @@ Expanded from maxent_deep_irl.environments.toy_mdp.py
 by: Joakim Vik Haukedal
 """
 
+import json
 import typing
 from ast import literal_eval
 from pathlib import Path
@@ -25,6 +26,7 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
 
     metadata = {"render_modes": ["human", "rgb_array"], "render_fps": 200}
     _action_mask_violation_scenarios: set[str] = set()
+    road_network = None  # Class variable to store the road network
 
     @classmethod
     def clear_action_mask_violations(cls) -> None:
@@ -61,6 +63,18 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
         else:
             self.csv_file = csv_filepath
             self.connCompGraph_as_dataframe = pd.read_csv(csv_filepath)
+
+        if self.connCompGraph_as_dataframe.loc[0, "RoadNetwork"] is not None:
+            road_network = json.loads(
+                self.connCompGraph_as_dataframe.loc[
+                    0, "RoadNetwork"
+                ]  # as the road network is static, we can just take it from the first row
+            )
+
+            self.road_network = {
+                "coordinates": torch.as_tensor(road_network["coordinates"], dtype=torch.float32),
+                "markings": torch.as_tensor(road_network["markings"], dtype=torch.float32),
+            }
 
         if initial_state_distribution is None:
             self._initial_state_distribution = torch.distributions.Categorical(
