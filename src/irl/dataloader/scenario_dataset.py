@@ -81,6 +81,10 @@ class ScenarioDataset:
                     f"Missing companion road network file for {fp.name}: expected {road_network_fp}"
                 )
 
+            obstacles_fp = fp.with_name(fp.name.replace("_ConnCompGraph.parquet", "_Obstacles.pt"))
+            if not obstacles_fp.exists():
+                print(f"Warning: missing companion obstacle file for {fp.name}: expected {obstacles_fp}")
+
     def __len__(self) -> int:
         """Return the number of scenarios in the dataset."""
         return len(self.parquet_filepaths)

@@ -88,6 +88,119 @@ class RoadNetworkEncoder(nn.Module):
         return seq, full_mask
 
 
+class ObstacleTrajectoryEncoder(nn.Module):
+    """
+    Collapses each obstacle's variable-length future trajectory (T timesteps,
+    T differing per obstacle within the padded (on, T, state_dim) tensor) into
+    a single fixed-size vector, via the same masked-maxpool trick used for the
+    history branch: a masked PolylineEncoder over the time axis, then a masked
+    max over time.
+
+    Padding timesteps (t >= trajectory_lengths[i]) are excluded from the
+    maxpool. Note this is a *within-trajectory* (time-axis) mask -- it is
+    distinct from the *per-obstacle-slot* validity mask used in ObstacleEncoder
+    (an obstacle can be a real, valid obstacle with a short or empty
+    trajectory; the two concerns don't imply each other).
+    """
+
+    def __init__(self, state_dim: int, dim_out: int, num_layers: int = 2):
+        super().__init__()
+        self.polyline_encoder = PolylineEncoder(dim_in=state_dim, dim_q=dim_out, num_layers=num_layers)
+
+    def forward(self, trajectories, trajectory_lengths):
+        """
+        :param trajectories: (N, T, state_dim) -- N = batch * on, flattened
+        :param trajectory_lengths: (N,) actual valid length per obstacle (0 => no predicted trajectory)
+        :return: (N, dim_out)
+        """
+        n, t, _ = trajectories.shape
+        arange = torch.arange(t, device=trajectories.device).unsqueeze(0)  # (1, T)
+        time_mask = arange >= trajectory_lengths.unsqueeze(1)  # (N, T)  True = pad timestep
+
+        tok = self.polyline_encoder(trajectories, time_mask)  # (N, T, dim_out)
+        tok = tok.masked_fill(time_mask.unsqueeze(-1), float("-inf"))
+        pooled = tok.max(dim=1).values
+        # rows where trajectory_length == 0 (whole thing is padding) -> -inf -> 0.
+        # This correctly produces a zero trajectory-embedding for a *valid* obstacle
+        # that simply has no prediction; ObstacleEncoder's slot mask (from `valid`)
+        # is what decides whether the obstacle itself is attended to at all.
+        pooled = torch.where(torch.isinf(pooled), torch.zeros_like(pooled), pooled)
+        return pooled
+
+
+class ObstacleEncoder(nn.Module):
+    """
+    Encodes up to `on` nearest dynamic obstacles into `on` tokens (analogous to
+    RoadNetworkEncoder's `sl` polyline tokens), so the reward transformer can
+    cross-attend into "what's happening around the ego vehicle" the same way
+    it cross-attends into the road network.
+
+    Each obstacle token fuses four heterogeneous per-obstacle features into
+    ONE vector before self-attention across obstacles (they describe the SAME
+    obstacle, not separate obstacles/timesteps):
+      - type            (type_dim,)                one-hot/multi-hot class
+      - shape           (shape_points, 2)           flattened polygon samples
+      - initial_state   (obstacle_state_dim,)       state at t=0
+      - trajectory      (T, obstacle_state_dim)     variable-length future,
+                         collapsed to (dim_model,) by ObstacleTrajectoryEncoder
+
+    Which of the `on` slots are real obstacles (vs. unused padding, when fewer
+    than `on` obstacles were present in the scene) is read directly from the
+    explicit `valid` tensor produced during extraction -- NOT inferred from
+    trajectory_lengths, types, or any other feature that a genuine obstacle
+    could legitimately have zeroed out.
+    """
+
+    def __init__(self, type_dim: int, shape_points: int, obstacle_state_dim: int, dim_model: int, dropout: float = 0.1):
+        super().__init__()
+        shape_flat_dim = shape_points * 2
+
+        self.trajectory_encoder = ObstacleTrajectoryEncoder(state_dim=obstacle_state_dim, dim_out=dim_model)
+
+        fused_dim = type_dim + shape_flat_dim + obstacle_state_dim + dim_model
+        self.input_proj = nn.Linear(fused_dim, dim_model)
+        self.polyline_encoder = PolylineEncoder(dim_in=dim_model, dim_q=dim_model, num_layers=3)
+
+        self.self_attention = nn.MultiheadAttention(embed_dim=dim_model, num_heads=1, dropout=dropout, batch_first=True)
+        self.norm = nn.LayerNorm(dim_model)
+        self.cls = nn.Parameter(torch.randn(1, 1, dim_model))
+
+    def forward(self, types, shapes, initial_states, trajectories, trajectory_lengths, valid):
+        """
+        :param types:              (1, on, type_dim)
+        :param shapes:             (1, on, shape_points, 2)
+        :param initial_states:     (1, on, obstacle_state_dim)
+        :param trajectories:       (1, on, T, obstacle_state_dim)
+        :param trajectory_lengths: (1, on)
+        :param valid:              (1, on) bool, True = real obstacle, False = padding slot
+        :return: tokens (1, 1+on, dim_model), key_padding_mask (1, 1+on)  True = ignore
+        """
+        batch, on = types.shape[0], types.shape[1]
+        t = trajectories.shape[2]
+
+        traj_flat = trajectories.reshape(batch * on, t, -1)
+        len_flat = trajectory_lengths.reshape(batch * on)
+        traj_embed = self.trajectory_encoder(traj_flat, len_flat).reshape(batch, on, -1)
+
+        shapes_flat = shapes.reshape(batch, on, -1)  # (batch, on, shape_points*2)
+
+        fused = torch.cat([types, shapes_flat, initial_states, traj_embed], dim=-1)
+        tok = self.input_proj(fused)  # (batch, on, dim_model)
+
+        mask = ~valid  # (batch, on)  True = padding slot, straight from extraction
+        tok = self.polyline_encoder(tok, mask)
+
+        cls = self.cls.expand(batch, -1, -1)
+        seq = torch.cat([cls, tok], dim=1)
+        cls_mask = torch.zeros(batch, 1, dtype=torch.bool, device=mask.device)
+        full_mask = torch.cat([cls_mask, mask], dim=1)  # (batch, 1+on)
+
+        attn_out, _ = self.self_attention(seq, seq, seq, key_padding_mask=full_mask)
+        seq = self.norm(seq + attn_out)
+
+        return seq, full_mask
+
+
 class TransformerRewardNetwork(nn.Module):
     """
     Transformer-based reward network for MaxEnt Deep IRL.
@@ -118,6 +231,9 @@ class TransformerRewardNetwork(nn.Module):
         max_history_len: int = 15,
         coord_dim: int | None = None,
         marking_dim: int | None = None,
+        obstacle_type_dim: int | None = None,
+        obstacle_shape_points: int | None = None,
+        obstacle_state_dim: int | None = None,
     ):
         """
         :param num_features: Per-token feature size (n_base_features, NOT multiplied by history depth)
@@ -186,6 +302,23 @@ class TransformerRewardNetwork(nn.Module):
         else:
             self.road_encoder = None
 
+        self.obstacle_encoder = None
+        self.obstacle_type_dim = obstacle_type_dim
+        self.obstacle_shape_points = obstacle_shape_points
+        self.obstacle_state_dim = obstacle_state_dim
+        if obstacle_type_dim is not None and obstacle_shape_points is not None and obstacle_state_dim is not None:
+            self.obstacle_encoder = ObstacleEncoder(
+                type_dim=obstacle_type_dim,
+                shape_points=obstacle_shape_points,
+                obstacle_state_dim=obstacle_state_dim,
+                dim_model=dim_model,
+                dropout=dropout,
+            )
+            self.obstacle_cross_attention = nn.MultiheadAttention(
+                embed_dim=dim_model, num_heads=self.n_heads, dropout=dropout, batch_first=True
+            )
+            self.obstacle_cross_norm = nn.LayerNorm(dim_model)
+
         encoder_layer = nn.TransformerEncoderLayer(
             d_model=self.d_model,
             nhead=self.n_heads,
@@ -210,7 +343,7 @@ class TransformerRewardNetwork(nn.Module):
             if p.dim() > 1:
                 nn.init.xavier_uniform_(p)
 
-    def forward(self, x: torch.Tensor, road_network: dict | None = None) -> torch.Tensor:
+    def forward(self, x: torch.Tensor, road_network: dict | None = None, obstacles: dict | None = None) -> torch.Tensor:
         """
         Args:
             x: One of:
@@ -228,6 +361,12 @@ class TransformerRewardNetwork(nn.Module):
             .expand(), so no memory is duplicated and gradients accumulate correctly.
             If None, or if the network wasn't built with coord_dim/marking_dim, the
             road branch is skipped entirely (fully backward compatible).
+            obstacles: optional dict with "types" (1, n_o), "shapes" (1, n_o), and
+            "initial_states" (1, n_o, state_dim) tensors describing the dynamic obstacle
+            geometry. Shared across the whole batch (it's the same obstacles for every
+            state passed in a given call) — internally broadcast to batch_size via
+            .expand(), so no memory is duplicated and gradients accumulate correctly.
+            If None, the obstacle branch is skipped entirely (fully backward compatible).
         Returns:
             (n_states, 1)  or  scalar tensor for single-sample input
         """
@@ -312,6 +451,24 @@ class TransformerRewardNetwork(nn.Module):
                 query=x, key=road_tokens, value=road_tokens, key_padding_mask=road_mask
             )
             x = self.road_cross_norm(x + cross_out)
+
+        if self.obstacle_encoder is not None and obstacles is not None:
+            obstacle_tokens, obstacle_mask = self.obstacle_encoder(
+                obstacles["types"],
+                obstacles["shapes"],
+                obstacles["initial_states"],
+                obstacles["trajectories"],
+                obstacles["trajectory_lengths"],
+                obstacles["valid"],
+            )  # (1, 1+on, d_model), (1, 1+on)
+
+            obstacle_tokens = obstacle_tokens.expand(batch_size, -1, -1)
+            obstacle_mask = obstacle_mask.expand(batch_size, -1)
+
+            cross_out, _ = self.obstacle_cross_attention(
+                query=x, key=obstacle_tokens, value=obstacle_tokens, key_padding_mask=obstacle_mask
+            )
+            x = self.obstacle_cross_norm(x + cross_out)
 
         # We only ever need the current-state representation, not the history
         # token's own representation. When history is masked, current_token's

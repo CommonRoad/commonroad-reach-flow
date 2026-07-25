@@ -28,6 +28,8 @@ DETERMINISTIC = True  # Set to True to enable deterministic behavior with fixed 
 SP = 10  # Number of points to sample per polyline
 SL = 128  # Number of nearest polylines to select
 DL = 32  # dimension for one-hot encoded lane marking attributes
+# Neighboring obstacles features
+ON = 10  # number of nearest obstacle neighbors included as tensor for the scenario encoder
 
 
 # IRL settings
@@ -64,7 +66,7 @@ USE_WARM_V_INITIALIZATION = True
 USE_WARM_V_INITIALIZATION_ACROSS_EPOCHS = False
 # use saved demonstrations in order to reload already generated demonstrations - speed up
 USE_DEMONSTRATION_CACHE = True
-EARLY_STOPPING = True  # Enable or disable early stopping logic during training
+EARLY_STOPPING = False  # Enable or disable early stopping logic during training
 EARLY_STOPPING_ON_OPT_COLLAPSE = False  # stop training if the optimizer seems to have collapsed
 EARLY_STOPPING_PATIENCE = 5  # Number of epochs without improvement before stopping
 EARLY_STOPPING_DELTA = 1e-4  # Minimum validation improvement required to reset patience
@@ -85,7 +87,7 @@ MLFLOW_DIR = "../../mlflow/"
 highD_scenario_folder = "scenarios/highD_converted/"
 HEURISTIC = "trajectory"  # heuristic of deciding expert trajectory. Can be 'trajectory' or 'area'
 store_DF = GENERATE_DATA or True
-folder_path_DF = "data/trajectories/dataframes/csv_traj_static_costs_road_network_new_file_format/"
+folder_path_DF = "data/trajectories/dataframes/csv_traj_static_costs_road_network_neighbors_new_file_format/"
 
 
 # train val test settings

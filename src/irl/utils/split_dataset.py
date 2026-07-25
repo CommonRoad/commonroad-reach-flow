@@ -94,6 +94,12 @@ def get_companion_files(comp_graph_file: Path) -> list[Path]:
     else:
         print(f"Warning: no companion road network file found for {comp_graph_file.name}")
 
+    obstacles_file = comp_graph_file.with_name(comp_graph_file.name.replace("_ConnCompGraph.parquet", "_Obstacles.pt"))
+    if obstacles_file.exists():
+        files.append(obstacles_file)
+    else:
+        print(f"Warning: no companion obstacle file found for {comp_graph_file.name}")
+
     return files
 
 
@@ -152,9 +158,20 @@ def train_val_test_split(
     test_dir = Path(f"../../../{config.folder_path_DF_test}")
 
     # --- Directory Checks ---
-    planned_train = [f for file in files_train for f in get_companion_files(file)]
-    planned_val = [f for file in files_val for f in get_companion_files(file)]
-    planned_test = [f for file in files_test for f in get_companion_files(file)]
+    planned_train: list[Path] = []
+    for file in files_train:
+        companion_files: list[Path] = get_companion_files(file)
+        planned_train.extend(companion_files)
+
+    planned_val: list[Path] = []
+    for file in files_val:
+        companion_files = get_companion_files(file)
+        planned_val.extend(companion_files)
+
+    planned_test: list[Path] = []
+    for file in files_test:
+        companion_files = get_companion_files(file)
+        planned_test.extend(companion_files)
 
     skip_val = verify_directory_state(val_dir, planned_val, "validation")
     skip_test = verify_directory_state(test_dir, planned_test, "test")
@@ -173,21 +190,24 @@ def train_val_test_split(
 
     if write_train and not skip_train:
         for file in files_train:
-            for companion in get_companion_files(file):
+            companion_files = get_companion_files(file)
+            for companion in companion_files:
                 link_or_copy(companion, train_dir / companion.name, link_mode=link_mode)
     elif write_train and skip_train:
         print("-> Training directory matches perfectly. Skipping write step.")
 
     if not skip_val:
         for file in files_val:
-            for companion in get_companion_files(file):
+            companion_files = get_companion_files(file)
+            for companion in companion_files:
                 link_or_copy(companion, val_dir / companion.name, link_mode=link_mode)
     else:
         print("-> Validation directory matches perfectly. Skipping write step.")
 
     if not skip_test:
         for file in files_test:
-            for companion in get_companion_files(file):
+            companion_files = get_companion_files(file)
+            for companion in companion_files:
                 link_or_copy(companion, test_dir / companion.name, link_mode=link_mode)
     else:
         print("-> Test directory matches perfectly. Skipping write step.")
@@ -252,14 +272,18 @@ def create_training_subset(
     print(f"Using {len(subset_files)} files ({fraction * 100:.1f}% of training data)")
 
     # Validate subset folder state before modifying anything
-    planned_subset = [f for file in subset_files for f in get_companion_files(file)]
+    planned_subset: list[Path] = []
+    for file in subset_files:
+        companion_files = get_companion_files(file)
+        planned_subset.extend(companion_files)
     skip_subset = verify_directory_state(output_dir, planned_subset, "training subset")
 
     if not skip_subset:
         output_dir.mkdir(parents=True, exist_ok=True)
         print("\nCopying/linking files...")
         for file in subset_files:
-            for companion in get_companion_files(file):
+            companion_files = get_companion_files(file)
+            for companion in companion_files:
                 link_or_copy(companion, output_dir / companion.name, link_mode=link_mode)
     else:
         print(f"\n-> Subset location '{output_dir}' matches subset layout perfectly. Skipping write step.")

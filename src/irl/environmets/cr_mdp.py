@@ -26,6 +26,7 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
     metadata = {"render_modes": ["human", "rgb_array"], "render_fps": 200}
     _action_mask_violation_scenarios: set[str] = set()
     road_network = None  # Class variable to store the road network
+    nearest_obstacles = None  # Class variable to store the nearest obstacle tensor
 
     @classmethod
     def clear_action_mask_violations(cls) -> None:
@@ -74,6 +75,23 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
                 "coordinates": road_network["coordinates"].to(torch.float32),
                 "markings": road_network["markings"].to(torch.float32),
             }
+
+        obstacles_path = comp_graph_path.with_name(
+            comp_graph_path.name.replace("_ConnCompGraph.parquet", "_Obstacles.pt")
+        )
+        if obstacles_path.exists():
+            nearest_obstacles = torch.load(obstacles_path, weights_only=True)
+            self.nearest_obstacles = {
+                "types": nearest_obstacles["types"].to(torch.float32),
+                "shapes": nearest_obstacles["shapes"].to(torch.float32),
+                "initial_states": nearest_obstacles["initial_states"].to(torch.float32),
+                "trajectories": nearest_obstacles["trajectories"].to(torch.float32),
+                "trajectory_lengths": nearest_obstacles["trajectory_lengths"].to(torch.int64),
+                "distances": nearest_obstacles["distances"].to(torch.float32),
+                "valid": nearest_obstacles["valid"].to(torch.bool),
+            }
+        else:
+            self.nearest_obstacles = None
 
         if initial_state_distribution is None:
             self._initial_state_distribution = torch.distributions.Categorical(

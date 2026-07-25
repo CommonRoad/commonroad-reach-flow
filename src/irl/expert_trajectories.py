@@ -7,11 +7,12 @@ by: Joakim Vik Haukedal
 
 import os
 import time
-from typing import Literal
+from typing import Any, Literal
 
 import numpy as np
 import pandas as pd
 import torch
+from commonroad.geometry.shape import Circle, Polygon, Rectangle, ShapeGroup
 from commonroad.scenario.trajectory import Trajectory
 
 from irl.utils import config
@@ -199,6 +200,338 @@ def _encode_lane_marking(marking, num_features):
     return encoding
 
 
+def _project_point_onto_reference_path(point, reference_path):
+    """
+    Approximate curvilinear coordinates by projecting onto the reference polyline.
+
+    Used as a fallback when a Cartesian point lies outside the CCS *unique* projection
+    domain but is still near the ego route (common on multi-lane highD roads, where the
+    outer lane can sit just outside the uniqueness border).
+
+    :return: (``[p_lon, p_lat]``, unsigned distance to the path)
+    """
+    point = np.asarray(point, dtype=np.float64)
+    ref = np.asarray(reference_path, dtype=np.float64)
+    if len(ref) < 2:
+        raise ValueError("Reference path must contain at least two vertices")
+
+    segments = ref[1:] - ref[:-1]
+    seg_len2 = np.sum(segments * segments, axis=1)
+    seg_len2 = np.maximum(seg_len2, 1e-12)
+    offset = point - ref[:-1]
+    t = np.clip(np.sum(offset * segments, axis=1) / seg_len2, 0.0, 1.0)
+    projections = ref[:-1] + t[:, np.newaxis] * segments
+    distances = np.linalg.norm(projections - point, axis=1)
+    index = int(np.argmin(distances))
+
+    seg_lengths = np.sqrt(seg_len2)
+    p_lon = float(np.sum(seg_lengths[:index]) + t[index] * seg_lengths[index])
+    tangent = segments[index] / seg_lengths[index]
+    normal = np.array([-tangent[1], tangent[0]], dtype=np.float64)
+    p_lat = float(np.dot(point - projections[index], normal))
+    return np.asarray([p_lon, p_lat], dtype=np.float32), float(distances[index])
+
+
+def _convert_point_to_coords(point, ccs=None, max_fallback_distance: float = 50.0):
+    """
+    Convert a Cartesian point to curvilinear coordinates if a CCS is provided.
+
+    The CCS unique projection domain is only a corridor around the reference path where
+    the Frenet projection is mathematically unique. Being in the CommonRoad scenario does
+    **not** guarantee a point is inside that domain — on highD, vehicles on the outermost
+    lane are often only a few metres from the reference path but still outside the unique
+    border (domain is limited by path geometry, not only ``default_proj_domain_limit``).
+
+    Conversion order:
+    1. Native CCS conversion when the point is inside the projection domain
+    2. Otherwise, nearest-point projection onto ``ccs.reference_path()`` if the distance
+       to the path is ``<= max_fallback_distance``
+    3. Otherwise return None (vehicle is too far from the ego route)
+
+    :param point: Point in Cartesian coordinates [x, y]
+    :param ccs: Curvilinear coordinate system (optional)
+    :param max_fallback_distance: Max distance to the reference path for fallback projection
+    :return: [p_lon, p_lat] if converted, [x, y] if ccs is None, or None if unconvertible
+    """
+    point = np.asarray(point, dtype=np.float32)
+    if ccs is None:
+        return point[:2]
+
+    x, y = float(point[0]), float(point[1])
+    inside_domain = True
+    if hasattr(ccs, "cartesian_point_inside_projection_domain"):
+        inside_domain = bool(ccs.cartesian_point_inside_projection_domain(x, y))
+
+    if inside_domain:
+        try:
+            curv_coords = ccs.convert_to_curvilinear_coords(x, y)
+            return np.asarray([curv_coords[0], curv_coords[1]], dtype=np.float32)
+        except Exception:
+            # Domain check can disagree with convert; fall through to polyline projection
+            pass
+
+    try:
+        reference_path = np.asarray(ccs.reference_path())
+        curv_coords, distance = _project_point_onto_reference_path((x, y), reference_path)
+    except Exception:
+        return None
+
+    if distance > max_fallback_distance:
+        return None
+    return curv_coords
+
+
+def _convert_polyline_to_coords(polyline, ccs=None):
+    """
+    Convert a polyline from Cartesian to curvilinear coordinates.
+
+    Points that cannot be projected near the reference path are skipped. Returns None
+    if fewer than two convertible points remain.
+    """
+    polyline = np.asarray(polyline, dtype=np.float32)
+    if ccs is None:
+        return polyline
+
+    converted = []
+    for point in polyline:
+        curv_point = _convert_point_to_coords(point, ccs=ccs)
+        if curv_point is not None:
+            converted.append(curv_point)
+
+    if len(converted) < 2:
+        return None
+    return np.asarray(converted, dtype=np.float32)
+
+
+def _shape_vertices_from_commonroad_shape(shape: Any):
+    match shape:
+        case Rectangle() as rect:
+            return rect.vertices
+        case Circle() as circ:
+            return Polygon(circ.shapely_object.buffer(0.01).exterior).vertices
+        case Polygon() as poly:
+            return poly.vertices
+        case ShapeGroup() as group:
+            vertices = []
+            for sub_shape in group.shapes:
+                sub_vertices = _shape_vertices_from_commonroad_shape(sub_shape)
+                if sub_vertices is not None:
+                    vertices.extend(sub_vertices)
+            return np.asarray(vertices) if vertices else None
+        case _:
+            return None
+
+
+def _encode_obstacle_type(obstacle, num_features: int = 10):
+    encoding = np.zeros(num_features, dtype=np.float32)
+    obstacle_type = str(getattr(obstacle, "obstacle_type", "unknown")).lower()
+
+    type_to_index = {
+        "car": 1,
+        "truck": 2,
+        "bus": 3,
+        "pedestrian": 4,
+        "bicycle": 5,
+        "motorcycle": 6,
+        "train": 7,
+        "priority": 8,
+        "parked": 9,
+    }
+
+    for key, index in type_to_index.items():
+        if key in obstacle_type and index < num_features:
+            encoding[index] = 1.0
+            return encoding
+
+    encoding[0] = 1.0
+    return encoding
+
+
+def _state_to_tensor(state: Any, ccs=None):
+    """
+    Convert a CommonRoad state to a fixed feature vector.
+
+    :return: Array ``[time, p_lon, p_lat, v, a, orientation, yaw_rate]``, or None if the
+        position cannot be converted into the CCS projection domain.
+    """
+    position = _convert_point_to_coords(state.position, ccs=ccs)
+    if position is None:
+        return None
+
+    velocity = float(getattr(state, "velocity", 0.0) or 0.0)
+    acceleration = float(getattr(state, "acceleration", 0.0) or 0.0)
+    orientation = float(getattr(state, "orientation", 0.0) or 0.0)
+    yaw_rate = float(getattr(state, "yaw_rate", 0.0) or 0.0)
+    time_step = float(getattr(state, "time_step", 0.0) or 0.0)
+
+    return np.asarray(
+        [time_step, position[0], position[1], velocity, acceleration, orientation, yaw_rate], dtype=np.float32
+    )
+
+
+def _trajectory_to_tensor(trajectory: Trajectory | None, max_length: int, ccs=None):
+    """
+    Convert a trajectory to a padded tensor, skipping states outside the CCS domain.
+
+    :return: (tensor of shape ``[max_length, 7]``, number of valid converted states)
+    """
+    state_dim = 7
+    tensor = np.zeros((max_length, state_dim), dtype=np.float32)
+    length = 0
+
+    if trajectory is None or not trajectory.state_list:
+        return tensor, length
+
+    for state in trajectory.state_list[:max_length]:
+        state_tensor = _state_to_tensor(state, ccs=ccs)
+        if state_tensor is None:
+            continue
+        tensor[length] = state_tensor
+        length += 1
+
+    return tensor, length
+
+
+def _extract_nearest_dynamic_obstacles(scenario, initial_position, on=config.ON, ccs=None, shape_points=config.SP):
+    """
+    Extract the ON nearest dynamic obstacles relative to the ego initial position.
+
+    Coordinate conventions (important — do not convert twice):
+    - ``initial_position`` (ego): already in curvilinear coords ``[p_lon, p_lat]``.
+      Converted upstream in ``otf_extraction.Runner._convert_trajectory_to_curvilinear``.
+      Must not be passed through the CCS again.
+    - Obstacle ``initial_state``, prediction trajectories, and shapes from ``scenario``:
+      still Cartesian ``[x, y]``. Only the ego ground-truth trajectory is converted in
+      ``otf_extraction``; ``scenario.dynamic_obstacles`` are left unchanged. These must
+      be converted here via ``ccs`` when a CCS is provided.
+
+    Obstacles that cannot be projected near the ego reference path are skipped. Note that
+    highD vehicles can be on the road yet outside the CCS *unique* projection domain
+    (outer lanes); those are still converted via nearest-path fallback in
+    ``_convert_point_to_coords``.
+
+    :param scenario: CommonRoad scenario (obstacle positions remain Cartesian)
+    :param initial_position: Ego initial position in curvilinear coords [p_lon, p_lat]
+    :param on: Number of nearest obstacles to keep
+    :param ccs: Curvilinear coordinate system used to convert obstacle Cartesian states
+    :param shape_points: Number of points to sample per obstacle shape
+    """
+    dynamic_obstacles = list(getattr(scenario, "dynamic_obstacles", []) or [])
+    # Ego position is already curvilinear — do not convert again
+    initial_position = np.asarray(initial_position[:2], dtype=np.float32)
+
+    obstacle_type_dim = 10
+    obstacle_state_dim = 7
+    shape_tensor_shape = (on, shape_points, 2)
+    empty_obstacle_tensor = {
+        "types": np.zeros((on, obstacle_type_dim), dtype=np.float32),
+        "shapes": np.zeros(shape_tensor_shape, dtype=np.float32),
+        "initial_states": np.zeros((on, obstacle_state_dim), dtype=np.float32),
+        "trajectories": np.zeros((on, 1, obstacle_state_dim), dtype=np.float32),
+        "trajectory_lengths": np.zeros((on,), dtype=np.int64),
+        "distances": np.zeros((on,), dtype=np.float32),
+        "valid": np.zeros((on,), dtype=bool),
+    }
+    if not dynamic_obstacles:
+        return empty_obstacle_tensor
+
+    obstacle_entries = []
+    skipped_outside_domain = 0
+    for obstacle in dynamic_obstacles:
+        try:
+            initial_state = obstacle.initial_state
+            # Scenario obstacle states are Cartesian and need CCS conversion
+            obstacle_position = _convert_point_to_coords(initial_state.position, ccs=ccs)
+            if obstacle_position is None:
+                skipped_outside_domain += 1
+                continue
+
+            distance = float(np.linalg.norm(obstacle_position - initial_position))
+
+            shape = getattr(obstacle, "obstacle_shape", None)
+            if shape is None and hasattr(obstacle, "occupancy_at_time"):
+                occupancy = obstacle.occupancy_at_time(getattr(initial_state, "time_step", 0))
+                shape = occupancy.shape if occupancy is not None else None
+
+            shape_vertices = _shape_vertices_from_commonroad_shape(shape) if shape is not None else None
+            if shape_vertices is not None and len(shape_vertices) >= 2:
+                # Shape vertices are Cartesian (body frame placed in scenario coords)
+                shape_vertices = _convert_polyline_to_coords(shape_vertices, ccs=ccs)
+                sampled_shape = (
+                    _sample_polyline_uniformly(np.asarray(shape_vertices, dtype=np.float32), shape_points)
+                    if shape_vertices is not None
+                    else None
+                )
+            else:
+                sampled_shape = None
+
+            if sampled_shape is None:
+                sampled_shape = np.zeros((shape_points, 2), dtype=np.float32)
+
+            prediction = getattr(obstacle, "prediction", None)
+            trajectory = getattr(prediction, "trajectory", None) if prediction is not None else None
+            # Prediction trajectories on the scenario are Cartesian; convert via ccs
+            if trajectory is not None and trajectory.state_list:
+                trajectory_tensor, trajectory_length = _trajectory_to_tensor(
+                    trajectory, max_length=len(trajectory.state_list), ccs=ccs
+                )
+            else:
+                trajectory_tensor, trajectory_length = _trajectory_to_tensor(None, max_length=1, ccs=ccs)
+
+            initial_state_tensor = _state_to_tensor(initial_state, ccs=ccs)
+            if initial_state_tensor is None:
+                skipped_outside_domain += 1
+                continue
+
+            obstacle_entries.append(
+                {
+                    "distance": distance,
+                    "type": _encode_obstacle_type(obstacle, obstacle_type_dim),
+                    "shape": sampled_shape,
+                    "initial_state": initial_state_tensor,
+                    "trajectory": trajectory_tensor,
+                    "trajectory_length": trajectory_length,
+                }
+            )
+        except Exception as e:
+            print(f"Warning: Could not extract obstacle representation: {e}")
+
+    if skipped_outside_domain > 0:
+        print(
+            f"Skipped {skipped_outside_domain} dynamic obstacle(s) outside the CCS projection domain "
+            f"(Cartesian positions not uniquely projectable onto the ego reference path)."
+        )
+
+    if not obstacle_entries:
+        return empty_obstacle_tensor
+
+    obstacle_entries.sort(key=lambda item: item["distance"])
+    obstacle_entries = obstacle_entries[:on]
+
+    max_trajectory_length = max(max(entry["trajectory_length"], 1) for entry in obstacle_entries)
+
+    obstacle_tensor = {
+        "types": np.zeros((on, obstacle_type_dim), dtype=np.float32),
+        "shapes": np.zeros(shape_tensor_shape, dtype=np.float32),
+        "initial_states": np.zeros((on, obstacle_state_dim), dtype=np.float32),
+        "trajectories": np.zeros((on, max_trajectory_length, obstacle_state_dim), dtype=np.float32),
+        "trajectory_lengths": np.zeros((on,), dtype=np.int64),
+        "distances": np.zeros((on,), dtype=np.float32),
+        "valid": np.zeros((on,), dtype=bool),
+    }
+
+    for index, entry in enumerate(obstacle_entries):
+        obstacle_tensor["types"][index] = entry["type"]
+        obstacle_tensor["shapes"][index] = entry["shape"]
+        obstacle_tensor["initial_states"][index] = entry["initial_state"]
+        obstacle_tensor["trajectories"][index, : entry["trajectory_length"]] = entry["trajectory"]
+        obstacle_tensor["trajectory_lengths"][index] = entry["trajectory_length"]
+        obstacle_tensor["distances"][index] = entry["distance"]
+        obstacle_tensor["valid"][index] = True  # real obstacle, regardless of trajectory_length
+
+    return obstacle_tensor
+
+
 def generate_demonstrations(agent, mdp, n_trajectories, jitter=0, seed=0, full_coverage: bool = False):
     """
     Uses the expert agent to traverse the environment and generate (state, action) demonstrations
@@ -317,8 +650,10 @@ def save_conncomp_graph_as_dataframe(
 
     # Extract road network information if scenario is provided
     road_network_tensor = None
+    obstacle_tensor = None
     if scenario is not None and expert_trajectory_ground_truth is not None:
         print("=====Extracting road network information=====")
+        # expert_trajectory_ground_truth is already in curvilinear coords (see otf_extraction)
         initial_state = expert_trajectory_ground_truth.state_list[0]
         initial_position = np.array(initial_state.position)
 
@@ -333,6 +668,16 @@ def save_conncomp_graph_as_dataframe(
             )
         else:
             print("Warning: Could not extract road network from scenario")
+
+        print("=====Extracting nearest obstacle information=====")
+        obstacle_tensor = _extract_nearest_dynamic_obstacles(
+            scenario, initial_position, on=config.ON, ccs=ccs, shape_points=config.SP
+        )
+        print(
+            f"Obstacle types shape: {obstacle_tensor['types'].shape}, "
+            f"Obstacle shapes shape: {obstacle_tensor['shapes'].shape}, "
+            f"Obstacle trajectories shape: {obstacle_tensor['trajectories'].shape}"
+        )
     elif scenario is None and expert_trajectory_ground_truth is not None:
         print("Warning: Scenario not provided. Road network information will not be extracted.")
     elif ccs is None and scenario is not None and expert_trajectory_ground_truth is not None:
@@ -529,6 +874,7 @@ def save_conncomp_graph_as_dataframe(
         comp_path = f"{config.folder_path_DF}{stem}_ConnCompGraph.parquet"
         # save tensor data as pytorch tensor
         road_network_path = f"{config.folder_path_DF}{stem}_RoadNetwork.pt"
+        obstacle_path = f"{config.folder_path_DF}{stem}_Obstacles.pt"
 
         reach_graph_dataframe.to_parquet(reach_path, index=False)
         comp_graph_dataframe.to_parquet(comp_path, index=False)
@@ -540,6 +886,20 @@ def save_conncomp_graph_as_dataframe(
                     "markings": torch.as_tensor(road_network_tensor["markings"], dtype=torch.float32),
                 },
                 road_network_path,
+            )
+
+        if obstacle_tensor is not None:
+            torch.save(
+                {
+                    "types": torch.as_tensor(obstacle_tensor["types"], dtype=torch.float32),
+                    "shapes": torch.as_tensor(obstacle_tensor["shapes"], dtype=torch.float32),
+                    "initial_states": torch.as_tensor(obstacle_tensor["initial_states"], dtype=torch.float32),
+                    "trajectories": torch.as_tensor(obstacle_tensor["trajectories"], dtype=torch.float32),
+                    "trajectory_lengths": torch.as_tensor(obstacle_tensor["trajectory_lengths"], dtype=torch.int64),
+                    "distances": torch.as_tensor(obstacle_tensor["distances"], dtype=torch.float32),
+                    "valid": torch.as_tensor(obstacle_tensor["valid"], dtype=torch.bool),
+                },
+                obstacle_path,
             )
 
 

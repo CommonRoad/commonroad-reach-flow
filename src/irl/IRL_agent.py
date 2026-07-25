@@ -40,6 +40,23 @@ def _road_network_tensors(env, device="cpu"):
     }
 
 
+def _neighbors_tensors(env, device="cpu"):
+    base_env = env
+    while hasattr(base_env, "base_mdp"):
+        base_env = base_env.base_mdp
+    neighbors = getattr(base_env, "nearest_obstacles", None)
+    if neighbors is None:
+        return None
+    return {
+        "types": neighbors["types"].unsqueeze(0).to(device),
+        "shapes": neighbors["shapes"].unsqueeze(0).to(device),
+        "initial_states": neighbors["initial_states"].unsqueeze(0).to(device),
+        "trajectories": neighbors["trajectories"].unsqueeze(0).to(device),
+        "trajectory_lengths": neighbors["trajectory_lengths"].unsqueeze(0).to(device),
+        "valid": neighbors["valid"].unsqueeze(0).to(device),
+    }
+
+
 class MaximumEntropyDeepIRL:
     def __init__(
         self,
@@ -97,6 +114,7 @@ class MaximumEntropyDeepIRL:
         self.verbose = verbose
 
         self._road_network = _road_network_tensors(self.env, device=self.device)
+        self._obstacles = _neighbors_tensors(self.env, device=self.device)
 
         self.grad_clip_norm = grad_clip_norm
 
@@ -127,7 +145,9 @@ class MaximumEntropyDeepIRL:
 
             features_at_step = self.env.feature_matrix[feature_index]
             rewards_at_step.append(
-                self.reward_net(features_at_step.unsqueeze(0), road_network=self._road_network)
+                self.reward_net(
+                    features_at_step.unsqueeze(0), road_network=self._road_network, obstacles=self._obstacles
+                )
                 .flatten()
                 .detach()
                 .numpy()[0]
@@ -260,7 +280,9 @@ class MaximumEntropyDeepIRL:
         for iteration in range(self.iterations):
             if self.verbose:
                 print(f"{iteration + 1}/{self.iterations}", end=", ")
-            reward_estimation = self.reward_net(features, road_network=self._road_network).flatten()
+            reward_estimation = self.reward_net(
+                features, road_network=self._road_network, obstacles=self._obstacles
+            ).flatten()
 
             with torch.no_grad():
                 batch_mean = reward_estimation.mean()
@@ -347,7 +369,9 @@ class MaximumEntropyDeepIRL:
             # "value_functions": learned_value_function,
         }
 
-        reward = self.reward_net(features, road_network=self._road_network).flatten()  # Final reward prediction
+        reward = self.reward_net(
+            features, road_network=self._road_network, obstacles=self._obstacles
+        ).flatten()  # Final reward prediction
 
         return reward, metrics, learned_value_function
 
@@ -464,6 +488,9 @@ class MaximumEntropyDeepIRL:
                         "use_positional_encoding": self.reward_net.use_positional_encoding,
                         "coord_dim": self.reward_net.coord_dim,
                         "marking_dim": self.reward_net.marking_dim,
+                        "obstacle_type_dim": self.reward_net.obstacle_type_dim,
+                        "obstacle_shape_points": self.reward_net.obstacle_shape_points,
+                        "obstacle_state_dim": self.reward_net.obstacle_state_dim,
                     },
                     savepath,
                 )
@@ -508,8 +535,11 @@ def load_network_checkpoint(model_path=None):
         dim_feedforward = checkpoint.get("d_feedforward", 128)
         dropout = checkpoint.get("dropout", 0.1)
         use_pos_enc = checkpoint.get("use_positional_encoding", False)
-        coord_dim = checkpoint.get("coord_dim", 2 * config.SP)
-        marking_dim = checkpoint.get("marking_dim", config.DL)
+        coord_dim = checkpoint.get("coord_dim", None)
+        marking_dim = checkpoint.get("marking_dim", None)
+        obstacle_type_dim = checkpoint.get("obstacle_type_dim", None)
+        obstacle_shape_points = checkpoint.get("obstacle_shape_points", None)
+        obstacle_state_dim = checkpoint.get("obstacle_state_dim", None)
 
         # n_features in the checkpoint was saved before the 3D refactor and
         # may encode the old flat size (n_base * (1 + depth)).  Normalise it.
@@ -532,6 +562,9 @@ def load_network_checkpoint(model_path=None):
             use_positional_encoding=use_pos_enc,
             coord_dim=coord_dim,
             marking_dim=marking_dim,
+            obstacle_type_dim=obstacle_type_dim,
+            obstacle_shape_points=obstacle_shape_points,
+            obstacle_state_dim=obstacle_state_dim,
         )
 
         try:

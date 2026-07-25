@@ -157,6 +157,9 @@ class ScenarioDataLoader:
         road_network_fp = filepath.with_name(filepath.name.replace("_ConnCompGraph.parquet", "_RoadNetwork.pt"))
         road_network_mtime = os.path.getmtime(road_network_fp) if road_network_fp.exists() else 0.0
 
+        obstacles_fp = filepath.with_name(filepath.name.replace("_ConnCompGraph.parquet", "_Obstacles.pt"))
+        obstacles_mtime = os.path.getmtime(obstacles_fp) if obstacles_fp.exists() else 0.0
+
         # File modification time to detect if the source parquet file changed
         mtime = os.path.getmtime(filepath) if filepath.exists() else 0.0
 
@@ -167,6 +170,7 @@ class ScenarioDataLoader:
             "folder_path": str(folder_path),
             "mtime": mtime,
             "road_network_mtime": road_network_mtime,
+            "obstacles_mtime": obstacles_mtime,
             "n_trajectories": n_trajectories,
             "discount_factor": discount_factor,
             "seed": seed,
