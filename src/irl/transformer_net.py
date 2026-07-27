@@ -152,13 +152,54 @@ class ObstacleEncoder(nn.Module):
     """
 
     def __init__(self, type_dim: int, shape_points: int, obstacle_state_dim: int, dim_model: int, dropout: float = 0.1):
+        """
+        :param type_dim: Width of the one-hot/multi-hot obstacle-class encoding
+            (last dim of `types`, shape (1, on, type_dim)). Comes from
+            `_encode_obstacle_type`'s `obstacle_type_dim`. Feeds directly into `fused_dim`
+            below, unchanged (no separate projection for this feature alone).
+        :param shape_points: Number of sampled polygon points per obstacle shape
+            (second-to-last dim of `shapes`, shape (1, on, shape_points, 2)).
+            Comes from `config.SP` / `shape_points` arg in
+            `_extract_nearest_dynamic_obstacles`. Gets flattened to
+            `shape_flat_dim = shape_points * 2` (x,y per point) before fusing,
+            since `shapes` arrives as (batch, on, shape_points, 2) but `fused`
+            needs a single flat feature axis per obstacle token.
+        :param obstacle_state_dim: Width of a single obstacle kinematic state
+            (last dim of `initial_states`, shape (1, on, obstacle_state_dim)).
+            Comes from `_state_to_tensor`'s output width (coming from
+            `_extract_nearest_dynamic_obstacles`). NOTE: this is also the
+            per-timestep feature width of `trajectories` (1, on, T,
+            obstacle_state_dim) and therefore the `state_dim` that would be
+            passed to `ObstacleTrajectoryEncoder` if/when the trajectory
+            branch is re-enabled (currently commented out below).
+        :param dim_model: Output width of the whole encoder -- the size every
+            obstacle token (and the CLS token) has AFTER `input_proj`, i.e. the
+            dimension the rest of the transformer (self_attention, and
+            downstream cross-attention in TransformerRewardNetwork) actually
+            operates in. Fixed to match TransformerRewardNetwork's own
+            `dim_model` so obstacle tokens and [current, history] tokens live
+            in the same space for cross-attention. NOT the same axis as any of
+            the three dims above -- those describe raw INPUT feature widths,
+            this describes the shared OUTPUT width everything gets projected
+            into by `input_proj` (fused_dim -> dim_model).
+        """
         super().__init__()
-        shape_flat_dim = shape_points * 2
+        # shape_flat_dim = shape_points * 2
 
         self.trajectory_encoder = ObstacleTrajectoryEncoder(state_dim=obstacle_state_dim, dim_out=dim_model)
 
-        fused_dim = type_dim + shape_flat_dim + obstacle_state_dim + dim_model
-        self.input_proj = nn.Linear(fused_dim, dim_model)
+        # Per-modality projections instead of concat+linear: each feature gets its own
+        # small linear layer into dim_model BEFORE combining, so no modality dominates
+        # the fused token just because it happens to have more raw dimensions
+        # (this was the mechanism behind shape/trajectory cancelling each other out).
+        self.type_proj = nn.Linear(type_dim, dim_model)
+        self.state_proj = nn.Linear(obstacle_state_dim, dim_model)
+        self.traj_proj = nn.Linear(dim_model, dim_model)  # traj_embed is already dim_model-wide
+        # self.shape_proj = nn.Linear(shape_flat_dim, dim_model)  # re-enable when shape comes back
+
+        self.fusion_norm = nn.LayerNorm(dim_model)
+        self.fusion_act = nn.ReLU()
+
         self.polyline_encoder = PolylineEncoder(dim_in=dim_model, dim_q=dim_model, num_layers=3)
 
         self.self_attention = nn.MultiheadAttention(embed_dim=dim_model, num_heads=1, dropout=dropout, batch_first=True)
@@ -182,10 +223,11 @@ class ObstacleEncoder(nn.Module):
         len_flat = trajectory_lengths.reshape(batch * on)
         traj_embed = self.trajectory_encoder(traj_flat, len_flat).reshape(batch, on, -1)
 
-        shapes_flat = shapes.reshape(batch, on, -1)  # (batch, on, shape_points*2)
+        # shapes_flat = shapes.reshape(batch, on, -1)  # (batch, on, shape_points*2)
 
-        fused = torch.cat([types, shapes_flat, initial_states, traj_embed], dim=-1)
-        tok = self.input_proj(fused)  # (batch, on, dim_model)
+        fused = self.type_proj(types) + self.state_proj(initial_states) + self.traj_proj(traj_embed)
+        # fused = fused + self.shape_proj(shapes_flat)  # re-enable when shape comes back
+        tok = self.fusion_act(self.fusion_norm(fused))  # (batch, on, dim_model)
 
         mask = ~valid  # (batch, on)  True = padding slot, straight from extraction
         tok = self.polyline_encoder(tok, mask)
@@ -299,6 +341,7 @@ class TransformerRewardNetwork(nn.Module):
                 embed_dim=dim_model, num_heads=self.n_heads, dropout=dropout, batch_first=True
             )
             self.road_cross_norm = nn.LayerNorm(dim_model)
+            self.road_gate = nn.Parameter(torch.tensor(0.0))
         else:
             self.road_encoder = None
 
@@ -318,6 +361,7 @@ class TransformerRewardNetwork(nn.Module):
                 embed_dim=dim_model, num_heads=self.n_heads, dropout=dropout, batch_first=True
             )
             self.obstacle_cross_norm = nn.LayerNorm(dim_model)
+            self.obstacle_gate = nn.Parameter(torch.tensor(0.0))  # starts closed, opens as training finds it useful
 
         encoder_layer = nn.TransformerEncoderLayer(
             d_model=self.d_model,
@@ -450,7 +494,7 @@ class TransformerRewardNetwork(nn.Module):
             cross_out, _ = self.road_cross_attention(
                 query=x, key=road_tokens, value=road_tokens, key_padding_mask=road_mask
             )
-            x = self.road_cross_norm(x + cross_out)
+            x = self.road_cross_norm(x + self.road_gate * cross_out)
 
         if self.obstacle_encoder is not None and obstacles is not None:
             obstacle_tokens, obstacle_mask = self.obstacle_encoder(
@@ -468,7 +512,7 @@ class TransformerRewardNetwork(nn.Module):
             cross_out, _ = self.obstacle_cross_attention(
                 query=x, key=obstacle_tokens, value=obstacle_tokens, key_padding_mask=obstacle_mask
             )
-            x = self.obstacle_cross_norm(x + cross_out)
+            x = self.obstacle_cross_norm(x + self.obstacle_gate * cross_out)
 
         # We only ever need the current-state representation, not the history
         # token's own representation. When history is masked, current_token's

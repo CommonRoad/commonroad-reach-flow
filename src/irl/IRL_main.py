@@ -329,7 +329,7 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
             raise RuntimeError("Could not find a scenario with a road_network to infer coord_dim/marking_dim.")
         coord_dim = sample_road_network["coordinates"].shape[-1]
         marking_dim = sample_road_network["markings"].shape[-1]
-        number_lanes = sample_road_network["cooridnates"].shape[0]
+        number_lanes = sample_road_network["coordinates"].shape[0]
 
         sample_neighbors = get_sample_neighbors(dataloader)
         if sample_neighbors is None:
