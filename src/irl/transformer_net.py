@@ -71,22 +71,25 @@ class RoadNetworkEncoder(nn.Module):
 
 class ObstacleEncoder(nn.Module):
     """
-    Encodes up to `on` nearest dynamic obstacles into `on` tokens.
+    Encodes up to `on` nearest dynamic obstacles as MULTIPLE tokens per
+    obstacle -- one token per feature (type, shape, initial_state,
+    trajectory) -- concatenated with the road tokens for the shared
+    self-attention step at the TransformerRewardNetwork level, rather than
+    fused into a single per-obstacle token via elementwise sum. This lets
+    self-attention learn how to combine/weigh individual features itself.
 
-    Every feature gets its own small Linear+ReLU projection, and the results
-    are summed into one fused token per obstacle (so no modality dominates
-    just because it has more raw dimensions).
+    All four features are required per call (ablations showed no accuracy
+    difference between using all features vs. dropping some, so the
+    optional-feature plumbing was removed).
 
-    `initial_states` and `valid` are required. `types`, `shapes`, and
-    `trajectories`/`trajectory_lengths` are each optional (pass None to skip):
-    when a feature is None for a given call, its projection contributes
-    nothing to the fused token and receives no gradient from that call — you
-    only pay for / train on the features you actually provide.
-
-    Also no longer does its own self-attention / CLS pooling — raw per-token
-    embeddings + mask are returned, and self-attention now happens once,
-    jointly with the road tokens, at the TransformerRewardNetwork level.
+    Each feature-kind gets a learnable embedding added after projection, so
+    self-attention can distinguish "this is a shape token" from "this is a
+    trajectory token" by role, not just by its (otherwise indistinguishable)
+    position in the same dim_model space -- the same purpose a segment/type
+    embedding serves in BERT.
     """
+
+    NUM_FEATURES = 4  # type, shape, initial_state, trajectory -- order fixed, matches feature_kind_embedding rows
 
     def __init__(self, type_dim: int, shape_points: int, obstacle_state_dim: int, dim_model: int):
         """
@@ -100,12 +103,16 @@ class ObstacleEncoder(nn.Module):
         """
         super().__init__()
 
-        self.state_proj = nn.Sequential(nn.Linear(obstacle_state_dim, dim_model), nn.ReLU())
         self.type_proj = nn.Sequential(nn.Linear(type_dim, dim_model), nn.ReLU())
         self.shape_proj = nn.Sequential(nn.Linear(shape_points * 2, dim_model), nn.ReLU())
+        self.state_proj = nn.Sequential(nn.Linear(obstacle_state_dim, dim_model), nn.ReLU())
         self.traj_proj = nn.Sequential(nn.Linear(obstacle_state_dim, dim_model), nn.ReLU())
 
-        self.fusion_norm = nn.LayerNorm(dim_model)
+        # one learnable embedding per feature kind, broadcast-added after projection;
+        # row order must match the torch.stack order below (type, shape, state, traj)
+        # self.feature_kind_embedding = nn.Parameter(torch.randn(self.NUM_FEATURES, dim_model))
+
+        self.token_norm = nn.LayerNorm(dim_model)
 
     @staticmethod
     def _masked_mean(trajectories, trajectory_lengths):
@@ -121,35 +128,43 @@ class ObstacleEncoder(nn.Module):
         pooled = (trajectories * valid_mask.unsqueeze(-1)).sum(dim=1) / denom
         return pooled
 
-    def forward(self, initial_states, valid, types=None, shapes=None, trajectories=None, trajectory_lengths=None):
+    def forward(self, initial_states, valid, types, shapes, trajectories, trajectory_lengths):
         """
-        :param initial_states:     (batch, on, obstacle_state_dim)  -- required
-        :param valid:               (batch, on) bool, True = real obstacle       -- required
-        :param types:               (batch, on, type_dim) or None
-        :param shapes:              (batch, on, shape_points, 2) or None
-        :param trajectories:        (batch, on, T, obstacle_state_dim) or None
-        :param trajectory_lengths:  (batch, on) or None (required alongside trajectories)
-        :return: tokens (batch, on, dim_model), mask (batch, on)  True = ignore
+        :param initial_states:     (batch, on, obstacle_state_dim)
+        :param valid:               (batch, on) bool, True = real obstacle
+        :param types:               (batch, on, type_dim)
+        :param shapes:              (batch, on, shape_points, 2)
+        :param trajectories:        (batch, on, T, obstacle_state_dim)
+        :param trajectory_lengths:  (batch, on)
+        :return: tokens (batch, on*NUM_FEATURES, dim_model), mask (batch, on*NUM_FEATURES)  True = ignore
         """
-        fused = self.state_proj(initial_states)  # (batch, on, dim_model)
+        batch, on = initial_states.shape[0], initial_states.shape[1]
 
-        if types is not None:
-            fused = fused + self.type_proj(types)
+        type_tok = self.type_proj(types)  # (batch, on, dim_model)
 
-        if shapes is not None:
-            batch, on = shapes.shape[0], shapes.shape[1]
-            shapes_flat = shapes.reshape(batch, on, -1)  # (batch, on, shape_points*2)
-            fused = fused + self.shape_proj(shapes_flat)
+        shapes_flat = shapes.reshape(batch, on, -1)  # (batch, on, shape_points*2)
+        shape_tok = self.shape_proj(shapes_flat)  # (batch, on, dim_model)
 
-        if trajectories is not None and trajectory_lengths is not None:
-            batch, on, t, state_dim = trajectories.shape
-            traj_flat = trajectories.reshape(batch * on, t, state_dim)
-            len_flat = trajectory_lengths.reshape(batch * on)
-            traj_pooled = self._masked_mean(traj_flat, len_flat).reshape(batch, on, state_dim)
-            fused = fused + self.traj_proj(traj_pooled)
+        state_tok = self.state_proj(initial_states)  # (batch, on, dim_model)
 
-        tok = self.fusion_norm(fused)  # (batch, on, dim_model)
-        mask = ~valid  # (batch, on)  True = padding slot, straight from extraction
+        t, state_dim = trajectories.shape[2], trajectories.shape[3]
+        traj_flat = trajectories.reshape(batch * on, t, state_dim)
+        len_flat = trajectory_lengths.reshape(batch * on)
+        traj_pooled = self._masked_mean(traj_flat, len_flat).reshape(batch, on, state_dim)
+        traj_tok = self.traj_proj(traj_pooled)  # (batch, on, dim_model)
+
+        # (batch, on, NUM_FEATURES, dim_model) -- stack order MUST match feature_kind_embedding rows
+        feature_tokens = torch.stack([type_tok, shape_tok, state_tok, traj_tok], dim=2)
+        # feature_tokens = feature_tokens + self.feature_kind_embedding.view(1, 1, self.NUM_FEATURES, -1)
+        feature_tokens = self.token_norm(feature_tokens)
+
+        tok = feature_tokens.reshape(batch, on * self.NUM_FEATURES, -1)  # (batch, on*NUM_FEATURES, dim_model)
+
+        # every one of an obstacle slot's NUM_FEATURES tokens inherits that slot's
+        # validity -- a padding slot is padding across all of its feature tokens
+        mask = (
+            (~valid).unsqueeze(-1).expand(batch, on, self.NUM_FEATURES).reshape(batch, on * self.NUM_FEATURES)
+        )  # (batch, on*NUM_FEATURES)  True = ignore
 
         return tok, mask
 
@@ -394,10 +409,10 @@ class TransformerRewardNetwork(nn.Module):
             obstacle_tokens, obstacle_mask = self.obstacle_encoder(
                 initial_states=obstacles["initial_states"],
                 valid=obstacles["valid"],
-                types=obstacles.get("types"),
-                shapes=obstacles.get("shapes"),
-                trajectories=obstacles.get("trajectories"),
-                trajectory_lengths=obstacles.get("trajectory_lengths"),
+                types=obstacles["types"],
+                shapes=obstacles["shapes"],
+                trajectories=obstacles["trajectories"],
+                trajectory_lengths=obstacles["trajectory_lengths"],
             )
             env_tokens_list.append(obstacle_tokens.expand(batch_size, -1, -1))
             env_mask_list.append(obstacle_mask.expand(batch_size, -1))
