@@ -394,10 +394,10 @@ class TransformerRewardNetwork(nn.Module):
             obstacle_tokens, obstacle_mask = self.obstacle_encoder(
                 initial_states=obstacles["initial_states"],
                 valid=obstacles["valid"],
-                # types=obstacles.get("types"),
-                # shapes=obstacles.get("shapes"),
-                # trajectories=obstacles.get("trajectories"),
-                # trajectory_lengths=obstacles.get("trajectory_lengths"),
+                types=obstacles.get("types"),
+                shapes=obstacles.get("shapes"),
+                trajectories=obstacles.get("trajectories"),
+                trajectory_lengths=obstacles.get("trajectory_lengths"),
             )
             env_tokens_list.append(obstacle_tokens.expand(batch_size, -1, -1))
             env_mask_list.append(obstacle_mask.expand(batch_size, -1))
