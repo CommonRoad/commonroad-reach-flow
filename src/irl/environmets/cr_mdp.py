@@ -81,12 +81,22 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
         )
         if obstacles_path.exists():
             nearest_obstacles = torch.load(obstacles_path, weights_only=True)
+
+            k = 15  # load max 10 trajectories for each obstacle
+
+            trajectories = nearest_obstacles["trajectories"].to(torch.float32)
+            trajectory_lengths = nearest_obstacles["trajectory_lengths"].to(torch.int64)
+
+            if k < trajectories.shape[1]:
+                trajectories = trajectories[:, :k, :]
+                trajectory_lengths = trajectory_lengths.clamp(max=k)
+
             self.nearest_obstacles = {
                 "types": nearest_obstacles["types"].to(torch.float32),
                 "shapes": nearest_obstacles["shapes"].to(torch.float32),
                 "initial_states": nearest_obstacles["initial_states"].to(torch.float32),
-                "trajectories": nearest_obstacles["trajectories"].to(torch.float32),
-                "trajectory_lengths": nearest_obstacles["trajectory_lengths"].to(torch.int64),
+                "trajectories": trajectories,
+                "trajectory_lengths": trajectory_lengths,
                 "distances": nearest_obstacles["distances"].to(torch.float32),
                 "valid": nearest_obstacles["valid"].to(torch.bool),
             }
