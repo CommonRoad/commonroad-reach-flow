@@ -41,6 +41,7 @@ gdb -ex r --args python3 -m irl.IRL_main
 ### How to run with Docker
 As there are many dependencies regarding env variables for getting git commit hashes and docker image information into the container to log them in mlflow, it is recommended to build the docker image with the provided `docker_build.sh`:
 ```bash
+echo -e "UID=$(id -u)\nGID=$(id -g)" > .env  # this is needed in order for you to be the owner of the files created - also see Docker Compose section
 ./docker_build.sh
 ```
 If none of this information is required from your side, you can also build the docker image with the provided Dockerfile.
