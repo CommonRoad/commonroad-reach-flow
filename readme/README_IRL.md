@@ -17,12 +17,30 @@ The relative paths in the code are set according to an environment running in th
 
 
 ### How to run
+#### HighD dataset
 If starting from the highD dataset, the scenarios need to be converted to the CommonRoad format first.
 This can be done by running the [dataset_converters](https://gitlab.lrz.de/cps/commonroad/commonroad-dataset-converter). Example command for converting the highD dataset (path to highD dataset has to be the folder containing the data folder containing the scenarios):
 ```bash
 crconvert --obstacles-start-at-zero --keep-ego /path/to/highD/dataset /path/to/output/directory highd
 ```
 It is important to keep the --keep-ego flag, as the IRL implementation relies on the ego vehicle being included in the scenario, as the expert trajectory will be extracted from the ego vehicle's trajectory. The Dynamic Obstacle will be removed during the training, but is required for the expert trajectory extraction.
+
+
+#### ExiD dataset
+If starting from the ExiD dataset, the scenarios need to be converted to the CommonRoad format first.
+This can be done by running the [dataset_converters](https://gitlab.lrz.de/cps/commonroad/commonroad-dataset-converter). Example command for converting the ExiD dataset (path to ExiD dataset has to be the folder containing the data folder containing the scenarios):
+```bash
+crconvert --obstacles-start-at-zero --keep-ego /path/to/ExiD/dataset /path/to/output/directory exid
+```
+It is important to keep the --keep-ego flag, as the IRL implementation relies on the ego vehicle being included in the scenario, as the expert trajectory will be extracted from the ego vehicle's trajectory. The Dynamic Obstacle will be removed during the training, but is required for the expert trajectory extraction.
+
+
+As we need to comply to more rules in the ExiD dataset (R_G1, R_I5), we have to include them in the otf extraction. In order to not have to simplify every ruleset for every extraction, it is recommended to simplify the ruleset once for every scenario and save them.
+For the simplification, use the *main.py* script from the [CommonRoad-Rule-Simplification](https://gitlab.lrz.de/cps/commonroad/commonroad-rule-simplification/-/tree/main?ref_type=heads) repository.
+
+Then, in the otf extraction script, use the simplified ruleset for extraction. TODO
+
+#### OTF Extraction itself
 
 First, generate the training data by running the *otf_extraction.py* script.
     Hardcoded paths to training data will probably need to be changed.

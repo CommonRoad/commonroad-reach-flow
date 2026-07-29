@@ -490,7 +490,8 @@ class Runner:
             random_step = np.random.randint(self.step_start + 2, self.step_end)
             self.specs = [
                 f"F[{random_step}, {random_step}] (!InLanelet_{random_lanelet} | G InLanelet_{random_lanelet})"
-            ]
+            ]  # todo: was meine simplification generiert, erstmal die Sperrung rausnehmen
+            #  wenn es zu weniger sind, dann
             if self.verbose:
                 print(f"\tNo adjacent lanelet found. Using random lanelet {random_lanelet}")
 
@@ -498,7 +499,7 @@ class Runner:
         self,
     ) -> core.graphs.DynamicReachGraph:
         # create executor
-        rs = core.executors.DynamicReachabilityAnalysis(self.step_start, self.step_end, *self._create_layers())
+        rs = core.executors.DynamicReachabilityAnalysis(self.step_start, self.step_end, *self._create_layers())  #
         # rs = core.executors.DynamicReachExecutor(self.step_start, self.step_end, *self._create_layers())
 
         # initialize executor
@@ -719,7 +720,9 @@ class Runner:
         automaton: core.model_checking.FiniteAutomaton = None,
     ) -> Tuple[core.initializers.NodeInitializer, core.layers.Layer, core.post_processors.PostProcessor]:
         if automaton is None:
-            automaton = core.model_checking.FiniteAutomaton(self.specs, complete=min_violation)
+            automaton = core.model_checking.FiniteAutomaton(
+                self.specs, complete=min_violation
+            )  # self.specs beinhaltet die rulse
 
         init = core.initializers.base_set.CurvilinearUncertaintyInitializer(self.ccs, *([self.initial_uncertainty] * 4))
         layers = [
