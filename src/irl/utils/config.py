@@ -78,8 +78,10 @@ CMAP = "viridis"
 
 
 # Tensorboard settings
-EXPERIMENT_NUMBER = "0000"  # will be set automatically during Tensorboard run creation
+EXPERIMENT_NUMBER = "0001"  # will be used, if there is no experiment with a number yet, otherwise will be overwritten automatically during Tensorboard run creation
 LOGDIR = "../../runs/"  # when not using relative paths, replace 'commonroad-reach-flow' with '..'
+MLFLOW_EXTERNAL_TRACKING = False
+MLFLOW_EXTERNAL_TRACKING_URI = "http://edmonda.cps.cit.tum.de:5005"
 MLFLOW_DIR = "../../mlflow/"
 
 

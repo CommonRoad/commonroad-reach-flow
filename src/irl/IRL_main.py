@@ -156,7 +156,9 @@ def create_writer(
 
     # ── Determine Next Experiment Number ─────────────────────────────────────
     exp_dir = os.path.join(tensorboard_base_dir, experiment_name)
-    next_exp_num = 1
+    next_exp_num = int(
+        config.EXPERIMENT_NUMBER
+    )  # start with the number set in config, will only be used if there is no experiment with a number yet
 
     if os.path.exists(exp_dir):
         existing_nums = []
@@ -193,7 +195,10 @@ def create_writer(
 
     if use_mlflow:
         # ── MLflow ───────────────────────────────────────────────────────────────
-        mlflow_tracking_uri = getattr(config, "MLFLOW_TRACKING_URI", f"file:{mlflow_base_dir}")
+        if config.MLFLOW_EXTERNAL_TRACKING:
+            mlflow_tracking_uri = getattr(config, "MLFLOW_EXTERNAL_TRACKING_URI", f"file:{mlflow_base_dir}")
+        else:
+            mlflow_tracking_uri = f"file:{mlflow_base_dir}"
         mlflow.set_tracking_uri(mlflow_tracking_uri)
         mlflow.set_experiment(experiment_name)
         mlflow.start_run(run_name=run_name, tags=_collect_run_tags())
