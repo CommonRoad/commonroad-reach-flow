@@ -3,6 +3,7 @@ import json
 import time
 from typing import Tuple
 import copy
+from collections import deque
 
 import numpy as np
 
@@ -19,6 +20,106 @@ from commonroad_clcs import pycrccosy
 from cr_rule_simplification import TrafficRuleFacade, Configuration
 from cr_rule_simplification.formula.formatting import format_formula_for_reach
 from cr_rule_simplification.scenario.resampling import resample_scenario
+
+def group_lanelets_by_direction(lanelet_network, use_predecessor_successor=True):
+    """
+    Groups all lanelets in a CommonRoad lanelet_network into direction-consistent
+    groups, splitting each group into two sides ("direction 1" / "direction 2")
+    based on adj_left/adj_right + their *_same_direction flags.
+
+    Each disconnected component of the adjacency graph (e.g. a separate road,
+    ramp, or unconnected road segment) gets its own pair of direction groups,
+    since "direction 1" is only meaningful relative to other lanelets in the
+    same component -- there's no global notion of "direction 1" across
+    unrelated roads.
+
+    Parameters
+    ----------
+    lanelet_network : object with a `.lanelets` list, each lanelet having
+        `.lanelet_id`, `.adj_left`, `.adj_left_same_direction`,
+        `.adj_right`, `.adj_right_same_direction`, and optionally
+        `.predecessor` / `.successor` (lists of lanelet ids).
+    use_predecessor_successor : bool
+        If True, also link a lanelet to its predecessor/successor lanelets
+        as "same direction" edges. This helps merge lanelets that belong to
+        the same road but are split longitudinally (e.g. before/after a
+        junction), where a purely lateral adj_left/adj_right walk wouldn't
+        connect them. Set False if you only want strict lateral grouping.
+
+    Returns
+    -------
+    list[dict]
+        One dict per connected component, each of the form:
+            {1: {lanelet_id, ...}, 2: {lanelet_id, ...}}
+        Use component[1] as "my side" and component[2] as "opposite side"
+        (or vice versa -- which label is "1" is arbitrary per component,
+        so pick based on where your ego vehicle's lanelet_id ends up).
+    """
+    lanelets = {l.lanelet_id: l for l in lanelet_network.lanelets}
+    visited = {}
+    components = []
+
+    for start_id in lanelets:
+        if start_id in visited:
+            continue
+
+        group = {1: set(), 2: set()}
+        visited[start_id] = 1
+        group[1].add(start_id)
+        queue = deque([(start_id, 1)])
+
+        while queue:
+            current_id, current_label = queue.popleft()
+            lanelet = lanelets[current_id]
+
+            neighbors = []  # (neighbor_id, is_same_direction)
+
+            if lanelet.adj_left is not None:
+                neighbors.append((lanelet.adj_left, lanelet.adj_left_same_direction))
+            if lanelet.adj_right is not None:
+                neighbors.append((lanelet.adj_right, lanelet.adj_right_same_direction))
+
+            if use_predecessor_successor:
+                for pred_id in getattr(lanelet, "predecessor", []) or []:
+                    neighbors.append((pred_id, True))
+                for succ_id in getattr(lanelet, "successor", []) or []:
+                    neighbors.append((succ_id, True))
+
+            for neighbor_id, same_direction in neighbors:
+                if neighbor_id not in lanelets:
+                    continue  # dangling reference, skip
+
+                label = current_label if same_direction else (3 - current_label)
+
+                if neighbor_id in visited:
+                    if visited[neighbor_id] != label:
+                        print(
+                            f"Warning: conflicting direction label for lanelet "
+                            f"{neighbor_id} (already {visited[neighbor_id]}, "
+                            f"now inferred {label} via lanelet {current_id})"
+                        )
+                    continue
+
+                visited[neighbor_id] = label
+                group[label].add(neighbor_id)
+                queue.append((neighbor_id, label))
+
+        components.append(group)
+
+    return components
+
+
+def find_side(lanelet_id, components):
+    """
+    Convenience lookup: given a lanelet_id and the output of
+    group_lanelets_by_direction, returns (component_index, direction_label)
+    or None if not found.
+    """
+    for idx, group in enumerate(components):
+        for label, ids in group.items():
+            if lanelet_id in ids:
+                return idx, label
+    return None
 
 
 def _convert_final_state_to_goal_region(final_state):
@@ -265,9 +366,36 @@ def process_scenario(scenario_path: Path, output_dir: Path):
             configuration=conf,
         )
 
+        # get directions of lanes in order to exclude obstacles from different directed lanes
+        components = group_lanelets_by_direction(scenario.lanelet_network, True)
+        if len(components) == 2:
+            lanes = [
+                sorted(d[1])
+                if not d[2]
+                else (_ for _ in ()).throw(ValueError(f"Key 2 is not empty: {d[2]}"))
+                for d in components
+            ]
+        else:
+            raise Exception("Something wrong with the direction splitting")
+
+        # find ego vehicle initial state lanelet
+        starting_lanelet = scenario.lanelet_network.find_most_likely_lanelet_by_state([ego_obstacle.initial_state])
+        same_side = lanes[0] if starting_lanelet[0] in lanes[0] else lanes[1]
+
+        # then find for all remaining obstacles map them if they are relevant or not for this traffic rule simplification
+        def is_obstacle_on_same_side(obstacle):
+            lanelet_ids = scenario.lanelet_network.find_most_likely_lanelet_by_state([obstacle.initial_state])
+
+            if not lanelet_ids:
+                return False  # or raise an exception if this should never happen
+
+            v = any(lid in same_side for lid in lanelet_ids)
+            return v
+
         simplified_rules = traffic_rule_facade.get_simplified_traffic_rules(
             rules=["R_G1", "R_I5"],
             planning_horizon=15,
+            consider_obstacle=is_obstacle_on_same_side,
         )
 
         toc = time.perf_counter()
@@ -290,6 +418,7 @@ def process_scenario(scenario_path: Path, output_dir: Path):
 
 def main():
     scenario_dir = Path("../commonroad-dataset-converter/exiD_converted")
+    # scenario_dir = Path("scenarios/test")
     output_dir = scenario_dir
 
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -301,7 +430,7 @@ def main():
     total_start = time.perf_counter()
     i = 0
     for scenario_path in xml_files:
-        if "DEU_AachenBrand-1_4311400_T-11549.xml" in str(scenario_path):
+        if "Merzenich" in str(scenario_path):
             pass
         process_scenario(scenario_path, output_dir)
 
