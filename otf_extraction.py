@@ -1,9 +1,11 @@
 # IRL Relevant imports:
 import copy
+import json
 import os
 import signal
 import time
 from contextlib import contextmanager
+from pathlib import Path
 from typing import Iterator, List, Set, Tuple
 
 import commonroad_clcs.pycrccosy as pycrccosy
@@ -376,6 +378,18 @@ class Runner:
         self.scenario, planning_problems = resample_scenario(self.scenario, planning_problems, self.dt)
         self.planning_problem = list(planning_problems.planning_problem_dict.values())[0]
 
+        # load simplified rules, if there are any for this specific scenario
+        rules_path = None
+        if isinstance(self.scenario_path, str):
+            rules_path = self.scenario_path.replace(".xml", "_rules.json")
+        elif isinstance(self.scenario_path, Path):
+            rules_path = self.scenario_path.stem + "_rules.json"
+        self.simplified_rules = None
+
+        if rules_path is not None and os.path.isfile(rules_path):
+            with open(rules_path, "r", encoding="utf-8") as f:
+                self.simplified_rules = json.load(f)
+
         # dynamic obstacle id of ego vehicle = planning_problem_id - 90,000
         # reason: converter code planning_problem.py line 126: id = ego_vehicle_id + 100,000 and job_consumer.py line 172 dynamic obstacle id = obstacle_id + 10,000
         # prediction: trajectory contains the ground-truth trajectory of the obstacle
@@ -472,28 +486,33 @@ class Runner:
         self.specs = []
 
         # create specification automaton
-        # close the lane next to the ego vehicle trajectory
-        adjacent_lanelet_id = self._get_adjacent_lanelet(self.ego_vehicle_trajectory_groundtruth)
+        self.specs = []
+        # close the lane next to the ego vehicle trajectory - only needed for highD scenarios
+        # adjacent_lanelet_id = self._get_adjacent_lanelet(self.ego_vehicle_trajectory_groundtruth)
+        #
+        # if adjacent_lanelet_id is not None:
+        #     random_step = np.random.randint(self.step_start + 2, self.step_end)
+        #     # lanelet is closed except you are already on it
+        #     self.specs = [
+        #         f"F[{random_step}, {random_step}] (!InLanelet_{adjacent_lanelet_id} | G InLanelet_{adjacent_lanelet_id})"  # only used for highD scenarios
+        #     ]
+        #     if self.verbose:
+        #         print(f"\tClosing adjacent lanelet {adjacent_lanelet_id}")
+        # else:
+        #     # Fallback: use random lanelet if no adjacent lane found
+        #     lanelets_list = [lanelet.lanelet_id for lanelet in self.scenario.lanelet_network.lanelets]
+        #     random_lanelet = np.random.choice(lanelets_list)
+        #     random_step = np.random.randint(self.step_start + 2, self.step_end)
+        #     self.specs = [
+        #         f"F[{random_step}, {random_step}] (!InLanelet_{random_lanelet} | G InLanelet_{random_lanelet})"
+        #     ]
+        #     if self.verbose:
+        #         print(f"\tNo adjacent lanelet found. Using random lanelet {random_lanelet}")
 
-        if adjacent_lanelet_id is not None:
-            random_step = np.random.randint(self.step_start + 2, self.step_end)
-            # lanelet is closed except you are already on it
-            self.specs = [
-                f"F[{random_step}, {random_step}] (!InLanelet_{adjacent_lanelet_id} | G InLanelet_{adjacent_lanelet_id})"
-            ]
-            if self.verbose:
-                print(f"\tClosing adjacent lanelet {adjacent_lanelet_id}")
-        else:
-            # Fallback: use random lanelet if no adjacent lane found
-            lanelets_list = [lanelet.lanelet_id for lanelet in self.scenario.lanelet_network.lanelets]
-            random_lanelet = np.random.choice(lanelets_list)
-            random_step = np.random.randint(self.step_start + 2, self.step_end)
-            self.specs = [
-                f"F[{random_step}, {random_step}] (!InLanelet_{random_lanelet} | G InLanelet_{random_lanelet})"
-            ]  # todo: was meine simplification generiert, erstmal die Sperrung rausnehmen
-            #  wenn es zu weniger sind, dann
-            if self.verbose:
-                print(f"\tNo adjacent lanelet found. Using random lanelet {random_lanelet}")
+        # add simplified rules to the specs from above
+        if self.simplified_rules:
+            # combine both rulesets
+            self.specs = self.specs + self.simplified_rules
 
     def run_reach(
         self,
@@ -722,7 +741,7 @@ class Runner:
         if automaton is None:
             automaton = core.model_checking.FiniteAutomaton(
                 self.specs, complete=min_violation
-            )  # self.specs beinhaltet die rulse
+            )  # self.specs contains rules
 
         init = core.initializers.base_set.CurvilinearUncertaintyInitializer(self.ccs, *([self.initial_uncertainty] * 4))
         layers = [
@@ -850,16 +869,19 @@ def identify_driving_corridors():
 
     max_retries = 10
 
-    highD_scenario_folder = config.highD_scenario_folder
+    scenario_folder = config.xml_scenario_folder
 
     if convert_all_files_at_location and not convert_previously_unconverted_files:
         i = 0
         # target_scenario = "DEU_LocationBUpper2-1_212151_T-12300.xml"  # Target scenario for draw_with_slider
-        with os.scandir(highD_scenario_folder) as file_iterator:
+        with os.scandir(scenario_folder) as file_iterator:
             files_list = list(file_iterator)
-            print(f"Found {len(files_list)} files in {highD_scenario_folder}")
+            print(f"Found {len(files_list)} files in {scenario_folder}")
             for file in files_list:
                 scenario_name = file.name
+                if not scenario_name.endswith(".xml"):
+                    # if scenario is not an xml file, skip
+                    continue
                 retries_generation = max_retries
                 n_corridors = 0
                 i += 1
@@ -868,7 +890,9 @@ def identify_driving_corridors():
                 try:
                     current_seed = config.RANDOM_SEED
                     while n_corridors <= 1 and retries_generation >= 0:
-                        highD_scenario_path = f"{highD_scenario_folder}{scenario_name}"
+                        highD_scenario_path = f"{scenario_folder}{scenario_name}"
+                        if "DEU_CologneFortiib-1_384950_T-5099.xml" in scenario_name:
+                            pass
                         print("\n=====On-the-Fly Driving Corridor Extraction=====")
                         print(
                             f"\t {i} Scenario: {scenario_name}. Try {max_retries-retries_generation} of {max_retries}"
@@ -942,7 +966,7 @@ def identify_driving_corridors():
             try:
                 current_seed = config.RANDOM_SEED
                 while n_corridors <= 1 and retries_generation >= 0:
-                    highD_scenario_path = f"{highD_scenario_folder}{scenario_name}"
+                    highD_scenario_path = f"{scenario_folder}{scenario_name}"
                     print("\n=====On-the-Fly Driving Corridor Extraction=====")
                     print(
                         f"\t {i}/{len(highD_scenario_names)} Scenario: {scenario_name}. Try {max_retries-retries_generation} of {max_retries}"

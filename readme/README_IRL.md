@@ -35,10 +35,10 @@ crconvert --obstacles-start-at-zero --keep-ego /path/to/ExiD/dataset /path/to/ou
 It is important to keep the --keep-ego flag, as the IRL implementation relies on the ego vehicle being included in the scenario, as the expert trajectory will be extracted from the ego vehicle's trajectory. The Dynamic Obstacle will be removed during the training, but is required for the expert trajectory extraction.
 
 
-As we need to comply to more rules in the ExiD dataset (R_G1, R_I5), we have to include them in the otf extraction. In order to not have to simplify every ruleset for every extraction, it is recommended to simplify the ruleset once for every scenario and save them.
-For the simplification, use the *main.py* script from the [CommonRoad-Rule-Simplification](https://gitlab.lrz.de/cps/commonroad/commonroad-rule-simplification/-/tree/main?ref_type=heads) repository.
+As we need to comply to more rules in the ExiD dataset (R_G1, R_I5), we have to include them in the otf extraction. In order to not have to simplify every ruleset for every extraction, it is recommended to simplify the ruleset once for every scenario and save them in json format. Before simplification, it is important to set the configuration for v and a (e.g. v_lon_min, v_lon_max, etc) similar to what is set in the otf_extraction script!
+For the simplification of the rules, copy the script simplify_folder.py from this folder as well as the module cr_reach_flow.scenario (for the resampling logic) into the repo [CommonRoad-Rule-Simplification](https://gitlab.lrz.de/cps/commonroad/commonroad-rule-simplification/-/tree/main?ref_type=heads). Then let the script simplify_folder.py run on the folder containing the converted ExiD scenarios. This will create a json file for every scenario in the folder, which contains the simplified ruleset.
 
-Then, in the otf extraction script, use the simplified ruleset for extraction. TODO
+Then, in the otf extraction script, use the simplified ruleset for extraction. This is dones by loading the json files, if they exist. This code is already provided.
 
 #### OTF Extraction itself
 

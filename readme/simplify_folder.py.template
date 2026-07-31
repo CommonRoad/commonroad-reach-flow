@@ -1,0 +1,314 @@
+from pathlib import Path
+import json
+import time
+from typing import Tuple
+import copy
+
+import numpy as np
+
+import commonroad_route_planner.fast_api.fast_api as route_planner
+from commonroad.common.file_reader import CommonRoadFileReader
+from commonroad.common.util import AngleInterval, Interval
+from commonroad.geometry.shape import Rectangle
+from commonroad.planning.goal import GoalRegion
+from commonroad.planning.planning_problem import PlanningProblem, PlanningProblemSet
+from commonroad.scenario.scenario import Scenario
+from commonroad.scenario.state import InitialState
+from commonroad.scenario.trajectory import Trajectory
+from commonroad_clcs import pycrccosy
+from cr_rule_simplification import TrafficRuleFacade, Configuration
+from cr_rule_simplification.formula.formatting import format_formula_for_reach
+from cr_rule_simplification.scenario.resampling import resample_scenario
+
+
+def _convert_final_state_to_goal_region(final_state):
+    """
+    Convert a final state from a trajectory to a GoalRegion.
+
+    GoalRegion requires:
+    - time_step as Interval
+    - position as Shape (Rectangle)
+    - velocity as optional Interval
+    - orientation as optional AngleInterval
+
+    :param final_state: The final state from a trajectory
+    :return: GoalRegion with the final state
+    """
+    # Create a Rectangle around the final position with vehicle dimensions
+    width = 4.0  # vehicle width (meters)
+    length = 5.0  # vehicle length (meters)
+    center = np.array(final_state.position)
+    goal_shape = Rectangle(length=length, width=width, center=center, orientation=0)
+
+    # Create a copy of the final state and convert to goal format
+    goal_state = copy.copy(final_state)
+
+    # Convert time_step to Interval
+    goal_state.time_step = Interval(final_state.time_step, final_state.time_step)
+
+    # Convert position to Shape
+    goal_state.position = goal_shape
+
+    # Convert velocity to Interval if present
+    if hasattr(goal_state, "velocity") and goal_state.velocity is not None:
+        goal_state.velocity = Interval(final_state.velocity, final_state.velocity)
+
+    # Convert orientation to AngleInterval if present
+    if hasattr(goal_state, "orientation") and goal_state.orientation is not None:
+        goal_state.orientation = AngleInterval(final_state.orientation, final_state.orientation)
+
+    # Remove non-goal fields (GoalRegion only allows time_step, position, velocity, orientation)
+    for attr in ["acceleration", "yaw_rate", "slip_angle", "center_lanelet", "lon_position", "lat_position"]:
+        if hasattr(goal_state, attr):
+            setattr(goal_state, attr, None)
+
+    # Create and return GoalRegion
+    return GoalRegion(state_list=[goal_state])
+
+def _find_replacement_ego_obstacle(
+    scenario: Scenario, planning_problem_length: int
+) -> Tuple[object, Trajectory, PlanningProblem]:
+    """Return the first obstacle with a prediction trajectory long enough to serve as ego."""
+    for obstacle in scenario.obstacles:
+        if obstacle.prediction and len(obstacle.prediction.trajectory.state_list) >= planning_problem_length:
+            ego_trajectory_cartesian = obstacle.prediction.trajectory
+            final_state = obstacle.prediction.trajectory.final_state
+            goal_region = _convert_final_state_to_goal_region(final_state)
+            planning_problem = PlanningProblem(
+                planning_problem_id=obstacle.obstacle_id + 90000,
+                initial_state=obstacle.initial_state,
+                goal_region=goal_region,
+                ego_id=obstacle.obstacle_id,
+            )
+            return obstacle, ego_trajectory_cartesian, planning_problem
+
+    raise ValueError(
+        f"No obstacle with trajectory of at least {planning_problem_length} timesteps found. "
+        f"Scenario {scenario.scenario_id} cannot be used for trajectory extraction."
+    )
+
+
+def cut_scenario_and_planning_problems(
+    scenario: Scenario, planning_problems: PlanningProblemSet
+) -> tuple[Scenario, PlanningProblemSet]:
+    # currently we only take the first planning problem
+    # identify for first planning problem the ego vehicle
+    planning_problem: PlanningProblem = list(planning_problems.planning_problem_dict.values())[0]
+    ego_vehicle_id = planning_problem.planning_problem_id - 90000
+    ego_obstacle = scenario.obstacle_by_id(ego_vehicle_id)
+
+    # get starting timestep of ego_vehicle
+    ego_ts = ego_obstacle.initial_state.time_step
+
+    # cut the scenario so that we only start at the starting point of the ego vehicle
+    for obstacle in scenario.obstacles:
+        starts_before_ego = obstacle.initial_state.time_step < ego_ts
+        # cut the trajectory of the obstacle so that it only starts at ego_ts
+        if starts_before_ego:
+            # in this case the new initial state is in the state_list
+            states_to_remove = [
+                state for state in obstacle.prediction.trajectory.state_list if state.time_step < ego_ts
+            ]
+            # remove the cut-out states
+            for s in states_to_remove:
+                obstacle.prediction.trajectory.state_list.remove(s)
+
+            # when state_list is empty, remove the obstacle from the scenario
+            if len(obstacle.prediction.trajectory.state_list) == 0:
+                scenario.remove_obstacle(obstacle)
+                continue
+
+        # Shift all remaining trajectory timesteps
+        for s in obstacle.prediction.trajectory.state_list:
+            s.time_step -= ego_ts
+
+        if starts_before_ego:
+            # Initial state was cut away -> promote first trajectory state
+            new_initial_state = obstacle.prediction.trajectory.state_list.pop(0)
+            obstacle.initial_state = new_initial_state.convert_state_to_state(InitialState())
+            if len(obstacle.prediction.trajectory.state_list) == 0:
+                # when no trajectory is left anymore, set the prediction to None
+                obstacle.prediction = None
+        else:
+            # just update the timestep of the initial state as the initial state stays the initial state
+            obstacle.initial_state.time_step -= ego_ts
+
+        if obstacle.prediction:
+            # set initial timestep of trajectories to be consistent again
+            obstacle.prediction.trajectory.initial_time_step = obstacle.prediction.trajectory.state_list[0].time_step
+
+    # update the planning problem
+    planning_problem.initial_state.time_step = 0
+    assert planning_problem.initial_state.time_step == scenario.obstacle_by_id(ego_vehicle_id).initial_state.time_step
+    assert np.array_equal(
+        planning_problem.initial_state.position,
+        scenario.obstacle_by_id(ego_vehicle_id).initial_state.position,
+    )
+
+    return scenario, PlanningProblemSet([planning_problem])
+
+
+def process_scenario(scenario_path: Path, output_dir: Path):
+    print(f"Processing {scenario_path.name}...")
+    min_planning_problem_length = (
+        12  # option for cutting the planning problem if expert trajectory is not long enough
+    )
+    planning_problem_length = 15
+    planning_cycle_steps = 2
+
+    try:
+        # Load scenario and planning problem
+        scenario, planning_problems = CommonRoadFileReader(str(scenario_path)).open()
+        if list(planning_problems.planning_problem_dict.values())[0].initial_state.time_step != 0:
+            scenario, planning_problems = cut_scenario_and_planning_problems(scenario, planning_problems)
+        # resample before simplify rules
+        scenario, planning_problems = resample_scenario(scenario, planning_problems, 0.2)
+
+        planning_problem = list(planning_problems.planning_problem_dict.values())[0]
+
+        # remove at least ego vehicle from scenario
+        # dynamic obstacle id of ego vehicle = planning_problem_id - 90,000
+        # reason: converter code planning_problem.py line 126: id = ego_vehicle_id + 100,000 and job_consumer.py line 172 dynamic obstacle id = obstacle_id + 10,000
+        # prediction: trajectory contains the ground-truth trajectory of the obstacle
+        max_reassignments = 5  # when we did not find an ego vehicle after trying out 5, we will skip
+        reassignment_ct = 0
+        while True:
+            ego_vehicle_id = planning_problem.planning_problem_id - 90000
+            ego_obstacle = scenario.obstacle_by_id(ego_vehicle_id)
+
+            ego_trajectory_cartesian = None
+            if ego_obstacle is not None and ego_obstacle.prediction:
+                ego_trajectory_cartesian = ego_obstacle.prediction.trajectory
+
+            # Case 1: trajectory exists but is shorter than desired — cut planning problem length and stop
+            if (
+                    ego_obstacle is not None
+                    and ego_trajectory_cartesian
+                    and len(ego_trajectory_cartesian.state_list) >= min_planning_problem_length
+                    and len(ego_trajectory_cartesian.state_list) < planning_problem_length
+            ):
+                planning_problem_length = len(ego_trajectory_cartesian.state_list)
+                step_end = planning_problem_length - planning_cycle_steps
+                break  # planning_problem_length was cut — stop
+
+            # Case 2: missing ego, no trajectory, or below minimum — search for a replacement obstacle
+            elif (
+                    ego_obstacle is None
+                    or (not ego_trajectory_cartesian)
+                    or (len(ego_trajectory_cartesian.state_list) < min_planning_problem_length)
+            ):
+                if ego_obstacle is None:
+                    print(
+                        "Ego vehicle not found in scenario (e.g. removed during resampling). "
+                        "Ego vehicle will be exchanged to first obstacle with long enough trajectory."
+                    )
+                else:
+                    print(
+                        "Ego Vehicle trajectory too short or does not exist. "
+                        "Ego vehicle will be exchanged to first obstacle with long enough trajectory."
+                    )
+                ego_obstacle, ego_trajectory_cartesian, planning_problem = _find_replacement_ego_obstacle(
+                    scenario, planning_problem_length
+                )
+                planning_problems = PlanningProblemSet([planning_problem])
+                reassignment_ct += 1
+
+            # Case 3: trajectory is long enough — nothing to do
+            else:
+                pass  # ego_obstacle and ego_trajectory_cartesian are valid as-is
+
+            if ego_obstacle.initial_state.time_step != planning_problem.initial_state.time_step:
+                raise Exception(
+                    f"Ego Vehicle initial state {ego_obstacle.initial_state} is not fitting the "
+                    f"planning problem initial state {planning_problem.initial_state}"
+                )
+
+            # If the new ego's initial time_step is non-zero, re-cut and loop again to re-evaluate
+            if ego_obstacle.initial_state.time_step != 0 and reassignment_ct < max_reassignments:
+                scenario, planning_problems = cut_scenario_and_planning_problems(scenario, planning_problems)
+                planning_problem = list(planning_problems.planning_problem_dict.values())[0]
+                # continue loop to re-check the new ego vehicle
+            else:
+                break  # valid ego vehicle found with time_step == 0 — done
+
+        # we found a fitting ego vehicle, now we have to remove it from the scenario, so the ReachabilityAnalysis will not recognize it as an obstacle
+        scenario.remove_obstacle(ego_obstacle)
+
+        # Plan route and create curvilinear coordinate system
+        route = route_planner.generate_reference_path_from_lanelet_network_and_planning_problem(
+            scenario.lanelet_network,
+            planning_problem,
+        )
+
+        reference_path = pycrccosy.Util.resample_polyline(route.reference_path, 2.0)
+        ccs = pycrccosy.CurvilinearCoordinateSystem(reference_path)
+
+        # Instantiate & simplify traffic rules
+        tic = time.perf_counter()
+
+
+        # max v max a etc auch setzten wie in der Erreichbarkeitsanalyse - beim Trafficrulefacade wird das glaub gesetzt
+        conf = Configuration(
+            a_lon_min=-9.5,
+            a_lon_max=11.5,
+            a_lat_min=-2.0,
+            a_lat_max=2.0,
+            v_lon_min = 0.0,
+            v_lon_max=63.9,
+            v_lat_min=-10.0,
+            v_lat_max=10.0,
+        )
+        traffic_rule_facade = TrafficRuleFacade(
+            scenario,
+            planning_problem,
+            ccs,
+            configuration=conf,
+        )
+
+        simplified_rules = traffic_rule_facade.get_simplified_traffic_rules(
+            rules=["R_G1", "R_I5"],
+            planning_horizon=15,
+        )
+
+        toc = time.perf_counter()
+
+        print(f"  Simplified {len(simplified_rules)} rules")
+        print(f"  Took {toc - tic:.3f} s")
+
+        # Save simplified rules to JSON
+        simplified_specs = [format_formula_for_reach(rule) for rule in simplified_rules]
+
+        if len(simplified_specs) > 0:
+            output_file = output_dir / f"{scenario_path.stem}_rules.json"
+            with open(output_file, "w", encoding="utf-8") as f:
+                json.dump(simplified_specs, f, indent=2, ensure_ascii=False)
+            print(f"  Saved to {output_file}")
+
+    except Exception as e:
+        print(f"  Failed: {e}")
+
+
+def main():
+    scenario_dir = Path("../commonroad-dataset-converter/exiD_converted")
+    output_dir = scenario_dir
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    xml_files = sorted(scenario_dir.glob("*.xml"))
+
+    print(f"Found {len(xml_files)} scenario files.")
+
+    total_start = time.perf_counter()
+    i = 0
+    for scenario_path in xml_files:
+        if "DEU_AachenBrand-1_4311400_T-11549.xml" in str(scenario_path):
+            pass
+        process_scenario(scenario_path, output_dir)
+
+    total_end = time.perf_counter()
+    print(f"\nFinished processing {len(xml_files)} scenarios.")
+    print(f"Total runtime: {total_end - total_start:.2f} s")
+
+
+if __name__ == "__main__":
+    main()

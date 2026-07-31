@@ -87,10 +87,10 @@ MLFLOW_DIR = "../../mlflow/"
 
 
 # Expert trajectories settings
-highD_scenario_folder = "scenarios/highD_converted/"
+xml_scenario_folder = "scenarios/exiD_converted/"
 HEURISTIC = "trajectory"  # heuristic of deciding expert trajectory. Can be 'trajectory' or 'area'
 store_DF = GENERATE_DATA or True
-folder_path_DF = "data/trajectories/dataframes/csv_traj_static_costs_road_network_neighbors_new_file_format/"
+folder_path_DF = "data/trajectories/dataframes/exid_csv_traj_static_costs/"
 
 
 # train val test settings
