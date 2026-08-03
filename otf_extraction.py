@@ -855,7 +855,7 @@ def identify_driving_corridors():
     _set_deterministic_seeds()
 
     convert_all_files_at_location = True
-    convert_previously_unconverted_files = False
+    convert_previously_unconverted_files = True
 
     writer = SummaryWriter(f"runs/dataset_generation/{config.time_at_computation}_{config.HEURISTIC}")
     error_log: list[str] = []  # accumulates "scenario_name: exception message" entries
