@@ -361,6 +361,7 @@ class Runner:
         self.point_mass_params.v_lat_min = -10.0
         self.point_mass_params.v_lat_max = 10.0
         self.predicate_config = core.model_checking.PredicateConfiguration()
+        # self.predicate_config.ego_reaction_time = 0.2  # shorten reactiontime of ego vehicle
         self.splitter_params = core.layers.semantic.SemanticSplitterParameters()
         self.splitter_params.minimum_region_area = 0.01
         self.splitter_params.lanelet_inflation_radius = self.inflation_radius
@@ -652,6 +653,33 @@ class Runner:
 
             for corridor in driving_corridors:  # left as an iterator in case of multiple corridors
                 driving_corridor_list.append(corridor)
+
+        # if len(driving_corridor_list) == 0:
+        #     import shutil
+        #     plot_limits = compute_plot_limits(self.planning_problem, margin=50)
+        #     rnd = MPRenderer(figsize=(15, 10), plot_limits=plot_limits)
+        #     self.scenario.draw(rnd)
+        #     self.planning_problem.draw(rnd)
+        #     rnd.render()
+        #
+        #     output_dir = Path("data/plots")
+        #     output_dir.mkdir(parents=True, exist_ok=True)
+        #
+        #     scenario_path = Path(self.scenario_path)
+        #     stem = scenario_path.stem  # filename without extension
+        #
+        #     plt.savefig(output_dir / f"{stem}.png", dpi=150, bbox_inches="tight")
+        #     plt.close(rnd.f)
+        #
+        #     # copy the source XML
+        #     xml_src = scenario_path.with_suffix(".xml")
+        #     if xml_src.exists():
+        #         shutil.copy2(xml_src, output_dir / xml_src.name)
+        #
+        #     # copy the matching JSON, if it exists
+        #     json_src = scenario_path.with_suffix(".json")
+        #     if json_src.exists():
+        #         shutil.copy2(json_src, output_dir / json_src.name)
         try:  # Save CVS of ConnCompGraph, only when more than 1 driving corridor was found
             if config.GENERATE_DATA and len(driving_corridor_list) > 1:
                 expert_trajectories.save_conncomp_graph_as_dataframe(
@@ -827,6 +855,29 @@ class Runner:
         return trajectory_curvilinear
 
 
+def compute_plot_limits(planning_problem, margin=50):
+    points = []
+
+    # initial state position
+    points.append(np.array(planning_problem.initial_state.position))
+
+    # goal region: each state's position may be a Shape (Rectangle, Circle, Polygon...)
+    # or, less commonly, just a lanelet id list -> no coordinates directly
+    for goal_state in planning_problem.goal.state_list:
+        if hasattr(goal_state, "position") and goal_state.position is not None:
+            shape = goal_state.position
+            # Shape objects expose .center; for more precision use .vertices if available (Polygon/Rectangle)
+            if hasattr(shape, "vertices"):
+                points.extend(shape.vertices)
+            elif hasattr(shape, "center"):
+                points.append(np.array(shape.center))
+
+    points = np.array(points)
+    x_min, y_min = points.min(axis=0) - margin
+    x_max, y_max = points.max(axis=0) + margin
+    return [x_min, x_max, y_min, y_max]
+
+
 class ScenarioTimeoutError(Exception):
     pass
 
@@ -855,7 +906,7 @@ def identify_driving_corridors():
     _set_deterministic_seeds()
 
     convert_all_files_at_location = True
-    convert_previously_unconverted_files = True
+    convert_previously_unconverted_files = False
 
     writer = SummaryWriter(f"runs/dataset_generation/{config.time_at_computation}_{config.HEURISTIC}")
     error_log: list[str] = []  # accumulates "scenario_name: exception message" entries
@@ -867,7 +918,7 @@ def identify_driving_corridors():
         hparam_dict["seed"] = config.RANDOM_SEED
     writer.add_hparams(hparam_dict, {})  # Add hyperparameters to TensorBoard
 
-    max_retries = 10
+    max_retries = 0
 
     scenario_folder = config.xml_scenario_folder
 
