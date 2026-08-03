@@ -25,6 +25,7 @@ GENERATE_CSV = True
 USE_COST_NN = False  # NB should be false during CSV file generation
 RANDOM_SEED = 42  # seed used for dataset creation and splitting into train,val,test
 DETERMINISTIC = True  # Set to True to enable deterministic behavior with fixed seeds
+SCENARIO_TIMEOUT_SECONDS = 10  # timeout for scenario solving in seconds for otf extraction script
 
 
 # IRL settings
@@ -87,7 +88,7 @@ HEURISTIC = "trajectory"  # heuristic of deciding expert trajectory. Can be 'tra
 store_DF_csv = GENERATE_CSV or True  # If CSV is generated, the DF should also be stored
 folder_path_DF = "data/trajectories/"  # when not using relative paths change commonroad-reach-flow to .
 # folder_path_DF_csv = f"{folder_path_DF}dataframes/csv_traj_min_error_fixed/"
-folder_path_DF_csv = f"{folder_path_DF}dataframes/csv_traj_static_costs/"
+folder_path_DF_csv = f"{folder_path_DF}dataframes/round_csv_traj_static_costs/"
 
 
 # train val test settings

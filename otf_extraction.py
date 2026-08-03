@@ -1,7 +1,9 @@
 # IRL Relevant imports:
 import copy
 import os
+import signal
 import time
+from contextlib import contextmanager
 from typing import Iterator, List, Set, Tuple
 
 import commonroad_clcs.pycrccosy as pycrccosy
@@ -497,6 +499,8 @@ class Runner:
             self.step_start, self.step_end + self.planning_cycle_steps, self.inflation_radius
         ).create_curvilinear_collision_checker(self.scenario, self.ccs)
 
+        self.specs = []
+
         # create specification automaton
         # close the lane next to the ego vehicle trajectory
         adjacent_lanelet_id = self._get_adjacent_lanelet(self.ego_vehicle_trajectory_groundtruth)
@@ -829,6 +833,29 @@ class Runner:
         return trajectory_curvilinear
 
 
+class ScenarioTimeoutError(Exception):
+    pass
+
+
+@contextmanager
+def time_limit(seconds):
+    """Raises ScenarioTimeoutError if the block doesn't finish within `seconds`.
+    Unix-only (uses SIGALRM). Runs sequentially — no threads/processes spawned."""
+
+    def _handler(signum, frame):
+        raise ScenarioTimeoutError(f"Timed out after {seconds}s")
+
+    if seconds is not None:
+        old_handler = signal.signal(signal.SIGALRM, _handler)
+        signal.alarm(seconds)
+    try:
+        yield
+    finally:
+        if seconds is not None:
+            signal.alarm(0)
+            signal.signal(signal.SIGALRM, old_handler)
+
+
 def identify_driving_corridors():
     # Ensure deterministic behavior
     _set_deterministic_seeds()
@@ -861,6 +888,8 @@ def identify_driving_corridors():
                 retries_generation = max_retries
                 n_corridors = 0
                 i += 1
+                if i == 1:
+                    continue  # skip first scenario
                 try:
                     current_seed = config.RANDOM_SEED
                     while n_corridors <= 1 and retries_generation >= 0:
@@ -873,20 +902,29 @@ def identify_driving_corridors():
                         # Set new seed for each retry attempt
                         _set_deterministic_seeds(current_seed)
 
-                        runner_otf = Runner(scenario_path=highD_scenario_path)
+                        try:
+                            with time_limit(config.SCENARIO_TIMEOUT_SECONDS):
+                                runner_otf = Runner(scenario_path=highD_scenario_path)
 
-                        # Call draw_with_slider if this is the target scenario
-                        # if scenario_name == target_scenario:
-                        #     print(f"\t Drawing slider visualization for target scenario: {target_scenario}")
-                        #     graph_for_draw = runner_otf.run_reach()
-                        #     runner_otf.draw_with_slider(graph_for_draw)
-                        #     runner_otf._next_cycle()
+                                # Call draw_with_slider if this is the target scenario
+                                # if scenario_name == target_scenario:
+                                #     print(f"\t Drawing slider visualization for target scenario: {target_scenario}")
+                                #     graph_for_draw = runner_otf.run_reach()
+                                #     runner_otf.draw_with_slider(graph_for_draw)
+                                #     runner_otf._next_cycle()
 
-                        driving_corridors = list(
-                            runner_otf.run_otf_dc(min_violation=False)
-                        )  # JVH: Cost calculated here
-                        n_corridors = len(driving_corridors)
-                        print(f"Found {n_corridors} driving corridors")
+                                driving_corridors = list(
+                                    runner_otf.run_otf_dc(min_violation=False)
+                                )  # JVH: Cost calculated here
+                                n_corridors = len(driving_corridors)
+                                print(f"Found {n_corridors} driving corridors")
+                        except ScenarioTimeoutError:
+                            print(
+                                f"\t Scenario {scenario_name} exceeded {config.SCENARIO_TIMEOUT_SECONDS}s — skipping."
+                            )
+                            error_log.append(f"**{scenario_name}**: TIMEOUT after {config.SCENARIO_TIMEOUT_SECONDS}s")
+                            n_corridors = 0
+                            break  # exit the retry while-loop, move to next scenario
 
                         # Generate next seed for next retry (deterministically derived from current seed)
                         current_seed = _generate_next_seed(current_seed)
@@ -938,18 +976,27 @@ def identify_driving_corridors():
                     # Set new seed for each retry attempt
                     _set_deterministic_seeds(current_seed)
 
-                    runner_otf = Runner(scenario_path=highD_scenario_path)
+                    try:
+                        with time_limit(config.SCENARIO_TIMEOUT_SECONDS):
+                            runner_otf = Runner(scenario_path=highD_scenario_path)
 
-                    # Call draw_with_slider if this is the target scenario
-                    # if scenario_name == target_scenario:
-                    #     print(f"\t Drawing slider visualization for target scenario: {target_scenario}")
-                    #     graph_for_draw = runner_otf.run_reach()
-                    #     runner_otf.draw_with_slider(graph_for_draw)
-                    #     runner_otf._next_cycle()
+                            # Call draw_with_slider if this is the target scenario
+                            # if scenario_name == target_scenario:
+                            #     print(f"\t Drawing slider visualization for target scenario: {target_scenario}")
+                            #     graph_for_draw = runner_otf.run_reach()
+                            #     runner_otf.draw_with_slider(graph_for_draw)
+                            #     runner_otf._next_cycle()
 
-                    driving_corridors = list(runner_otf.run_otf_dc(min_violation=False))  # JVH: Cost calculated here
-                    n_corridors = len(driving_corridors)
-                    print(f"Found {n_corridors} driving corridors")
+                            driving_corridors = list(
+                                runner_otf.run_otf_dc(min_violation=False)
+                            )  # JVH: Cost calculated here
+                            n_corridors = len(driving_corridors)
+                            print(f"Found {n_corridors} driving corridors")
+                    except ScenarioTimeoutError:
+                        print(f"\t Scenario {scenario_name} exceeded {config.SCENARIO_TIMEOUT_SECONDS}s — skipping.")
+                        error_log.append(f"**{scenario_name}**: TIMEOUT after {config.SCENARIO_TIMEOUT_SECONDS}s")
+                        n_corridors = 0
+                        break  # exit the retry while-loop, move to next scenario
 
                     # Generate next seed for next retry (deterministically derived from current seed)
                     current_seed = _generate_next_seed(current_seed)
