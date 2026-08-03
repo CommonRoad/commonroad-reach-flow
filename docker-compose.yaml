@@ -13,12 +13,12 @@ services:
       - /home/cappey/pers_data/runs:/app/runs
       - ./src/irl/utils/config.py:/config/config.py   # remove line if using bundled config
 
-  # ── handle dataset to split into train, val, test  ────────────────────────────────────────
-  handle_dataset:
+  # ── Split dataset into train, val, test  ────────────────────────────────────────
+  split_dataset:
     build: .
     image: commonroad-reach-flow
     user: "${UID}:${GID}"
-    command: [ "src/irl/utils/handle_dataset.py" ]
+    command: [ "src/irl/utils/split_dataset.py" ]
     volumes:
       - /home/cappey/pers_data/data/trajectories/:/app/data/trajectories/
       #- /home/cappey/pers_data/data/networks:/app/data/networks
@@ -26,7 +26,7 @@ services:
       #- /home/cappey/pers_data/runs:/app/runs
       - ./src/irl/utils/config.py:/config/config.py   # remove line if using bundled config
 
-  # ── Find duplicate CSV files in one dataframes folder ──────────────────────
+  # ── Find duplicate files in one dataframes folder ──────────────────────
   find_duplicate_dataframes:
     build: .
     image: commonroad-reach-flow
@@ -52,6 +52,12 @@ services:
     image: commonroad-reach-flow
     user: "${UID}:${GID}"
     command: ["src/irl/IRL_main.py"]
+    deploy:
+      resources:
+        limits:
+          cpus: "16.0"        # max 4 CPU cores
+        reservations:
+          cpus: "12.0"        # soft guarantee
     volumes:
       - /home/cappey/pers_data/data/trajectories:/app/data/trajectories
       - /home/cappey/pers_data/data/networks:/app/data/networks

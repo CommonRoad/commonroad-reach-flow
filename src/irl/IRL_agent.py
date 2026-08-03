@@ -25,6 +25,38 @@ def _is_history_param(name: str) -> bool:
     return "history" in name or "pos_embedding" in name
 
 
+def _road_network_tensors(env, device="cpu"):
+    base_env = env
+    while hasattr(base_env, "base_mdp"):
+        base_env = base_env.base_mdp
+
+    road_network = getattr(base_env, "road_network", None)
+    if road_network is None:
+        return None
+
+    return {
+        "coordinates": road_network["coordinates"].unsqueeze(0).to(device),
+        "markings": road_network["markings"].unsqueeze(0).to(device),
+    }
+
+
+def _neighbors_tensors(env, device="cpu"):
+    base_env = env
+    while hasattr(base_env, "base_mdp"):
+        base_env = base_env.base_mdp
+    neighbors = getattr(base_env, "nearest_obstacles", None)
+    if neighbors is None:
+        return None
+    return {
+        "types": neighbors["types"].unsqueeze(0).to(device),
+        "shapes": neighbors["shapes"].unsqueeze(0).to(device),
+        "initial_states": neighbors["initial_states"].unsqueeze(0).to(device),
+        "trajectories": neighbors["trajectories"].unsqueeze(0).to(device),
+        "trajectory_lengths": neighbors["trajectory_lengths"].unsqueeze(0).to(device),
+        "valid": neighbors["valid"].unsqueeze(0).to(device),
+    }
+
+
 class MaximumEntropyDeepIRL:
     def __init__(
         self,
@@ -81,6 +113,9 @@ class MaximumEntropyDeepIRL:
         self.device = device
         self.verbose = verbose
 
+        self._road_network = _road_network_tensors(self.env, device=self.device)
+        self._obstacles = _neighbors_tensors(self.env, device=self.device)
+
         self.grad_clip_norm = grad_clip_norm
 
         self.norm_momentum = norm_momentum
@@ -109,7 +144,14 @@ class MaximumEntropyDeepIRL:
                 ][0]
 
             features_at_step = self.env.feature_matrix[feature_index]
-            rewards_at_step.append(self.reward_net(features_at_step.unsqueeze(0)).flatten().detach().numpy()[0])
+            rewards_at_step.append(
+                self.reward_net(
+                    features_at_step.unsqueeze(0), road_network=self._road_network, obstacles=self._obstacles
+                )
+                .flatten()
+                .detach()
+                .numpy()[0]
+            )
             terminal_state = False
 
         return rewards_at_step, terminal_state
@@ -238,7 +280,9 @@ class MaximumEntropyDeepIRL:
         for iteration in range(self.iterations):
             if self.verbose:
                 print(f"{iteration + 1}/{self.iterations}", end=", ")
-            reward_estimation = self.reward_net(features).flatten()
+            reward_estimation = self.reward_net(
+                features, road_network=self._road_network, obstacles=self._obstacles
+            ).flatten()
 
             with torch.no_grad():
                 batch_mean = reward_estimation.mean()
@@ -325,7 +369,9 @@ class MaximumEntropyDeepIRL:
             # "value_functions": learned_value_function,
         }
 
-        reward = self.reward_net(features).flatten()  # Final reward prediction
+        reward = self.reward_net(
+            features, road_network=self._road_network, obstacles=self._obstacles
+        ).flatten()  # Final reward prediction
 
         return reward, metrics, learned_value_function
 
@@ -425,7 +471,7 @@ class MaximumEntropyDeepIRL:
         """
         if savepath is None:
             if config.USE_TRANSFORMER:
-                savepath = f"../../{config.folder_path_net}{config.time_at_computation}_IRLagent_epoch{epoch}_transformer-{config.SEED}_HISTORY_{config.USE_HISTORY_AUGMENTED_MDP}_DEPTH_{config.HISTORY_AUGMENTED_DEPTH}.pth"  # .pth is pytorch convention, is a pickle file
+                savepath = f"../../{config.folder_path_net}{config.EXPERIMENT_NUMBER}_{config.time_at_computation}_IRLagent_epoch{epoch}_transformer-{config.SEED}_HISTORY_{config.USE_HISTORY_AUGMENTED_MDP}_DEPTH_{config.HISTORY_AUGMENTED_DEPTH}.pth"  # .pth is pytorch convention, is a pickle file
 
                 torch.save(
                     {
@@ -440,6 +486,11 @@ class MaximumEntropyDeepIRL:
                         "d_feedforward": self.reward_net.d_feedforward,
                         "dropout": self.reward_net.dropout,
                         "use_positional_encoding": self.reward_net.use_positional_encoding,
+                        "coord_dim": self.reward_net.coord_dim,
+                        "marking_dim": self.reward_net.marking_dim,
+                        "obstacle_type_dim": self.reward_net.obstacle_type_dim,
+                        "obstacle_shape_points": self.reward_net.obstacle_shape_points,
+                        "obstacle_state_dim": self.reward_net.obstacle_state_dim,
                     },
                     savepath,
                 )
@@ -484,6 +535,11 @@ def load_network_checkpoint(model_path=None):
         dim_feedforward = checkpoint.get("d_feedforward", 128)
         dropout = checkpoint.get("dropout", 0.1)
         use_pos_enc = checkpoint.get("use_positional_encoding", False)
+        coord_dim = checkpoint.get("coord_dim", None)
+        marking_dim = checkpoint.get("marking_dim", None)
+        obstacle_type_dim = checkpoint.get("obstacle_type_dim", None)
+        obstacle_shape_points = checkpoint.get("obstacle_shape_points", None)
+        obstacle_state_dim = checkpoint.get("obstacle_state_dim", None)
 
         # n_features in the checkpoint was saved before the 3D refactor and
         # may encode the old flat size (n_base * (1 + depth)).  Normalise it.
@@ -504,6 +560,11 @@ def load_network_checkpoint(model_path=None):
             dim_feedforward=dim_feedforward,
             dropout=dropout,
             use_positional_encoding=use_pos_enc,
+            coord_dim=coord_dim,
+            marking_dim=marking_dim,
+            obstacle_type_dim=obstacle_type_dim,
+            obstacle_shape_points=obstacle_shape_points,
+            obstacle_state_dim=obstacle_state_dim,
         )
 
         try:

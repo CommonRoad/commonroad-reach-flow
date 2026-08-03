@@ -1,79 +1,64 @@
 #!/usr/bin/env python3
 """
-Compare two directories of CSV files.
+Compare two directories of CSV or parquet files.
 1. Check if both directories contain the same file names.
-2. Compare the contents of matching CSV files.
+2. Compare the contents of matching CSV/parquet files.
 3. Visualize differing scenarios using visualization functions.
 """
 
-import csv
 import shutil
 import sys
 from pathlib import Path
 
-
-def get_csv_files(directory: Path) -> set[str]:
-    return {f.name for f in directory.iterdir() if f.suffix.lower() == ".csv" and f.is_file()}
+import pandas as pd
 
 
-def read_csv(filepath: Path) -> list[list[str]]:
-    with open(filepath, newline="", encoding="utf-8") as f:
-        return list(csv.reader(f))
+def get_data_files(directory: Path) -> set[str]:
+    return {f.name for f in directory.iterdir() if f.is_file() and f.suffix.lower() in {".csv", ".parquet"}}
 
 
-def copy_csv_with_suffix(source: Path, destination_dir: Path, suffix: str) -> Path:
+def read_table(filepath: Path) -> pd.DataFrame:
+    if filepath.suffix.lower() == ".csv":
+        return pd.read_csv(filepath)
+    elif filepath.suffix.lower() == ".parquet":
+        return pd.read_parquet(filepath)
+    else:
+        raise ValueError(f"Unsupported file type: {filepath}")
+
+
+def find_graph_file(directory: Path, base_name: str) -> Path | None:
+    for ext in (".parquet", ".csv"):
+        p = directory / f"{base_name}{ext}"
+        if p.exists():
+            return p
+    return None
+
+
+def copy_file_with_suffix(source: Path, destination_dir: Path, suffix: str) -> Path:
     """
-    Copy a CSV file to destination directory with suffix added to the filename.
+    Copy a file to destination directory with suffix added to the filename.
 
     Example:
-        source: scenario_ConnCompGraph.csv
+        source: scenario_ConnCompGraph.parquet
         suffix: area
-        result: scenario_ConnCompGraph_area.csv
+        result: scenario_ConnCompGraph_area.parquet
     """
     if not source.exists():
         raise FileNotFoundError(f"Source file not found: {source}")
 
+    filetype = source.suffix
+
     # Insert suffix before .csv extension
     stem = source.stem
-    new_filename = f"{stem}_{suffix}.csv"
+    new_filename = f"{stem}_{suffix}{filetype}"
     dest_path = destination_dir / new_filename
 
     shutil.copy2(source, dest_path)
     return dest_path
 
 
-def remove_column_from_csv(data: list[list[str]], column_name: str) -> list[list[str]]:
-    """
-    Remove a column from CSV data if it exists.
-
-    Parameters:
-    data: List of rows, where first row is the header
-    column_name: Name of the column to remove
-
-    Returns:
-    Modified data without the specified column
-    """
-    if not data or len(data[0]) == 0:
-        return data
-
-    # Find the column index in the header row
-    header = data[0]
-    try:
-        col_index = header.index(column_name)
-    except ValueError:
-        # Column doesn't exist, return original data
-        return data
-
-    # Remove the column from all rows
-    modified_data = []
-    for row in data:
-        if len(row) > col_index:
-            modified_row = row[:col_index] + row[col_index + 1 :]
-        else:
-            modified_row = row
-        modified_data.append(modified_row)
-
-    return modified_data
+def remove_column(df: pd.DataFrame, column_name: str) -> pd.DataFrame:
+    return df.drop(columns=[column_name], errors="ignore")
 
 
 def visualize_differing_scenarios(
@@ -96,8 +81,8 @@ def visualize_differing_scenarios(
     # Import visualization functions
     try:
         from visualize_graph import (
-            create_component_graph_from_csv,
-            create_reach_graph_from_csv,
+            create_component_graph_from_dataframe_file,
+            create_reach_graph_from_dataframe_file,
             print_graph_stats,
             print_reach_graph_stats,
             visualize_component_graph,
@@ -129,19 +114,30 @@ def visualize_differing_scenarios(
         # Extract scenario prefix (remove _ConnCompGraph.csv or similar endings)
         if filename.endswith("_ConnCompGraph.csv"):
             scenario_prefix = filename.split("_ConnCompGraph.csv")[0]
+        elif filename.endswith("_ConnCompGraph.parquet"):
+            scenario_prefix = filename.split("_ConnCompGraph.parquet")[0]
         elif filename.endswith("_ReachGraph.csv"):
             scenario_prefix = filename.split("_ReachGraph.csv")[0]
+        elif filename.endswith("_ReachGraph.parquet"):
+            scenario_prefix = filename.split("_ReachGraph.parquet")[0]
         else:
             continue
 
         # Construct file paths for component graph files
-        comp_file_pattern = f"{scenario_prefix}_ConnCompGraph.csv"
-        reach_file_pattern = f"{scenario_prefix}_ReachGraph.csv"
+        comp_file_dir_area = find_graph_file(
+            dir_area,
+            f"{scenario_prefix}_ConnCompGraph",
+        )
 
-        comp_file_dir_area = dir_area / comp_file_pattern
-        comp_file_dir_traj = dir_traj / comp_file_pattern
-        reach_file_dir_area = dir_area / reach_file_pattern
+        comp_file_dir_traj = find_graph_file(
+            dir_traj,
+            f"{scenario_prefix}_ConnCompGraph",
+        )
 
+        reach_file_dir_area = find_graph_file(
+            dir_area,
+            f"{scenario_prefix}_ReachGraph",
+        )
         # Check if component graph files exist
         if not comp_file_dir_area.exists() or not comp_file_dir_traj.exists():
             continue
@@ -162,7 +158,7 @@ def visualize_differing_scenarios(
             # Visualize component graph from dir1
             try:
                 print("  📊  Directory A - Component Graph")
-                G_comp, df_comp, component_data = create_component_graph_from_csv(str(comp_file_dir_area))
+                G_comp, df_comp, component_data = create_component_graph_from_dataframe_file(str(comp_file_dir_area))
                 print_graph_stats(G_comp, df_comp, component_data)
                 visualize_component_graph(
                     G_comp,
@@ -177,7 +173,7 @@ def visualize_differing_scenarios(
             # Visualize component graph from dir2
             try:
                 print("  📊  Directory B - Component Graph")
-                G_comp, df_comp, component_data = create_component_graph_from_csv(str(comp_file_dir_traj))
+                G_comp, df_comp, component_data = create_component_graph_from_dataframe_file(str(comp_file_dir_traj))
                 print_graph_stats(G_comp, df_comp, component_data)
                 visualize_component_graph(
                     G_comp,
@@ -193,7 +189,7 @@ def visualize_differing_scenarios(
             if reach_file_dir_area.exists():
                 try:
                     print("  📊  Directory A - Reach Graph")
-                    G_reach, df_reach, reach_data = create_reach_graph_from_csv(str(reach_file_dir_area))
+                    G_reach, df_reach, reach_data = create_reach_graph_from_dataframe_file(str(reach_file_dir_area))
                     print_reach_graph_stats(G_reach, df_reach, reach_data)
                     visualize_reach_graph(
                         G_reach,
@@ -206,16 +202,16 @@ def visualize_differing_scenarios(
                 except Exception as e:
                     print(f"    ❌  Error visualizing reach graph from Directory A: {e}")
 
-            # Copy CSV files with suffixes to plot directory
+            # Copy files with suffixes to plot directory
             try:
-                print("  📋  Copying CSV files with suffixes")
-                copy_csv_with_suffix(comp_file_dir_area, scenario_plots_path, dir_area_suffix)
-                copy_csv_with_suffix(comp_file_dir_traj, scenario_plots_path, dir_traj_suffix)
+                print("  📋  Copying files with suffixes")
+                copy_file_with_suffix(comp_file_dir_area, scenario_plots_path, dir_area_suffix)
+                copy_file_with_suffix(comp_file_dir_traj, scenario_plots_path, dir_traj_suffix)
                 if reach_file_dir_area.exists():
-                    copy_csv_with_suffix(reach_file_dir_area, scenario_plots_path, dir_area_suffix)
-                print("  ✅  CSV files copied")
+                    copy_file_with_suffix(reach_file_dir_area, scenario_plots_path, dir_area_suffix)
+                print("  ✅  dataframe files copied")
             except Exception as e:
-                print(f"    ❌  Error copying CSV files: {e}")
+                print(f"    ❌  Error copying dataframe files: {e}")
 
             print(f"  ✅  Visualizations saved to: {scenario_plots_path}")
 
@@ -234,16 +230,16 @@ def compare_directories(dir1: Path, dir2: Path, visualize: bool = False, visuali
     print(f"{'='*60}\n")
 
     # ── Step 1: Compare file names ────────────────────────────────
-    files_a = get_csv_files(dir1)
-    files_b = get_csv_files(dir2)
+    files_a = get_data_files(dir1)
+    files_b = get_data_files(dir2)
 
     only_in_a = sorted(files_a - files_b)
     only_in_b = sorted(files_b - files_a)
     common = sorted(files_a & files_b)
 
     print("📁  FILE NAME COMPARISON")
-    print(f"    CSVs in A : {len(files_a)}")
-    print(f"    CSVs in B : {len(files_b)}")
+    print(f"    Files in A : {len(files_a)}")
+    print(f"    Files in B : {len(files_b)}")
     print(f"    In common : {len(common)}")
 
     if only_in_a or only_in_b:
@@ -263,7 +259,7 @@ def compare_directories(dir1: Path, dir2: Path, visualize: bool = False, visuali
         print("\nNo common files to compare. Done.")
         return
 
-    # ── Step 2: Compare contents of matching CSV files ────────────
+    # ── Step 2: Compare contents of matching files ────────────
     print(f"\n{'─'*60}")
     print(f"📄  CONTENT COMPARISON  ({len(common)} files)\n")
 
@@ -275,28 +271,29 @@ def compare_directories(dir1: Path, dir2: Path, visualize: bool = False, visuali
         path_a = dir1 / name
         path_b = dir2 / name
         try:
-            data_a = read_csv(path_a)
-            data_b = read_csv(path_b)
+            df_a = read_table(path_a)
+            df_b = read_table(path_b)
 
             # Remove Traj_Distance_to_Comp column if it exists
-            data_a = remove_column_from_csv(data_a, "Traj_Distance_to_Comp")
-            data_b = remove_column_from_csv(data_b, "Traj_Distance_to_Comp")
+            df_a = remove_column(df_a, "Traj_Distance_to_Comp")
+            df_b = remove_column(df_b, "Traj_Distance_to_Comp")
         except Exception as e:
             unreadable.append((name, str(e)))
             continue
 
-        if data_a == data_b:
+        try:
+            pd.testing.assert_frame_equal(df_a, df_b)
             identical.append(name)
-        else:
+        except AssertionError:
             # Collect details about the differences
-            rows_a, rows_b = len(data_a), len(data_b)
-            cols_a = max((len(r) for r in data_a), default=0)
-            cols_b = max((len(r) for r in data_b), default=0)
+            rows_a, cols_a = df_a.shape
+            rows_b, cols_b = df_b.shape
 
             diff_rows = []
-            for i, (ra, rb) in enumerate(zip(data_a, data_b)):
-                if ra != rb:
-                    diff_rows.append(i + 1)  # 1-based row number
+            common_rows = min(len(df_a), len(df_b))
+            for i in range(common_rows):
+                if not df_a.iloc[i].equals(df_b.iloc[i]):
+                    diff_rows.append(i + 2)
 
             different.append(
                 {
@@ -347,11 +344,11 @@ def compare_directories(dir1: Path, dir2: Path, visualize: bool = False, visuali
 
 
 def main():
-    dir1 = Path("../../../data/trajectories/dataframes/csv_area_fix")
-    dir2 = Path("../../../data/trajectories/dataframes/csv_traj_fix")
+    dir1 = Path("../../../data/trajectories/dataframes/csv_area")
+    dir2 = Path("../../../data/trajectories/dataframes/csv_traj")
 
     visualize_differences = False
-    visulization_limit = 10
+    visualization_limit = 10
 
     for label, d in [("Directory A", dir1), ("Directory B", dir2)]:
         if not d.exists():
@@ -361,7 +358,7 @@ def main():
             print(f"Error: {label} '{d}' is not a directory.")
             sys.exit(1)
 
-    compare_directories(dir1, dir2, visualize=visualize_differences, visualization_limit=visulization_limit)
+    compare_directories(dir1, dir2, visualize=visualize_differences, visualization_limit=visualization_limit)
 
 
 if __name__ == "__main__":

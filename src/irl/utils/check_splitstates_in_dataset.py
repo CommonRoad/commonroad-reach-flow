@@ -20,12 +20,12 @@ def check_split_states(folder_path: str, split_name: str, history_depth: int = 1
         print(f"  {split_name}: folder not found ({folder})")
         return {}
 
-    csv_files = sorted(folder.glob("*.csv"))
-    if not csv_files:
-        print(f"  {split_name}: no CSV files found in {folder}")
+    parquet_files = sorted(folder.glob("*.parquet"))
+    if not parquet_files:
+        print(f"  {split_name}: no parquet files found in {folder}")
         return {}
 
-    print(f"\n{split_name} ({len(csv_files)} scenarios, history_depth={history_depth}):")
+    print(f"\n{split_name} ({len(parquet_files)} scenarios, history_depth={history_depth}):")
 
     total_scenarios = 0
     scenarios_with_splits = 0
@@ -35,12 +35,12 @@ def check_split_states(folder_path: str, split_name: str, history_depth: int = 1
     max_splits_in_scenario = 0
     max_splits_scenario_name = ""
 
-    for csv_file in tqdm.tqdm(csv_files):
+    for parquet_file in tqdm.tqdm(parquet_files):
         try:
-            base_mdp = ReachGraphMDP(initial_state_distribution=0, csv_filepath=str(csv_file))
+            base_mdp = ReachGraphMDP(initial_state_distribution=0, parquet_filepath=str(parquet_file))
             aug_mdp = HistoryAugmentedMDP(base_mdp)
         except Exception as e:
-            print(f"  Warning: failed to load {csv_file.name}: {e}")
+            print(f"  Warning: failed to load {parquet_file.name}: {e}")
             continue
 
         total_scenarios += 1
@@ -64,7 +64,7 @@ def check_split_states(folder_path: str, split_name: str, history_depth: int = 1
 
         if n_split_states > max_splits_in_scenario:
             max_splits_in_scenario = n_split_states
-            max_splits_scenario_name = csv_file.name
+            max_splits_scenario_name = parquet_file.name
 
     if total_scenarios == 0:
         print("  No scenarios could be loaded.")
@@ -104,9 +104,9 @@ if __name__ == "__main__":
 
     results = {}
     for split_name, folder_attr in [
-        ("Train", "folder_path_DF_csv_train"),
-        ("Val", "folder_path_DF_csv_val"),
-        ("Test", "folder_path_DF_csv_test"),
+        ("Train", "folder_path_DF_train"),
+        ("Val", "folder_path_DF_val"),
+        ("Test", "folder_path_DF_test"),
     ]:
         folder_path = f"../../../{getattr(config, folder_attr)}"
         results[split_name] = check_split_states(folder_path, split_name, config.HISTORY_AUGMENTED_DEPTH)

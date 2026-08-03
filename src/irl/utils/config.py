@@ -21,11 +21,16 @@ ConnCompGraph_costGraphTitle = "Cost graph"
 
 
 # oft extraction settings
-GENERATE_CSV = True
-USE_COST_NN = False  # NB should be false during CSV file generation
+GENERATE_DATA = True
 RANDOM_SEED = 42  # seed used for dataset creation and splitting into train,val,test
 DETERMINISTIC = True  # Set to True to enable deterministic behavior with fixed seeds
 SCENARIO_TIMEOUT_SECONDS = 10  # timeout for scenario solving in seconds for otf extraction script
+# Road Network Feature settings
+SP = 10  # Number of points to sample per polyline
+SL = 128  # Number of nearest polylines to select
+DL = 32  # dimension for one-hot encoded lane marking attributes
+# Neighboring obstacles features
+ON = 10  # number of nearest obstacle neighbors included as tensor for the scenario encoder
 
 
 # IRL settings
@@ -62,7 +67,7 @@ USE_WARM_V_INITIALIZATION = True
 USE_WARM_V_INITIALIZATION_ACROSS_EPOCHS = False
 # use saved demonstrations in order to reload already generated demonstrations - speed up
 USE_DEMONSTRATION_CACHE = True
-EARLY_STOPPING = True  # Enable or disable early stopping logic during training
+EARLY_STOPPING = False  # Enable or disable early stopping logic during training
 EARLY_STOPPING_ON_OPT_COLLAPSE = False  # stop training if the optimizer seems to have collapsed
 EARLY_STOPPING_PATIENCE = 5  # Number of epochs without improvement before stopping
 EARLY_STOPPING_DELTA = 1e-4  # Minimum validation improvement required to reset patience
@@ -74,31 +79,28 @@ CMAP = "viridis"
 
 
 # Tensorboard settings
+EXPERIMENT_NUMBER = "0001"  # will be used, if there is no experiment with a number yet, otherwise will be overwritten automatically during Tensorboard run creation
 LOGDIR = "../../runs/"  # when not using relative paths, replace 'commonroad-reach-flow' with '..'
+MLFLOW_EXTERNAL_TRACKING = False
+MLFLOW_EXTERNAL_TRACKING_URI = "http://edmonda.cps.cit.tum.de:5005"
 MLFLOW_DIR = "../../mlflow/"
-
-
-# Dataset settings
-DATASET_DIR = "csv_scenarios/joakim/"
 
 
 # Expert trajectories settings
 highD_scenario_folder = "scenarios/highD_converted/"
 HEURISTIC = "trajectory"  # heuristic of deciding expert trajectory. Can be 'trajectory' or 'area'
-store_DF_csv = GENERATE_CSV or True  # If CSV is generated, the DF should also be stored
-folder_path_DF = "data/trajectories/"  # when not using relative paths change commonroad-reach-flow to .
-# folder_path_DF_csv = f"{folder_path_DF}dataframes/csv_traj_min_error_fixed/"
-folder_path_DF_csv = f"{folder_path_DF}dataframes/round_csv_traj_static_costs/"
+store_DF = GENERATE_DATA or True
+folder_path_DF = "data/trajectories/dataframes/csv_traj_static_costs_road_network_neighbors_new_file_format/"
 
 
 # train val test settings
 link_mode = "hardlink"  # "copy" to copy files, "hardlink" to create hard links (also saves disk space but may not be supported on all filesystems)
 data_fraction = 0.8  # Fraction of the dataset to use, if you don't want to use all your data
 suffix = f"_{int(data_fraction * 100)}pct" if data_fraction < 1.0 else ""
-base = folder_path_DF_csv.rstrip("/")
-folder_path_DF_csv_train = f"{base}_train{suffix}/"
-folder_path_DF_csv_val = f"{base}_val/"
-folder_path_DF_csv_test = f"{base}_test/"
+base = folder_path_DF.rstrip("/")
+folder_path_DF_train = f"{base}_train{suffix}/"
+folder_path_DF_val = f"{base}_val/"
+folder_path_DF_test = f"{base}_test/"
 # folder_path_DF_csv_test = "data/trajectories/dataframes/csv_traj_static_costs_test_server/"
 # folder_path_DF_csv_test = "data/trajectories/dataframes/csv_traj_min_error_fixed_test/" # area cost function but including min() arg error scenarios
 # folder_path_DF_csv_test = "data/trajectories/dataframes/csv_traj_min_error_not_fixed_test/" # area cost function but excluding min() arg error scenarios

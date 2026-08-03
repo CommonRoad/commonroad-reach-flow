@@ -28,7 +28,6 @@ from cr_reach_flow.scenario.resampling import resample_scenario
 from cr_reach_flow.visualization.scenario import draw_with_slider
 from crcpp import World
 from irl import expert_trajectories
-from irl.transformer_net import TransformerRewardNetwork
 from irl.utils import config, verbose_info, visualize_costs
 from torch.utils.tensorboard import SummaryWriter
 
@@ -169,29 +168,6 @@ class SizeCost(core.driving_corridor.cost_functions.DynamicDrivabilityCost):
             # Set up the cost visualization by initializing the CostVisualizer
             self.cost_visualizer = visualize_costs.CostVisualizer()
 
-        if config.USE_COST_NN:  # Use the trained NN as the cost function for otf extraction
-            # Hard-coded architecture parameters, need to be equal to parameters used during training
-            self.reward_net = TransformerRewardNetwork(
-                num_features=8,
-                dim_model=64,  # Transformer hidden dimension
-                num_heads=4,  # Number of attention heads
-                num_layers=2,  # Number of transformer layers
-                dim_feedforward=128,  # FFN dimension
-                dropout=0.1,
-                use_positional_encoding=False,  # Not needed for single-token
-            )
-            # Load the model weights during initialization
-            try:
-                model_path = "data/networks/25.12.08:16:24:13_IRLagent_epoch20_transformer.pth"
-                checkpoint = torch.load(model_path)
-                if "model_state_dict" in checkpoint:
-                    self.reward_net.load_state_dict(checkpoint["model_state_dict"])
-                else:
-                    self.reward_net.load_state_dict(checkpoint)
-                self.reward_net.eval()  # Set Network to evaluation mode, to not continue training
-            except Exception as e:
-                print(f"Error loading reward network: {e}")
-
     def compute_cost(self, conn_comp: Set[core.nodes.DynamicReachNode], time_step: int) -> float:
         """
         Method to compute cost
@@ -201,23 +177,17 @@ class SizeCost(core.driving_corridor.cost_functions.DynamicDrivabilityCost):
         :param time_step: The time step from which the ConnComp was computed
         :return:
         """
-        if config.USE_COST_NN:
-            input_features = self.compute_bb(conn_comp)  # Compute the input features from the connected component
+        # Simple cost computation using the area of reachnodes in a connected component
+        conn_comp_area = 0  # currently area
+        for node in conn_comp:
+            lat_range = abs(node.set.position_rectangle.bounds[0] - node.set.position_rectangle.bounds[2])
+            lon_range = abs(node.set.position_rectangle.bounds[1] - node.set.position_rectangle.bounds[3])
+            node_area = lat_range * lon_range  # Compute the area of a reachable set / rectangle
+            conn_comp_area = (
+                conn_comp_area + node_area
+            )  # sum up the area of reachable sets for full Connected Component
 
-            reward = self.reward_net(input_features).item()
-            cost = 1 / reward
-
-        else:  # Simple cost computation using the area of reachnodes in a connected component
-            conn_comp_area = 0  # currently area
-            for node in conn_comp:
-                lat_range = abs(node.set.position_rectangle.bounds[0] - node.set.position_rectangle.bounds[2])
-                lon_range = abs(node.set.position_rectangle.bounds[1] - node.set.position_rectangle.bounds[3])
-                node_area = lat_range * lon_range  # Compute the area of a reachable set / rectangle
-                conn_comp_area = (
-                    conn_comp_area + node_area
-                )  # sum up the area of reachable sets for full Connected Component
-
-            cost = np.exp(-conn_comp_area) * self._scaling  # compute e^(sum(area reachnodes)
+        cost = np.exp(-conn_comp_area) * self._scaling  # compute e^(sum(area reachnodes)
 
         if config.verbose:
             self.cost_visualizer.add_node(time_step, cost)
@@ -663,12 +633,14 @@ class Runner:
             for corridor in driving_corridors:  # left as an iterator in case of multiple corridors
                 driving_corridor_list.append(corridor)
         try:  # Save CVS of ConnCompGraph, only when more than 1 driving corridor was found
-            if config.GENERATE_CSV and len(driving_corridor_list) > 1:
+            if config.GENERATE_DATA and len(driving_corridor_list) > 1:
                 expert_trajectories.save_conncomp_graph_as_dataframe(
                     component_graph,
                     driving_corridor_list,
                     scenario_name=self.scenario.scenario_id,
                     expert_trajectory_ground_truth=self.ego_vehicle_trajectory_groundtruth,
+                    scenario=self.scenario,
+                    ccs=self.ccs,
                 )
         except Exception as e:
             print(f"Error saving expert trajectories: {e}")
@@ -863,7 +835,7 @@ def identify_driving_corridors():
     convert_all_files_at_location = True
     convert_previously_unconverted_files = False
 
-    writer = SummaryWriter(f"runs/CSV_generation/{config.time_at_computation}_{config.HEURISTIC}")
+    writer = SummaryWriter(f"runs/dataset_generation/{config.time_at_computation}_{config.HEURISTIC}")
     error_log: list[str] = []  # accumulates "scenario_name: exception message" entries
     hparam_dict = {
         "heuristic": config.HEURISTIC,

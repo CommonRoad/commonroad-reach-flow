@@ -7,7 +7,6 @@ import os
 import re
 import time
 from collections import OrderedDict
-from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy
@@ -31,33 +30,6 @@ def set_seed(seed):
     torch.backends.cudnn.deterministic = True
     torch.backends.cudnn.benchmark = False
     numpy.random.seed(seed)
-
-
-def add_rewards_to_csv(mdp, rewards, epoch, filepath, csv_filename):
-    verbose = config.verbose
-    mdp.connCompGraph_as_dataframe["true_reward"] = mdp.reward
-    mdp.connCompGraph_as_dataframe[f"estimated_reward_epoch_{epoch}"] = rewards.detach().numpy()
-
-    component_reward_dict = {}
-    component_reward_dict_str = {}
-    info_list = []
-    for i in mdp.connCompGraph_as_dataframe.index:
-        component_id = mdp.connCompGraph_as_dataframe.loc[i, "ConnComp_id"]
-        estimated_reward = mdp.connCompGraph_as_dataframe.loc[i, f"estimated_reward_epoch_{epoch}"]
-        if verbose:
-            component_reward_dict[component_id] = estimated_reward
-            component_reward_dict_str[f"C{component_id}"] = f"Cost:{estimated_reward:.{config.precision}f}"
-            info_list.append(f"idx:{i}, C:{component_id}, r:{estimated_reward:.{config.precision}f}")
-
-    if verbose:
-        print(f"Calculated Cost per Connected Component:\n\t{component_reward_dict_str}")
-        print(f"Simplified reward per Connected Component:\n{component_reward_dict}")
-        print(f"Reward per Connected Component with indexes:\n{info_list}")
-
-    csv_filename_mod = f"{csv_filename[:-4]}_{config.time_at_computation}.csv"  # add identifier, but keep old filename
-    filepath_mod = Path(f"{filepath}_AfterTraining/")
-    filepath_mod.mkdir(parents=True, exist_ok=True)
-    mdp.connCompGraph_as_dataframe.to_csv(f"{filepath_mod}{csv_filename_mod}", index=False)
 
 
 # ── Environment / provenance helpers ─────────────────────────────────────────
@@ -184,7 +156,9 @@ def create_writer(
 
     # ── Determine Next Experiment Number ─────────────────────────────────────
     exp_dir = os.path.join(tensorboard_base_dir, experiment_name)
-    next_exp_num = 1
+    next_exp_num = int(
+        config.EXPERIMENT_NUMBER
+    )  # start with the number set in config, will only be used if there is no experiment with a number yet
 
     if os.path.exists(exp_dir):
         existing_nums = []
@@ -201,6 +175,7 @@ def create_writer(
 
     # Format as a 4-digit zero-padded string (e.g., 0001, 0012)
     exp_prefix = f"{next_exp_num:04d}"
+    config.EXPERIMENT_NUMBER = exp_prefix  # needed for usage later on when saving network
 
     # ── Build the Run Name ───────────────────────────────────────────────────
     git_hash = get_git_commit_hash()
@@ -220,7 +195,10 @@ def create_writer(
 
     if use_mlflow:
         # ── MLflow ───────────────────────────────────────────────────────────────
-        mlflow_tracking_uri = getattr(config, "MLFLOW_TRACKING_URI", f"file:{mlflow_base_dir}")
+        if config.MLFLOW_EXTERNAL_TRACKING:
+            mlflow_tracking_uri = getattr(config, "MLFLOW_EXTERNAL_TRACKING_URI", f"file:{mlflow_base_dir}")
+        else:
+            mlflow_tracking_uri = f"file:{mlflow_base_dir}"
         mlflow.set_tracking_uri(mlflow_tracking_uri)
         mlflow.set_experiment(experiment_name)
         mlflow.start_run(run_name=run_name, tags=_collect_run_tags())
@@ -319,9 +297,9 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
 
     datasource = LocalFileSystemDatasetSource(
         dataset_name=config.base.split("/")[-1],
-        train_folder=config.folder_path_DF_csv_train,
-        val_folder=config.folder_path_DF_csv_val,
-        test_folder=config.folder_path_DF_csv_test,
+        train_folder=config.folder_path_DF_train,
+        val_folder=config.folder_path_DF_val,
+        test_folder=config.folder_path_DF_test,
         data_fraction=config.data_fraction,
     )
     dataset = Dataset(datasource, datasource.uri, digest=mlflow_dataset_get_digest(datasource))
@@ -350,6 +328,24 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
     input_dim = reward_input_dim()
     if reward_net is None:
         print("No reward network provided, using default")
+
+        sample_road_network = get_sample_road_network(dataloader)
+        if sample_road_network is None:
+            raise RuntimeError("Could not find a scenario with a road_network to infer coord_dim/marking_dim.")
+        coord_dim = sample_road_network["coordinates"].shape[-1]
+        marking_dim = sample_road_network["markings"].shape[-1]
+        number_lanes = sample_road_network["coordinates"].shape[0]
+
+        sample_neighbors = get_sample_neighbors(dataloader)
+        if sample_neighbors is None:
+            obstacle_type_dim = obstacle_shape_points = obstacle_state_dim = None
+            num_neighbors = 0
+        else:
+            obstacle_type_dim = sample_neighbors["types"].shape[-1]
+            obstacle_shape_points = sample_neighbors["shapes"].shape[-2]
+            obstacle_state_dim = sample_neighbors["initial_states"].shape[-1]
+            num_neighbors = sample_neighbors["types"].shape[0]  # == shapes.shape[0] == initial_states.shape[0] == on
+
         if config.USE_TRANSFORMER:
             hparams = {
                 **hparams,
@@ -360,6 +356,13 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
                 "dim_feedforward": 128,
                 "dropout": 0.1,
                 "use_positional_encoding": False,
+                "number_road_network_lanes": number_lanes,
+                "coord_dim": coord_dim,
+                "marking_dim": marking_dim,
+                "number_nearest_obstacles": num_neighbors,
+                "obstacle_type_dim": obstacle_type_dim,
+                "obstacle_shape_points": obstacle_shape_points,
+                "obstacle_state_dim": obstacle_state_dim,
             }
             reward_net = TransformerRewardNetwork(
                 num_features=input_dim,
@@ -369,6 +372,11 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
                 dim_feedforward=hparams["dim_feedforward"],
                 dropout=hparams["dropout"],
                 use_positional_encoding=hparams["use_positional_encoding"],
+                coord_dim=hparams["coord_dim"],
+                marking_dim=hparams["marking_dim"],
+                obstacle_type_dim=hparams["obstacle_type_dim"],
+                obstacle_shape_points=hparams["obstacle_shape_points"],
+                obstacle_state_dim=hparams["obstacle_state_dim"],
             )
         else:
             reward_net = torch.nn.Sequential(
@@ -386,12 +394,17 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
         if isinstance(reward_net, TransformerRewardNetwork):
             hparams = {
                 **hparams,
-                "dim_model": reward_net.dim_model,
-                "num_heads": reward_net.num_heads,
-                "num_layers": reward_net.num_layers,
-                "dim_feedforward": reward_net.dim_feedforward,
+                "dim_model": reward_net.d_model,
+                "num_heads": reward_net.n_heads,
+                "num_layers": reward_net.n_layers,
+                "dim_feedforward": reward_net.d_feedforward,
                 "dropout": reward_net.dropout,
                 "use_positional_encoding": reward_net.use_positional_encoding,
+                "coord_dim": reward_net.coord_dim,
+                "marking_dim": reward_net.marking_dim,
+                "obstacle_type_dim": reward_net.obstacle_type_dim,
+                "obstacle_shape_points": reward_net.obstacle_shape_points,
+                "obstacle_state_dim": reward_net.obstacle_state_dim,
             }
 
     if optimizer is None:
@@ -742,6 +755,11 @@ def run_test_only(model_path, run_name=None):
             "dim_feedforward": reward_net.d_feedforward,
             "dropout": reward_net.dropout,
             "use_positional_encoding": reward_net.use_positional_encoding,
+            "coord_dim": reward_net.coord_dim,
+            "marking_dim": reward_net.marking_dim,
+            "obstacle_type_dim": reward_net.obstacle_type_dim,
+            "obstacle_shape_points": reward_net.obstacle_shape_points,
+            "obstacle_state_dim": reward_net.obstacle_state_dim,
         }
         hparams.update(transformer_params)
     dataloader = ScenarioDataLoader(enable_cache=True, verbose=verbose)
@@ -862,6 +880,65 @@ def run_test_only(model_path, run_name=None):
     writer.add_hparams(hparams, metric_dict={"Test/Percentage_Expert_Trajectory_Found": expert_percentage})
     writer.flush()
     return expert_percentage
+
+
+def get_sample_road_network(dataloader):
+    """
+    Grab one scenario's road_network from the dataloader, purely to read off
+    coord_dim/marking_dim before the reward network is constructed.
+
+    Pulls the road_network straight off the underlying ReachGraphMDP (unwrapping
+    the history-augmented wrapper if present), without generating demonstrations —
+    we only need the static geometry, not trajectories, so this should be cheap
+    regardless of dataset size.
+
+    :param dataloader: A ScenarioDataLoader instance (already constructed).
+    :return: dict with "coordinates" (sl, coord_dim) and "markings" (sl, marking_dim)
+             torch tensors, or None if no scenario/road_network could be found.
+    """
+    for scenario_item, _ in dataloader.iterate_train(
+        generate_demonstrations_flag=False,
+        show_progress=False,
+        shuffle=False,
+    ):
+        env = scenario_item.env
+
+        base_env = env
+        while hasattr(base_env, "base_mdp"):  # adjust to your actual wrapper attribute name
+            base_env = base_env.base_mdp
+
+        road_network = getattr(base_env, "road_network", None)
+        if road_network is not None:
+            return road_network
+
+    return None
+
+
+def get_sample_neighbors(dataloader):
+    """
+    Grab one scenario's neighbors (nearest dynamic obstacles) from the
+    dataloader, purely to read off type_dim/shape_points/obstacle_state_dim
+    before the reward network is constructed. Mirrors get_sample_road_network:
+    pulls straight off the underlying ReachGraphMDP without generating
+    demonstrations, since we only need static shapes, not trajectories.
+    :param dataloader: A ScenarioDataLoader instance (already constructed).
+    :return: dict with "types" (on, type_dim), "shapes" (on, shape_points, 2),
+             "initial_states" (on, obstacle_state_dim), etc. torch tensors,
+             or None if no scenario/neighbors could be found.
+    """
+    for scenario_item, _ in dataloader.iterate_train(
+        generate_demonstrations_flag=False,
+        show_progress=False,
+        shuffle=False,
+    ):
+        env = scenario_item.env
+        base_env = env
+        while hasattr(base_env, "base_mdp"):  # adjust to your actual wrapper attribute name
+            base_env = base_env.base_mdp
+        neighbors = getattr(base_env, "nearest_obstacles", None)
+        if neighbors is not None:
+            return neighbors
+    return None
 
 
 # ── TensorBoard helpers ──────────────────────────────────────────

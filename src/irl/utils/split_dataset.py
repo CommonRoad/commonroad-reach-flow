@@ -12,17 +12,23 @@ import pandas as pd
 import torch
 
 
+def _tensor_dicts_equal(a: dict, b: dict) -> bool:
+    if a.keys() != b.keys():
+        return False
+    return all(torch.equal(a[k], b[k]) for k in a)
+
+
 def verify_directory_state(dir_path: Path, planned_files: list, split_label: str) -> bool:
     """
     Checks the state of an existing directory:
     - If it doesn't exist or is completely empty, returns False (proceed to write).
-    - If it contains exactly the planned files with matching CSV contents, returns True (skip write).
-    - If there is any mismatch in counts, file names, or CSV values, raises a FileExistsError.
+    - If it contains exactly the planned files with matching contents, returns True (skip write).
+    - If there is any mismatch in counts, file names, or contents, raises a FileExistsError.
     """
     if not dir_path.exists():
         return False
 
-    existing_files = sorted(list(dir_path.glob("*.csv")))
+    existing_files = sorted(f for f in dir_path.glob("*") if f.suffix in (".parquet", ".pt"))
     if not existing_files:
         return False  # Existing directory is empty; safe to write
 
@@ -44,12 +50,17 @@ def verify_directory_state(dir_path: Path, planned_files: list, split_label: str
                 f"Please clear or delete it before running the script to prevent overwriting."
             )
 
-        # Match exact CSV contents
+        planned_file = planned_map[existing_file.name]
         try:
-            df_existing = pd.read_csv(existing_file)
-            df_planned = pd.read_csv(planned_map[existing_file.name])
+            if existing_file.suffix == ".parquet":
+                matches = pd.read_parquet(planned_file).equals(pd.read_parquet(existing_file))
+            else:  # ".pt"
+                matches = _tensor_dicts_equal(
+                    torch.load(planned_file, weights_only=True),
+                    torch.load(existing_file, weights_only=True),
+                )
 
-            if not df_planned.equals(df_existing):
+            if not matches:
                 raise FileExistsError(
                     f"Directory '{dir_path}' contains '{existing_file.name}', but its contents "
                     f"differ from the source dataset. "
@@ -63,7 +74,33 @@ def verify_directory_state(dir_path: Path, planned_files: list, split_label: str
                 f"Please clear or delete it before running the script to prevent overwriting."
             )
 
-    return True  # Perfect match found; skip writing
+    return True
+
+
+def get_companion_files(comp_graph_file: Path) -> list[Path]:
+    """
+    Given a *_ConnCompGraph.parquet file, return every file belonging to that
+    scenario: the ConnCompGraph file itself plus any tensor companions
+    (currently RoadNetwork.pt; extend this list as more companions are added,
+    e.g. Obstacles.pt).
+    """
+    files = [comp_graph_file]
+
+    road_network_file = comp_graph_file.with_name(
+        comp_graph_file.name.replace("_ConnCompGraph.parquet", "_RoadNetwork.pt")
+    )
+    if road_network_file.exists():
+        files.append(road_network_file)
+    else:
+        print(f"Warning: no companion road network file found for {comp_graph_file.name}")
+
+    obstacles_file = comp_graph_file.with_name(comp_graph_file.name.replace("_ConnCompGraph.parquet", "_Obstacles.pt"))
+    if obstacles_file.exists():
+        files.append(obstacles_file)
+    else:
+        print(f"Warning: no companion obstacle file found for {comp_graph_file.name}")
+
+    return files
 
 
 def train_val_test_split(
@@ -79,7 +116,7 @@ def train_val_test_split(
     Split XML files from the dataset directory into train, validation, and test sets using PyTorch.
     """
     if dataset_dir is None:
-        dataset_dir = f"../../../{config.folder_path_DF_csv}"  # todo: geht das smoother?
+        dataset_dir = f"../../../{config.folder_path_DF}"  # todo: geht das smoother?
 
     # Validate split sizes
     assert abs(train_size + val_size + test_size - 1.0) < 1e-10, "Split sizes must sum to 1.0"
@@ -87,10 +124,10 @@ def train_val_test_split(
     # Set random seed for reproducibility
     torch.manual_seed(random_state)
 
-    file_format = "csv"
-    # Get all ConnCompGraph.csv files
+    # Get all ConnCompGraph.parquet files
     source_path = Path(dataset_dir)
-    source_files = sorted(list(source_path.glob(f"*ConnCompGraph.{file_format}")))  # Sort for consistency
+    file_format = "parquet"
+    source_files = sorted(list(source_path.glob(f"*ConnCompGraph.{file_format}")))
 
     if len(source_files) == 0:
         raise ValueError(f"No {file_format} files found in {dataset_dir}")
@@ -116,14 +153,29 @@ def train_val_test_split(
     files_test = [source_files[i] for i in test_indices]
 
     # Create output directories for val and test (train optional)
-    train_dir = Path(f"../../../{config.folder_path_DF_csv_train}")
-    val_dir = Path(f"../../../{config.folder_path_DF_csv_val}")
-    test_dir = Path(f"../../../{config.folder_path_DF_csv_test}")
+    train_dir = Path(f"../../../{config.folder_path_DF_train}")
+    val_dir = Path(f"../../../{config.folder_path_DF_val}")
+    test_dir = Path(f"../../../{config.folder_path_DF_test}")
 
     # --- Directory Checks ---
-    skip_val = verify_directory_state(val_dir, files_val, "validation")
-    skip_test = verify_directory_state(test_dir, files_test, "test")
-    skip_train = verify_directory_state(train_dir, files_train, "train") if write_train else True
+    planned_train: list[Path] = []
+    for file in files_train:
+        companion_files: list[Path] = get_companion_files(file)
+        planned_train.extend(companion_files)
+
+    planned_val: list[Path] = []
+    for file in files_val:
+        companion_files = get_companion_files(file)
+        planned_val.extend(companion_files)
+
+    planned_test: list[Path] = []
+    for file in files_test:
+        companion_files = get_companion_files(file)
+        planned_test.extend(companion_files)
+
+    skip_val = verify_directory_state(val_dir, planned_val, "validation")
+    skip_test = verify_directory_state(test_dir, planned_test, "test")
+    skip_train = verify_directory_state(train_dir, planned_train, "train") if write_train else True
 
     # Create directories if needed and not skipping
     if not skip_val:
@@ -138,19 +190,25 @@ def train_val_test_split(
 
     if write_train and not skip_train:
         for file in files_train:
-            link_or_copy(file, train_dir / file.name, link_mode=link_mode)
+            companion_files = get_companion_files(file)
+            for companion in companion_files:
+                link_or_copy(companion, train_dir / companion.name, link_mode=link_mode)
     elif write_train and skip_train:
         print("-> Training directory matches perfectly. Skipping write step.")
 
     if not skip_val:
         for file in files_val:
-            link_or_copy(file, val_dir / file.name, link_mode=link_mode)
+            companion_files = get_companion_files(file)
+            for companion in companion_files:
+                link_or_copy(companion, val_dir / companion.name, link_mode=link_mode)
     else:
         print("-> Validation directory matches perfectly. Skipping write step.")
 
     if not skip_test:
         for file in files_test:
-            link_or_copy(file, test_dir / file.name, link_mode=link_mode)
+            companion_files = get_companion_files(file)
+            for companion in companion_files:
+                link_or_copy(companion, test_dir / companion.name, link_mode=link_mode)
     else:
         print("-> Test directory matches perfectly. Skipping write step.")
 
@@ -190,10 +248,10 @@ def create_training_subset(
         if not train_dir.exists():
             raise ValueError(f"Training directory does not exist: {train_dir}")
 
-        train_files = sorted(train_dir.glob("*ConnCompGraph.csv"))
+        train_files = sorted(train_dir.glob("*ConnCompGraph.parquet"))
 
         if len(train_files) == 0:
-            raise ValueError(f"No ConnCompGraph.csv files found in {train_dir}")
+            raise ValueError(f"No ConnCompGraph.parquet files found in {train_dir}")
     else:
         train_files = [Path(p) for p in train_files]
         if len(train_files) == 0:
@@ -214,13 +272,19 @@ def create_training_subset(
     print(f"Using {len(subset_files)} files ({fraction * 100:.1f}% of training data)")
 
     # Validate subset folder state before modifying anything
-    skip_subset = verify_directory_state(output_dir, subset_files, "training subset")
+    planned_subset: list[Path] = []
+    for file in subset_files:
+        companion_files = get_companion_files(file)
+        planned_subset.extend(companion_files)
+    skip_subset = verify_directory_state(output_dir, planned_subset, "training subset")
 
     if not skip_subset:
         output_dir.mkdir(parents=True, exist_ok=True)
         print("\nCopying/linking files...")
         for file in subset_files:
-            link_or_copy(file, output_dir / file.name, link_mode=link_mode)
+            companion_files = get_companion_files(file)
+            for companion in companion_files:
+                link_or_copy(companion, output_dir / companion.name, link_mode=link_mode)
     else:
         print(f"\n-> Subset location '{output_dir}' matches subset layout perfectly. Skipping write step.")
 
@@ -228,48 +292,6 @@ def create_training_subset(
     print(f"Subset location: {output_dir}")
 
     return subset_files
-
-
-def find_unconverted_files(original_data_dir=None, converted_data_dir=None, save_unconverted_as_csv=True):
-    print("=" * 60)
-    print("Finding Unconverted Files")
-    print("=" * 60)
-
-    if original_data_dir is None:
-        original_data_dir = "scenarios/highD_converted_ego"
-    if converted_data_dir is None:
-        converted_data_dir = "data/trajectories/dataframes/csv_joakim"
-
-    if not os.path.exists(original_data_dir):
-        print(f"Error: '{original_data_dir}' directory does not exist!")
-        return []
-
-    if not os.path.exists(converted_data_dir):
-        print(f"Warning: '{converted_data_dir}' directory does not exist. All files are unconverted.")
-        completed_files = set()
-    else:
-        completed_files = get_filenames(converted_data_dir)
-
-    unconverted_files = []
-    for file in os.listdir(original_data_dir):
-        filepath = os.path.join(original_data_dir, file)
-        if os.path.isfile(filepath):
-            filename_without_ext = Path(file).stem
-            if filename_without_ext not in completed_files:
-                unconverted_files.append(file)
-
-    unconverted_files = sorted(unconverted_files)
-    if unconverted_files:
-        print(f"\nFound {len(unconverted_files)} unconverted file(s):\n")
-    else:
-        print("\n✓ All files have been converted!")
-
-    if save_unconverted_as_csv:
-        df_incomplete = pd.DataFrame(unconverted_files)
-        df_incomplete.to_csv("data/trajectories/dataframes/unconverted_files.csv", index=False)
-
-    print("\n" + "=" * 60)
-    return unconverted_files
 
 
 def link_or_copy(src: Path, dst: Path, link_mode: str = "copy"):
@@ -294,49 +316,38 @@ def get_filenames(directory):
 
     filenames = set()
     for file in os.listdir(directory):
-        if os.path.isfile(os.path.join(directory, file)):
+        full_path = os.path.join(directory, file)
+        if os.path.isfile(full_path) and file.endswith("_ConnCompGraph.parquet"):
             filename = Path(file).stem
-            filenames.add(filename[:-14])
+            filenames.add(filename[:-14])  # strip "_ConnCompGraph"
     return filenames
 
 
 if __name__ == "__main__":
-    split_dataset = True
-    collect_unconverted_files = False
+    print("Splitting the dataset")
+    try:
+        train_files, val_files, test_files = train_val_test_split(
+            dataset_dir=None,
+            train_size=0.70,
+            val_size=0.20,
+            test_size=0.10,
+            random_state=config.RANDOM_SEED,
+            write_train=False,
+            link_mode=config.link_mode,
+        )
 
-    if split_dataset:
-        print("Splitting the dataset")
+        final_train_dir = Path(f"../../../{config.folder_path_DF_train}")
+        print("\nCreating/resampling training subset and writing train files...")
         try:
-            train_files, val_files, test_files = train_val_test_split(
-                dataset_dir=None,
-                train_size=0.70,
-                val_size=0.20,
-                test_size=0.10,
-                random_state=config.RANDOM_SEED,
-                write_train=False,
+            subset_files = create_training_subset(
+                train_files=train_files,
+                output_dir=final_train_dir,
+                fraction=config.data_fraction,
+                random_state=42,
                 link_mode=config.link_mode,
             )
-
-            final_train_dir = Path(f"../../../{config.folder_path_DF_csv_train}")
-            print("\nCreating/resampling training subset and writing train files...")
-            try:
-                subset_files = create_training_subset(
-                    train_files=train_files,
-                    output_dir=final_train_dir,
-                    fraction=config.data_fraction,
-                    random_state=42,
-                    link_mode=config.link_mode,
-                )
-            except Exception as e:
-                print(f"Error creating training subset: {e}")
-
         except Exception as e:
-            print(f"Error: {e}")
+            print(f"Error creating training subset: {e}")
 
-    if collect_unconverted_files:
-        print("Collecting unconverted files")
-        source_data_dir = "../scenarios/highD_converted_ego"
-        converted_data_dir = "../data/trajectories/dataframes/csv_traj_2"
-        find_unconverted_files(
-            original_data_dir=source_data_dir, converted_data_dir=converted_data_dir, save_unconverted_as_csv=False
-        )
+    except Exception as e:
+        print(f"Error: {e}")

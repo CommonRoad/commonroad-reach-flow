@@ -31,7 +31,7 @@ def find_duplicates(folder: Path) -> dict[str, list[Path]]:
 
 
 def resolve_folder(folder: Path | None) -> Path:
-    path = Path(config.folder_path_DF_csv) if folder is None else folder
+    path = Path(config.folder_path_DF) if folder is None else folder
     if not path.is_absolute():
         path = (REPO_ROOT / path).resolve()
 
@@ -52,7 +52,7 @@ def main() -> None:
         nargs="?",
         default=None,
         type=Path,
-        help=("Folder to scan; defaults to config.folder_path_DF_csv " f"({config.folder_path_DF_csv})"),
+        help=("Folder to scan; defaults to config.folder_path_DF " f"({config.folder_path_DF})"),
     )
     args = parser.parse_args()
     root = resolve_folder(args.folder)

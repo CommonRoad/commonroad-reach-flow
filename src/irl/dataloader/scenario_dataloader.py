@@ -43,9 +43,9 @@ class ScenarioDataLoader:
         Initialize the ScenarioDataLoader.
 
         Args:
-            train_folder: Path to training CSV folder (uses config if None)
-            val_folder: Path to validation CSV folder (uses config if None)
-            test_folder: Path to test CSV folder (uses config if None)
+            train_folder: Path to training folder (uses config if None)
+            val_folder: Path to validation folder (uses config if None)
+            test_folder: Path to test folder (uses config if None)
             train_files: List of training filenames (uses all files in folder if None)
             val_files: List of validation filenames (uses all files in folder if None)
             test_files: List of test filenames (uses all files in folder if None)
@@ -64,11 +64,11 @@ class ScenarioDataLoader:
 
         # Set default folders from config if not provided
         if train_folder is None:
-            train_folder = f"../../{config.folder_path_DF_csv_train}"
+            train_folder = f"../../{config.folder_path_DF_train}"
         if val_folder is None:
-            val_folder = f"../../{config.folder_path_DF_csv_val}"
+            val_folder = f"../../{config.folder_path_DF_val}"
         if test_folder is None:
-            test_folder = f"../../{config.folder_path_DF_csv_test}"
+            test_folder = f"../../{config.folder_path_DF_test}"
 
         self.train_folder = Path(train_folder)
         self.val_folder = Path(val_folder)
@@ -96,7 +96,7 @@ class ScenarioDataLoader:
         Initialize a dataset for a given folder and optional file list.
 
         Args:
-            folder: Path to CSV folder
+            folder: Path to dataset folder
             filenames: Optional list of filenames to load (loads all if None)
             split_name: Name of split (for logging)
 
@@ -110,23 +110,23 @@ class ScenarioDataLoader:
 
         # Get file list
         if filenames is None:
-            # Load all CSV files from folder
-            csv_files = sorted([f for f in folder.iterdir() if f.suffix == ".csv"])
+            # Load all parquet files from folder
+            parquet_files = sorted([f for f in folder.iterdir() if f.suffix == ".parquet"])
         else:
             # Load specific files
-            csv_files = [folder / fname for fname in filenames]
+            parquet_files = [folder / fname for fname in filenames]
             # Validate all files exist
-            missing_files = [f for f in csv_files if not f.exists()]
+            missing_files = [f for f in parquet_files if not f.exists()]
             if missing_files:
                 raise FileNotFoundError(f"Missing files in {split_name}: {missing_files}")
 
-        if not csv_files:
+        if not parquet_files:
             if self.verbose:
-                print(f"Warning: No CSV files found in {split_name} folder: {folder}")
+                print(f"Warning: No Parquet files found in {split_name} folder: {folder}")
             return None
 
         dataset = ScenarioDataset(
-            csv_filepaths=[str(f) for f in csv_files],
+            parquet_filepaths=[str(f) for f in parquet_files],
             initial_state_distribution=self.initial_state_distribution,
             render_mode=self.render_mode,
         )
@@ -148,13 +148,19 @@ class ScenarioDataLoader:
         Uses a hash to keep the key short and filesystem-safe.
         """
         dataset = getattr(self, f"{dataset_name}_dataset")
-        filepath = Path(dataset.csv_filepaths[idx])
+        filepath = Path(dataset.parquet_filepaths[idx])
 
         # Get folder path from config for this split
-        folder_config_key = f"folder_path_DF_csv_{dataset_name}"
+        folder_config_key = f"folder_path_DF_{dataset_name}"
         folder_path = getattr(config, folder_config_key, "unknown")
 
-        # File modification time to detect if the source CSV changed
+        road_network_fp = filepath.with_name(filepath.name.replace("_ConnCompGraph.parquet", "_RoadNetwork.pt"))
+        road_network_mtime = os.path.getmtime(road_network_fp) if road_network_fp.exists() else 0.0
+
+        obstacles_fp = filepath.with_name(filepath.name.replace("_ConnCompGraph.parquet", "_Obstacles.pt"))
+        obstacles_mtime = os.path.getmtime(obstacles_fp) if obstacles_fp.exists() else 0.0
+
+        # File modification time to detect if the source parquet file changed
         mtime = os.path.getmtime(filepath) if filepath.exists() else 0.0
 
         fingerprint = {
@@ -163,6 +169,8 @@ class ScenarioDataLoader:
             "filename": filepath.name,
             "folder_path": str(folder_path),
             "mtime": mtime,
+            "road_network_mtime": road_network_mtime,
+            "obstacles_mtime": obstacles_mtime,
             "n_trajectories": n_trajectories,
             "discount_factor": discount_factor,
             "seed": seed,

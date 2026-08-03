@@ -1,10 +1,10 @@
 """
-Used for visualization of ComponentGraph from csv files
+Used for visualization of ComponentGraph from csv/parquet files
     NB: Initially written by AI, before modifications
 Created on 17.10.25
 by: jokkus
 
-Extended to visualize ReachGraph from CSV files
+Extended to visualize ReachGraph from CSV/parquet files
     NB: Initially written by AI, before modifications
 Extended on 09.05.2026
 by: daria
@@ -13,6 +13,7 @@ by: daria
 import ast
 import os
 import re
+from pathlib import Path
 
 import matplotlib.patches as mpatches
 import matplotlib.pyplot as plt
@@ -32,16 +33,21 @@ def parse_list_column(value):
     return []
 
 
-def create_component_graph_from_csv(csv_file):
+def create_component_graph_from_dataframe_file(dataframe_file):
     """
     Create a directed graph where components are nodes and contain lists of nodes.
     NB currently only works with exactly 3 corridors
 
     Parameters:
-    csv_file: path to CSV file or CSV string
+    dataframe_file: path to CSV or Parquet file
     """
-    # Read CSV
-    df = pd.read_csv(csv_file)
+    # Read dataframe file
+    if dataframe_file.endswith(".csv"):
+        df = pd.read_csv(dataframe_file)
+    elif dataframe_file.endswith(".parquet"):
+        df = pd.read_parquet(dataframe_file)
+    else:
+        raise Exception("Invalid file type")
 
     # Clean column names (remove extra spaces)
     df.columns = df.columns.str.strip()
@@ -459,20 +465,25 @@ def visualize_component_graph(G, df, component_data, figsize=(20, 12), folder_na
     return pos
 
 
-def create_reach_graph_from_csv(csv_file):
+def create_reach_graph_from_dataframe_file(dataframe_file):
     """
     Create a directed graph where reach nodes are individual nodes with position and velocity bounds.
 
     Parameters:
-    csv_file: path to CSV file (format: *_ReachGraph.csv)
+    dataframe_file: path to CSV/parquet file (format: *_ReachGraph.csv or *_ReachGraph.parquet)
 
     Returns:
     G: NetworkX DiGraph where nodes are reach nodes
     df: DataFrame with reach node information
     reach_node_data: Dictionary with reach node details
     """
-    # Read CSV
-    df = pd.read_csv(csv_file)
+    # Read dataframe file
+    if dataframe_file.endswith(".csv"):
+        df = pd.read_csv(dataframe_file)
+    elif dataframe_file.endswith(".parquet"):
+        df = pd.read_parquet(dataframe_file)
+    else:
+        raise Exception("Invalid file type")
 
     # Clean column names (remove extra spaces)
     df.columns = df.columns.str.strip()
@@ -812,13 +823,18 @@ def visualize_scenario(base_path, scenario_name):
     scenario_name: Name of the scenario (e.g., "DEU_LocationBLower1-1_110351_T-10500")
     """
     plots_path = "../../../data/plots"
-    csv_file_comp = f"{base_path}/{scenario_name}_ConnCompGraph.csv"
-    csv_file_reach = f"{base_path}/{scenario_name}_ReachGraph.csv"
+    base_path = Path(base_path)
+    # Determine which file type the directory contains
+    if any(base_path.glob("*.csv")):
+        extension = ".csv"
+    else:
+        extension = ".parquet"
+    comp_file = base_path / f"{scenario_name}_ConnCompGraph{extension}"
+    reach_file = base_path / f"{scenario_name}_ReachGraph{extension}"
 
     # create directory for plots for this scenario if it doesn't exist
-    scenario_plots_path = f"{plots_path}/{scenario_name}"
-    if not os.path.exists(scenario_plots_path):
-        os.makedirs(scenario_plots_path)
+    scenario_plots_path = Path(plots_path) / scenario_name
+    scenario_plots_path.mkdir(parents=True, exist_ok=True)
 
     # ===== EXAMPLE 1: Visualize ComponentGraph =====
     print("=" * 60)
@@ -826,7 +842,7 @@ def visualize_scenario(base_path, scenario_name):
     print("=" * 60)
 
     # Create graph
-    G_comp, df_comp, component_data = create_component_graph_from_csv(csv_file_comp)
+    G_comp, df_comp, component_data = create_component_graph_from_dataframe_file(comp_file)
 
     # Print statistics
     print_graph_stats(G_comp, df_comp, component_data)
@@ -840,7 +856,7 @@ def visualize_scenario(base_path, scenario_name):
     print("=" * 60)
 
     # Create reach graph
-    G_reach, df_reach, reach_node_data = create_reach_graph_from_csv(csv_file_reach)
+    G_reach, df_reach, reach_node_data = create_reach_graph_from_dataframe_file(reach_file)
 
     # Print statistics
     print_reach_graph_stats(G_reach, df_reach, reach_node_data)
@@ -861,9 +877,16 @@ def compare_versions_of_comp_graph(path_one, path_two):
     # list all files in path_one
     files_one = set(os.listdir(path_one))
 
-    # split the filenames into prefix_ConnCompGraph.csv and prefix_ReachGraph.csv
-    comp_files_one = {f.split("_ConnCompGraph.csv")[0]: f for f in files_one if f.endswith("_ConnCompGraph.csv")}
-    reach_files_one = {f.split("_ReachGraph.csv")[0]: f for f in files_one if f.endswith("_ReachGraph.csv")}
+    # split the filenames into prefix_ConnCompGraph.csv/.parquet and prefix_ReachGraph.csv/.parquet
+    extension = ".csv" if any(f.endswith(".csv") for f in files_one) else ".parquet"
+
+    comp_files_one = {
+        f.split(f"_ConnCompGraph{extension}")[0]: f for f in files_one if f.endswith(f"_ConnCompGraph{extension}")
+    }
+
+    reach_files_one = {
+        f.split(f"_ReachGraph{extension}")[0]: f for f in files_one if f.endswith(f"_ReachGraph{extension}")
+    }
 
     # for 10 random comp files visualize the component graph for both versions and reach graph for version one
     import random
@@ -878,19 +901,30 @@ def compare_versions_of_comp_graph(path_one, path_two):
     # Visualize each random comp file
     compared_count = 0
     for prefix in random_prefixes:
-        # Read both CSV files and compare them
+        # Read both files and compare them
         try:
-            csv_file_comp_one = os.path.join(path_one, comp_files_one[prefix])
-            csv_file_comp_two = os.path.join(path_two, comp_files_one[prefix])
+            comp_file_one = os.path.join(path_one, comp_files_one[prefix])
+            comp_file_two = os.path.join(path_two, comp_files_one[prefix])
 
             # Check if file exists in path_two
-            if not os.path.exists(csv_file_comp_two):
+            if not os.path.exists(comp_file_two):
                 print(f"\nSkipping {prefix}: File not found in path_two")
                 continue
 
-            # Read both CSV files
-            df_one = pd.read_csv(csv_file_comp_one)
-            df_two = pd.read_csv(csv_file_comp_two)
+            # Read both dataframe files
+            if comp_file_one.endswith(".csv"):
+                df_one = pd.read_csv(comp_file_one)
+            elif comp_file_one.endswith(".parquet"):
+                df_one = pd.read_parquet(comp_file_one)
+            else:
+                raise Exception("Invalid file type")
+
+            if comp_file_two.endswith(".csv"):
+                df_two = pd.read_csv(comp_file_two)
+            elif comp_file_two.endswith(".parquet"):
+                df_two = pd.read_parquet(comp_file_two)
+            else:
+                raise Exception("Invalid file type")
 
             # Compare dataframes
             if df_one.equals(df_two):
@@ -914,16 +948,16 @@ def compare_versions_of_comp_graph(path_one, path_two):
         # Create and visualize component graphs
         try:
             # path one
-            csv_file_comp = os.path.join(path_one, comp_files_one[prefix])
-            G_comp, df_comp, component_data = create_component_graph_from_csv(csv_file_comp)
+            comp_file = os.path.join(path_one, comp_files_one[prefix])
+            G_comp, df_comp, component_data = create_component_graph_from_dataframe_file(comp_file)
             print_graph_stats(G_comp, df_comp, component_data)
             visualize_component_graph(
                 G_comp, df_comp, component_data, folder_name=prefix, scenario_name=f"{prefix}_fixed"
             )
 
             # path two
-            csv_file_comp = os.path.join(path_two, comp_files_one[prefix])
-            G_comp, df_comp, component_data = create_component_graph_from_csv(csv_file_comp)
+            comp_file = os.path.join(path_two, comp_files_one[prefix])
+            G_comp, df_comp, component_data = create_component_graph_from_dataframe_file(comp_file)
             print_graph_stats(G_comp, df_comp, component_data)
             visualize_component_graph(
                 G_comp, df_comp, component_data, folder_name=prefix, scenario_name=f"{prefix}_bug"
@@ -932,8 +966,8 @@ def compare_versions_of_comp_graph(path_one, path_two):
             print(f"Error visualizing {prefix}: {str(e)}")
 
         # visualize reach graph
-        csv_file_reach = os.path.join(path_one, reach_files_one[prefix])
-        G_reach, df_reach, reach_data = create_reach_graph_from_csv(csv_file_reach)
+        reach_file = os.path.join(path_one, reach_files_one[prefix])
+        G_reach, df_reach, reach_data = create_reach_graph_from_dataframe_file(reach_file)
         print_reach_graph_stats(G_reach, df_reach, reach_data)
         visualize_reach_graph(G_reach, df_reach, reach_data, scenario_name=prefix)
 

@@ -25,6 +25,8 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
 
     metadata = {"render_modes": ["human", "rgb_array"], "render_fps": 200}
     _action_mask_violation_scenarios: set[str] = set()
+    road_network = None  # Class variable to store the road network
+    nearest_obstacles = None  # Class variable to store the nearest obstacle tensor
 
     @classmethod
     def clear_action_mask_violations(cls) -> None:
@@ -52,22 +54,61 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
         self,
         initial_state_distribution: typing.Union[int, torch.Tensor] = None,
         render_mode=None,
-        csv_filepath=None,
+        parquet_filepath=None,
     ):
-        if csv_filepath is None:
-            csv_filename = "2025.11.07:17:07:57_ConnCompGraph.csv"
-            self.csv_file = csv_filename
-            self.connCompGraph_as_dataframe = pd.read_csv(f"../.{config.folder_path_DF_csv}{csv_filename}")
+        if parquet_filepath is None:
+            comp_graph_filename = "2025.11.07:17:07:57_ConnCompGraph.parquet"
+            self.parquet_file = comp_graph_filename
+            comp_graph_path = Path(f"../.{config.folder_path_DF}{comp_graph_filename}")
         else:
-            self.csv_file = csv_filepath
-            self.connCompGraph_as_dataframe = pd.read_csv(csv_filepath)
+            self.parquet_file = parquet_filepath
+            comp_graph_path = Path(parquet_filepath)
+
+        self.connCompGraph_as_dataframe = pd.read_parquet(comp_graph_path)
+
+        road_network_path = comp_graph_path.with_name(
+            comp_graph_path.name.replace("_ConnCompGraph.parquet", "_RoadNetwork.pt")
+        )
+        if road_network_path.exists():
+            road_network = torch.load(road_network_path, weights_only=True)
+            self.road_network = {
+                "coordinates": road_network["coordinates"].to(torch.float32),
+                "markings": road_network["markings"].to(torch.float32),
+            }
+
+        obstacles_path = comp_graph_path.with_name(
+            comp_graph_path.name.replace("_ConnCompGraph.parquet", "_Obstacles.pt")
+        )
+        if obstacles_path.exists():
+            nearest_obstacles = torch.load(obstacles_path, weights_only=True)
+
+            k = 15  # load max 10 trajectories for each obstacle
+
+            trajectories = nearest_obstacles["trajectories"].to(torch.float32)
+            trajectory_lengths = nearest_obstacles["trajectory_lengths"].to(torch.int64)
+
+            if k < trajectories.shape[1]:
+                trajectories = trajectories[:, :k, :]
+                trajectory_lengths = trajectory_lengths.clamp(max=k)
+
+            self.nearest_obstacles = {
+                "types": nearest_obstacles["types"].to(torch.float32),
+                "shapes": nearest_obstacles["shapes"].to(torch.float32),
+                "initial_states": nearest_obstacles["initial_states"].to(torch.float32),
+                "trajectories": trajectories,
+                "trajectory_lengths": trajectory_lengths,
+                "distances": nearest_obstacles["distances"].to(torch.float32),
+                "valid": nearest_obstacles["valid"].to(torch.bool),
+            }
+        else:
+            self.nearest_obstacles = None
 
         if initial_state_distribution is None:
             self._initial_state_distribution = torch.distributions.Categorical(
                 torch.ones(self.n_states) / self.n_states
             )
         elif isinstance(initial_state_distribution, int):  # A certain state is selected as the initial state
-            # The initial reachgraph state has index 0 in the csv, only problematic if multiple initial states are possible
+            # The initial reachgraph state has index 0 in the parquet, only problematic if multiple initial states are possible
             self._initial_state_distribution = torch.distributions.Categorical(
                 torch.eye(self.n_states)[initial_state_distribution]
             )
@@ -221,9 +262,9 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
         if validate_action and self.action_mask[self.current_state, action] == 0:
             import warnings
 
-            self._record_action_mask_violation(scenario=self.csv_file)
+            self._record_action_mask_violation(scenario=self.parquet_file)
             warnings.warn(
-                f"Scenario {self.csv_file}: "
+                f"Scenario {self.parquet_file}: "
                 f"Action {action} is masked in state {self.current_state}. "
                 f"This may indicate a problem with your expert demonstrations."
             )

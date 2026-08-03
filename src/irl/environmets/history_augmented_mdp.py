@@ -319,17 +319,17 @@ if __name__ == "__main__":
         },
     ]
 
-    filename = "DEU_LocationBLower2-1_216801_T-16950_ConnCompGraph.csv"
+    filename = "DEU_LocationBLower2-1_216801_T-16950_ConnCompGraph.parquet"
 
     with tempfile.TemporaryDirectory() as tmpdir:
         if not filename:
-            csv_path = Path(tmpdir) / "demo_chain_ConnCompGraph.csv"
-            pd.DataFrame(demo_rows).to_csv(csv_path, index=False)
+            parquet_path = Path(tmpdir) / "demo_chain_ConnCompGraph.parquet"
+            pd.DataFrame(demo_rows).to_parquet(parquet_path, index=False)
         else:
-            csv_path = Path("../../..") / config.folder_path_DF_csv_train / filename
+            parquet_path = Path("../../..") / config.folder_path_DF_train / filename
 
         config.USE_HISTORY_AUGMENTED_MDP = True
-        base_mdp = ReachGraphMDP(initial_state_distribution=0, csv_filepath=str(csv_path))
+        base_mdp = ReachGraphMDP(initial_state_distribution=0, parquet_filepath=str(parquet_path))
         aug_mdp = maybe_wrap_with_history(base_mdp)
 
         feature_names = base_mdp.training_features  # trigger n_features side-effect to populate this
