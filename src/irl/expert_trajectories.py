@@ -524,7 +524,9 @@ def _extract_nearest_dynamic_obstacles(scenario, initial_position, on=config.ON,
         obstacle_tensor["types"][index] = entry["type"]
         obstacle_tensor["shapes"][index] = entry["shape"]
         obstacle_tensor["initial_states"][index] = entry["initial_state"]
-        obstacle_tensor["trajectories"][index, : entry["trajectory_length"]] = entry["trajectory"]
+        obstacle_tensor["trajectories"][index, : entry["trajectory_length"]] = entry["trajectory"][
+            : entry["trajectory_length"]
+        ]
         obstacle_tensor["trajectory_lengths"][index] = entry["trajectory_length"]
         obstacle_tensor["distances"][index] = entry["distance"]
         obstacle_tensor["valid"][index] = True  # real obstacle, regardless of trajectory_length
