@@ -669,7 +669,7 @@ class Runner:
         #     if json_src.exists():
         #         shutil.copy2(json_src, output_dir / json_src.name)
         try:  # Save CVS of ConnCompGraph, only when more than 1 driving corridor was found
-            if config.GENERATE_DATA and len(driving_corridor_list) > 1:
+            if config.GENERATE_DATA and 1 < len(driving_corridor_list) <= config.MAX_CORRIDORS_PER_SCENARIO:
                 expert_trajectories.save_conncomp_graph_as_dataframe(
                     component_graph,
                     driving_corridor_list,
