@@ -70,6 +70,12 @@ class Runner:
         self.scenario, planning_problems = CommonRoadFileReader(scenario_path).open()
         self.scenario, planning_problems = resample_scenario(self.scenario, planning_problems, self.dt)
         self.planning_problem = list(planning_problems.planning_problem_dict.values())[0]
+
+        # # remove ego vehicle
+        # ego_vehicle_id = self.planning_problem.planning_problem_id - 90000
+        # ego_obstacle = self.scenario.obstacle_by_id(ego_vehicle_id)
+        # self.scenario.remove_obstacle(ego_obstacle)
+
         self.world = World(self.scenario)
 
         # plan route and create CCS
