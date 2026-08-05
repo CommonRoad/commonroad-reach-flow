@@ -358,6 +358,7 @@ def process_scenario(scenario_path: Path, output_dir: Path):
             v_lon_max=63.9,
             v_lat_min=-10.0,
             v_lat_max=10.0,
+            # t_react=0.2 # shorten reaction time
         )
         traffic_rule_facade = TrafficRuleFacade(
             scenario,
@@ -368,19 +369,20 @@ def process_scenario(scenario_path: Path, output_dir: Path):
 
         # get directions of lanes in order to exclude obstacles from different directed lanes
         components = group_lanelets_by_direction(scenario.lanelet_network, True)
-        if len(components) == 2:
-            lanes = [
-                sorted(d[1])
-                if not d[2]
-                else (_ for _ in ()).throw(ValueError(f"Key 2 is not empty: {d[2]}"))
-                for d in components
-            ]
-        else:
-            raise Exception("Something wrong with the direction splitting")
 
         # find ego vehicle initial state lanelet
-        starting_lanelet = scenario.lanelet_network.find_most_likely_lanelet_by_state([ego_obstacle.initial_state])
-        same_side = lanes[0] if starting_lanelet[0] in lanes[0] else lanes[1]
+        starting_lanelet_ids = scenario.lanelet_network.find_most_likely_lanelet_by_state([ego_obstacle.initial_state])
+        same_side = None
+        for comp in components:
+            for label, ids in comp.items():
+                if any(lid in ids for lid in starting_lanelet_ids):
+                    same_side = ids
+                    break
+            if same_side is not None:
+                break
+
+        if same_side is None:
+            raise Exception("Could not find ego's lanelet in any direction component")
 
         # then find for all remaining obstacles map them if they are relevant or not for this traffic rule simplification
         def is_obstacle_on_same_side(obstacle):
@@ -394,7 +396,7 @@ def process_scenario(scenario_path: Path, output_dir: Path):
 
         simplified_rules = traffic_rule_facade.get_simplified_traffic_rules(
             rules=["R_G1", "R_I5"],
-            planning_horizon=15,
+            planning_horizon=planning_problem_length - 2,
             consider_obstacle=is_obstacle_on_same_side,
         )
 
@@ -430,8 +432,6 @@ def main():
     total_start = time.perf_counter()
     i = 0
     for scenario_path in xml_files:
-        if "Merzenich" in str(scenario_path):
-            pass
         process_scenario(scenario_path, output_dir)
 
     total_end = time.perf_counter()
