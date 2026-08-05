@@ -1,4 +1,5 @@
 import copy
+import math
 from typing import Tuple
 
 from commonroad.common.util import Interval
@@ -14,7 +15,7 @@ def resample_scenario(
     """Resamples a scenario to a new time step size (only works for scenarios with trajectory predictions)."""
     assert new_dt > 0, "New time step size must be positive"
     assert scenario.dt <= new_dt, "New time step size must be larger than the old one"
-    assert new_dt % scenario.dt == 0, "New time step size must be a multiple of the old one"
+    assert abs(math.fmod(new_dt, scenario.dt)) < 1e-10, "New time step size must be a multiple of the old one"
 
     scenario_downsampled = copy.deepcopy(scenario)
     pps_downsampled = copy.deepcopy(planning_problems)
