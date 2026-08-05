@@ -340,12 +340,12 @@ class Runner:
         self.verbose = config.verbose
         self.verbose_timings = self.verbose or False  # Option to manually print timing information
         # config values
-        self.dt = 0.2
+        self.dt = 0.2  # todo: dt mal runter setzen aber ganzes vielfaches von timeStepSize vom szenario - für highd so lassen aber bei exid mal runter machen
         self.planning_cycle_steps = 2
         self.min_planning_problem_length = (
             12  # option for cutting the planning problem if expert trajectory is not long enough
         )
-        self.planning_problem_length = 15
+        self.planning_problem_length = 15  # todo bei exid eventuell bisschen erhöhen
         self.step_start = 0
         self.step_end = self.planning_problem_length - self.planning_cycle_steps
         self.initial_uncertainty = 0.01
@@ -569,22 +569,10 @@ class Runner:
         self,
         min_violation: bool = False,
     ) -> Iterator[core.driving_corridor.DynamicDrivingCorridor]:
-        print("Running regular reachability analysis for the previous planning cycle")
-        graph_prev_cycle = self.run_reach()
-        # self.draw_with_slider(graph_prev_cycle)
-        comp_graph_prev_cycle = core.graphs.DynamicComponentGraph(graph_prev_cycle)
-
-        self._next_cycle()
-
         print("Running on-the-fly driving corridor extraction")
         # create predictive cost function
         drivability_cost = self._create_drivability_cost(overlap_free=True)  # JVH: CostFunc initialized here
-        cost_factory = core.driving_corridor.cost_functions.DynamicCostFactory
-        # time offset is always 0, because we do not reset the initial time step to 0 for the second cycle
-        heuristic = cost_factory.make_predictive_cost(drivability_cost, comp_graph_prev_cycle, 0)
-        # ignoring the future development of a reach node by setting the heuristic weight to 0
-        # will cause a different corridor to be selected first
-        sum_cost = cost_factory.make_weighted_sum_cost([(1, drivability_cost), (1, heuristic)])
+        sum_cost = drivability_cost
 
         # create executor
         automaton = core.model_checking.FiniteAutomaton(self.specs, complete=min_violation)
@@ -936,8 +924,6 @@ def identify_driving_corridors():
                 retries_generation = max_retries
                 n_corridors = 0
                 i += 1
-                if i == 1:
-                    continue  # skip first scenario
                 try:
                     current_seed = config.RANDOM_SEED
                     while n_corridors <= 1 and retries_generation >= 0:
