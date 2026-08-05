@@ -84,7 +84,7 @@ services:
     image: commonroad-reach-flow
     user: "${UID}:${GID}"
     entrypoint: ["python3", "-m", "tensorboard.main"]
-    command: ["--logdir=/app/runs/CSV_generation", "--host=0.0.0.0"]
+    command: ["--logdir=/app/runs/dataset_generation", "--host=0.0.0.0"]
     ports:
       - "6006:6006"
     volumes:
