@@ -690,11 +690,43 @@ def save_conncomp_graph_as_dataframe(
     if verbose:
         print(reach_graph_dataframe)
 
+    corridor_cols = [f"Corridor_{i}" for i in range(len(driving_corridors))]
+
+    reach_graph_dataframe = pd.concat(
+        [
+            reach_graph_dataframe,
+            pd.DataFrame(
+                0,
+                index=reach_graph_dataframe.index,
+                columns=corridor_cols,
+                dtype=np.uint8,
+            ),
+        ],
+        axis=1,
+    )
+    # set index for easier finding of rows during loop
+    reach_graph_dataframe.set_index(
+        ["ReachNode_id", "ConnComp_id"],
+        inplace=True,
+    )
+
+    comp_graph_dataframe = pd.concat(
+        [
+            comp_graph_dataframe,
+            pd.DataFrame(
+                0,
+                index=comp_graph_dataframe.index,
+                columns=corridor_cols,
+                dtype=np.uint8,
+            ),
+        ],
+        axis=1,
+    )
+    comp_graph_dataframe.set_index("ConnComp_id", inplace=True)
+
     for i, corridor in enumerate(driving_corridors):
         if verbose:
             print(f"Driving corridor {i}")
-        reach_graph_dataframe[f"Corridor_{i}"] = 0
-        comp_graph_dataframe[f"Corridor_{i}"] = 0
         g = corridor.reach_graph
         for step in range(g.initial_step, g.final_step + 1):
             seen_vertices = set()
@@ -715,9 +747,7 @@ def save_conncomp_graph_as_dataframe(
             for vertex in g.get_vertices_at_step(step):  # Iterating over all ReachNodes at each timestep
                 node_identifier, time_step, node = g[vertex]
                 assert time_step == step
-                comps_containing_node = reach_graph_dataframe.loc[
-                    reach_graph_dataframe["ReachNode_id"] == node_identifier
-                ]["ConnComp_id"]
+                comps_containing_node = reach_graph_dataframe.loc[node_identifier].index.tolist()
 
                 # ReachNode Computations (velocity and position, values and Bounding boxes)
                 s = node.set
@@ -761,10 +791,7 @@ def save_conncomp_graph_as_dataframe(
                     seen_vertices.add(comp_vertex)
 
                     # Update the row where ReachNode_id matches node_identifier with node info (position and velocity)
-                    mask = (reach_graph_dataframe["ReachNode_id"] == node_identifier) & (
-                        reach_graph_dataframe["ConnComp_id"] == comp_vertex
-                    )
-                    reach_graph_dataframe.loc[mask, node_info_used_in_training] = [
+                    reach_graph_dataframe.loc[(node_identifier, comp_vertex), node_info_used_in_training] = [
                         p_lon_min,
                         p_lat_min,
                         p_lon_max,
@@ -776,8 +803,10 @@ def save_conncomp_graph_as_dataframe(
                     ]
 
                     # Update Corridor and timestep information
-                    reach_graph_dataframe.loc[mask, f"Corridor_{i}"] = 1  # Simple one-hot encoding
-                    reach_graph_dataframe.loc[mask, "Timestep"] = step
+                    reach_graph_dataframe.loc[(node_identifier, comp_vertex), f"Corridor_{i}"] = (
+                        1  # Simple one-hot encoding
+                    )
+                    reach_graph_dataframe.loc[(node_identifier, comp_vertex), "Timestep"] = step
 
                     if verbose:
                         print(
@@ -803,50 +832,26 @@ def save_conncomp_graph_as_dataframe(
                     print(
                         f"Reach nodes in driving corridor {i}: {len(nodes_in_comp)}. ConnComp {comp_vertex}: {nodes_in_comp}"
                     )
-                comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, "Num_nodes"] = len(
-                    nodes_in_comp
-                )
-                comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, "Nodes_in_comp"] = str(
-                    nodes_in_comp
-                )
+                comp_graph_dataframe.loc[comp_vertex, "Num_nodes"] = len(nodes_in_comp)
+                comp_graph_dataframe.loc[comp_vertex, "Nodes_in_comp"] = str(nodes_in_comp)
                 # Add position and velocity summed up area information
-                comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, "p_area"] = (
-                    p_TotalArea_ConnComp
-                )
-                comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, "v_area"] = (
-                    v_TotalArea_ConnComp
-                )
+                comp_graph_dataframe.loc[comp_vertex, "p_area"] = p_TotalArea_ConnComp
+                comp_graph_dataframe.loc[comp_vertex, "v_area"] = v_TotalArea_ConnComp
 
                 # Add bounding box corners and total area to ConnectedComponentGraph DataFrame
-                comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, "p_lon_max_bb"] = (
-                    p_lon_max_bb
-                )
-                comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, "p_lon_min_bb"] = (
-                    p_lon_min_bb
-                )
-                comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, "p_lat_max_bb"] = (
-                    p_lat_max_bb
-                )
-                comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, "p_lat_min_bb"] = (
-                    p_lat_min_bb
-                )
-                comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, "p_area_bb"] = p_area_bb
-                comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, "v_lon_max_bb"] = (
-                    v_lon_max_bb
-                )
-                comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, "v_lon_min_bb"] = (
-                    v_lon_min_bb
-                )
-                comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, "v_lat_max_bb"] = (
-                    v_lat_max_bb
-                )
-                comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, "v_lat_min_bb"] = (
-                    v_lat_min_bb
-                )
-                comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, "v_area_bb"] = v_area_bb
+                comp_graph_dataframe.loc[comp_vertex, "p_lon_max_bb"] = p_lon_max_bb
+                comp_graph_dataframe.loc[comp_vertex, "p_lon_min_bb"] = p_lon_min_bb
+                comp_graph_dataframe.loc[comp_vertex, "p_lat_max_bb"] = p_lat_max_bb
+                comp_graph_dataframe.loc[comp_vertex, "p_lat_min_bb"] = p_lat_min_bb
+                comp_graph_dataframe.loc[comp_vertex, "p_area_bb"] = p_area_bb
+                comp_graph_dataframe.loc[comp_vertex, "v_lon_max_bb"] = v_lon_max_bb
+                comp_graph_dataframe.loc[comp_vertex, "v_lon_min_bb"] = v_lon_min_bb
+                comp_graph_dataframe.loc[comp_vertex, "v_lat_max_bb"] = v_lat_max_bb
+                comp_graph_dataframe.loc[comp_vertex, "v_lat_min_bb"] = v_lat_min_bb
+                comp_graph_dataframe.loc[comp_vertex, "v_area_bb"] = v_area_bb
 
                 # Add one-hot encoding for driving coridors
-                comp_graph_dataframe.loc[comp_graph_dataframe["ConnComp_id"] == comp_vertex, f"Corridor_{i}"] = 1
+                comp_graph_dataframe.loc[comp_vertex, f"Corridor_{i}"] = 1
 
     reach_graph_dataframe.infer_objects()
     comp_graph_dataframe.infer_objects()
@@ -1051,7 +1056,7 @@ def decide_expert_trajectory(
                 closest_distance = float("inf")
                 candidates = []  # List of (component_id, distance, corridors_set) tuples
 
-                for idx, row in df_at_ts.iterrows():
+                for conncomp_id, row in df_at_ts.iterrows():
                     p_lon_min_bb = row["p_lon_min_bb"]
                     p_lon_max_bb = row["p_lon_max_bb"]
                     p_lat_min_bb = row["p_lat_min_bb"]
@@ -1068,7 +1073,7 @@ def decide_expert_trajectory(
                     distance = _calculate_distance_to_bounding_box(state_point, bbox_mins, bbox_maxs)
 
                     # set distance to trajectory for each component in df
-                    df.loc[df["ConnComp_id"] == row["ConnComp_id"], "Traj_Distance_to_Comp"] = distance
+                    df.loc[conncomp_id, "Traj_Distance_to_Comp"] = distance
 
                     # Determine which corridors this component belongs to
                     comp_corridors = set()
@@ -1076,7 +1081,7 @@ def decide_expert_trajectory(
                         if row[corridor] == 1:
                             comp_corridors.add(corridor)
 
-                    candidates.append((row["ConnComp_id"], distance, comp_corridors))
+                    candidates.append((conncomp_id, distance, comp_corridors))
                     if distance < closest_distance:
                         closest_distance = distance
 
@@ -1112,7 +1117,7 @@ def decide_expert_trajectory(
                 previous_corridors = best_corridors
 
                 # Set Expert_trajectory to 1 for the closest component
-                df.loc[df["ConnComp_id"] == best_candidate, "Expert_trajectory"] = 1
+                df.loc[best_candidate, "Expert_trajectory"] = 1
 
                 if verbose:
                     if len(closest_candidates) > 1:
