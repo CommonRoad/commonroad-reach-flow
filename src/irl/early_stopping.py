@@ -100,10 +100,11 @@ class EarlyStopping:
         self.should_stop = False
 
     def _is_improvement(self, score):
+        """Keeps the latest model on ties"""
         if self.mode == "min":
-            return score < self.best_score - self.min_delta
+            return score <= self.best_score + self.min_delta
         else:
-            return score > self.best_score + self.min_delta
+            return score >= self.best_score - self.min_delta
 
     def step(self, score, epoch, reward_net):
         """
