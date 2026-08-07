@@ -1,8 +1,11 @@
+import os
+
+os.environ["SKBUILD_EDITABLE_SKIP"] = "cr_reach_flow;irl"
+
 # IRL Relevant imports:
 import copy
 import json
 import multiprocessing as mp
-import os
 import time
 from pathlib import Path
 from typing import Iterator, List, Set, Tuple
@@ -31,6 +34,9 @@ from crcpp import World
 from irl import expert_trajectories
 from irl.utils import config, verbose_info, visualize_costs
 from torch.utils.tensorboard import SummaryWriter
+
+mp.set_start_method("forkserver", force=True)
+mp.set_forkserver_preload(["cr_reach_flow", "cr_reach_flow.cr_reach_flow_core", "irl"])
 
 
 def _set_deterministic_seeds(seed: int = config.RANDOM_SEED):
@@ -879,8 +885,7 @@ def _worker_run_otf_dc(scenario_path, seed, result_queue):
 
 
 def run_scenario_with_hard_timeout(scenario_path, seed, timeout_seconds):
-    """Returns ('ok', n_corridors, traj_len) | ('error', msg) | ('timeout', None, None)."""
-    ctx = mp.get_context("spawn")  # 'spawn' avoids inheriting locks/threads/CUDA state from fork
+    ctx = mp.get_context("forkserver")  # use forkserver to now always build the context again with every scenario
     result_queue = ctx.Queue()
     p = ctx.Process(target=_worker_run_otf_dc, args=(scenario_path, seed, result_queue))
     p.start()
@@ -935,7 +940,7 @@ def identify_driving_corridors():
                 n_corridors = 0
                 traj_len = 0
                 while n_corridors <= 1 and retries_generation >= 0:
-                    highD_scenario_path = f"{scenario_folder}{scenario_name}"
+                    highD_scenario_path = f"{scenario_folder}/{scenario_name}"
                     if "DEU_CologneFortiib-1_384950_T-5099.xml" in scenario_name:
                         pass
                     print("\n=====On-the-Fly Driving Corridor Extraction=====")
@@ -997,7 +1002,7 @@ def identify_driving_corridors():
                 n_corridors = 0
                 traj_len = 0
                 while n_corridors <= 1 and retries_generation >= 0:
-                    highD_scenario_path = f"{scenario_folder}{scenario_name}"
+                    highD_scenario_path = f"{scenario_folder}/{scenario_name}"
                     print("\n=====On-the-Fly Driving Corridor Extraction=====")
                     print(
                         f"\t {i}/{len(highD_scenario_names)} Scenario: {scenario_name}. Try {max_retries-retries_generation} of {max_retries}"
@@ -1045,9 +1050,17 @@ def identify_driving_corridors():
         writer.flush()
 
 
+def _noop():
+    pass
+
+
 def main() -> None:
     # Ensure deterministic behavior from the start
     _set_deterministic_seeds()
+    ctx = mp.get_context("forkserver")
+    p = ctx.Process(target=_noop)
+    p.start()
+    p.join()  # forces forkserver spawn + preload to happen right here, once
     identify_driving_corridors()
 
 
