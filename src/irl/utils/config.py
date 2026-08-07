@@ -24,7 +24,7 @@ ConnCompGraph_costGraphTitle = "Cost graph"
 GENERATE_DATA = True
 RANDOM_SEED = 42  # seed used for dataset creation and splitting into train,val,test
 DETERMINISTIC = True  # Set to True to enable deterministic behavior with fixed seeds
-SCENARIO_TIMEOUT_SECONDS = 40  # timeout for scenario solving in seconds for otf extraction script
+SCENARIO_TIMEOUT_SECONDS = 10  # timeout for scenario solving in seconds for otf extraction script
 MAX_CORRIDORS_PER_SCENARIO = 20  # max number of corridors for a scenario to be considered valid
 # Road Network Feature settings
 SP = 10  # Number of points to sample per polyline
@@ -88,7 +88,7 @@ MLFLOW_DIR = "../../mlflow/"
 
 
 # Expert trajectories settings
-xml_scenario_folder = "scenarios/exiD_converted/"
+xml_scenario_folder = "scenarios/exiD_test_freezing/"
 HEURISTIC = "trajectory"  # heuristic of deciding expert trajectory. Can be 'trajectory' or 'area'
 store_DF = GENERATE_DATA or True
 folder_path_DF = "data/trajectories/dataframes/exid_csv_traj_static_costs/"

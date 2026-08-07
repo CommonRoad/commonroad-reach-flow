@@ -1,10 +1,9 @@
 # IRL Relevant imports:
 import copy
 import json
+import multiprocessing as mp
 import os
-import signal
 import time
-from contextlib import contextmanager
 from pathlib import Path
 from typing import Iterator, List, Set, Tuple
 
@@ -866,27 +865,39 @@ def compute_plot_limits(planning_problem, margin=50):
     return [x_min, x_max, y_min, y_max]
 
 
-class ScenarioTimeoutError(Exception):
-    pass
-
-
-@contextmanager
-def time_limit(seconds):
-    """Raises ScenarioTimeoutError if the block doesn't finish within `seconds`.
-    Unix-only (uses SIGALRM). Runs sequentially — no threads/processes spawned."""
-
-    def _handler(signum, frame):
-        raise ScenarioTimeoutError(f"Timed out after {seconds}s")
-
-    if seconds is not None:
-        old_handler = signal.signal(signal.SIGALRM, _handler)
-        signal.alarm(seconds)
+def _worker_run_otf_dc(scenario_path, seed, result_queue):
+    """Runs in a separate process. Only picklable, minimal data goes through the queue."""
     try:
-        yield
-    finally:
-        if seconds is not None:
-            signal.alarm(0)
-            signal.signal(signal.SIGALRM, old_handler)
+        _set_deterministic_seeds(seed)
+        runner_otf = Runner(scenario_path=scenario_path)
+        driving_corridors = list(runner_otf.run_otf_dc(min_violation=False))
+        n_corridors = len(driving_corridors)
+        traj_len = len(runner_otf.ego_vehicle_trajectory_groundtruth.state_list)
+        result_queue.put(("ok", n_corridors, traj_len))
+    except Exception as e:
+        result_queue.put(("error", repr(e)))
+
+
+def run_scenario_with_hard_timeout(scenario_path, seed, timeout_seconds):
+    """Returns ('ok', n_corridors, traj_len) | ('error', msg) | ('timeout', None, None)."""
+    ctx = mp.get_context("spawn")  # 'spawn' avoids inheriting locks/threads/CUDA state from fork
+    result_queue = ctx.Queue()
+    p = ctx.Process(target=_worker_run_otf_dc, args=(scenario_path, seed, result_queue))
+    p.start()
+    p.join(timeout=timeout_seconds)
+
+    if p.is_alive():
+        p.terminate()  # SIGTERM
+        p.join(5)
+        if p.is_alive():
+            p.kill()  # SIGKILL, hard stop — works no matter what it's stuck in
+            p.join()
+        return ("timeout", None, None)
+
+    if not result_queue.empty():
+        status, *payload = result_queue.get()
+        return (status, *payload) if status == "ok" else (status, payload[0], None)
+    return ("error", "process exited without a result (crash?)", None)
 
 
 def identify_driving_corridors():
@@ -908,85 +919,67 @@ def identify_driving_corridors():
 
     max_retries = 0
 
-    scenario_folder = config.xml_scenario_folder
+    scenario_folder = Path(config.xml_scenario_folder)
 
     if convert_all_files_at_location and not convert_previously_unconverted_files:
         i = 0
         # target_scenario = "DEU_LocationBUpper2-1_212151_T-12300.xml"  # Target scenario for draw_with_slider
-        with os.scandir(scenario_folder) as file_iterator:
-            files_list = list(file_iterator)
-            print(f"Found {len(files_list)} files in {scenario_folder}")
-            for file in files_list:
-                scenario_name = file.name
-                if not scenario_name.endswith(".xml"):
-                    # if scenario is not an xml file, skip
-                    continue
-                retries_generation = max_retries
+        xml_files = list(scenario_folder.glob("*.xml"))
+        print(f"Found {len(xml_files)} XML files in {scenario_folder}")
+        for file in scenario_folder.glob("*.xml"):
+            scenario_name = file.name
+            retries_generation = max_retries
+            i += 1
+            try:
+                current_seed = config.RANDOM_SEED
                 n_corridors = 0
-                i += 1
-                try:
-                    current_seed = config.RANDOM_SEED
-                    while n_corridors <= 1 and retries_generation >= 0:
-                        highD_scenario_path = f"{scenario_folder}{scenario_name}"
-                        if "DEU_CologneFortiib-1_384950_T-5099.xml" in scenario_name:
-                            pass
-                        print("\n=====On-the-Fly Driving Corridor Extraction=====")
+                traj_len = 0
+                while n_corridors <= 1 and retries_generation >= 0:
+                    highD_scenario_path = f"{scenario_folder}{scenario_name}"
+                    if "DEU_CologneFortiib-1_384950_T-5099.xml" in scenario_name:
+                        pass
+                    print("\n=====On-the-Fly Driving Corridor Extraction=====")
+                    print(f"\t {i} Scenario: {scenario_name}. Try {max_retries-retries_generation} of {max_retries}")
+
+                    status, a, b = run_scenario_with_hard_timeout(
+                        highD_scenario_path, current_seed, config.SCENARIO_TIMEOUT_SECONDS
+                    )
+                    if status == "ok":
+                        n_corridors, traj_len = a, b
+                        print(f"Found {n_corridors} driving corridors")
+                    elif status == "timeout":
                         print(
-                            f"\t {i} Scenario: {scenario_name}. Try {max_retries-retries_generation} of {max_retries}"
+                            f"\t Scenario {scenario_name} exceeded {config.SCENARIO_TIMEOUT_SECONDS}s — killed, skipping."
                         )
+                        error_log.append(f"**{scenario_name}**: TIMEOUT after {config.SCENARIO_TIMEOUT_SECONDS}s")
+                        n_corridors = 0
+                        break  # give up on this scenario, don't retry
+                    else:
+                        raise RuntimeError(a)  # let your existing except-block log it normally
 
-                        # Set new seed for each retry attempt
-                        _set_deterministic_seeds(current_seed)
+                    # Generate next seed for next retry (deterministically derived from current seed)
+                    current_seed = _generate_next_seed(current_seed)
+                    retries_generation -= 1
+                writer.add_scalar("Corridors", n_corridors, i)
+                writer.add_scalar("Szenario_Length", traj_len, i)
+                if n_corridors > 1:
+                    writer.add_scalar("Valid_Corridors", n_corridors, i)
+                writer.add_scalar("Retries", 4 - retries_generation, i)
 
-                        try:
-                            with time_limit(config.SCENARIO_TIMEOUT_SECONDS):
-                                runner_otf = Runner(scenario_path=highD_scenario_path)
+            except Exception as e:
+                print(f"Error in scenario {scenario_name}: {e}")
+                writer.add_scalar("Corridors", 0, i)
+                writer.add_scalar("Error", 1, i)
+                error_log.append(f"**{scenario_name}**: {e}")
+                writer.add_text(
+                    "Errors",
+                    "\n\n".join(error_log),
+                    global_step=i,
+                )
 
-                                # Call draw_with_slider if this is the target scenario
-                                # if scenario_name == target_scenario:
-                                #     print(f"\t Drawing slider visualization for target scenario: {target_scenario}")
-                                #     graph_for_draw = runner_otf.run_reach()
-                                #     runner_otf.draw_with_slider(graph_for_draw)
-                                #     runner_otf._next_cycle()
-
-                                driving_corridors = list(
-                                    runner_otf.run_otf_dc(min_violation=False)
-                                )  # JVH: Cost calculated here
-                                n_corridors = len(driving_corridors)
-                                print(f"Found {n_corridors} driving corridors")
-                        except ScenarioTimeoutError:
-                            print(
-                                f"\t Scenario {scenario_name} exceeded {config.SCENARIO_TIMEOUT_SECONDS}s — skipping."
-                            )
-                            error_log.append(f"**{scenario_name}**: TIMEOUT after {config.SCENARIO_TIMEOUT_SECONDS}s")
-                            n_corridors = 0
-                            break  # exit the retry while-loop, move to next scenario
-
-                        # Generate next seed for next retry (deterministically derived from current seed)
-                        current_seed = _generate_next_seed(current_seed)
-                        retries_generation -= 1
-                    writer.add_scalar("Corridors", n_corridors, i)
-                    writer.add_scalar(
-                        "Szenario_Length", len(runner_otf.ego_vehicle_trajectory_groundtruth.state_list), i
-                    )
-                    if n_corridors > 1:
-                        writer.add_scalar("Valid_Corridors", n_corridors, i)
-                    writer.add_scalar("Retries", 4 - retries_generation, i)
-
-                except Exception as e:
-                    print(f"Error in scenario {scenario_name}: {e}")
-                    writer.add_scalar("Corridors", 0, i)
-                    writer.add_scalar("Error", 1, i)
-                    error_log.append(f"**{scenario_name}**: {e}")
-                    writer.add_text(
-                        "Errors",
-                        "\n\n".join(error_log),
-                        global_step=i,
-                    )
-
-            if error_log:
-                writer.add_text("Errors/Summary", f"Total errors: {len(error_log)}\n\n" + "\n\n".join(error_log))
-            writer.flush()
+        if error_log:
+            writer.add_text("Errors/Summary", f"Total errors: {len(error_log)}\n\n" + "\n\n".join(error_log))
+        writer.flush()
 
     else:
         highD_scenario_names = pd.read_csv("data/trajectories/dataframes/unconverted_files.csv")
@@ -999,9 +992,10 @@ def identify_driving_corridors():
         for scenario_name in highD_scenario_names:
             i += 1
             retries_generation = max_retries
-            n_corridors = 0
             try:
                 current_seed = config.RANDOM_SEED
+                n_corridors = 0
+                traj_len = 0
                 while n_corridors <= 1 and retries_generation >= 0:
                     highD_scenario_path = f"{scenario_folder}{scenario_name}"
                     print("\n=====On-the-Fly Driving Corridor Extraction=====")
@@ -1009,36 +1003,30 @@ def identify_driving_corridors():
                         f"\t {i}/{len(highD_scenario_names)} Scenario: {scenario_name}. Try {max_retries-retries_generation} of {max_retries}"
                     )
 
-                    # Set new seed for each retry attempt
-                    _set_deterministic_seeds(current_seed)
-
-                    try:
-                        with time_limit(config.SCENARIO_TIMEOUT_SECONDS):
-                            runner_otf = Runner(scenario_path=highD_scenario_path)
-
-                            # Call draw_with_slider if this is the target scenario
-                            # if scenario_name == target_scenario:
-                            #     print(f"\t Drawing slider visualization for target scenario: {target_scenario}")
-                            #     graph_for_draw = runner_otf.run_reach()
-                            #     runner_otf.draw_with_slider(graph_for_draw)
-                            #     runner_otf._next_cycle()
-
-                            driving_corridors = list(
-                                runner_otf.run_otf_dc(min_violation=False)
-                            )  # JVH: Cost calculated here
-                            n_corridors = len(driving_corridors)
-                            print(f"Found {n_corridors} driving corridors")
-                    except ScenarioTimeoutError:
-                        print(f"\t Scenario {scenario_name} exceeded {config.SCENARIO_TIMEOUT_SECONDS}s — skipping.")
+                    status, a, b = run_scenario_with_hard_timeout(
+                        highD_scenario_path, current_seed, config.SCENARIO_TIMEOUT_SECONDS
+                    )
+                    if status == "ok":
+                        n_corridors, traj_len = a, b
+                        print(f"Found {n_corridors} driving corridors")
+                    elif status == "timeout":
+                        print(
+                            f"\t Scenario {scenario_name} exceeded {config.SCENARIO_TIMEOUT_SECONDS}s — killed, skipping."
+                        )
                         error_log.append(f"**{scenario_name}**: TIMEOUT after {config.SCENARIO_TIMEOUT_SECONDS}s")
                         n_corridors = 0
-                        break  # exit the retry while-loop, move to next scenario
+                        break  # give up on this scenario, don't retry
+                    else:
+                        raise RuntimeError(a)  # let your existing except-block log it normally
 
                     # Generate next seed for next retry (deterministically derived from current seed)
                     current_seed = _generate_next_seed(current_seed)
                     retries_generation -= 1
 
                 writer.add_scalar("Corridors", n_corridors, i)
+                writer.add_scalar("Szenario_Length", traj_len, i)
+                if n_corridors > 1:
+                    writer.add_scalar("Valid_Corridors", n_corridors, i)
                 writer.add_scalar("Retries", 4 - retries_generation, i)
 
             except Exception as e:
