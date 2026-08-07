@@ -883,6 +883,9 @@ def save_conncomp_graph_as_dataframe(
         road_network_path = f"{config.folder_path_DF}{stem}_RoadNetwork.pt"
         obstacle_path = f"{config.folder_path_DF}{stem}_Obstacles.pt"
 
+        reach_graph_dataframe.reset_index(inplace=True)
+        comp_graph_dataframe.reset_index(inplace=True)
+
         reach_graph_dataframe.to_parquet(reach_path, index=False)
         comp_graph_dataframe.to_parquet(comp_path, index=False)
 
