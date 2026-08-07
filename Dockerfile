@@ -52,7 +52,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     git \
     wget \
     ca-certificates \
-    tini \  # needed for entrypoint script to reap zombie processes when running as non-root
+    # needed for entrypoint script to reap zombie processes when running as non-root
+    tini \
     # Project C++ dependencies
     libomp-dev \
     libboost-all-dev \
