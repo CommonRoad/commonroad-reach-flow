@@ -345,12 +345,12 @@ class Runner:
         self.verbose = config.verbose
         self.verbose_timings = self.verbose or False  # Option to manually print timing information
         # config values
-        self.dt = 0.2  # todo: dt mal runter setzen aber ganzes vielfaches von timeStepSize vom szenario - für highd so lassen aber bei exid mal runter machen
+        self.dt = 0.2
         self.planning_cycle_steps = 2
         self.min_planning_problem_length = (
             12  # option for cutting the planning problem if expert trajectory is not long enough
         )
-        self.planning_problem_length = 15  # todo bei exid eventuell bisschen erhöhen
+        self.planning_problem_length = 15
         self.step_start = 0
         self.step_end = self.planning_problem_length - self.planning_cycle_steps
         self.initial_uncertainty = 0.01
