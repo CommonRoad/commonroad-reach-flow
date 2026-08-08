@@ -1079,14 +1079,11 @@ def log_reward_comparison(writer, env, predicted_rewards, logging_index):
 
 
 if __name__ == "__main__":
-    continue_training = False
-    test_only = config.test_only
-
-    if test_only:
+    if config.test_only:
         model_path = f"../../{config.model_path}"
         run_test_only(model_path)
-    elif continue_training:
-        model_path = "commonroad-reach-flow/data/networks/25.12.23:22:38:05_IRLagent_epoch4_transformer.pth"
+    elif config.FINETUNE:
+        model_path = f"../../{config.model_path}"
         model, optimizer, trained_epochs = load_network_checkpoint(model_path)
         model.train()
         main_training_handler(model, optimizer, trained_epochs)

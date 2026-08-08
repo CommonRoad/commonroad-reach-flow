@@ -328,9 +328,9 @@ if __name__ == "__main__":
     try:
         train_files, val_files, test_files = train_val_test_split(
             dataset_dir=None,
-            train_size=0.70,
-            val_size=0.20,
-            test_size=0.10,
+            train_size=config.train_percentage,
+            val_size=config.val_percentage,
+            test_size=config.test_percentage,
             random_state=config.RANDOM_SEED,
             write_train=False,
             link_mode=config.link_mode,

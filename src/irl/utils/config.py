@@ -36,9 +36,8 @@ ON = 10  # number of nearest obstacle neighbors included as tensor for the scena
 
 # IRL settings
 test_only = False  # only run test data on the already trained model in model_path
-# model_path = "data/networks/26.06.10:11:55:09_IRLagent_epoch3_transformer-1.pth"  # best training on small dataset (excluding min() arg error)
+FINETUNE = False  # if true, model will load weight of model_path and finetune with the given training dataset
 model_path = "data/networks/26.06.23:15:59:05_IRLagent_epoch1_transformer-1.pth"  # training on small dataset (excluding min() arg error) with warm initialization
-# model_path = "data/networks/26.06.24:19:01:51_IRLagent_epoch1_transformer-1.pth"  # first training on new large dataset with static cost function in otf extraction
 FULL_TRAINING = True  # If true, the IRL agent will be trained on the entire dataset, otherwise only on a subset of it (for testing purposes)
 N_FEATURES = 8  # Manually defined to make iteration over multiple scenarios possible
 # Augment MDP states as (s, previous_states) for Markov history encoding in MEDIRL
@@ -95,6 +94,9 @@ folder_path_DF = "data/trajectories/dataframes/exid_csv_traj_static_costs/"
 
 
 # train val test settings
+train_percentage = 0.7
+val_percentage = 0.1
+test_percentage = 0.2
 link_mode = "hardlink"  # "copy" to copy files, "hardlink" to create hard links (also saves disk space but may not be supported on all filesystems)
 data_fraction = 0.8  # Fraction of the dataset to use, if you don't want to use all your data
 suffix = f"_{int(data_fraction * 100)}pct" if data_fraction < 1.0 else ""
