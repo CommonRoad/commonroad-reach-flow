@@ -137,7 +137,12 @@ class MaximumEntropyDeepIRL:
             literal_eval(self.env.connCompGraph_as_dataframe.iloc[base_state]["Successor"])
         ):
             if _uses_history_augmented_mdp(self.env):
-                feature_index = self.env.get_augmented_successor(state, action_index)
+                try:
+                    feature_index = self.env.get_augmented_successor(state, action_index)
+                except Exception as e:
+                    raise RuntimeError(
+                        f"Found error during augmented state handling in scenario {self.env.parquet_file}: {e}"
+                    )
             else:
                 feature_index = self.env.connCompGraph_as_dataframe.index[
                     self.env.connCompGraph_as_dataframe["ConnComp_id"] == successor
