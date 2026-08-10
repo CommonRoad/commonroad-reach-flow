@@ -17,6 +17,11 @@ from irl.utils import config
 from irl.value_iteration import deterministic_value_iteration
 
 
+class ScenarioValidationError(Exception):
+    """Raised when a scenario cannot be validated due to env/data issues
+    (e.g. more successors than the action space supports)."""
+
+
 def _uses_history_augmented_mdp(env) -> bool:
     return hasattr(env, "get_augmented_successor") and hasattr(env, "get_base_state")
 
@@ -132,6 +137,13 @@ class MaximumEntropyDeepIRL:
         rewards_at_step = []
         terminal_state = True
         base_state = self._resolve_state_index(state)
+
+        n_successors = len(literal_eval(self.env.connCompGraph_as_dataframe.iloc[base_state]["Successor"]))
+        if n_successors > self.env.n_actions:
+            raise ScenarioValidationError(
+                f"State {state} in {self.env.parquet_file} has {n_successors} successors, "
+                f"exceeding env n_actions={self.env.n_actions}"
+            )
 
         for action_index, successor in enumerate(
             literal_eval(self.env.connCompGraph_as_dataframe.iloc[base_state]["Successor"])
@@ -396,7 +408,11 @@ class MaximumEntropyDeepIRL:
         trajectory = []
         trajectory_full_info = []
         while True:
-            costs_at_step, terminal_state = self._score_successor_actions(state)
+            try:
+                costs_at_step, terminal_state = self._score_successor_actions(state)
+            except ScenarioValidationError as e:
+                print(f"Skipping scenario during validation: {e}")
+                return None  # sentinel: scenario could not be scored, exclude from stats
 
             # Check if terminal state (no successors)
             if terminal_state:
@@ -443,7 +459,11 @@ class MaximumEntropyDeepIRL:
 
         state, _ = self.env.reset(seed=seed)
         while True:
-            rewards_at_step, terminal_state = self._score_successor_actions(state)
+            try:
+                rewards_at_step, terminal_state = self._score_successor_actions(state)
+            except ScenarioValidationError as e:
+                print(f"Skipping scenario during validation: {e}")
+                return None  # sentinel: scenario could not be scored, exclude from stats
 
             if terminal_state:
                 return 1

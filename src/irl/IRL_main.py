@@ -535,6 +535,7 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
         # ── Validation ───────────────────────────────────────────────────────
         reward_net.eval()
         i_val = 0
+        skipped_val_scenarios = 0
         found_trajectories_list = []
         maxent_deep_irl_val = None
         validation_phase_start = time.perf_counter()
@@ -557,6 +558,10 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
 
                 log_index = (epoch + already_trained_epochs) * dataset_sizes["val"] + i_val
                 agent_found_expert_traj = maxent_deep_irl_val.validate()
+                if agent_found_expert_traj is None:
+                    skipped_val_scenarios += 1
+                    print(f"Scenario {mdp.parquet_file} skipped during validation (not counted in score).")
+                    continue  # don't append to found_trajectories_list, don't log per-scenario scalars for it, don't increment i_val
                 found_trajectories_list.append(agent_found_expert_traj)
                 validation_time_total += time.perf_counter() - validation_phase_start
                 writer.add_scalar(
@@ -576,6 +581,11 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
         writer.add_scalar(
             "Validation/Percentage_Expert_Trajectory_Found",
             val_score,
+            epoch + already_trained_epochs,
+        )
+        writer.add_scalar(
+            "Validation/Skipped_Validation_Scenarios",
+            skipped_val_scenarios,
             epoch + already_trained_epochs,
         )
         # Mirror epoch-level validation score to MLflow
@@ -636,6 +646,7 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
     test_phase_start = time.perf_counter()
     reward_net.eval()
     i_test = 0  # Iterator used for tensorboard logging
+    skipped_test_scenarios = 0
     found_trajectories_list = []
     with torch.no_grad():
         for scenario_item in dataloader.iterate_test(show_progress=True):
@@ -655,6 +666,10 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
             )
 
             agent_found_expert_traj = maxent_deep_irl.validate()
+            if agent_found_expert_traj is None:
+                skipped_test_scenarios += 1
+                print(f"Scenario {mdp.parquet_file} skipped during testing (not counted in score).")
+                continue  # don't append to found_trajectories_list, don't log per-scenario scalars for it, don't increment i_val
             found_trajectories_list.append(agent_found_expert_traj)
 
             log_index = (n_epochs - 1 + already_trained_epochs) * dataset_sizes["test"] + i_test
@@ -684,6 +699,11 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
     writer.add_scalar(
         "Test/Percentage_Expert_Trajectory_Found",
         expert_percentage,
+        n_epochs - 1 + already_trained_epochs,
+    )
+    writer.add_scalar(
+        "Test/Skipped_Test_Scenarios",
+        skipped_test_scenarios,
         n_epochs - 1 + already_trained_epochs,
     )
     writer.add_hparams(hparams, metric_dict={"Test/Percentage_Expert_Trajectory_Found": expert_percentage})
