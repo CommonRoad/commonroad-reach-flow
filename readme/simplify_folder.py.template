@@ -254,8 +254,9 @@ def process_scenario(scenario_path: Path, output_dir: Path):
     min_planning_problem_length = (
         12  # option for cutting the planning problem if expert trajectory is not long enough
     )
-    planning_problem_length = 15
+    planning_problem_length = 30
     planning_cycle_steps = 2
+    new_dt = 0.08
 
     try:
         # Load scenario and planning problem
@@ -263,7 +264,7 @@ def process_scenario(scenario_path: Path, output_dir: Path):
         if list(planning_problems.planning_problem_dict.values())[0].initial_state.time_step != 0:
             scenario, planning_problems = cut_scenario_and_planning_problems(scenario, planning_problems)
         # resample before simplify rules
-        scenario, planning_problems = resample_scenario(scenario, planning_problems, 0.2)
+        scenario, planning_problems = resample_scenario(scenario, planning_problems, new_dt)
 
         planning_problem = list(planning_problems.planning_problem_dict.values())[0]
 
@@ -420,7 +421,6 @@ def process_scenario(scenario_path: Path, output_dir: Path):
 
 def main():
     scenario_dir = Path("../commonroad-dataset-converter/exiD_converted")
-    # scenario_dir = Path("scenarios/test")
     output_dir = scenario_dir
 
     output_dir.mkdir(parents=True, exist_ok=True)
