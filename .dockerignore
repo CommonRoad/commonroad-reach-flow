@@ -15,6 +15,7 @@ build
 out
 target
 *.egg-info
+ci/
 
 # Docker
 Dockerfile*
@@ -45,6 +46,7 @@ test/
 docs/
 *.md
 README*
+readme/
 
 # python specifics
 .pytest_cache

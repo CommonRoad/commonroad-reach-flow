@@ -9,7 +9,7 @@ services:
     volumes:
       - /home/cappey/pers_data/data/trajectories/dataframes:/app/data/trajectories/dataframes
         #- /home/cappey/pers_data/data/networks:/app/data/networks
-      - /home/cappey/commonroad-dataset-converter/highD_converted:/app/scenarios/highD_converted
+      - /home/cappey/commonroad-reach-flow/scenarios:/app/scenarios/
       - /home/cappey/pers_data/runs:/app/runs
       - ./src/irl/utils/config.py:/config/config.py   # remove line if using bundled config
 
