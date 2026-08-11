@@ -50,6 +50,7 @@ README*
 .pytest_cache
 .mypy_cache
 .tox
+notebooks/
 
 # scenarios
 scenarios/
