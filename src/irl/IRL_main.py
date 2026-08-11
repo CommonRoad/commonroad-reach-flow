@@ -423,7 +423,7 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
             hparams["optimizer"] = "Adagrad"
             optimizer = torch.optim.Adagrad(reward_net.parameters(), lr=hparams["optimizer_lr"])
     else:
-        hparams["optimizer_lr"] = optimizer.param_groups[0]["lr"]
+        hparams["optimizer_lr"] = optimizer.param_groups[0]["initial_lr"]
         hparams["optimizer"] = (
             "Adam"
             if isinstance(optimizer, torch.optim.Adam)
