@@ -160,7 +160,7 @@ def create_writer(
         config.EXPERIMENT_NUMBER
     )  # start with the number set in config, will only be used if there is no experiment with a number yet
 
-    if os.path.exists(exp_dir):
+    if (not config.FORCE_EXPERIMENT_NUMBER) and os.path.exists(exp_dir):
         existing_nums = []
         # Look for directories/files starting with exactly 4 digits followed by an underscore
         pattern = re.compile(r"^(\d{4})_")
@@ -186,7 +186,11 @@ def create_writer(
     base_run_name = f"{run_name}_{suffix}" if run_name else suffix
 
     # Prepend the experiment number to the final run name
-    run_name = f"{exp_prefix}_{base_run_name}"
+    if run_name is not None and "TestOnly" in run_name:
+        # if it is a test run, dont use an experiment number for it
+        run_name = f"{base_run_name}"
+    else:
+        run_name = f"{exp_prefix}_{base_run_name}"
 
     # ── TensorBoard ──────────────────────────────────────────────────────────
     log_dir = os.path.join(exp_dir, run_name)
