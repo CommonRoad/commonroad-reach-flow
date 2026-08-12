@@ -687,7 +687,6 @@ class Runner:
                     driving_corridor_list,
                     scenario_name=self.scenario.scenario_id,
                     expert_trajectory_ground_truth=self.ego_vehicle_trajectory_groundtruth,
-                    initial_state=self.ego_vehicle_trajectory_groundtruth,
                     scenario=self.scenario,
                     ccs=self.ccs,
                 )
@@ -893,9 +892,9 @@ def _worker_run_otf_dc(scenario_path, seed, result_queue):
         _set_deterministic_seeds(seed)
         runner_otf = Runner(scenario_path=scenario_path)
         # Call draw_with_slider if this is the target scenario
-        print("\t Drawing slider visualization for target scenario:")
-        graph_for_draw = runner_otf.run_reach()
-        runner_otf.draw_with_slider_and_ego(graph_for_draw)
+        # print("\t Drawing slider visualization for target scenario:")
+        # graph_for_draw = runner_otf.run_reach()
+        # runner_otf.draw_with_slider_and_ego(graph_for_draw)
 
         driving_corridors = list(runner_otf.run_otf_dc(min_violation=False))
         n_corridors = len(driving_corridors)
@@ -931,7 +930,7 @@ def identify_driving_corridors():
     _set_deterministic_seeds()
 
     convert_all_files_at_location = True
-    convert_previously_unconverted_files = True
+    convert_previously_unconverted_files = False
 
     writer = SummaryWriter(f"runs/dataset_generation/{config.time_at_computation}_{config.HEURISTIC}")
     error_log: list[str] = []  # accumulates "scenario_name: exception message" entries

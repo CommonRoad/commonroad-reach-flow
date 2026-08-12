@@ -1041,16 +1041,17 @@ def decide_expert_trajectory(
                 try:
                     p_lon = state_gt.position[0]
                     p_lat = state_gt.position[1]
-                    v_lon = state_gt.velocity
-                    # v_lat may not be available, default to 0
-                    v_lat = getattr(state_gt, "velocity_y", 0.0)
+                    # v_lon = state_gt.velocity
+                    # # v_lat may not be available, default to 0
+                    # v_lat = getattr(state_gt, "velocity_y", 0.0)
                 except Exception:
                     print(
                         f"Ego vehicle has only trajectory of {len(expert_trajectory_ground_truth.state_list)} timesteps and we search for timestep {ts}."
                     )
                     continue
 
-                state_point = (p_lon, p_lat, v_lon, v_lat)
+                # state_point = (p_lon, p_lat, v_lon, v_lat)
+                state_point = (p_lon, p_lat)
 
                 # Find corridor closest to the ground truth state
                 # Get every connected component at this timestep
@@ -1064,13 +1065,15 @@ def decide_expert_trajectory(
                     p_lon_max_bb = row["p_lon_max_bb"]
                     p_lat_min_bb = row["p_lat_min_bb"]
                     p_lat_max_bb = row["p_lat_max_bb"]
-                    v_lon_min_bb = row["v_lon_min_bb"]
-                    v_lon_max_bb = row["v_lon_max_bb"]
-                    v_lat_min_bb = row["v_lat_min_bb"]
-                    v_lat_max_bb = row["v_lat_max_bb"]
+                    # v_lon_min_bb = row["v_lon_min_bb"]
+                    # v_lon_max_bb = row["v_lon_max_bb"]
+                    # v_lat_min_bb = row["v_lat_min_bb"]
+                    # v_lat_max_bb = row["v_lat_max_bb"]
 
-                    bbox_mins = (p_lon_min_bb, p_lat_min_bb, v_lon_min_bb, v_lat_min_bb)
-                    bbox_maxs = (p_lon_max_bb, p_lat_max_bb, v_lon_max_bb, v_lat_max_bb)
+                    # bbox_mins = (p_lon_min_bb, p_lat_min_bb, v_lon_min_bb, v_lat_min_bb)
+                    # bbox_maxs = (p_lon_max_bb, p_lat_max_bb, v_lon_max_bb, v_lat_max_bb)
+                    bbox_mins = (p_lon_min_bb, p_lat_min_bb)
+                    bbox_maxs = (p_lon_max_bb, p_lat_max_bb)
 
                     # Calculate distance from state to this bounding box
                     distance = _calculate_distance_to_bounding_box(state_point, bbox_mins, bbox_maxs)
