@@ -36,6 +36,16 @@ services:
       - /home/cappey/pers_data/data/trajectories/dataframes:/app/data/trajectories/dataframes
       - ./src/irl/utils/config.py:/config/config.py   # remove line if using bundled config
 
+  # ── Analyze data correctness ──────────────────────
+  analyze_data_correctness:
+    build: .
+    image: commonroad-reach-flow
+    user: "${UID}:${GID}"
+    command: [ "src/irl/utils/analyze_data_correctness.py" ]
+    volumes:
+      - /home/cappey/pers_data/data/trajectories/dataframes:/app/data/trajectories/dataframes
+      - ./src/irl/utils/config.py:/config/config.py   # remove line if using bundled config
+
   # ── Check number of split states in dataset ──────────────────────
   check_split_states:
     build: .
