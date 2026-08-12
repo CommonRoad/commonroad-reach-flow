@@ -1070,6 +1070,7 @@ def decide_expert_trajectory(
                 candidates = []  # (component_id, distance, successors_set)
 
                 for conncomp_id, row in df_at_ts.iterrows():
+                    # only decide based on the position information, not the velocity information
                     bbox_mins = (row["p_lon_min_bb"], row["p_lat_min_bb"])
                     bbox_maxs = (row["p_lon_max_bb"], row["p_lat_max_bb"])
 

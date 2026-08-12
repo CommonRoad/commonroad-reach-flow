@@ -841,6 +841,8 @@ class Runner:
                 new_state.time_step = state.time_step
                 new_state.position = np.array([p_lon, p_lat])
                 new_state.velocity = state.velocity
+                # todo: convert velocities into ccs as well
+                #  also convert velocity_y
                 if hasattr(state, "acceleration"):
                     new_state.acceleration = state.acceleration
                 if hasattr(state, "orientation"):
