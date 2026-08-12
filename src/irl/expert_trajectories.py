@@ -5,6 +5,7 @@ Created on 13.10.25
 by: Joakim Vik Haukedal
 """
 
+import ast
 import os
 import time
 from typing import Any, Literal
@@ -659,9 +660,7 @@ def save_conncomp_graph_as_dataframe(
         initial_state = expert_trajectory_ground_truth.state_list[0]
         initial_position = np.array(initial_state.position)
 
-        road_network_tensor = _extract_polylines_from_lanelet_network(
-            scenario, initial_position, sp=10, sl=128, dl=256, ccs=ccs
-        )
+        road_network_tensor = _extract_polylines_from_lanelet_network(scenario, initial_position, sp=10, sl=128, dl=256)
 
         if road_network_tensor is not None:
             print(
@@ -932,27 +931,48 @@ def _calculate_distance_to_bounding_box(point, bbox_mins, bbox_maxs):
     return distance_squared**0.5
 
 
+def _as_list(value):
+    """Predecessor/Successor columns may come back as actual lists or as their
+    string repr (e.g. from a CSV round-trip). Normalize to a list either way."""
+    if isinstance(value, list):
+        return value
+    if isinstance(value, str):
+        return ast.literal_eval(value)
+    return []
+
+
 def decide_expert_trajectory(
     df, heuristic: Literal["area", "trajectory"] = "area", expert_trajectory_ground_truth: Trajectory = None
 ):
     """
-    Determines the expert driving corridor as the driving corridor with the largest total area (position + velocity),
-        by building a bounding box around the ReachNodes belonging to each ConnectedComponent.
-    Expects driving corridor columns to be of the form: f"Corridor_{i}"
-    Adds the column "Expert_trajectory" with one-hot encoding if the Connected Component belongs to the expert trajectory
-    NB: The area of the BoundingBox around the ReachNodes is used when determining the expert trajectory, not the sum of ReachNode Areas
+    Determines the expert driving corridor.
 
-    Note: When heuristic="trajectory", the expert_trajectory_ground_truth is expected to already be in curvilinear coordinates
-    which is handled by the otf_extraction.py Runner class.
+    heuristic="area": as before - largest total bounding-box area across the whole scenario.
 
-    :param df: DataFrame containing scenario information, including bounding box corner positions, and driving corridor
-    :param heuristic: "area" or "trajectory" - use area heuristic or trajectory matching
-    :param expert_trajectory_ground_truth: Original trajectory of the expert vehicle (in curvilinear coordinates)
-    :return: A modified DataFrame appended with the column "Expert_trajectory"
+    heuristic="trajectory": walks the timesteps BACKWARD, starting from the last timestep
+        (closest to the expert's known final state) toward the first. At each timestep,
+        picks the Connected Component whose bounding box has the smallest distance to the
+        ground-truth expert state. Ties are broken by preferring the candidate that is a
+        predecessor of the node already selected at ts+1 (i.e. graph-connected to the
+        already-decided part of the trajectory); if still tied, the first candidate by id
+        is used. After the full backward walk, the dataframe is cleaned up the same way as
+        before (corridor-switch / outlier removal), so any residual inconsistency (the
+        expert momentarily switching corridors, isolated outlier nodes) is caught there
+        rather than inside the per-timestep tie-break.
+
+    :param df: DataFrame containing scenario information, including bounding box corner
+        positions, driving corridor membership, and Predecessors/Successors per node.
+    :param heuristic: "area" or "trajectory".
+    :param expert_trajectory_ground_truth: Expert trajectory in curvilinear coordinates
+        (required for heuristic="trajectory").
+    :return: heuristic="area" -> corridor id (str), as before.
+             heuristic="trajectory" -> (cleaned_df, should_save) tuple.
     """
     print("=====Deciding the expert trajectory of the Connected Component Graph=====")
     verbose = config.verbose
+
     if heuristic == "area":
+        # --- unchanged from before ---
         if "Expert_trajectory" not in df.columns:
             df["Expert_trajectory"] = 0
 
@@ -973,7 +993,6 @@ def decide_expert_trajectory(
                 tot_areas_bb = pos_areas_bb + vel_areas_bb
 
                 if (sum(tot_areas) > sum_total_area_corridor) and (sum(tot_areas_bb) > sum_total_area_bb_corridor):
-                    # New corridor has a larger area in both cases
                     if verbose:
                         print(f"\tCorridor {corridor} has a larger area than {corridor_current_max_area}")
                     sum_tot_area_corridor = sum(tot_areas)
@@ -982,7 +1001,6 @@ def decide_expert_trajectory(
                     corridor_current_max_area_bb = corridor
 
                 elif (sum(tot_areas) > sum_total_area_corridor) and (sum(tot_areas_bb) < sum_total_area_bb_corridor):
-                    # New corridor has a larger total Reachnode area, but smaller BoundingBox area
                     print(
                         f"Discrepancy!!! The corridor {corridor} has a larger area than {corridor_current_max_area} when summing up the area of the ReachNodes, but not when building a bounding box around the ReachNodes"
                     )
@@ -990,10 +1008,9 @@ def decide_expert_trajectory(
                         "\tThe area of the BoundingBox around the ReachNodes is used when determining the expert trajectory."
                         f"\n\tTherefore {corridor_current_max_area} remains as the expert trajectory."
                     )
-                    sum_tot_area_corridor = sum(tot_areas)  # not used when deciding Expert trajectory
-                    corridor_current_max_area = corridor  # not used when deciding Expert trajectory
+                    sum_tot_area_corridor = sum(tot_areas)
+                    corridor_current_max_area = corridor
                 elif (sum(tot_areas) < sum_total_area_corridor) and (sum(tot_areas_bb) > sum_total_area_bb_corridor):
-                    # New corridor has a smaller total Reachnode area, but larger BoundingBox area. This impact the expert trajectory choise
                     print(
                         f"Discrepancy!!! The corridor {corridor} has a larger area than {corridor_current_max_area} when building a bounding box around the ReachNodes but not when summing up the area of the ReachNodes"
                     )
@@ -1003,11 +1020,11 @@ def decide_expert_trajectory(
                     sum_total_area_bb_corridor = sum(tot_areas_bb)
                     corridor_current_max_area_bb = corridor
 
-                elif sum(tot_areas) == sum_tot_area_corridor:  # unlikely but possible
+                elif sum(tot_areas) == sum_tot_area_corridor:
                     print(
                         f"The Corridors {corridor_current_max_area} and {corridor} have the same total ReachNode area, this does not impact the choice of expert trajectory"
                     )
-                elif sum(tot_areas_bb) == sum_total_area_bb_corridor:  # unlikely but possible
+                elif sum(tot_areas_bb) == sum_total_area_bb_corridor:
                     print(
                         f"The Corridors {corridor_current_max_area} and {corridor} have the same total Bounding box area, {corridor_current_max_area} is chosen as the expert trajectory"
                     )
@@ -1015,10 +1032,9 @@ def decide_expert_trajectory(
                     if verbose:
                         print(f"\tCorridor {corridor} has a smaller area than {corridor_current_max_area}")
 
-            # Set the corridor with the largest total bounding box area as the expert trajectory
             df.loc[df[corridor_current_max_area_bb] == 1, "Expert_trajectory"] = 1
-
             return corridor_current_max_area
+
     elif heuristic == "trajectory":
         if not expert_trajectory_ground_truth:
             raise ValueError('No ground truth trajectory given to decide expert trajectories in mode "trajectory"')
@@ -1027,9 +1043,10 @@ def decide_expert_trajectory(
             df["Expert_trajectory"] = 0
             df["Traj_Distance_to_Comp"] = float("inf")
 
-            timesteps = df["Timestep"].unique()
-            previous_corridors = set()  # Track the previous driving corridor(s) to avoid unnecessary switching
-            corridor_columns = [col for col in df.columns if "Corridor" in col]
+            # Walk BACKWARD: last timestep (closest to the known final expert state) first.
+            timesteps = sorted(df["Timestep"].unique(), reverse=True)
+
+            next_chosen_id = None  # component chosen at ts+1, already fixed since we're going backward
 
             for ts in timesteps:
                 if verbose:
@@ -1037,120 +1054,73 @@ def decide_expert_trajectory(
 
                 state_gt = expert_trajectory_ground_truth.state_at_time_step(ts)
 
-                # Extract position and velocity from ground truth state
                 try:
                     p_lon = state_gt.position[0]
                     p_lat = state_gt.position[1]
-                    # v_lon = state_gt.velocity
-                    # # v_lat may not be available, default to 0
-                    # v_lat = getattr(state_gt, "velocity_y", 0.0)
                 except Exception:
                     print(
                         f"Ego vehicle has only trajectory of {len(expert_trajectory_ground_truth.state_list)} timesteps and we search for timestep {ts}."
                     )
                     continue
 
-                # state_point = (p_lon, p_lat, v_lon, v_lat)
                 state_point = (p_lon, p_lat)
-
-                # Find corridor closest to the ground truth state
-                # Get every connected component at this timestep
-                df_at_ts = df[df["Timestep"] == (ts)]
+                df_at_ts = df[df["Timestep"] == ts]
 
                 closest_distance = float("inf")
-                candidates = []  # List of (component_id, distance, corridors_set) tuples
+                candidates = []  # (component_id, distance, successors_set)
 
                 for conncomp_id, row in df_at_ts.iterrows():
-                    p_lon_min_bb = row["p_lon_min_bb"]
-                    p_lon_max_bb = row["p_lon_max_bb"]
-                    p_lat_min_bb = row["p_lat_min_bb"]
-                    p_lat_max_bb = row["p_lat_max_bb"]
-                    # v_lon_min_bb = row["v_lon_min_bb"]
-                    # v_lon_max_bb = row["v_lon_max_bb"]
-                    # v_lat_min_bb = row["v_lat_min_bb"]
-                    # v_lat_max_bb = row["v_lat_max_bb"]
+                    bbox_mins = (row["p_lon_min_bb"], row["p_lat_min_bb"])
+                    bbox_maxs = (row["p_lon_max_bb"], row["p_lat_max_bb"])
 
-                    # bbox_mins = (p_lon_min_bb, p_lat_min_bb, v_lon_min_bb, v_lat_min_bb)
-                    # bbox_maxs = (p_lon_max_bb, p_lat_max_bb, v_lon_max_bb, v_lat_max_bb)
-                    bbox_mins = (p_lon_min_bb, p_lat_min_bb)
-                    bbox_maxs = (p_lon_max_bb, p_lat_max_bb)
-
-                    # Calculate distance from state to this bounding box
                     distance = _calculate_distance_to_bounding_box(state_point, bbox_mins, bbox_maxs)
-
-                    # set distance to trajectory for each component in df
                     df.loc[conncomp_id, "Traj_Distance_to_Comp"] = distance
 
-                    # Determine which corridors this component belongs to
-                    comp_corridors = set()
-                    for corridor in corridor_columns:
-                        if row[corridor] == 1:
-                            comp_corridors.add(corridor)
+                    successors = set(_as_list(row["Successor"]))
+                    candidates.append((conncomp_id, distance, successors))
 
-                    candidates.append((conncomp_id, distance, comp_corridors))
                     if distance < closest_distance:
                         closest_distance = distance
 
-                # Find all candidates with the minimum distance
-                closest_candidates = [
-                    (comp_id, corrs) for comp_id, dist, corrs in candidates if dist == closest_distance
-                ]
-
-                if not closest_candidates:
+                if not candidates:
                     raise ValueError(f"No connected component found at timestep {ts}")
 
-                # Tie-breaking: prefer candidates in the same driving corridor(s) as before, otherwise sort by ID for consistency
-                best_candidate = None
-                best_corridors = None
+                # Rule 1: smallest distance wins
+                closest_candidates = [c for c in candidates if c[1] == closest_distance]
 
-                if previous_corridors:
-                    # Find candidates that share at least one corridor with the previous corridors
-                    candidates_in_prev_corridor = [
-                        (comp_id, corrs)
-                        for comp_id, corrs in closest_candidates
-                        if corrs & previous_corridors  # Set intersection: any shared corridor
+                if len(closest_candidates) == 1:
+                    best_id = closest_candidates[0][0]
+                    tie_note = ""
+                else:
+                    # Rule 2: on a tie, prefer the candidate that is a predecessor of the
+                    # node we already chose at ts+1 (i.e. its Successors include next_chosen_id)
+                    connected_candidates = [
+                        c for c in closest_candidates if next_chosen_id is not None and next_chosen_id in c[2]
                     ]
 
-                    if candidates_in_prev_corridor:
-                        # Choose the one with smallest ID from those in previous corridor
-                        best_candidate, best_corridors = sorted(candidates_in_prev_corridor, key=lambda x: x[0])[0]
+                    if connected_candidates:
+                        best_id = sorted(connected_candidates, key=lambda c: c[0])[0][0]
+                        tie_note = " (tie broken via connection to already-chosen successor)"
+                    else:
+                        # Rule 3: still tied (or no successor info yet, e.g. very first
+                        # timestep processed) -> take the first candidate
+                        best_id = sorted(closest_candidates, key=lambda c: c[0])[0][0]
+                        tie_note = " (tie broken by taking first candidate)"
 
-                # If no candidate shares a previous corridor, or no previous corridor exists, sort by ID
-                if best_candidate is None:
-                    best_candidate, best_corridors = sorted(closest_candidates, key=lambda x: x[0])[0]
-
-                # Update previous corridors for next iteration
-                previous_corridors = best_corridors
-
-                # Set Expert_trajectory to 1 for the closest component
-                df.loc[best_candidate, "Expert_trajectory"] = 1
+                df.loc[best_id, "Expert_trajectory"] = 1
+                next_chosen_id = best_id
 
                 if verbose:
-                    if len(closest_candidates) > 1:
-                        corridors_str = ", ".join(sorted(best_corridors))
-                        print(
-                            f"\tConnected component {best_candidate} chosen for timestep {ts} (distance: {closest_distance:.4f}, {len(closest_candidates)} candidates with same distance, corridors: {corridors_str})"
-                        )
-                    else:
-                        corridors_str = ", ".join(sorted(best_corridors))
-                        print(
-                            f"\tConnected component {best_candidate} chosen for timestep {ts} (distance: {closest_distance:.4f}, corridors: {corridors_str})"
-                        )
+                    print(
+                        f"\tConnected component {best_id} chosen for timestep {ts} "
+                        f"(distance: {closest_distance:.4f}, {len(closest_candidates)} candidates tied){tie_note}"
+                    )
+            main_corridor, _, _ = _get_main_corridor(df)
+            return main_corridor
+    return None
 
 
-def _cleanup_expert_trajectory_outliers(df, verbose=False, max_outliers=2):
-    """
-    Cleans up the expert trajectory by removing outliers when it switches between driving corridors.
-    The expert always stays in the corridor with the most timesteps.
-
-    :param df: DataFrame containing expert trajectory information with 'Expert_trajectory' column
-    :param verbose: Whether to print verbose output
-    :param max_outliers: Maximum acceptable number of outliers (removed points) to still use the scenario as training data
-    :return: Tuple of (cleaned_df, should_save) - cleaned_df is the modified dataframe, should_save is a boolean indicating
-             whether the dataframe should be saved (False if too many outliers)
-    """
-    print("=====Cleaning up expert trajectory outliers=====")
-
+def _get_main_corridor(df):
     # Get all expert trajectory rows
     expert_rows = df[df["Expert_trajectory"] == 1]
     total_expert_points = len(expert_rows)
@@ -1166,6 +1136,25 @@ def _cleanup_expert_trajectory_outliers(df, verbose=False, max_outliers=2):
 
     # Find the corridor with the most timesteps
     main_corridor = max(corridor_timestep_counts, key=corridor_timestep_counts.get)
+
+    return main_corridor, total_expert_points, corridor_timestep_counts
+
+
+def _cleanup_expert_trajectory_outliers(df, verbose=False, max_outliers=2):
+    """
+    Cleans up the expert trajectory by removing outliers when it switches between driving corridors.
+    The expert always stays in the corridor with the most timesteps.
+    :param df: DataFrame containing expert trajectory information with 'Expert_trajectory' column
+    :param verbose: Whether to print verbose output
+    :param max_outliers: Maximum acceptable number of outliers (removed points) to still use the scenario as training data
+    :return: Tuple of (cleaned_df, should_save) - cleaned_df is the modified dataframe, should_save is a boolean indicating
+             whether the dataframe should be saved (False if too many outliers)
+    """
+    print("=====Cleaning up expert trajectory outliers=====")
+    corridor_columns = [col for col in df.columns if "Corridor" in col]
+
+    # Get all expert trajectory rows
+    main_corridor, total_expert_points, corridor_timestep_counts = _get_main_corridor(df)
     main_corridor_count = corridor_timestep_counts[main_corridor]
 
     if verbose:
