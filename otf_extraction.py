@@ -22,14 +22,14 @@ from commonroad.geometry.shape import Rectangle
 from commonroad.planning.goal import GoalRegion
 from commonroad.planning.planning_problem import PlanningProblem, PlanningProblemSet
 from commonroad.scenario.scenario import Scenario
-from commonroad.scenario.state import InitialState
+from commonroad.scenario.state import ExtendedPMState, InitialState
 from commonroad.scenario.trajectory import Trajectory
 from commonroad_clcs.clcs import CurvilinearCoordinateSystem
 from commonroad_clcs.config import CLCSParams
 from commonroad_dc import pycrcc  # type: ignore
 from cr_reach_flow.collision_checker.collision_checker_factory import CollisionCheckerFactory
 from cr_reach_flow.scenario.resampling import resample_scenario
-from cr_reach_flow.visualization.scenario import draw_with_slider
+from cr_reach_flow.visualization.scenario import draw_with_slider, draw_with_slider_and_ego
 from crcpp import World
 from irl import expert_trajectories
 from irl.utils import config, verbose_info, visualize_costs
@@ -468,6 +468,13 @@ class Runner:
 
         # we found a fitting ego vehicle, now we have to remove it from the scenario, so the ReachabilityAnalysis will not recognize it as an obstacle
         self.scenario.remove_obstacle(ego_obstacle)
+        # add initial state of the ego vehicle to ego vehicle trajectory
+        ego_trajectory_cartesian.state_list.insert(
+            0, ego_obstacle.initial_state.convert_state_to_state(ExtendedPMState())
+        )
+        ego_trajectory_cartesian.initial_time_step = 0
+
+        self.ego_vehicle = ego_obstacle
 
         self.world = World(self.scenario)
 
@@ -680,6 +687,7 @@ class Runner:
                     driving_corridor_list,
                     scenario_name=self.scenario.scenario_id,
                     expert_trajectory_ground_truth=self.ego_vehicle_trajectory_groundtruth,
+                    initial_state=self.ego_vehicle_trajectory_groundtruth,
                     scenario=self.scenario,
                     ccs=self.ccs,
                 )
@@ -691,6 +699,14 @@ class Runner:
         graph: core.graphs.DynamicReachGraph,
     ) -> None:
         draw_with_slider(self.step_start, self.step_end, self.scenario, self.planning_problem, graph, self.ccs)
+
+    def draw_with_slider_and_ego(
+        self,
+        graph: core.graphs.DynamicReachGraph,
+    ) -> None:
+        draw_with_slider_and_ego(
+            self.step_start, self.step_end, self.scenario, self.planning_problem, self.ego_vehicle, graph, self.ccs
+        )
 
     def _get_adjacent_lanelet(self, trajectory: Trajectory) -> int:
         """
@@ -876,6 +892,11 @@ def _worker_run_otf_dc(scenario_path, seed, result_queue):
     try:
         _set_deterministic_seeds(seed)
         runner_otf = Runner(scenario_path=scenario_path)
+        # Call draw_with_slider if this is the target scenario
+        print("\t Drawing slider visualization for target scenario:")
+        graph_for_draw = runner_otf.run_reach()
+        runner_otf.draw_with_slider_and_ego(graph_for_draw)
+
         driving_corridors = list(runner_otf.run_otf_dc(min_violation=False))
         n_corridors = len(driving_corridors)
         traj_len = len(runner_otf.ego_vehicle_trajectory_groundtruth.state_list)
@@ -910,7 +931,7 @@ def identify_driving_corridors():
     _set_deterministic_seeds()
 
     convert_all_files_at_location = True
-    convert_previously_unconverted_files = False
+    convert_previously_unconverted_files = True
 
     writer = SummaryWriter(f"runs/dataset_generation/{config.time_at_computation}_{config.HEURISTIC}")
     error_log: list[str] = []  # accumulates "scenario_name: exception message" entries
@@ -928,7 +949,6 @@ def identify_driving_corridors():
 
     if convert_all_files_at_location and not convert_previously_unconverted_files:
         i = 0
-        # target_scenario = "DEU_LocationBUpper2-1_212151_T-12300.xml"  # Target scenario for draw_with_slider
         xml_files = list(scenario_folder.glob("*.xml"))
         print(f"Found {len(xml_files)} XML files in {scenario_folder}")
         for file in scenario_folder.glob("*.xml"):

@@ -9,6 +9,7 @@ from commonroad.visualization.draw_params import MPDrawParams, ShapeParams
 from commonroad.visualization.mp_renderer import MPRenderer
 from commonroad_clcs import pycrccosy
 from commonroad_clcs.pycrccosy import CurvilinearCoordinateSystem
+from crcpp._crcpp import Obstacle
 from matplotlib import pyplot as plt
 from matplotlib.axes import Axes
 from matplotlib.widgets import Slider
@@ -24,6 +25,38 @@ def draw_with_slider(
     graph: core.graphs.DynamicReachGraph,
     clcs: CurvilinearCoordinateSystem,
 ) -> None:
+    fig, ax = plt.subplots()
+    step_slider = Slider(
+        fig.add_axes([0.2, 0.1, 0.65, 0.03]),
+        "Step",
+        step_start,
+        step_end,
+        valinit=step_start,
+        valstep=1,
+        initcolor="none",
+    )
+    draw_with_reach_set(int(step_slider.val), scenario, planning_problem, graph, clcs, ax)
+
+    def update(val):
+        step = int(step_slider.val)
+        draw_with_reach_set(step, scenario, planning_problem, graph, clcs, ax)
+
+    step_slider.on_changed(update)
+    plt.show()
+
+
+def draw_with_slider_and_ego(
+    step_start: int,
+    step_end: int,
+    scenario: Scenario,
+    planning_problem: PlanningProblem,
+    ego_vehicle: Obstacle,
+    graph: core.graphs.DynamicReachGraph,
+    clcs: CurvilinearCoordinateSystem,
+) -> None:
+    # add ego vehicle into scenario again
+    scenario.add_objects(ego_vehicle)
+
     fig, ax = plt.subplots()
     step_slider = Slider(
         fig.add_axes([0.2, 0.1, 0.65, 0.03]),
