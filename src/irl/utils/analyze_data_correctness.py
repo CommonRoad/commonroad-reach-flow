@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import pandas as pd
+from tqdm import tqdm
 
 from irl.utils import config
 
@@ -10,6 +11,8 @@ FOLDER = Path(f"../../../{config.folder_path_DF}/")
 DISTANCE_COL = "Traj_Distance_to_Comp"
 TIMESTEP_COL = "Timestep"
 
+d = 0.5
+
 # Counters
 no_zero_anywhere = 0
 zero_some_but_not_all_timesteps = 0
@@ -18,9 +21,9 @@ zero_every_timestep = 0
 distance_less_than_1_anywhere = 0
 distance_less_than_1_every_timestep = 0
 
-for file in FOLDER.glob("*_ConnCompGraph.parquet"):
-    print(f"Processing: {file.name}")
+files = list(FOLDER.glob("*_ConnCompGraph.parquet"))
 
+for file in tqdm(files, desc="Processing scenarios", unit="file"):
     df = pd.read_parquet(file)
 
     # ---------------------------------------------------------
@@ -31,6 +34,7 @@ for file in FOLDER.glob("*_ConnCompGraph.parquet"):
 
     if not has_any_zero:
         no_zero_anywhere += 1
+
     else:
         # For each timestep:
         # Is there at least one entry with distance == 0?
@@ -42,21 +46,19 @@ for file in FOLDER.glob("*_ConnCompGraph.parquet"):
             zero_some_but_not_all_timesteps += 1
 
     # ---------------------------------------------------------
-    # Distance < 1
+    # Distance < d
     # ---------------------------------------------------------
 
-    d = 1.0
+    has_less_than_d = (df[DISTANCE_COL] < d).any()
 
-    has_less_than_1 = (df[DISTANCE_COL] < d).any()
-
-    if has_less_than_1:
+    if has_less_than_d:
         distance_less_than_1_anywhere += 1
 
     # For each timestep:
-    # Is there at least one entry with distance < 1?
-    less_than_1_per_timestep = df.groupby(TIMESTEP_COL)[DISTANCE_COL].apply(lambda x: (x < 1).any())
+    # Is there at least one entry with distance < d?
+    less_than_d_per_timestep = df.groupby(TIMESTEP_COL)[DISTANCE_COL].apply(lambda x: (x < d).any())
 
-    if less_than_1_per_timestep.all():
+    if less_than_d_per_timestep.all():
         distance_less_than_1_every_timestep += 1
 
 
@@ -64,7 +66,7 @@ for file in FOLDER.glob("*_ConnCompGraph.parquet"):
 # Results
 # ---------------------------------------------------------
 
-total_files = len(list(FOLDER.glob("*_ConnCompGraph.parquet")))
+total_files = len(files)
 
 print("\n========== RESULTS ==========")
 print(f"Total files:                              {total_files}")
@@ -75,7 +77,7 @@ print(f"Distance 0 for some, not all timesteps:   {zero_some_but_not_all_timeste
 print(f"Distance 0 for every timestep:             {zero_every_timestep}")
 
 print(f"\n--- Distance < {d} ---")
-print(f"Distance < {d} anywhere:                    {distance_less_than_1_anywhere}")
-print(f"Distance < {d} for every timestep:          {distance_less_than_1_every_timestep}")
+print(f"Distance < {d} anywhere:                  {distance_less_than_1_anywhere}")
+print(f"Distance < {d} for every timestep:        {distance_less_than_1_every_timestep}")
 
 print("==============================")
