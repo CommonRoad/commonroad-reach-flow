@@ -41,11 +41,13 @@ def create_component_graph_from_dataframe_file(dataframe_file):
     Parameters:
     dataframe_file: path to CSV or Parquet file
     """
+    path = Path(dataframe_file)
+
     # Read dataframe file
-    if dataframe_file.endswith(".csv"):
-        df = pd.read_csv(dataframe_file)
-    elif dataframe_file.endswith(".parquet"):
-        df = pd.read_parquet(dataframe_file)
+    if path.suffix == ".csv":
+        df = pd.read_csv(path)
+    elif path.suffix == ".parquet":
+        df = pd.read_parquet(path)
     else:
         raise Exception("Invalid file type")
 
@@ -128,6 +130,8 @@ def get_node_color(corridors):
     Single corridor: solid color
     Multiple corridors: blended color
     """
+    import numpy as np
+
     corridor_colors = {
         1: np.array([1.00, 0.42, 0.42]),  # Soft Red
         2: np.array([0.31, 0.80, 0.77]),  # Soft Teal
@@ -139,8 +143,16 @@ def get_node_color(corridors):
         8: np.array([0.80, 0.50, 0.60]),  # Soft Pink
         9: np.array([0.50, 0.70, 0.50]),  # Soft Mint
         10: np.array([0.70, 0.60, 0.40]),  # Soft Khaki
-        11: np.array([0.60, 0.40, 0.80]),
-        12: np.array([0.80, 0.40, 0.40]),
+        11: np.array([0.60, 0.40, 0.80]),  # Soft Violet
+        12: np.array([0.80, 0.40, 0.40]),  # Soft Coral
+        13: np.array([0.30, 0.75, 0.90]),  # Soft Sky Blue
+        14: np.array([0.95, 0.65, 0.35]),  # Soft Peach / Orange
+        15: np.array([0.55, 0.80, 0.60]),  # Soft Sage
+        16: np.array([0.85, 0.55, 0.85]),  # Soft Orchid
+        17: np.array([0.75, 0.75, 0.35]),  # Soft Olive
+        18: np.array([0.45, 0.50, 0.70]),  # Soft Slate / Indigo
+        19: np.array([0.90, 0.45, 0.65]),  # Soft Rose
+        20: np.array([0.35, 0.75, 0.65]),  # Soft Seafoam
     }
 
     if len(corridors) == 0:
@@ -477,11 +489,13 @@ def create_reach_graph_from_dataframe_file(dataframe_file):
     df: DataFrame with reach node information
     reach_node_data: Dictionary with reach node details
     """
+    path = Path(dataframe_file)
+
     # Read dataframe file
-    if dataframe_file.endswith(".csv"):
-        df = pd.read_csv(dataframe_file)
-    elif dataframe_file.endswith(".parquet"):
-        df = pd.read_parquet(dataframe_file)
+    if path.suffix == ".csv":
+        df = pd.read_csv(path)
+    elif path.suffix == ".parquet":
+        df = pd.read_parquet(path)
     else:
         raise Exception("Invalid file type")
 
@@ -978,8 +992,8 @@ def compare_versions_of_comp_graph(path_one, path_two):
 if __name__ == "__main__":
     # How to create visulatizion for one specific scenario
     # Specify the scenario name
-    base_path = "../../../data/trajectories/dataframes/csv_traj_fix"
-    scenario_name = "DEU_LocationBUpper2-1_217551_T-17700"
+    base_path = "../../../data/trajectories/dataframes/exid_csv_traj_static_costs"
+    scenario_name = "DEU_AachenBrand-1_501500_T-1649"
 
     # Visualize the scenario
     visualize_scenario(base_path, scenario_name)
