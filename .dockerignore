@@ -44,8 +44,6 @@ mlflow/
 tests/
 test/
 docs/
-*.md
-README*
 readme/
 
 # python specifics
