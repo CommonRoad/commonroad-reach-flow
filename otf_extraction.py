@@ -528,31 +528,29 @@ class Runner:
             self.step_start, self.step_end + self.planning_cycle_steps, self.inflation_radius
         ).create_curvilinear_collision_checker(self.scenario, self.ccs)
 
-        self.specs = []
-
         # create specification automaton
         self.specs = []
         # close the lane next to the ego vehicle trajectory - only needed for highD scenarios
-        # adjacent_lanelet_id = self._get_adjacent_lanelet(self.ego_vehicle_trajectory_groundtruth)
-        #
-        # if adjacent_lanelet_id is not None:
-        #     random_step = np.random.randint(self.step_start + 2, self.step_end)
-        #     # lanelet is closed except you are already on it
-        #     self.specs = [
-        #         f"F[{random_step}, {random_step}] (!InLanelet_{adjacent_lanelet_id} | G InLanelet_{adjacent_lanelet_id})"  # only used for highD scenarios
-        #     ]
-        #     if self.verbose:
-        #         print(f"\tClosing adjacent lanelet {adjacent_lanelet_id}")
-        # else:
-        #     # Fallback: use random lanelet if no adjacent lane found
-        #     lanelets_list = [lanelet.lanelet_id for lanelet in self.scenario.lanelet_network.lanelets]
-        #     random_lanelet = np.random.choice(lanelets_list)
-        #     random_step = np.random.randint(self.step_start + 2, self.step_end)
-        #     self.specs = [
-        #         f"F[{random_step}, {random_step}] (!InLanelet_{random_lanelet} | G InLanelet_{random_lanelet})"
-        #     ]
-        #     if self.verbose:
-        #         print(f"\tNo adjacent lanelet found. Using random lanelet {random_lanelet}")
+        adjacent_lanelet_id = self._get_adjacent_lanelet(self.ego_vehicle_trajectory_groundtruth)
+
+        if adjacent_lanelet_id is not None:
+            random_step = np.random.randint(self.step_start + 2, self.step_end)
+            # lanelet is closed except you are already on it
+            self.specs = [
+                f"F[{random_step}, {random_step}] (!InLanelet_{adjacent_lanelet_id} | G InLanelet_{adjacent_lanelet_id})"  # only used for highD scenarios
+            ]
+            if self.verbose:
+                print(f"\tClosing adjacent lanelet {adjacent_lanelet_id}")
+        else:
+            # Fallback: use random lanelet if no adjacent lane found
+            lanelets_list = [lanelet.lanelet_id for lanelet in self.scenario.lanelet_network.lanelets]
+            random_lanelet = np.random.choice(lanelets_list)
+            random_step = np.random.randint(self.step_start + 2, self.step_end)
+            self.specs = [
+                f"F[{random_step}, {random_step}] (!InLanelet_{random_lanelet} | G InLanelet_{random_lanelet})"
+            ]
+            if self.verbose:
+                print(f"\tNo adjacent lanelet found. Using random lanelet {random_lanelet}")
 
         # add simplified rules to the specs from above
         if self.simplified_rules:
@@ -686,32 +684,6 @@ class Runner:
             for corridor in driving_corridors:  # left as an iterator in case of multiple corridors
                 driving_corridor_list.append(corridor)
 
-        # if len(driving_corridor_list) == 0:
-        #     import shutil
-        #     plot_limits = compute_plot_limits(self.planning_problem, margin=50)
-        #     rnd = MPRenderer(figsize=(15, 10), plot_limits=plot_limits)
-        #     self.scenario.draw(rnd)
-        #     self.planning_problem.draw(rnd)
-        #     rnd.render()
-        #
-        #     output_dir = Path("data/plots")
-        #     output_dir.mkdir(parents=True, exist_ok=True)
-        #
-        #     scenario_path = Path(self.scenario_path)
-        #     stem = scenario_path.stem  # filename without extension
-        #
-        #     plt.savefig(output_dir / f"{stem}.png", dpi=150, bbox_inches="tight")
-        #     plt.close(rnd.f)
-        #
-        #     # copy the source XML
-        #     xml_src = scenario_path.with_suffix(".xml")
-        #     if xml_src.exists():
-        #         shutil.copy2(xml_src, output_dir / xml_src.name)
-        #
-        #     # copy the matching JSON, if it exists
-        #     json_src = scenario_path.with_suffix(".json")
-        #     if json_src.exists():
-        #         shutil.copy2(json_src, output_dir / json_src.name)
         try:  # Save CVS of ConnCompGraph, only when more than 1 driving corridor was found
             if config.GENERATE_DATA and 1 < len(driving_corridor_list) <= config.MAX_CORRIDORS_PER_SCENARIO:
                 expert_trajectories.save_conncomp_graph_as_dataframe(
