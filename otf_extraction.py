@@ -7,8 +7,9 @@ import copy
 import json
 import multiprocessing as mp
 import time
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Iterator, List, Set, Tuple
+from typing import Iterator, List, Optional, Set, Tuple
 
 import commonroad_clcs.pycrccosy as pycrccosy
 import commonroad_route_planner.fast_api.fast_api as route_planner
@@ -37,6 +38,37 @@ from torch.utils.tensorboard import SummaryWriter
 
 mp.set_start_method("forkserver", force=True)
 mp.set_forkserver_preload(["cr_reach_flow", "cr_reach_flow.cr_reach_flow_core", "irl"])
+
+
+@dataclass(eq=False)
+class ExtendedPMStateCurvilinear(ExtendedPMState):
+    """
+    Extension of ExtendedPMState for states expressed in a curvilinear
+    (Frenet) coordinate system, where position is (p_lon, p_lat) rather
+    than a global Cartesian (s_x, s_y), and orientation/velocity are
+    expressed relative to the reference path.
+
+    :param _velocity_y_override: Explicitly set lateral velocity (v_lat),
+        used instead of the Cartesian sin(orientation) * velocity formula,
+        which does not hold once velocity/orientation are path-relative.
+    """
+
+    _velocity_y_override: Optional[float] = field(default=None, repr=False, compare=False)
+
+    @property
+    def velocity_y(self) -> Optional[float]:
+        """
+        Velocity_y: :math:`v_y` in lateral direction.
+        Returns the explicitly-set override (e.g. v_lat from a curvilinear
+        conversion) if present, otherwise None. Does NOT fall back to the
+        Cartesian sin(orientation)*velocity formula, since that does not
+        apply once orientation/position are path-relative.
+        """
+        return self._velocity_y_override
+
+    @velocity_y.setter
+    def velocity_y(self, value: Optional[float]) -> None:
+        self._velocity_y_override = value
 
 
 def _set_deterministic_seeds(seed: int = config.RANDOM_SEED):
@@ -826,6 +858,38 @@ class Runner:
         :param ccs: CurvilinearCoordinateSystem for coordinate conversion
         :return: Trajectory with positions converted to curvilinear coordinates (p_lon, p_lat)
         """
+
+        def _normalize_angle(angle: float) -> float:
+            return float(np.arctan2(np.sin(angle), np.cos(angle)))
+
+        def _extract_xy(vec) -> tuple[float, float]:
+            if hasattr(vec, "x") and hasattr(vec, "y"):
+                x_val = vec.x() if callable(vec.x) else vec.x
+                y_val = vec.y() if callable(vec.y) else vec.y
+                return float(x_val), float(y_val)
+            return float(vec[0]), float(vec[1])
+
+        def _reference_orientation(p_lon: float) -> float:
+            try:
+                tangent = ccs.tangent(p_lon)
+                t_x, t_y = _extract_xy(tangent)
+                return float(np.arctan2(t_y, t_x))
+            except Exception:
+                # Fallback if tangent() is unavailable in the Python binding.
+                p_plus = ccs.convert_to_cartesian_coords(p_lon + 0.1, 0.0)
+                p_minus = ccs.convert_to_cartesian_coords(p_lon - 0.1, 0.0)
+                d_x = float(p_plus[0] - p_minus[0])
+                d_y = float(p_plus[1] - p_minus[1])
+                return float(np.arctan2(d_y, d_x))
+
+        def _reference_curvature(p_lon: float, ds: float = 0.1) -> float | None:
+            try:
+                psi_plus = _reference_orientation(p_lon + ds)
+                psi_minus = _reference_orientation(p_lon - ds)
+                return _normalize_angle(psi_plus - psi_minus) / (2.0 * ds)
+            except Exception:
+                return None
+
         new_state_list = []
 
         for state in trajectory_cartesian.state_list:
@@ -836,20 +900,56 @@ class Runner:
                 curv_coords = ccs.convert_to_curvilinear_coords(x_cart, y_cart)
                 p_lon = curv_coords[0]
                 p_lat = curv_coords[1]
+                psi_ref = _reference_orientation(p_lon)
 
                 # Create a new state with curvilinear position
-                new_state = state.__class__()
+                new_state = ExtendedPMStateCurvilinear()
                 new_state.time_step = state.time_step
                 new_state.position = np.array([p_lon, p_lat])
-                new_state.velocity = state.velocity
-                # todo: convert velocities into ccs as well
-                #  also convert velocity_y
+
+                # Convert velocity into curvilinear components (longitudinal/lateral).
+                velocity_x = getattr(state, "velocity", None)
+                velocity_y = getattr(state, "velocity_y", None)
+                orientation = getattr(state, "orientation", None)
+
+                theta = None
+                v_lon = 0.0
+                v_lat = 0.0
+
+                if velocity_x is not None and velocity_y is not None:
+                    velocity_x = float(velocity_x)
+                    velocity_y = float(velocity_y)
+                    v_lon = velocity_x * np.cos(psi_ref) + velocity_y * np.sin(psi_ref)
+                    v_lat = -velocity_x * np.sin(psi_ref) + velocity_y * np.cos(psi_ref)
+                    if orientation is not None:
+                        theta = _normalize_angle(float(orientation) - psi_ref)
+                elif velocity_x is not None and orientation is not None:
+                    speed = float(velocity_x)
+                    theta = _normalize_angle(float(orientation) - psi_ref)
+                    v_lon = speed * np.cos(theta)
+                    v_lat = speed * np.sin(theta)
+                elif velocity_x is not None:
+                    v_lon = float(velocity_x)
+
+                if hasattr(new_state, "velocity"):
+                    new_state.velocity = float(v_lon)
+                if hasattr(new_state, "velocity_y"):
+                    new_state.velocity_y = float(v_lat)
+
                 if hasattr(state, "acceleration"):
                     new_state.acceleration = state.acceleration
                 if hasattr(state, "orientation"):
-                    new_state.orientation = state.orientation
+                    new_state.orientation = float(theta) if theta is not None else state.orientation
                 if hasattr(state, "yaw_rate"):
-                    new_state.yaw_rate = state.yaw_rate
+                    yaw_rate = state.yaw_rate
+                    if yaw_rate is not None:
+                        curvature = _reference_curvature(p_lon)
+                        # theta_dot = psi_dot - kappa * s_dot, with s_dot approximated by v_lon.
+                        new_state.yaw_rate = (
+                            float(yaw_rate) - curvature * float(v_lon) if curvature is not None else float(yaw_rate)
+                        )
+                    else:
+                        new_state.yaw_rate = yaw_rate
 
                 new_state_list.append(new_state)
 
