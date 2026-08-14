@@ -662,6 +662,41 @@ def save_conncomp_graph_as_dataframe(
         reach_graph_dataframe[info_column] = None
     reach_graph_dataframe["Timestep"] = None
 
+    # --- Normalization helpers ---
+    # Curvilinear normalization: reference = first timestep of expert_trajectory_ground_truth
+    curv_origin = None
+    curv_yaw = 0.0
+    if expert_trajectory_ground_truth is not None and expert_trajectory_ground_truth.state_list:
+        try:
+            s0 = expert_trajectory_ground_truth.state_list[0]
+            curv_origin = np.asarray(s0.position[:2], dtype=np.float32)
+            curv_yaw = float(getattr(s0, "orientation", 0.0) or 0.0)
+        except Exception:
+            curv_origin = None
+
+    # Cartesian normalization: reference = expert_initial_state (Cartesian coordinates)
+    cart_origin = None
+    cart_yaw = 0.0
+    if expert_initial_state is not None:
+        try:
+            cart_origin = np.asarray(expert_initial_state.position[:2], dtype=np.float32)
+            cart_yaw = float(getattr(expert_initial_state, "orientation", 0.0) or 0.0)
+        except Exception:
+            cart_origin = None
+
+    def _rotation_matrix(theta: float):
+        c = float(np.cos(-theta))
+        s = float(np.sin(-theta))
+        return np.array([[c, -s], [s, c]], dtype=np.float32)
+
+    R_curv = _rotation_matrix(curv_yaw) if curv_origin is not None else None
+    R_cart = _rotation_matrix(cart_yaw) if cart_origin is not None else None
+
+    def _apply_transform_to_point_pair(p, origin, R):
+        # p: (lon, lat) or (x,y)
+        v = np.asarray(p, dtype=np.float32) - origin
+        return R.dot(v)
+
     # Extract road network information if scenario is provided
     road_network_tensor = None
     obstacle_tensor = None
@@ -674,6 +709,19 @@ def save_conncomp_graph_as_dataframe(
         road_network_tensor = _extract_polylines_from_lanelet_network(
             scenario, initial_position, sp=10, sl=128, dl=256, ccs=None
         )
+
+        # Normalize road network coordinates to expert_initial_state (Cartesian) if provided
+        if road_network_tensor is not None and cart_origin is not None and R_cart is not None:
+            try:
+                coords = road_network_tensor["coordinates"]  # shape: (SL, 2*SP)
+                SL = coords.shape[0]
+                sp = int(coords.shape[1] // 2)
+                coords_reshaped = coords.reshape((SL, sp, 2)).astype(np.float32)
+                for i in range(SL):
+                    coords_reshaped[i] = (R_cart.dot((coords_reshaped[i] - cart_origin).T)).T
+                road_network_tensor["coordinates"] = coords_reshaped.reshape((SL, 2 * sp))
+            except Exception as e:
+                print(f"Warning: Could not normalize road network coordinates: {e}")
 
         if road_network_tensor is not None:
             print(
@@ -696,6 +744,44 @@ def save_conncomp_graph_as_dataframe(
             f"Obstacle shapes shape: {obstacle_tensor['shapes'].shape}, "
             f"Obstacle trajectories shape: {obstacle_tensor['trajectories'].shape}"
         )
+        # Normalize obstacle coordinates (Cartesian) to expert_initial_state if provided
+        if obstacle_tensor is not None and cart_origin is not None and R_cart is not None:
+            try:
+                # shapes: (on, shape_points, 2)
+                obstacle_tensor["shapes"] = R_cart.dot(
+                    (obstacle_tensor["shapes"] - cart_origin).transpose((0, 2, 1))
+                ).transpose((0, 2, 1))
+            except Exception:
+                # fallback element-wise
+                try:
+                    for i in range(obstacle_tensor["shapes"].shape[0]):
+                        obstacle_tensor["shapes"][i] = (R_cart.dot((obstacle_tensor["shapes"][i] - cart_origin).T)).T
+                except Exception as e:
+                    print(f"Warning: Could not normalize obstacle shapes: {e}")
+
+            try:
+                # initial_states: (on, 7) -> position at indices 1,2, orientation at 5
+                for i in range(obstacle_tensor["initial_states"].shape[0]):
+                    pos = obstacle_tensor["initial_states"][i, 1:3]
+                    newpos = R_cart.dot((pos - cart_origin))
+                    obstacle_tensor["initial_states"][i, 1:3] = newpos
+                    # adjust orientation to rotated frame
+                    obstacle_tensor["initial_states"][i, 5] = float(obstacle_tensor["initial_states"][i, 5] - cart_yaw)
+            except Exception as e:
+                print(f"Warning: Could not normalize obstacle initial states: {e}")
+
+            try:
+                # trajectories: (on, T, 7) -> positions at :, :, 1:3 and orientation at 5
+                for i in range(obstacle_tensor["trajectories"].shape[0]):  # i is ith obstacle
+                    for t in range(obstacle_tensor["trajectories"].shape[1]):  # t is timestep t
+                        pos = obstacle_tensor["trajectories"][i, t, 1:3]
+                        newpos = R_cart.dot((pos - cart_origin))
+                        obstacle_tensor["trajectories"][i, t, 1:3] = newpos
+                        obstacle_tensor["trajectories"][i, t, 5] = float(
+                            obstacle_tensor["trajectories"][i, t, 5] - cart_yaw
+                        )
+            except Exception as e:
+                print(f"Warning: Could not normalize obstacle trajectories: {e}")
     elif scenario is None and expert_trajectory_ground_truth is not None:
         print("Warning: Scenario not provided. Road network information will not be extracted.")
     elif ccs is None and scenario is not None and expert_trajectory_ground_truth is not None:
@@ -767,14 +853,61 @@ def save_conncomp_graph_as_dataframe(
 
                 # ReachNode Computations (velocity and position, values and Bounding boxes)
                 s = node.set
-                p_lon_min = s.p_lon_min  # minimal longitudinal position
-                p_lat_min = s.p_lat_min  # minimal lateral position
-                p_lon_max = s.p_lon_max  # ... (you get it)
-                p_lat_max = s.p_lat_max
-                v_lon_min = s.v_lon_min  # minimal longitudinal velocity
-                v_lat_min = s.v_lat_min  # ... (and so on)
-                v_lon_max = s.v_lon_max
-                v_lat_max = s.v_lat_max
+                # raw values (curvilinear)
+                p_lon_min = float(s.p_lon_min)  # minimal longitudinal position
+                p_lat_min = float(s.p_lat_min)  # minimal lateral position
+                p_lon_max = float(s.p_lon_max)  # ... (you get it)
+                p_lat_max = float(s.p_lat_max)
+                v_lon_min = float(s.v_lon_min)  # minimal longitudinal velocity
+                v_lat_min = float(s.v_lat_min)  # ... (and so on)
+                v_lon_max = float(s.v_lon_max)
+                v_lat_max = float(s.v_lat_max)
+
+                # Apply curvilinear normalization (translate & rotate) if available
+                if curv_origin is not None and R_curv is not None:
+                    try:
+                        p_corners = np.array(
+                            [
+                                [p_lon_min, p_lat_min],
+                                [p_lon_min, p_lat_max],
+                                [p_lon_max, p_lat_min],
+                                [p_lon_max, p_lat_max],
+                            ],
+                            dtype=np.float32,
+                        )
+                        p_trans = (R_curv.dot((p_corners - curv_origin).T)).T
+                        p_lon_min_t, p_lat_min_t = np.min(p_trans, axis=0)
+                        p_lon_max_t, p_lat_max_t = np.max(p_trans, axis=0)
+
+                        v_corners = np.array(
+                            [
+                                [v_lon_min, v_lat_min],
+                                [v_lon_min, v_lat_max],
+                                [v_lon_max, v_lat_min],
+                                [v_lon_max, v_lat_max],
+                            ],
+                            dtype=np.float32,
+                        )
+                        v_trans = (R_curv.dot((v_corners).T)).T  # velocities are relative vectors, do not translate
+                        v_lon_min_t, v_lat_min_t = np.min(v_trans, axis=0)
+                        v_lon_max_t, v_lat_max_t = np.max(v_trans, axis=0)
+
+                        # Replace vars used later with transformed versions
+                        p_lon_min, p_lat_min, p_lon_max, p_lat_max = (
+                            float(p_lon_min_t),
+                            float(p_lat_min_t),
+                            float(p_lon_max_t),
+                            float(p_lat_max_t),
+                        )
+                        v_lon_min, v_lat_min, v_lon_max, v_lat_max = (
+                            float(v_lon_min_t),
+                            float(v_lat_min_t),
+                            float(v_lon_max_t),
+                            float(v_lat_max_t),
+                        )
+                    except Exception:
+                        # Fallback: keep original values if transform fails
+                        pass
 
                 p_lon_min_bb = min(p_lon_min, p_lon_min_bb)
                 p_lat_min_bb = min(p_lat_min, p_lat_min_bb)
@@ -872,8 +1005,41 @@ def save_conncomp_graph_as_dataframe(
     reach_graph_dataframe.infer_objects()
     comp_graph_dataframe.infer_objects()
 
+    # If curvilinear normalization is available, create a transformed trajectory view
+    traj_to_use = expert_trajectory_ground_truth
+    if expert_trajectory_ground_truth is not None and curv_origin is not None and R_curv is not None:
+
+        class _TransformedTrajectory:
+            def __init__(self, original, origin, R):
+                self._orig = original
+                self._origin = origin
+                self._R = R
+
+            @property
+            def state_list(self):
+                transformed = []
+                for s in self._orig.state_list:
+                    new = type("S", (), {})()
+                    pos = np.asarray(s.position[:2], dtype=np.float32)
+                    new.position = tuple((self._R.dot((pos - self._origin))))
+                    new.orientation = float(getattr(s, "orientation", 0.0) - curv_yaw)
+                    new.time_step = getattr(s, "time_step", None)
+                    transformed.append(new)
+                return transformed
+
+            def state_at_time_step(self, ts):
+                s = self._orig.state_at_time_step(ts)
+                new = type("S", (), {})()
+                pos = np.asarray(s.position[:2], dtype=np.float32)
+                new.position = tuple((self._R.dot((pos - self._origin))))
+                new.orientation = float(getattr(s, "orientation", 0.0) - curv_yaw)
+                new.time_step = getattr(s, "time_step", None)
+                return new
+
+        traj_to_use = _TransformedTrajectory(expert_trajectory_ground_truth, curv_origin, R_curv)
+
     ex_traj = decide_expert_trajectory(
-        comp_graph_dataframe, heuristic=config.HEURISTIC, expert_trajectory_ground_truth=expert_trajectory_ground_truth
+        comp_graph_dataframe, heuristic=config.HEURISTIC, expert_trajectory_ground_truth=traj_to_use
     )  # Decide the expert trajectory
 
     should_save = config.store_DF
