@@ -500,6 +500,7 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
             curriculum=config.CURRICULUM_TRAINING,
             curriculum_total_epochs=config.CURRICULUM_TOTAL_EPOCHS,
             curriculum_easy_floor=config.CURRICULUM_EASY_FLOOR,
+            tensorboard_writer=writer,
         ):
             set_seed(seed + i_train)
             reward_net.train()

@@ -375,6 +375,7 @@ class ScenarioDataLoader:
         curriculum: bool = False,
         curriculum_total_epochs: Optional[int] = None,
         curriculum_easy_floor: float = 0.2,  # always keep sampling some easy examples
+        tensorboard_writer=None,
     ):
         """
         Iterate over training scenarios.
@@ -391,6 +392,7 @@ class ScenarioDataLoader:
             curriculum: True if you want to run curriculum training - dataset getting progressively harder
             curriculum_total_epochs: how many epochs we use curriculum spreads
             curriculum_easy_floor: minimum percentage of easy samples in the dataset
+            tensorboard_writer: Tensorboard writer - if curriculum is set the difficulty will be logged for each epoch
 
         Yields:
             Tuple[ScenarioItem, List] - (scenario, demonstrations or empty list)
@@ -418,10 +420,18 @@ class ScenarioDataLoader:
 
             # Print summary stats for the selected data
             if selected_scores:
+                max_difficulty = max(selected_scores)
+                min_difficulty = min(selected_scores)
+                mean_difficulty = sum(selected_scores) / len(selected_scores)
                 print(f"Selected dataset size: {len(selected_scores)} / {len(scores)}")
-                print(f"Max difficulty score (selected): {max(selected_scores)}")
-                print(f"Min difficulty score (selected): {min(selected_scores)}")
-                print(f"Mean difficulty score (selected): {sum(selected_scores) / len(selected_scores):.4f}")
+                print(f"Max difficulty score (selected): {max_difficulty}")
+                print(f"Min difficulty score (selected): {min_difficulty}")
+                print(f"Mean difficulty score (selected): {mean_difficulty:.4f}")
+
+                if tensorboard_writer:
+                    tensorboard_writer.add_scalar("Difficulty/mean", mean_difficulty, epoch)
+                    tensorboard_writer.add_scalar("Difficulty/max", max_difficulty, epoch)
+                    tensorboard_writer.add_scalar("Difficulty/min", min_difficulty, epoch)
 
         if shuffle:
             shuffle_seed = base_seed + epoch if epoch is not None else base_seed
