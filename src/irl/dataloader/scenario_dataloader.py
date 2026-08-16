@@ -136,6 +136,46 @@ class ScenarioDataLoader:
 
         return dataset
 
+    def _compute_difficulty(self, scenario_item) -> float:
+        """
+        Difficulty = branching density: how often the expert has more than
+        one valid action (i.e. more than one reachable successor) to choose between.
+        """
+        action_mask = scenario_item.env.action_mask  # np.array, shape (n_states, n_actions)
+        n_valid_actions_per_state = action_mask.sum(axis=1)  # (n_states,)
+
+        n_states = action_mask.shape[0]
+        # n_splits = int((n_valid_actions_per_state > 1).sum())
+        branch_weight = float((n_valid_actions_per_state[n_valid_actions_per_state > 1] - 1).sum())
+
+        # return {"difficulty": branch_weight / max(n_states, 1), "n_splits": n_splits, "n_states": n_states}
+        return branch_weight / max(n_states, 1)
+
+    def _get_dataset_name(self):
+        return self.test_folder.name.replace("_test", "")
+
+    def _get_difficulty_cache_path(self, dataset_name: str, dataset_type: str) -> Path:
+        return Path("../../data/trajectories/difficulty_cache/") / f"{dataset_name}_{dataset_type}_difficulty.json"
+
+    def get_difficulty_scores(self, dataset_type: str = "train", force_recompute: bool = False) -> dict:
+        """Returns {idx: difficulty_score}, computed once and cached to disk."""
+        dataset_name = self._get_dataset_name()
+        cache_path = self._get_difficulty_cache_path(dataset_name, dataset_type)
+        if cache_path.exists() and not force_recompute:
+            with open(cache_path) as f:
+                return {int(k): v for k, v in json.load(f).items()}
+
+        dataset = getattr(self, f"{dataset_type}_dataset")
+        scores = {}
+        for idx in tqdm.tqdm(range(len(dataset)), desc=f"Scoring {dataset_type} difficulty"):
+            scenario_item = self.get_scenario(dataset_type, idx)
+            scores[idx] = self._compute_difficulty(scenario_item)
+
+        cache_path.parent.mkdir(parents=True, exist_ok=True)
+        with open(cache_path, "w") as f:
+            json.dump(scores, f)
+        return scores
+
     def _get_env_cache_key(self, dataset_name: str, idx: int) -> str:
         """Generate a cache key for environment/demonstrations."""
         return f"{dataset_name}_{idx}"
@@ -309,6 +349,9 @@ class ScenarioDataLoader:
         show_progress: bool = True,
         shuffle: bool = True,
         epoch: Optional[int] = None,
+        curriculum: bool = False,
+        curriculum_total_epochs: Optional[int] = None,
+        curriculum_easy_floor: float = 0.2,  # always keep sampling some easy examples
     ):
         """
         Iterate over training scenarios.
@@ -322,6 +365,9 @@ class ScenarioDataLoader:
             shuffle: Whether to shuffle scenario order each call
             epoch: Optional epoch number; if given, combined with seed so each
                 epoch gets a different (but reproducible) shuffle order
+            curriculum: True if you want to run curriculum training - dataset getting progressively harder
+            curriculum_total_epochs: how many epochs we use curriculum spreads
+            curriculum_easy_floor: minimum percentage of easy samples in the dataset
 
         Yields:
             Tuple[ScenarioItem, List] - (scenario, demonstrations or empty list)
@@ -331,6 +377,22 @@ class ScenarioDataLoader:
 
         base_seed = seed if seed is not None else config.SEED
         indices = list(range(len(self.train_dataset)))
+
+        if curriculum:
+            scores = self.get_difficulty_scores("train")
+            # print max and min values of scores
+            print(f"Max difficulty score: {max(scores.values())}")
+            print(f"Min difficulty score: {min(scores.values())}")
+            print(f"Mean difficulty score: {sum(scores.values()) / len(scores.values())}")
+            indices = sorted(indices, key=lambda i: scores.get(i, 0.0))
+
+            total = curriculum_total_epochs or config.N_EPOCHS
+            progress = min((epoch or 0) / max(total - 1, 1), 1.0)
+
+            # window grows from curriculum_easy_floor to 1.0 of the sorted (easy->hard) list
+            frac_included = curriculum_easy_floor + (1 - curriculum_easy_floor) * progress
+            cutoff = max(1, int(len(indices) * frac_included))
+            indices = indices[:cutoff]
 
         if shuffle:
             shuffle_seed = base_seed + epoch if epoch is not None else base_seed

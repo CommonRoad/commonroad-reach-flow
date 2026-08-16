@@ -491,6 +491,7 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
             show_progress=True,
             shuffle=True,
             epoch=epoch + already_trained_epochs,
+            curriculum=True,
         ):
             set_seed(seed + i_train)
             reward_net.train()
