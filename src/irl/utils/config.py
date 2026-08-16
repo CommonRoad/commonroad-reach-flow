@@ -71,7 +71,11 @@ EARLY_STOPPING = False  # Enable or disable early stopping logic during training
 EARLY_STOPPING_ON_OPT_COLLAPSE = False  # stop training if the optimizer seems to have collapsed
 EARLY_STOPPING_PATIENCE = 5  # Number of epochs without improvement before stopping
 EARLY_STOPPING_DELTA = 1e-4  # Minimum validation improvement required to reset patience
-CURRICULUM_TRAINING = False
+CURRICULUM_TRAINING = True
+CURRICULUM_TOTAL_EPOCHS = (
+    N_EPOCHS  # Total number of epochs until curriculum training should reach the full dataset size
+)
+CURRICULUM_EASY_FLOOR = 0.0  # Minimum percentage of sampled easy scenarios - starting percentage of training data
 ## Storage settings
 SAVE_NETWORK = True  # Bool if NN to be saved at end of training
 folder_path_net = "data/networks/"  # when not using relative paths, replace 'commonroad-reach-flow' with '..'

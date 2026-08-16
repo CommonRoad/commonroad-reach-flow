@@ -329,6 +329,9 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
         "use_lr_warmup": config.USE_LR_SCHEDULER_WARMUP,
         "lr_warmup_percentage": config.LR_SCHEDULER_WARMUP,
         "use_history_augmented_mdp": getattr(config, "USE_HISTORY_AUGMENTED_MDP", False),
+        "curriculum_training": getattr(config, "CURRICULUM_TRAINING", False),
+        "curriculum_total_epochs": getattr(config, "CURRICULUM_TOTAL_EPOCHS", None),
+        "curriculum_easy_floow": getattr(config, "CURRICULUM_EASY_FLOOR", False),
     }
     if config.USE_HISTORY_AUGMENTED_MDP:
         hparams["history_depth"] = config.HISTORY_AUGMENTED_DEPTH
@@ -495,6 +498,8 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
             shuffle=True,
             epoch=epoch + already_trained_epochs,
             curriculum=config.CURRICULUM_TRAINING,
+            curriculum_total_epochs=config.CURRICULUM_TOTAL_EPOCHS,
+            curriculum_easy_floor=config.CURRICULUM_EASY_FLOOR,
         ):
             set_seed(seed + i_train)
             reward_net.train()
@@ -652,41 +657,38 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
 
     # ── Test ─────────────────────────────────────────────────────────────────
     test_phase_start = time.perf_counter()
-    reward_net.eval()
-    i_test = 0  # Iterator used for tensorboard logging
-    skipped_test_scenarios = 0
-    found_trajectories_list = []
-    with torch.no_grad():
-        for scenario_item in dataloader.iterate_test(show_progress=True):
-            tic_time_per_scenario = time.perf_counter()
-            mdp = scenario_item.env
-            demonstrations = []  # Dont need demonstrations for test
+    final_epoch = n_epochs - 1 + already_trained_epochs
 
-            maxent_deep_irl = MaximumEntropyDeepIRL(
-                mdp,
-                demonstrations,
+    expert_percentage = run_test_phase(
+        dataloader,
+        reward_net,
+        optimizer,
+        scheduler,
+        discount,
+        epoch_for_logging=final_epoch,
+        writer=writer,
+        source_filter=None,
+        label="merged",
+    )
+
+    # Per-dataset breakdown, only when the test set actually mixes >1 source
+    test_sources = dataloader.get_test_source_names()
+    if len(test_sources) > 1:
+        print(f"\nRunning per-dataset test breakdown for: {test_sources}")
+        per_source_scores = {}
+        for source_name in test_sources:
+            per_source_scores[source_name] = run_test_phase(
+                dataloader,
                 reward_net,
                 optimizer,
                 scheduler,
-                iterations=1,
-                current_epoch=n_epochs - 1 + already_trained_epochs,
-                gamma=discount,
+                discount,
+                epoch_for_logging=final_epoch,
+                writer=writer,
+                source_filter=source_name,
+                label=source_name,
             )
-
-            agent_found_expert_traj = maxent_deep_irl.validate()
-            if agent_found_expert_traj is None:
-                skipped_test_scenarios += 1
-                print(f"Scenario {mdp.parquet_file} skipped during testing (not counted in score).")
-                continue  # don't append to found_trajectories_list, don't log per-scenario scalars for it, don't increment i_val
-            found_trajectories_list.append(agent_found_expert_traj)
-
-            log_index = (n_epochs - 1 + already_trained_epochs) * dataset_sizes["test"] + i_test
-            writer.add_scalar(
-                f"Test/Expert_trajectory_Epoch{n_epochs - 1 + already_trained_epochs}", agent_found_expert_traj, i_test
-            )
-            writer.add_scalar("Time/per_scenario_test", (time.perf_counter() - tic_time_per_scenario), log_index)
-            writer.add_scalar("Time/n_states_test", (time.perf_counter() - tic_time_per_scenario), mdp.n_states)
-            i_test += 1
+        print(f"Per-dataset test scores: {per_source_scores}")
 
     test_time_total = time.perf_counter() - test_phase_start
     total_runtime = time.perf_counter() - total_training_start
@@ -702,22 +704,9 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
         }
     )
 
-    expert_percentage = sum(found_trajectories_list) / len(found_trajectories_list)
     print(f"Test/Percentage_Expert_Trajectory_Found: {expert_percentage}")
-    writer.add_scalar(
-        "Test/Percentage_Expert_Trajectory_Found",
-        expert_percentage,
-        n_epochs - 1 + already_trained_epochs,
-    )
-    writer.add_scalar(
-        "Test/Skipped_Test_Scenarios",
-        skipped_test_scenarios,
-        n_epochs - 1 + already_trained_epochs,
-    )
-    writer.add_hparams(hparams, metric_dict={"Test/Percentage_Expert_Trajectory_Found": expert_percentage})
 
     # ── Final MLflow logging ──────────────────────────────────────────────────
-    mlflow.log_metric("test/expert_trajectory_pct", expert_percentage)
     mlflow.log_metrics(
         {
             "runtime/total_sec": total_runtime,
@@ -735,6 +724,78 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
     mlflow.end_run()
 
 
+def run_test_phase(
+    dataloader,
+    reward_net,
+    optimizer,
+    scheduler,
+    discount,
+    epoch_for_logging,
+    writer,
+    log_mlflow=True,
+    source_filter=None,
+    label="merged",
+):
+    """
+    Runs the test-evaluation loop once, optionally scoped to a single source
+    dataset via source_filter. Logs to TensorBoard and MLflow with `label`
+    baked into the tag/metric names so merged vs. per-dataset runs don't collide.
+    """
+    reward_net.eval()
+    i_test = 0
+    skipped_test_scenarios = 0
+    found_trajectories_list = []
+
+    with torch.no_grad():
+        for scenario_item in dataloader.iterate_test(show_progress=True, source_filter=source_filter):
+            tic_time_per_scenario = time.perf_counter()
+            mdp = scenario_item.env
+            demonstrations = []
+
+            maxent_deep_irl = MaximumEntropyDeepIRL(
+                mdp,
+                demonstrations,
+                reward_net,
+                optimizer,
+                scheduler,
+                iterations=1,
+                current_epoch=epoch_for_logging,
+                gamma=discount,
+            )
+
+            agent_found_expert_traj = maxent_deep_irl.validate()
+            if agent_found_expert_traj is None:
+                skipped_test_scenarios += 1
+                print(f"[{label}] Scenario {mdp.parquet_file} skipped during testing (not counted in score).")
+                continue
+            found_trajectories_list.append(agent_found_expert_traj)
+
+            writer.add_scalar(
+                f"Test/{label}/Expert_trajectory_Epoch{epoch_for_logging}", agent_found_expert_traj, i_test
+            )
+            writer.add_scalar(f"Time/{label}/per_scenario_test", time.perf_counter() - tic_time_per_scenario, i_test)
+            writer.add_scalar(f"Time/{label}/n_states_test", time.perf_counter() - tic_time_per_scenario, mdp.n_states)
+            i_test += 1
+
+    expert_percentage = sum(found_trajectories_list) / len(found_trajectories_list) if found_trajectories_list else 0.0
+
+    print(f"[{label}] Test/Percentage_Expert_Trajectory_Found: {expert_percentage}")
+    if label == "merged":
+        writer.add_scalar("Test/Percentage_Expert_Trajectory_Found", expert_percentage, epoch_for_logging)
+        writer.add_scalar("Test/Skipped_Test_Scenarios", skipped_test_scenarios, epoch_for_logging)
+        if log_mlflow:
+            mlflow.log_metric("test/expert_trajectory_pct", expert_percentage)
+            mlflow.log_metric("test/skipped_scenarios", skipped_test_scenarios)
+    else:
+        writer.add_scalar(f"Test/{label}/Percentage_Expert_Trajectory_Found", expert_percentage, epoch_for_logging)
+        writer.add_scalar(f"Test/{label}/Skipped_Test_Scenarios", skipped_test_scenarios, epoch_for_logging)
+        if log_mlflow:
+            mlflow.log_metric(f"test/{label}/expert_trajectory_pct", expert_percentage)
+            mlflow.log_metric(f"test/{label}/skipped_scenarios", skipped_test_scenarios)
+
+    return expert_percentage
+
+
 def run_test_only(model_path, run_name=None):
     """
     Load a specific reward network checkpoint from disk and run the test evaluation
@@ -746,7 +807,6 @@ def run_test_only(model_path, run_name=None):
              found the expert trajectory under the loaded reward network
     """
     import re
-    from collections import defaultdict
 
     match = re.search(r"_HISTORY_(True|False)_DEPTH_(\d+)", model_path)
 
@@ -796,118 +856,54 @@ def run_test_only(model_path, run_name=None):
     if verbose:
         print(f"Dataloader initialized with {dataset_sizes['test']} test scenarios")
 
-    uses_history = getattr(config, "USE_HISTORY_AUGMENTED_MDP", False)
-
-    # Accumulators across all scenarios
-    found_trajectories_list = []
-    split_state_reward_diffs = []  # max reward diff among split states, per scenario
-    scenarios_with_splits = 0
-    scenarios_with_diverging_rewards = 0
-    total_base_states = 0
-    total_aug_states = 0
+    expert_percentages = {}
 
     test_phase_start = time.perf_counter()
-    i_test = 0
+    expert_percentage = run_test_phase(
+        dataloader,
+        reward_net,
+        optimizer,
+        None,
+        discount,
+        epoch_for_logging=trained_epochs,
+        writer=writer,
+        log_mlflow=False,
+        source_filter=None,
+        label="merged",
+    )
 
-    with torch.no_grad():
-        for scenario_item in dataloader.iterate_test(show_progress=True):
-            tic_time_per_scenario = time.perf_counter()
-            mdp = scenario_item.env
+    expert_percentages["merged"] = expert_percentage
 
-            maxent_deep_irl = MaximumEntropyDeepIRL(
-                mdp,
-                [],
-                reward_net=reward_net,
-                optimizer=optimizer,
-                scheduler=None,
-                iterations=1,
-                current_epoch=trained_epochs,
-                gamma=discount,
+    # Per-dataset breakdown, only when the test set actually mixes >1 source
+    test_sources = dataloader.get_test_source_names()
+    per_source_scores = {}
+    if len(test_sources) > 1:
+        print(f"\nRunning per-dataset test breakdown for: {test_sources}")
+        for source_name in test_sources:
+            per_source_scores[source_name] = run_test_phase(
+                dataloader,
+                reward_net,
+                optimizer,
+                None,
+                discount,
+                epoch_for_logging=trained_epochs,
+                writer=writer,
+                log_mlflow=False,
+                source_filter=source_name,
+                label=source_name,
             )
-            agent_found_expert_traj = maxent_deep_irl.validate()
-            found_trajectories_list.append(agent_found_expert_traj)
+        print(f"Per-dataset test scores: {per_source_scores}")
 
-            log_index = trained_epochs * dataset_sizes["test"] + i_test
-            writer.add_scalar(f"Test/Expert_trajectory_Epoch{trained_epochs}", agent_found_expert_traj, i_test)
-            writer.add_scalar("Time/per_scenario_test", time.perf_counter() - tic_time_per_scenario, log_index)
-            writer.add_scalar("Time/n_states_test", time.perf_counter() - tic_time_per_scenario, mdp.n_states)
-
-            # --- History-augmented MDP diagnostics ---
-            if uses_history and hasattr(mdp, "_aug_keys"):
-                n_base = mdp.n_base_states
-                n_aug = mdp.n_states
-                total_base_states += n_base
-                total_aug_states += n_aug
-
-                writer.add_scalar("History/base_states", n_base, log_index)
-                writer.add_scalar("History/augmented_states", n_aug, log_index)
-                writer.add_scalar("History/augmented_minus_base", n_aug - n_base, log_index)
-
-                # Find split states and compare their reward estimates
-                base_to_aug = defaultdict(list)
-                for aug_idx, key in enumerate(mdp._aug_keys):
-                    base_to_aug[key[0]].append(aug_idx)
-
-                features = mdp.feature_matrix
-                rewards = reward_net(features).flatten()
-
-                scenario_has_split = False
-                scenario_max_diff = 0.0
-
-                for base_state, aug_indices in base_to_aug.items():
-                    if len(aug_indices) > 1:
-                        scenario_has_split = True
-                        aug_rewards = [rewards[i].item() for i in aug_indices]
-                        reward_diff = max(aug_rewards) - min(aug_rewards)
-                        scenario_max_diff = max(scenario_max_diff, reward_diff)
-
-                        # Log per split state
-                        for aug_idx in aug_indices:
-                            key = mdp._aug_keys[aug_idx]
-                            history_label = tuple("start" if h == mdp.sentinel else h for h in key[1:])
-                            if verbose:
-                                print(
-                                    f"  Scenario {i_test} | base={base_state} "
-                                    f"prev={history_label} | reward={rewards[aug_idx].item():.4f}"
-                                )
-
-                if scenario_has_split:
-                    scenarios_with_splits += 1
-                    split_state_reward_diffs.append(scenario_max_diff)
-                    writer.add_scalar("History/max_reward_diff_split_states", scenario_max_diff, log_index)
-                    if scenario_max_diff > 1e-3:
-                        scenarios_with_diverging_rewards += 1
-
-                writer.add_scalar("History/scenario_has_split_states", int(scenario_has_split), log_index)
-
-            i_test += 1
+    expert_percentages = {**expert_percentages, **per_source_scores}
 
     test_time_total = time.perf_counter() - test_phase_start
-    expert_percentage = sum(found_trajectories_list) / len(found_trajectories_list)
 
     print(f"Test/Percentage_Expert_Trajectory_Found: {expert_percentage}")
-    writer.add_scalar("Test/Percentage_Expert_Trajectory_Found", expert_percentage, trained_epochs)
-
-    # --- Summary stats for history diagnostics ---
-    if uses_history and scenarios_with_splits > 0:
-        avg_reward_diff = sum(split_state_reward_diffs) / len(split_state_reward_diffs)
-        print(f"History/scenarios_with_split_states: {scenarios_with_splits}/{i_test}")
-        print(f"History/scenarios_with_diverging_rewards: {scenarios_with_diverging_rewards}/{scenarios_with_splits}")
-        print(f"History/avg_max_reward_diff_split_states: {avg_reward_diff:.4f}")
-        print(f"History/total_base_states: {total_base_states}, total_aug_states: {total_aug_states}")
-        writer.add_scalar("History/scenarios_with_split_states", scenarios_with_splits, trained_epochs)
-        writer.add_scalar("History/scenarios_with_diverging_rewards", scenarios_with_diverging_rewards, trained_epochs)
-        writer.add_scalar("History/avg_max_reward_diff_split_states", avg_reward_diff, trained_epochs)
-        writer.add_scalar(
-            "History/aug_to_base_state_ratio",
-            total_aug_states / max(total_base_states, 1),
-            trained_epochs,
-        )
 
     hparams["runtime_test_sec"] = test_time_total
     writer.add_hparams(hparams, metric_dict={"Test/Percentage_Expert_Trajectory_Found": expert_percentage})
     writer.flush()
-    return expert_percentage
+    return expert_percentages
 
 
 def get_sample_road_network(dataloader):

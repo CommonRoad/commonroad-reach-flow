@@ -73,10 +73,12 @@ class ScenarioDataLoader:
         self.val_folder = [Path(f) for f in _as_folder_list(val_folder, "folder_path_DF_val")]
         self.test_folder = [Path(f) for f in _as_folder_list(test_folder, "folder_path_DF_test")]
 
+        self.source_names = self._derive_source_names()
+
         # Initialize datasets for each split
-        self.train_dataset = self._init_dataset(self.train_folder, train_files, "train")
-        self.val_dataset = self._init_dataset(self.val_folder, val_files, "val")
-        self.test_dataset = self._init_dataset(self.test_folder, test_files, "test")
+        self.train_dataset, self.train_sources = self._init_dataset(self.train_folder, train_files, "train")
+        self.val_dataset, self.val_sources = self._init_dataset(self.val_folder, val_files, "val")
+        self.test_dataset, self.test_sources = self._init_dataset(self.test_folder, test_files, "test")
 
         # Initialize caches
         self._env_cache = {}
@@ -97,47 +99,35 @@ class ScenarioDataLoader:
                 print(f"  Min: {min(difficulty_scores.values())}")
                 print(f"  Mean: {sum(difficulty_scores.values()) / len(difficulty_scores.values()):.4f}")
 
-    def _init_dataset(
-        self, folders: List[Path], filenames: Optional[List[str]] = None, split_name: str = ""
-    ) -> Optional[ScenarioDataset]:
-        """
-        Initialize a dataset for a given folder and optional file list.
+    def _init_dataset(self, folders, filenames=None, split_name=""):
+        existing = [(f, name) for f, name in zip(folders, self.source_names) if f.exists()]
+        for folder, _ in [(f, n) for f, n in zip(folders, self.source_names) if not f.exists()]:
+            print(f"Warning: {split_name} folder not found: {folder}")
 
-        Args:
-            folders: List of Paths to dataset folder
-            filenames: Optional list of filenames to load (loads all if None)
-            split_name: Name of split (for logging)
+        if not existing:
+            return None, []
 
-        Returns:
-            ScenarioDataset or None if folder doesn't exist
-        """
-        existing_folders = []
-        for folder in folders:
-            if not folder.exists():
-                print(f"Warning: {split_name} folder not found: {folder}")
-                continue
-            existing_folders.append(folder)
-
-        if not existing_folders:
-            return None
-
-        # Get file list
         if filenames is None:
-            parquet_files = []
-            for folder in existing_folders:
-                parquet_files.extend(sorted(f for f in folder.iterdir() if f.suffix == ".parquet"))
+            parquet_files, file_sources = [], []
+            for folder, name in existing:
+                files = sorted(f for f in folder.iterdir() if f.suffix == ".parquet")
+                parquet_files.extend(files)
+                file_sources.extend([name] * len(files))
         else:
-            # filenames resolved against whichever folder actually has them
-            parquet_files = []
+            parquet_files, file_sources = [], []
             for fname in filenames:
-                matches = [f for f in (folder / fname for folder in existing_folders) if f.exists()]
-                if not matches:
-                    raise FileNotFoundError(f"{fname} not found in any {split_name} folder: {existing_folders}")
-                parquet_files.append(matches[0])
+                for folder, name in existing:
+                    candidate = folder / fname
+                    if candidate.exists():
+                        parquet_files.append(candidate)
+                        file_sources.append(name)
+                        break
+                else:
+                    raise FileNotFoundError(f"{fname} not found in any {split_name} folder: {[f for f, _ in existing]}")
 
         if not parquet_files:
-            print(f"Warning: No Parquet files found in {split_name} folders: {existing_folders}")
-            return None
+            print(f"Warning: No Parquet files found in {split_name} folders: {[f for f, _ in existing]}")
+            return None, []
 
         dataset = ScenarioDataset(
             parquet_filepaths=[str(f) for f in parquet_files],
@@ -146,11 +136,28 @@ class ScenarioDataLoader:
         )
 
         if self.verbose:
-            print(
-                f"Initialized {split_name} dataset with {len(dataset)} scenarios from {len(existing_folders)} folder(s)"
-            )
+            print(f"Initialized {split_name} dataset with {len(dataset)} scenarios from {len(existing)} folder(s)")
 
-        return dataset
+        return dataset, file_sources
+
+    def _derive_source_names(self) -> List[str]:
+        """
+        One name per configured source folder (e.g. from config.folder_path_DF),
+        used to tag which dataset each scenario came from. Falls back to folder
+        stems if config.folder_path_DF isn't available or doesn't line up.
+        """
+        raw = getattr(config, "folder_path_DF", None)
+        if raw is None:
+            return [f.name for f in self.train_folder]
+
+        paths = [raw] if isinstance(raw, str) else list(raw)
+        names = [Path(p.rstrip("/")).name for p in paths]
+
+        if len(names) != len(self.train_folder):
+            # config.folder_path_DF didn't line up with the resolved train folders
+            return [f.name for f in self.train_folder]
+
+        return names
 
     def _compute_difficulty(self, scenario_item) -> float:
         """
@@ -457,24 +464,29 @@ class ScenarioDataLoader:
             scenario_item = self.get_scenario("val", idx)
             yield scenario_item
 
-    def iterate_test(self, show_progress: bool = True):
+    def iterate_test(self, show_progress=True, source_filter: Optional[str] = None):
         """
-        Iterate over test scenarios.
-
-        Args:
-            show_progress: Whether to show progress bar
-
-        Yields:
-            ScenarioItem - test scenario
+        Iterate over test scenarios, optionally scoped to a single source dataset
+        (e.g. "exid_csv_traj_static_costs_normalized").
         """
         if self.test_dataset is None:
             raise ValueError(f"Test dataset {self.test_folder} not available")
 
-        iterator = tqdm.tqdm(range(len(self.test_dataset))) if show_progress else range(len(self.test_dataset))
+        indices = range(len(self.test_dataset))
+        if source_filter is not None:
+            indices = [i for i in indices if self.test_sources[i] == source_filter]
 
+        iterator = tqdm.tqdm(indices) if show_progress else indices
         for idx in iterator:
-            scenario_item = self.get_scenario("test", idx)
-            yield scenario_item
+            yield self.get_scenario("test", idx)
+
+    def get_test_source_names(self) -> List[str]:
+        """Unique source dataset names present in the test split, in first-seen order."""
+        seen = []
+        for name in self.test_sources:
+            if name not in seen:
+                seen.append(name)
+        return seen
 
     def clear_cache(self):
         """Clear all caches (environments and demonstrations)."""
