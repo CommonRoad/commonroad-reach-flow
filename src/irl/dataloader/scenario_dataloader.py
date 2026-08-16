@@ -8,7 +8,7 @@ import os
 import pickle
 import random
 from pathlib import Path
-from typing import List, Optional
+from typing import List, Optional, Union
 
 import tqdm
 
@@ -28,9 +28,9 @@ class ScenarioDataLoader:
 
     def __init__(
         self,
-        train_folder: Optional[str] = None,
-        val_folder: Optional[str] = None,
-        test_folder: Optional[str] = None,
+        train_folder: Optional[Union[str, List[str]]] = None,
+        val_folder: Optional[Union[str, List[str]]] = None,
+        test_folder: Optional[Union[str, List[str]]] = None,
         train_files: Optional[List[str]] = None,
         val_files: Optional[List[str]] = None,
         test_files: Optional[List[str]] = None,
@@ -62,17 +62,16 @@ class ScenarioDataLoader:
         self.enable_cache = enable_cache
         self.verbose = verbose if verbose is not None else config.verbose
 
-        # Set default folders from config if not provided
-        if train_folder is None:
-            train_folder = f"../../{config.folder_path_DF_train}"
-        if val_folder is None:
-            val_folder = f"../../{config.folder_path_DF_val}"
-        if test_folder is None:
-            test_folder = f"../../{config.folder_path_DF_test}"
+        def _as_folder_list(folder, config_attr):
+            if folder is not None:
+                return [folder] if isinstance(folder, (str, Path)) else list(folder)
+            cfg_val = getattr(config, config_attr)
+            cfg_list = [cfg_val] if isinstance(cfg_val, str) else list(cfg_val)
+            return [f"../../{p}" for p in cfg_list]
 
-        self.train_folder = Path(train_folder)
-        self.val_folder = Path(val_folder)
-        self.test_folder = Path(test_folder)
+        self.train_folder = [Path(f) for f in _as_folder_list(train_folder, "folder_path_DF_train")]
+        self.val_folder = [Path(f) for f in _as_folder_list(val_folder, "folder_path_DF_val")]
+        self.test_folder = [Path(f) for f in _as_folder_list(test_folder, "folder_path_DF_test")]
 
         # Initialize datasets for each split
         self.train_dataset = self._init_dataset(self.train_folder, train_files, "train")
@@ -89,40 +88,55 @@ class ScenarioDataLoader:
             test_size = len(self.test_dataset) if self.test_dataset else 0
             print(f"ScenarioDataLoader initialized: " f"{train_size} train, {val_size} val, {test_size} test scenarios")
 
+        for splitname in ["train", "val", "test"]:
+            # show the difficulty of the dataset
+            difficulty_scores = self.get_difficulty_scores(dataset_type=splitname, force_recompute=False)
+            if difficulty_scores:
+                print(f"--------Difficulty scores for {splitname} dataset:--------")
+                print(f"  Max: {max(difficulty_scores.values())}")
+                print(f"  Min: {min(difficulty_scores.values())}")
+                print(f"  Mean: {sum(difficulty_scores.values()) / len(difficulty_scores.values()):.4f}")
+
     def _init_dataset(
-        self, folder: Path, filenames: Optional[List[str]] = None, split_name: str = ""
+        self, folders: List[Path], filenames: Optional[List[str]] = None, split_name: str = ""
     ) -> Optional[ScenarioDataset]:
         """
         Initialize a dataset for a given folder and optional file list.
 
         Args:
-            folder: Path to dataset folder
+            folders: List of Paths to dataset folder
             filenames: Optional list of filenames to load (loads all if None)
             split_name: Name of split (for logging)
 
         Returns:
             ScenarioDataset or None if folder doesn't exist
         """
-        if not folder.exists():
-            if self.verbose:
+        existing_folders = []
+        for folder in folders:
+            if not folder.exists():
                 print(f"Warning: {split_name} folder not found: {folder}")
+                continue
+            existing_folders.append(folder)
+
+        if not existing_folders:
             return None
 
         # Get file list
         if filenames is None:
-            # Load all parquet files from folder
-            parquet_files = sorted([f for f in folder.iterdir() if f.suffix == ".parquet"])
+            parquet_files = []
+            for folder in existing_folders:
+                parquet_files.extend(sorted(f for f in folder.iterdir() if f.suffix == ".parquet"))
         else:
-            # Load specific files
-            parquet_files = [folder / fname for fname in filenames]
-            # Validate all files exist
-            missing_files = [f for f in parquet_files if not f.exists()]
-            if missing_files:
-                raise FileNotFoundError(f"Missing files in {split_name}: {missing_files}")
+            # filenames resolved against whichever folder actually has them
+            parquet_files = []
+            for fname in filenames:
+                matches = [f for f in (folder / fname for folder in existing_folders) if f.exists()]
+                if not matches:
+                    raise FileNotFoundError(f"{fname} not found in any {split_name} folder: {existing_folders}")
+                parquet_files.append(matches[0])
 
         if not parquet_files:
-            if self.verbose:
-                print(f"Warning: No Parquet files found in {split_name} folder: {folder}")
+            print(f"Warning: No Parquet files found in {split_name} folders: {existing_folders}")
             return None
 
         dataset = ScenarioDataset(
@@ -132,7 +146,9 @@ class ScenarioDataLoader:
         )
 
         if self.verbose:
-            print(f"Initialized {split_name} dataset with {len(dataset)} scenarios")
+            print(
+                f"Initialized {split_name} dataset with {len(dataset)} scenarios from {len(existing_folders)} folder(s)"
+            )
 
         return dataset
 
@@ -152,7 +168,10 @@ class ScenarioDataLoader:
         return branch_weight / max(n_states, 1)
 
     def _get_dataset_name(self):
-        return self.test_folder.name.replace("_test", "")
+        dataset_names = []
+        for f in self.test_folder:
+            dataset_names.append(f.name.replace("_test", ""))
+        return " + ".join(dataset_names)
 
     def _get_difficulty_cache_path(self, dataset_name: str, dataset_type: str) -> Path:
         return Path("../../data/trajectories/difficulty_cache/") / f"{dataset_name}_{dataset_type}_difficulty.json"
@@ -190,10 +209,6 @@ class ScenarioDataLoader:
         dataset = getattr(self, f"{dataset_name}_dataset")
         filepath = Path(dataset.parquet_filepaths[idx])
 
-        # Get folder path from config for this split
-        folder_config_key = f"folder_path_DF_{dataset_name}"
-        folder_path = getattr(config, folder_config_key, "unknown")
-
         road_network_fp = filepath.with_name(filepath.name.replace("_ConnCompGraph.parquet", "_RoadNetwork.pt"))
         road_network_mtime = os.path.getmtime(road_network_fp) if road_network_fp.exists() else 0.0
 
@@ -207,7 +222,7 @@ class ScenarioDataLoader:
             "dataset_name": dataset_name,
             "idx": idx,
             "filename": filepath.name,
-            "folder_path": str(folder_path),
+            "folder_path": str(filepath.parent),
             "mtime": mtime,
             "road_network_mtime": road_network_mtime,
             "obstacles_mtime": obstacles_mtime,
@@ -216,6 +231,7 @@ class ScenarioDataLoader:
             "seed": seed,
             "use_history_augmented_mdp": getattr(config, "USE_HISTORY_AUGMENTED_MDP", False),
             "history_length": getattr(config, "HISTORY_AUGMENTED_DEPTH", 1),
+            "source_folder": str(filepath.parent),
         }
 
         fingerprint_str = json.dumps(fingerprint, sort_keys=True)
@@ -380,10 +396,6 @@ class ScenarioDataLoader:
 
         if curriculum:
             scores = self.get_difficulty_scores("train")
-            # print max and min values of scores
-            print(f"Max difficulty score: {max(scores.values())}")
-            print(f"Min difficulty score: {min(scores.values())}")
-            print(f"Mean difficulty score: {sum(scores.values()) / len(scores.values())}")
             indices = sorted(indices, key=lambda i: scores.get(i, 0.0))
 
             total = curriculum_total_epochs or config.N_EPOCHS
@@ -393,6 +405,16 @@ class ScenarioDataLoader:
             frac_included = curriculum_easy_floor + (1 - curriculum_easy_floor) * progress
             cutoff = max(1, int(len(indices) * frac_included))
             indices = indices[:cutoff]
+
+            # Extract scores for the selected subset
+            selected_scores = [scores.get(i, 0.0) for i in indices]
+
+            # Print summary stats for the selected data
+            if selected_scores:
+                print(f"Selected dataset size: {len(selected_scores)} / {len(scores)}")
+                print(f"Max difficulty score (selected): {max(selected_scores)}")
+                print(f"Min difficulty score (selected): {min(selected_scores)}")
+                print(f"Mean difficulty score (selected): {sum(selected_scores) / len(selected_scores):.4f}")
 
         if shuffle:
             shuffle_seed = base_seed + epoch if epoch is not None else base_seed

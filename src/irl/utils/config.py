@@ -71,6 +71,7 @@ EARLY_STOPPING = False  # Enable or disable early stopping logic during training
 EARLY_STOPPING_ON_OPT_COLLAPSE = False  # stop training if the optimizer seems to have collapsed
 EARLY_STOPPING_PATIENCE = 5  # Number of epochs without improvement before stopping
 EARLY_STOPPING_DELTA = 1e-4  # Minimum validation improvement required to reset patience
+CURRICULUM_TRAINING = False
 ## Storage settings
 SAVE_NETWORK = True  # Bool if NN to be saved at end of training
 folder_path_net = "data/networks/"  # when not using relative paths, replace 'commonroad-reach-flow' with '..'
@@ -93,23 +94,40 @@ MLFLOW_DIR = "../../mlflow/"
 xml_scenario_folder = "scenarios/exiD_converted/"
 HEURISTIC = "trajectory"  # heuristic of deciding expert trajectory. Can be 'trajectory' or 'area'
 store_DF = GENERATE_DATA or True
-folder_path_DF = "data/trajectories/dataframes/exid_csv_traj_static_costs_normalized/"
-
+folder_path_DF = [
+    "data/trajectories/dataframes/exid_csv_traj_static_costs_normalized/",
+    "data/trajectories/dataframes/highD_csv_traj_static_costs_normalized/",
+]
 
 # train val test settings
 train_percentage = 0.7
 val_percentage = 0.1
 test_percentage = 0.2
 link_mode = "hardlink"  # "copy" to copy files, "hardlink" to create hard links (also saves disk space but may not be supported on all filesystems)
-data_fraction = 0.8  # Fraction of the dataset to use, if you don't want to use all your data
-suffix = f"_{int(data_fraction * 100)}pct" if data_fraction < 1.0 else ""
-base = folder_path_DF.rstrip("/")
-folder_path_DF_train = f"{base}_train{suffix}/"
-folder_path_DF_val = f"{base}_val/"
-folder_path_DF_test = f"{base}_test/"
-# folder_path_DF_csv_test = "data/trajectories/dataframes/csv_traj_static_costs_test_server/"
-# folder_path_DF_csv_test = "data/trajectories/dataframes/csv_traj_min_error_fixed_test/" # area cost function but including min() arg error scenarios
-# folder_path_DF_csv_test = "data/trajectories/dataframes/csv_traj_min_error_not_fixed_test/" # area cost function but excluding min() arg error scenarios
-# folder_path_DF_csv_train = "data/trajectories/dataframes/csv_train_joakim"
-# folder_path_DF_csv_val = "data/trajectories/dataframes/csv_val_joakim"
-# folder_path_DF_csv_test = "data/trajectories/dataframes/csv_test_joakim"
+data_fraction = [1.0, 0.8]  # Fraction of the dataset to use, if you don't want to use all your data
+
+if isinstance(data_fraction, (int, float)):
+    data_fraction = [data_fraction] * len(folder_path_DF)
+
+if len(data_fraction) != len(folder_path_DF):
+    raise ValueError(
+        f"data_fraction list length ({len(data_fraction)}) must match " f"folder_path_DF length ({len(folder_path_DF)})"
+    )
+
+
+def _suffix_for(frac):
+    return f"_{int(frac * 100)}pct" if frac < 1.0 else ""
+
+
+def _derive_split_folders(paths, fractions):
+    train, val, test = [], [], []
+    for path, frac in zip(paths, fractions):
+        base = path.rstrip("/")
+        suffix = _suffix_for(frac)
+        train.append(f"{base}_train{suffix}/")
+        val.append(f"{base}_val/")
+        test.append(f"{base}_test/")
+    return train, val, test
+
+
+folder_path_DF_train, folder_path_DF_val, folder_path_DF_test = _derive_split_folders(folder_path_DF, data_fraction)

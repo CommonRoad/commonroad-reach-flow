@@ -104,7 +104,10 @@ def get_companion_files(comp_graph_file: Path) -> list[Path]:
 
 
 def train_val_test_split(
-    dataset_dir=None,
+    dataset_dir,
+    train_dir,
+    val_dir,
+    test_dir,
     train_size=0.7,
     val_size=0.2,
     test_size=0.1,
@@ -113,12 +116,9 @@ def train_val_test_split(
     write_train: bool = False,
 ):
     """
-    Split XML files from the dataset directory into train, validation, and test sets using PyTorch.
+    Split ConnCompGraph files from a single source dataset directory into
+    train, validation, and test sets.
     """
-    if dataset_dir is None:
-        dataset_dir = f"../../../{config.folder_path_DF}"  # todo: geht das smoother?
-
-    # Validate split sizes
     assert abs(train_size + val_size + test_size - 1.0) < 1e-10, "Split sizes must sum to 1.0"
 
     # Set random seed for reproducibility
@@ -132,7 +132,7 @@ def train_val_test_split(
     if len(source_files) == 0:
         raise ValueError(f"No {file_format} files found in {dataset_dir}")
 
-    print(f"Found {len(source_files)} {file_format} files")
+    print(f"Found {len(source_files)} {file_format} files in {dataset_dir}")
 
     # Create random permutation of indices (now over the subset)
     n_files = len(source_files)
@@ -152,26 +152,22 @@ def train_val_test_split(
     files_val = [source_files[i] for i in val_indices]
     files_test = [source_files[i] for i in test_indices]
 
-    # Create output directories for val and test (train optional)
-    train_dir = Path(f"../../../{config.folder_path_DF_train}")
-    val_dir = Path(f"../../../{config.folder_path_DF_val}")
-    test_dir = Path(f"../../../{config.folder_path_DF_test}")
+    train_dir = Path(train_dir)
+    val_dir = Path(val_dir)
+    test_dir = Path(test_dir)
 
     # --- Directory Checks ---
     planned_train: list[Path] = []
     for file in files_train:
-        companion_files: list[Path] = get_companion_files(file)
-        planned_train.extend(companion_files)
+        planned_train.extend(get_companion_files(file))
 
     planned_val: list[Path] = []
     for file in files_val:
-        companion_files = get_companion_files(file)
-        planned_val.extend(companion_files)
+        planned_val.extend(get_companion_files(file))
 
     planned_test: list[Path] = []
     for file in files_test:
-        companion_files = get_companion_files(file)
-        planned_test.extend(companion_files)
+        planned_test.extend(get_companion_files(file))
 
     skip_val = verify_directory_state(val_dir, planned_val, "validation")
     skip_test = verify_directory_state(test_dir, planned_test, "test")
@@ -190,30 +186,26 @@ def train_val_test_split(
 
     if write_train and not skip_train:
         for file in files_train:
-            companion_files = get_companion_files(file)
-            for companion in companion_files:
+            for companion in get_companion_files(file):
                 link_or_copy(companion, train_dir / companion.name, link_mode=link_mode)
     elif write_train and skip_train:
         print("-> Training directory matches perfectly. Skipping write step.")
 
     if not skip_val:
         for file in files_val:
-            companion_files = get_companion_files(file)
-            for companion in companion_files:
+            for companion in get_companion_files(file):
                 link_or_copy(companion, val_dir / companion.name, link_mode=link_mode)
     else:
         print("-> Validation directory matches perfectly. Skipping write step.")
 
     if not skip_test:
         for file in files_test:
-            companion_files = get_companion_files(file)
-            for companion in companion_files:
+            for companion in get_companion_files(file):
                 link_or_copy(companion, test_dir / companion.name, link_mode=link_mode)
     else:
         print("-> Test directory matches perfectly. Skipping write step.")
 
-    # Print summary
-    print("\nSplit complete!")
+    print(f"\nSplit complete for {dataset_dir}!")
     print(f"Training set: {len(files_train)} files ({len(files_train) / n_files * 100:.1f}%)")
     print(f"Validation set: {len(files_val)} files ({len(files_val) / n_files * 100:.1f}%)")
     print(f"Test set: {len(files_test)} files ({len(files_test) / n_files * 100:.1f}%)")
@@ -324,30 +316,49 @@ def get_filenames(directory):
 
 
 if __name__ == "__main__":
-    print("Splitting the dataset")
-    try:
-        train_files, val_files, test_files = train_val_test_split(
-            dataset_dir=None,
-            train_size=config.train_percentage,
-            val_size=config.val_percentage,
-            test_size=config.test_percentage,
-            random_state=config.RANDOM_SEED,
-            write_train=False,
-            link_mode=config.link_mode,
-        )
+    print("Splitting the datasets")
 
-        final_train_dir = Path(f"../../../{config.folder_path_DF_train}")
-        print("\nCreating/resampling training subset and writing train files...")
+    for dataset_folder, train_dir, val_dir, test_dir, fraction in zip(
+        config.folder_path_DF,
+        config.folder_path_DF_train,
+        config.folder_path_DF_val,
+        config.folder_path_DF_test,
+        config.data_fraction,
+    ):
+        print("=" * 60)
+        print(f"Processing source: {dataset_folder}")
+        print("=" * 60)
+
+        source_dir = f"../../../{dataset_folder}"
+        final_train_dir = Path(f"../../../{train_dir}")
+        final_val_dir = Path(f"../../../{val_dir}")
+        final_test_dir = Path(f"../../../{test_dir}")
+
         try:
-            subset_files = create_training_subset(
+            train_files, val_files, test_files = train_val_test_split(
+                dataset_dir=source_dir,
+                train_dir=final_train_dir,
+                val_dir=final_val_dir,
+                test_dir=final_test_dir,
+                train_size=config.train_percentage,
+                val_size=config.val_percentage,
+                test_size=config.test_percentage,
+                random_state=config.RANDOM_SEED,
+                write_train=False,
+                link_mode=config.link_mode,
+            )
+        except Exception as e:
+            print(f"Error splitting {dataset_folder}: {e}")
+            continue
+
+        print(f"\nCreating/resampling training subset ({fraction * 100:.1f}%) and writing train files...")
+        try:
+            create_training_subset(
                 train_files=train_files,
                 output_dir=final_train_dir,
-                fraction=config.data_fraction,
+                fraction=fraction,
                 random_state=42,
                 link_mode=config.link_mode,
             )
         except Exception as e:
-            print(f"Error creating training subset: {e}")
-
-    except Exception as e:
-        print(f"Error: {e}")
+            print(f"Error creating training subset for {dataset_folder}: {e}")

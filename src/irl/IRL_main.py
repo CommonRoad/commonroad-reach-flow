@@ -7,6 +7,7 @@ import os
 import re
 import time
 from collections import OrderedDict
+from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy
@@ -216,7 +217,9 @@ def mlflow_dataset_get_digest(data_source: LocalFileSystemDatasetSource) -> str:
 
     h = hashlib.sha256()
 
-    for folder in [data_source.train_folder, data_source.val_folder, data_source.test_folder]:
+    all_folders = data_source.train_folders + data_source.val_folders + data_source.test_folders
+
+    for folder in all_folders:
         if not folder.exists():
             continue
 
@@ -300,11 +303,11 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
     )
 
     datasource = LocalFileSystemDatasetSource(
-        dataset_name=config.base.split("/")[-1],
-        train_folder=config.folder_path_DF_train,
-        val_folder=config.folder_path_DF_val,
-        test_folder=config.folder_path_DF_test,
-        data_fraction=config.data_fraction,
+        dataset_names=[Path(p.rstrip("/")).name for p in config.folder_path_DF],
+        train_folders=config.folder_path_DF_train,
+        val_folders=config.folder_path_DF_val,
+        test_folders=config.folder_path_DF_test,
+        data_fractions=config.data_fraction,
     )
     dataset = Dataset(datasource, datasource.uri, digest=mlflow_dataset_get_digest(datasource))
     mlflow.log_input(dataset)
@@ -491,7 +494,7 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
             show_progress=True,
             shuffle=True,
             epoch=epoch + already_trained_epochs,
-            curriculum=True,
+            curriculum=config.CURRICULUM_TRAINING,
         ):
             set_seed(seed + i_train)
             reward_net.train()

@@ -14,6 +14,7 @@ ScenarioItem = namedtuple(
     [
         "env",
         "filename",
+        "source_folder",
         "features",
         "transition_probabilities",
         "reward",
@@ -121,6 +122,7 @@ class ScenarioDataset:
             scenario_item = ScenarioItem(
                 env=env,
                 filename=parquet_filepath.name,
+                source_folder=str(parquet_filepath.parent),
                 features=env.feature_matrix,
                 transition_probabilities=env.transition_probabilities,
                 reward=env.reward,
