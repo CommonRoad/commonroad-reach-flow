@@ -608,10 +608,14 @@ def save_conncomp_graph_as_dataframe(
     :param expert_trajectory_ground_truth: Original trajectory of the expert vehicle from the scenario
     :param expert_initial_state: Initial state of the expert vehicle in Cartesian Coordinate System
     :param scenario: CommonRoad scenario containing lanelet network (optional, for road network extraction)
-    :param ccs: Curvilinear coordinate system (optional, for coordinate conversions)
+    :param ccs: Curvilinear coordinate system (for coordinate conversions for expert trajectory for connected components)
     :return: None
     """
     verbose = config.verbose
+    if expert_initial_state is None:
+        raise ValueError(
+            "expert_initial_state cannot be None, as we currently need the startpoint in cartesian coordinates!"
+        )
     print("=====Saving the Connected Component Graph as parquet and pt files=====")
     # map from ids in the reachability graph to vertices in the component graph
     reach_graph_ids_to_comp_graph_vertex = []
@@ -702,8 +706,8 @@ def save_conncomp_graph_as_dataframe(
     obstacle_tensor = None
     if scenario is not None and expert_trajectory_ground_truth is not None:
         print("=====Extracting road network information=====")
-        # expert_trajectory_ground_truth is already in curvilinear coords (see otf_extraction)
-        initial_state = expert_trajectory_ground_truth.state_list[0]
+        # we use cartesian expert initial state as we want to stay in cartesian coordinate system
+        initial_state = expert_initial_state
         initial_position = np.array(initial_state.position)
 
         road_network_tensor = _extract_polylines_from_lanelet_network(
@@ -734,7 +738,7 @@ def save_conncomp_graph_as_dataframe(
         print("=====Extracting nearest obstacle information=====")
         obstacle_tensor = _extract_nearest_dynamic_obstacles(
             scenario,
-            expert_initial_state.position if expert_initial_state else initial_position,
+            expert_initial_state.position,
             on=config.ON,
             ccs=None,
             shape_points=config.SP,

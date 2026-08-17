@@ -86,10 +86,10 @@ CMAP = "viridis"
 # Tensorboard settings
 EXPERIMENT_NUMBER = "0028"  # will be used, if there is no experiment with a number yet, otherwise will be overwritten automatically during Tensorboard run creation
 FORCE_EXPERIMENT_NUMBER = (
-    True  # if True, the calculated experiment number will be overwritten with the given EXPERIMENT_NUMBER
+    False  # if True, the calculated experiment number will be overwritten with the given EXPERIMENT_NUMBER
 )
 LOGDIR = "../../runs/"  # when not using relative paths, replace 'commonroad-reach-flow' with '..'
-MLFLOW_EXTERNAL_TRACKING = True
+MLFLOW_EXTERNAL_TRACKING = False
 MLFLOW_EXTERNAL_TRACKING_URI = "http://edmonda.cps.cit.tum.de:5005"
 MLFLOW_DIR = "../../mlflow/"
 
@@ -98,9 +98,9 @@ MLFLOW_DIR = "../../mlflow/"
 xml_scenario_folder = "scenarios/exiD_converted/"
 HEURISTIC = "trajectory"  # heuristic of deciding expert trajectory. Can be 'trajectory' or 'area'
 store_DF = GENERATE_DATA or True
-folder_path_DF = [
-    "data/trajectories/dataframes/exiD_csv_traj_static_costs_normalized/",
-    "data/trajectories/dataframes/highD_csv_traj_static_costs_normalized/",
+folder_path_DF = [  # for otf extraction, the first path is taken
+    "data/trajectories/dataframes/exiD_csv_traj_static_costs_normalized_fixed/",
+    # "data/trajectories/dataframes/highD_csv_traj_static_costs_normalized/",
 ]
 
 # train val test settings
@@ -108,7 +108,10 @@ train_percentage = 0.7
 val_percentage = 0.1
 test_percentage = 0.2
 link_mode = "hardlink"  # "copy" to copy files, "hardlink" to create hard links (also saves disk space but may not be supported on all filesystems)
-data_fraction = [1.0, 0.4]  # Fraction of the dataset to use, if you don't want to use all your data
+data_fraction = [  # Fraction of the dataset to use, if you don't want to use all your data
+    1.0,
+    # 0.4,
+]
 
 if isinstance(data_fraction, (int, float)):
     data_fraction = [data_fraction] * len(folder_path_DF)
