@@ -1055,15 +1055,16 @@ def save_conncomp_graph_as_dataframe(
         print(comp_graph_dataframe.info())
 
     if config.store_DF and should_save:
-        os.makedirs(config.folder_path_DF, exist_ok=True)
+        folder_path = config.folder_path_DF[0]  # take the first index of the folder paths
+        os.makedirs(folder_path, exist_ok=True)
         stem = scenario_name if scenario_name is not None else config.time_at_computation
 
         # save tabular data as parquet - faster reading and writing
-        reach_path = f"{config.folder_path_DF}{stem}_ReachGraph.parquet"
-        comp_path = f"{config.folder_path_DF}{stem}_ConnCompGraph.parquet"
+        reach_path = f"{folder_path}{stem}_ReachGraph.parquet"
+        comp_path = f"{folder_path}{stem}_ConnCompGraph.parquet"
         # save tensor data as pytorch tensor
-        road_network_path = f"{config.folder_path_DF}{stem}_RoadNetwork.pt"
-        obstacle_path = f"{config.folder_path_DF}{stem}_Obstacles.pt"
+        road_network_path = f"{folder_path}{stem}_RoadNetwork.pt"
+        obstacle_path = f"{folder_path}{stem}_Obstacles.pt"
 
         reach_graph_dataframe.reset_index(inplace=True)
         comp_graph_dataframe.reset_index(inplace=True)
