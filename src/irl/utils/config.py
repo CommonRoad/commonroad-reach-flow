@@ -37,7 +37,7 @@ ON = 10  # number of nearest obstacle neighbors included as tensor for the scena
 # IRL settings
 test_only = False  # only run test data on the already trained model in model_path
 FINETUNE = False  # if true, model will load weight of model_path and finetune with the given training dataset
-model_path = "data/networks/26.06.23:15:59:05_IRLagent_epoch1_transformer-1.pth"  # training on small dataset (excluding min() arg error) with warm initialization
+model_path = "data/networks/0025_26.08.16:13:57:45_IRLagent_epoch8_transformer-42_HISTORY_True_DEPTH_15.pth"  # training on small dataset (excluding min() arg error) with warm initialization
 FULL_TRAINING = True  # If true, the IRL agent will be trained on the entire dataset, otherwise only on a subset of it (for testing purposes)
 N_FEATURES = 8  # Manually defined to make iteration over multiple scenarios possible
 # Augment MDP states as (s, previous_states) for Markov history encoding in MEDIRL
@@ -71,7 +71,7 @@ EARLY_STOPPING = False  # Enable or disable early stopping logic during training
 EARLY_STOPPING_ON_OPT_COLLAPSE = False  # stop training if the optimizer seems to have collapsed
 EARLY_STOPPING_PATIENCE = 5  # Number of epochs without improvement before stopping
 EARLY_STOPPING_DELTA = 1e-4  # Minimum validation improvement required to reset patience
-CURRICULUM_TRAINING = True
+CURRICULUM_TRAINING = False
 CURRICULUM_TOTAL_EPOCHS = (
     N_EPOCHS  # Total number of epochs until curriculum training should reach the full dataset size
 )
@@ -84,12 +84,12 @@ CMAP = "viridis"
 
 
 # Tensorboard settings
-EXPERIMENT_NUMBER = "0001"  # will be used, if there is no experiment with a number yet, otherwise will be overwritten automatically during Tensorboard run creation
+EXPERIMENT_NUMBER = "0028"  # will be used, if there is no experiment with a number yet, otherwise will be overwritten automatically during Tensorboard run creation
 FORCE_EXPERIMENT_NUMBER = (
-    False  # if True, the calculated experiment number will be overwritten with the given EXPERIMENT_NUMBER
+    True  # if True, the calculated experiment number will be overwritten with the given EXPERIMENT_NUMBER
 )
 LOGDIR = "../../runs/"  # when not using relative paths, replace 'commonroad-reach-flow' with '..'
-MLFLOW_EXTERNAL_TRACKING = False
+MLFLOW_EXTERNAL_TRACKING = True
 MLFLOW_EXTERNAL_TRACKING_URI = "http://edmonda.cps.cit.tum.de:5005"
 MLFLOW_DIR = "../../mlflow/"
 
@@ -99,7 +99,7 @@ xml_scenario_folder = "scenarios/exiD_converted/"
 HEURISTIC = "trajectory"  # heuristic of deciding expert trajectory. Can be 'trajectory' or 'area'
 store_DF = GENERATE_DATA or True
 folder_path_DF = [
-    "data/trajectories/dataframes/exid_csv_traj_static_costs_normalized/",
+    "data/trajectories/dataframes/exiD_csv_traj_static_costs_normalized/",
     "data/trajectories/dataframes/highD_csv_traj_static_costs_normalized/",
 ]
 
@@ -108,7 +108,7 @@ train_percentage = 0.7
 val_percentage = 0.1
 test_percentage = 0.2
 link_mode = "hardlink"  # "copy" to copy files, "hardlink" to create hard links (also saves disk space but may not be supported on all filesystems)
-data_fraction = [1.0, 0.8]  # Fraction of the dataset to use, if you don't want to use all your data
+data_fraction = [1.0, 0.4]  # Fraction of the dataset to use, if you don't want to use all your data
 
 if isinstance(data_fraction, (int, float)):
     data_fraction = [data_fraction] * len(folder_path_DF)
