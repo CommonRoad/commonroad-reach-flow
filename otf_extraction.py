@@ -531,26 +531,27 @@ class Runner:
         # create specification automaton
         self.specs = []
         # close the lane next to the ego vehicle trajectory - only needed for highD scenarios
-        # adjacent_lanelet_id = self._get_adjacent_lanelet(self.ego_vehicle_trajectory_groundtruth)
-        #
-        # if adjacent_lanelet_id is not None:
-        #     random_step = np.random.randint(self.step_start + 2, self.step_end)
-        #     # lanelet is closed except you are already on it
-        #     self.specs = [
-        #         f"F[{random_step}, {random_step}] (!InLanelet_{adjacent_lanelet_id} | G InLanelet_{adjacent_lanelet_id})"  # only used for highD scenarios
-        #     ]
-        #     if self.verbose:
-        #         print(f"\tClosing adjacent lanelet {adjacent_lanelet_id}")
-        # else:
-        #     # Fallback: use random lanelet if no adjacent lane found
-        #     lanelets_list = [lanelet.lanelet_id for lanelet in self.scenario.lanelet_network.lanelets]
-        #     random_lanelet = np.random.choice(lanelets_list)
-        #     random_step = np.random.randint(self.step_start + 2, self.step_end)
-        #     self.specs = [
-        #         f"F[{random_step}, {random_step}] (!InLanelet_{random_lanelet} | G InLanelet_{random_lanelet})"
-        #     ]
-        #     if self.verbose:
-        #         print(f"\tNo adjacent lanelet found. Using random lanelet {random_lanelet}")
+        if "highd" in config.xml_scenario_folder.lower():
+            adjacent_lanelet_id = self._get_adjacent_lanelet(self.ego_vehicle_trajectory_groundtruth)
+
+            if adjacent_lanelet_id is not None:
+                random_step = np.random.randint(self.step_start + 2, self.step_end)
+                # lanelet is closed except you are already on it
+                self.specs = [
+                    f"F[{random_step}, {random_step}] (!InLanelet_{adjacent_lanelet_id} | G InLanelet_{adjacent_lanelet_id})"  # only used for highD scenarios
+                ]
+                if self.verbose:
+                    print(f"\tClosing adjacent lanelet {adjacent_lanelet_id}")
+            else:
+                # Fallback: use random lanelet if no adjacent lane found
+                lanelets_list = [lanelet.lanelet_id for lanelet in self.scenario.lanelet_network.lanelets]
+                random_lanelet = np.random.choice(lanelets_list)
+                random_step = np.random.randint(self.step_start + 2, self.step_end)
+                self.specs = [
+                    f"F[{random_step}, {random_step}] (!InLanelet_{random_lanelet} | G InLanelet_{random_lanelet})"
+                ]
+                if self.verbose:
+                    print(f"\tNo adjacent lanelet found. Using random lanelet {random_lanelet}")
 
         # add simplified rules to the specs from above
         if self.simplified_rules:
