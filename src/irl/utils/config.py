@@ -105,8 +105,8 @@ folder_path_DF = [  # for otf extraction, the first path is taken
 
 # train val test settings
 train_percentage = 0.7
-val_percentage = 0.1
-test_percentage = 0.2
+val_percentage = 0.2
+test_percentage = 0.1
 link_mode = "hardlink"  # "copy" to copy files, "hardlink" to create hard links (also saves disk space but may not be supported on all filesystems)
 data_fraction = [  # Fraction of the dataset to use, if you don't want to use all your data
     1.0,
