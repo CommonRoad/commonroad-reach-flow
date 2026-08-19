@@ -18,6 +18,7 @@ from commonroad.scenario.state import InitialState
 from commonroad.scenario.trajectory import Trajectory
 
 from irl.utils import config
+from irl.utils.plot_normalization import plot_before_after_normalization
 
 
 def _extract_polylines_from_lanelet_network(
@@ -51,14 +52,15 @@ def _extract_polylines_from_lanelet_network(
         # Extract polylines from each lanelet's boundaries
         for lanelet in lanelet_network.lanelets:
             # Get left and right boundaries
-            left_vertices = lanelet.left_vertices
-            right_vertices = lanelet.right_vertices
+            # left_vertices = lanelet.left_vertices
+            # right_vertices = lanelet.right_vertices
+            center_vertices = lanelet.center_vertices
 
             # Get lane marking information
             left_marking = lanelet.line_marking_left_vertices.value
             right_marking = lanelet.line_marking_right_vertices.value
 
-            for vertices, marking in [(left_vertices, left_marking), (right_vertices, right_marking)]:
+            for vertices, markings in [(center_vertices, (left_marking, right_marking))]:
                 if vertices is None or len(vertices) < 2:
                     continue
 
@@ -91,11 +93,13 @@ def _extract_polylines_from_lanelet_network(
                     continue
 
                 # Calculate distance from initial ego position to polyline start
-                # Use Euclidean distance in curvilinear coordinates if CCS available, else Cartesian
-                distance_to_ego = np.linalg.norm(sampled_polyline[0] - initial_position[:2])
+                # Use Euclidean distance
+                # check the minimum distance of all points in the lanelet to not remove close lanes
+                distances = np.linalg.norm(sampled_polyline - initial_position[:2], axis=1)
+                distance_to_ego = float(distances.min())
 
-                # Encode lane marking attribute (dashed vs solid)
-                marking_encoding = _encode_lane_marking(marking, dl)
+                # Encode lane marking attribute (dashed vs solid) for both sides of the lane
+                marking_encoding = _encode_lane_markings_both_sides(left_marking, right_marking, dl)
 
                 polylines_with_info.append(
                     {"polyline": sampled_polyline, "distance": distance_to_ego, "marking": marking_encoding}
@@ -200,6 +204,23 @@ def _encode_lane_marking(marking, num_features):
         encoding[0] = 1.0  # Default to unknown
 
     return encoding
+
+
+def _encode_lane_markings_both_sides(left_marking, right_marking, dl):
+    """
+    Encode left and right lane markings into one concatenated vector of
+    length dl. Each side gets dl // 2 features. Requires dl to be even.
+
+    :param left_marking: CommonRoad LaneMarking for the left boundary
+    :param right_marking: CommonRoad LaneMarking for the right boundary
+    :param dl: total marking feature dimension (must be even)
+    :return: array of shape (dl,) — [left_onehot | right_onehot]
+    """
+    assert dl % 2 == 0, "dl must be even to split evenly between left/right markings"
+    half = dl // 2
+    left_encoding = _encode_lane_marking(left_marking, half)
+    right_encoding = _encode_lane_marking(right_marking, half)
+    return np.concatenate([left_encoding, right_encoding])
 
 
 def _project_point_onto_reference_path(point, reference_path):
@@ -456,10 +477,12 @@ def _extract_nearest_dynamic_obstacles(scenario, initial_position, on=config.ON,
 
             distance = float(np.linalg.norm(obstacle_position - initial_position))
 
-            shape = getattr(obstacle, "obstacle_shape", None)
-            if shape is None and hasattr(obstacle, "occupancy_at_time"):
-                occupancy = obstacle.occupancy_at_time(getattr(initial_state, "time_step", 0))
+            shape = None
+            if hasattr(obstacle, "occupancy_at_time"):
+                occupancy = obstacle.occupancy_at_time(0)
                 shape = occupancy.shape if occupancy is not None else None
+            if shape is None:
+                shape = getattr(obstacle, "obstacle_shape", None)  # last resort, may be untranslated
 
             shape_vertices = _shape_vertices_from_commonroad_shape(shape) if shape is not None else None
             if shape_vertices is not None and len(shape_vertices) >= 2:
@@ -711,7 +734,7 @@ def save_conncomp_graph_as_dataframe(
         initial_position = np.array(initial_state.position)
 
         road_network_tensor = _extract_polylines_from_lanelet_network(
-            scenario, initial_position, sp=10, sl=128, dl=256, ccs=None
+            scenario, initial_position, sp=config.SP, sl=config.SL, dl=config.DL, ccs=None
         )
 
         # Normalize road network coordinates to expert_initial_state (Cartesian) if provided
@@ -1062,6 +1085,18 @@ def save_conncomp_graph_as_dataframe(
         folder_path = config.folder_path_DF[0]  # take the first index of the folder paths
         os.makedirs(folder_path, exist_ok=True)
         stem = scenario_name if scenario_name is not None else config.time_at_computation
+
+        # save plots of normalization
+        fig, axes = plot_before_after_normalization(
+            scenario=scenario,
+            expert_initial_state=expert_initial_state,
+            expert_trajectory_ground_truth=expert_trajectory_ground_truth,  # optional
+            ccs=ccs,
+            expert_trajectory_frame="curvilinear",  # or "cartesian"
+            # save_path=f"data/plots/normalization/{stem}.png",
+            scenario_name=stem,
+            show=True,
+        )
 
         # save tabular data as parquet - faster reading and writing
         reach_path = f"{folder_path}{stem}_ReachGraph.parquet"
