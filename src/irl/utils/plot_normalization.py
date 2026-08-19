@@ -6,8 +6,6 @@ from typing import Any, Iterable, Literal
 import matplotlib.pyplot as plt
 import numpy as np
 from commonroad.scenario.scenario import Scenario
-from commonroad.visualization.draw_params import MPDrawParams
-from commonroad.visualization.mp_renderer import MPRenderer
 
 
 def _rotation_matrix(theta: float) -> np.ndarray:
@@ -140,12 +138,12 @@ def _extract_road_network_polylines(
     sl: int,
     dl: int,
 ) -> np.ndarray | None:
-    fig, ax = plt.subplots()
-    draw_params = MPDrawParams()
-    draw_params.time_begin = 0
-    rnd = MPRenderer(draw_params, ax=ax)
-    scenario.draw(rnd)
-    rnd.render()
+    # fig, ax = plt.subplots()
+    # draw_params = MPDrawParams()
+    # draw_params.time_begin = 0
+    # rnd = MPRenderer(draw_params, ax=ax)
+    # scenario.draw(rnd)
+    # rnd.render()
 
     try:
         from irl.expert_trajectories import _extract_polylines_from_lanelet_network
