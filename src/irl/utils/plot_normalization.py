@@ -1,0 +1,417 @@
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any, Iterable, Literal
+
+import matplotlib.pyplot as plt
+import numpy as np
+from commonroad.scenario.scenario import Scenario
+from commonroad.visualization.draw_params import MPDrawParams
+from commonroad.visualization.mp_renderer import MPRenderer
+
+
+def _rotation_matrix(theta: float) -> np.ndarray:
+    """Return the 2D rotation matrix used by the existing normalization code."""
+    c = float(np.cos(-theta))
+    s = float(np.sin(-theta))
+    return np.array([[c, -s], [s, c]], dtype=np.float32)
+
+
+def _normalize_points(points: np.ndarray, origin: np.ndarray, rotation: np.ndarray) -> np.ndarray:
+    """Translate by ``origin`` and rotate by ``rotation``."""
+    pts = np.asarray(points, dtype=np.float32)
+    if pts.size == 0:
+        return pts.reshape((-1, 2))
+
+    pts = np.atleast_2d(pts)[..., :2].astype(np.float32)
+    origin = np.asarray(origin, dtype=np.float32).reshape(2)
+    return (rotation.dot((pts - origin).T)).T
+
+
+def _state_position_array(state: Any) -> np.ndarray | None:
+    position = getattr(state, "position", None)
+    if position is None:
+        return None
+    arr = np.asarray(position, dtype=np.float32).reshape(-1)
+    if arr.size < 2:
+        return None
+    return arr[:2]
+
+
+def _trajectory_points_from_state_list(
+    trajectory: Any,
+    *,
+    trajectory_frame: Literal["cartesian", "curvilinear"] = "cartesian",
+    ccs: Any = None,
+) -> np.ndarray | None:
+    """Return a polyline of trajectory positions.
+
+    If ``trajectory_frame`` is ``curvilinear``, the input is assumed to contain
+    curvilinear ``(p_lon, p_lat)`` positions and ``ccs`` must be provided so the
+    points can be converted back to Cartesian space for plotting.
+    """
+    if trajectory is None:
+        return None
+
+    state_list = getattr(trajectory, "state_list", None) or []
+    points: list[np.ndarray] = []
+
+    for state in state_list:
+        point = _state_position_array(state)
+        if point is None:
+            continue
+
+        if trajectory_frame == "curvilinear":
+            if ccs is None:
+                raise ValueError("ccs must be provided when plotting a curvilinear trajectory")
+            try:
+                point = np.asarray(ccs.convert_to_cartesian_coords(float(point[0]), float(point[1])), dtype=np.float32)
+            except Exception:
+                continue
+
+        points.append(point)
+
+    if len(points) < 2:
+        return None
+
+    return np.asarray(points, dtype=np.float32)
+
+
+def _obstacle_shape_vertices(obstacle: Any) -> np.ndarray | None:
+    """Extract a Cartesian outline from a CommonRoad obstacle if available."""
+    shape = getattr(obstacle, "obstacle_shape", None)
+    if shape is None and hasattr(obstacle, "occupancy_at_time"):
+        initial_state = getattr(obstacle, "initial_state", None)
+        time_step = getattr(initial_state, "time_step", 0) if initial_state is not None else 0
+        occupancy = obstacle.occupancy_at_time(time_step)
+        shape = occupancy.shape if occupancy is not None else None
+
+    if shape is None:
+        return None
+
+    try:
+        from irl.expert_trajectories import _shape_vertices_from_commonroad_shape
+
+        vertices = _shape_vertices_from_commonroad_shape(shape)
+    except Exception:
+        vertices = None
+
+    if vertices is None:
+        return None
+
+    vertices = np.asarray(vertices, dtype=np.float32)
+    if vertices.ndim != 2 or vertices.shape[0] < 2:
+        return None
+    return vertices[:, :2]
+
+
+def _extract_scene_obstacles(scenario: Any) -> list[dict[str, Any]]:
+    obstacles: list[dict[str, Any]] = []
+    for obstacle in list(getattr(scenario, "dynamic_obstacles", []) or []) + list(
+        getattr(scenario, "static_obstacles", []) or []
+    ):
+        initial_state = getattr(obstacle, "initial_state", None)
+        initial_position = _state_position_array(initial_state) if initial_state is not None else None
+        if initial_position is None:
+            continue
+
+        trajectory = None
+        prediction = getattr(obstacle, "prediction", None)
+        if prediction is not None:
+            trajectory = getattr(prediction, "trajectory", None)
+
+        obstacle_entry = {
+            "obstacle": obstacle,
+            "label": type(obstacle).__name__,
+            "initial_position": initial_position,
+            "shape_vertices": _obstacle_shape_vertices(obstacle),
+            "trajectory_points": _trajectory_points_from_state_list(trajectory),
+        }
+        obstacles.append(obstacle_entry)
+
+    return obstacles
+
+
+def _extract_road_network_polylines(
+    scenario: Scenario,
+    initial_position: np.ndarray,
+    *,
+    sp: int,
+    sl: int,
+    dl: int,
+) -> np.ndarray | None:
+    fig, ax = plt.subplots()
+    draw_params = MPDrawParams()
+    draw_params.time_begin = 0
+    rnd = MPRenderer(draw_params, ax=ax)
+    scenario.draw(rnd)
+    rnd.render()
+
+    try:
+        from irl.expert_trajectories import _extract_polylines_from_lanelet_network
+
+        road_network = _extract_polylines_from_lanelet_network(
+            scenario, initial_position, sp=sp, sl=sl, dl=dl, ccs=None
+        )
+    except Exception:
+        return None
+
+    if road_network is None:
+        return None
+
+    coords = np.asarray(road_network["coordinates"], dtype=np.float32)
+    if coords.ndim != 2 or coords.shape[1] % 2 != 0:
+        return None
+
+    return coords.reshape((coords.shape[0], coords.shape[1] // 2, 2))
+
+
+def _transform_polylines(
+    polylines: np.ndarray | None, origin: np.ndarray, rotation: np.ndarray | None
+) -> np.ndarray | None:
+    if polylines is None:
+        return None
+
+    transformed = np.asarray(polylines, dtype=np.float32).copy()
+    if rotation is None:
+        return transformed
+
+    for i in range(transformed.shape[0]):
+        transformed[i] = _normalize_points(transformed[i], origin, rotation)
+    return transformed
+
+
+def _plot_polyline_set(
+    ax: plt.Axes,
+    polylines: np.ndarray | None,
+    *,
+    color: str,
+    alpha: float,
+    linewidth: float,
+    label: str,
+) -> None:
+    if polylines is None:
+        return
+
+    first = True
+    for polyline in polylines:
+        polyline = np.asarray(polyline, dtype=np.float32)
+        if polyline.ndim != 2 or polyline.shape[0] < 2:
+            continue
+        if np.allclose(polyline, 0.0):
+            continue
+        ax.plot(
+            polyline[:, 0],
+            polyline[:, 1],
+            color=color,
+            alpha=alpha,
+            linewidth=linewidth,
+            label=label if first else None,
+        )
+        first = False
+
+
+def _plot_obstacles(
+    ax: plt.Axes,
+    obstacles: Iterable[dict[str, Any]],
+    *,
+    origin: np.ndarray,
+    rotation: np.ndarray | None,
+    label_prefix: str = "Obstacle",
+) -> None:
+    color_cycle = plt.get_cmap("tab20")(np.linspace(0.0, 1.0, 20))
+    for index, obstacle in enumerate(obstacles):
+        color = color_cycle[index % len(color_cycle)]
+
+        initial_position = np.asarray(obstacle["initial_position"], dtype=np.float32)
+        shape_vertices = obstacle.get("shape_vertices")
+        trajectory_points = obstacle.get("trajectory_points")
+
+        if rotation is not None:
+            initial_position = _normalize_points(initial_position[np.newaxis, :], origin, rotation)[0]
+            if shape_vertices is not None:
+                shape_vertices = _normalize_points(shape_vertices, origin, rotation)
+            if trajectory_points is not None:
+                trajectory_points = _normalize_points(trajectory_points, origin, rotation)
+
+        ax.scatter(
+            initial_position[0],
+            initial_position[1],
+            s=18,
+            color=color,
+            marker="o",
+            edgecolors="black",
+            linewidths=0.4,
+            alpha=0.95,
+            label=f"{label_prefix} start" if index == 0 else None,
+        )
+
+        if shape_vertices is not None and shape_vertices.shape[0] >= 2:
+            closed = np.vstack([shape_vertices, shape_vertices[0]])
+            ax.plot(
+                closed[:, 0],
+                closed[:, 1],
+                color=color,
+                linewidth=1.2,
+                alpha=0.95,
+                label=f"{label_prefix} shape" if index == 0 else None,
+            )
+
+        if trajectory_points is not None and trajectory_points.shape[0] >= 2:
+            ax.plot(
+                trajectory_points[:, 0],
+                trajectory_points[:, 1],
+                color=color,
+                linestyle="--",
+                linewidth=1.0,
+                alpha=0.7,
+                label=f"{label_prefix} trajectory" if index == 0 else None,
+            )
+
+
+def _plot_expert_state(
+    ax: plt.Axes, expert_initial_state: Any, *, origin: np.ndarray, rotation: np.ndarray | None
+) -> None:
+    position = _state_position_array(expert_initial_state)
+    if position is None:
+        return
+
+    orientation = float(getattr(expert_initial_state, "orientation", 0.0) or 0.0)
+    heading = np.array([np.cos(orientation), np.sin(orientation)], dtype=np.float32)
+    arrow_length = 5.0
+
+    if rotation is not None:
+        position = _normalize_points(position[np.newaxis, :], origin, rotation)[0]
+        heading = rotation.dot(heading)
+
+    ax.scatter(
+        position[0],
+        position[1],
+        s=90,
+        color="gold",
+        marker="*",
+        edgecolors="black",
+        linewidths=0.8,
+        zorder=6,
+        label="expert initial state",
+    )
+    ax.quiver(
+        position[0],
+        position[1],
+        heading[0],
+        heading[1],
+        angles="xy",
+        scale_units="xy",
+        scale=1.0 / arrow_length,
+        color="goldenrod",
+        width=0.004,
+        zorder=6,
+    )
+
+
+def _finish_axes(ax: plt.Axes, title: str) -> None:
+    ax.set_title(title)
+    ax.set_aspect("equal", adjustable="box")
+    ax.grid(True, alpha=0.2)
+    ax.legend(loc="best", fontsize=8)
+
+
+def plot_before_after_normalization(
+    scenario: Any,
+    expert_initial_state: Any,
+    expert_trajectory_ground_truth: Any | None = None,
+    ccs: Any = None,
+    *,
+    expert_trajectory_frame: Literal["cartesian", "curvilinear"] = "cartesian",
+    sp: int = 10,
+    sl: int = 128,
+    dl: int = 256,
+    figsize: tuple[float, float] = (18.0, 8.0),
+    save_path: str | Path | None = None,
+    scenario_name: str | None = None,
+    show: bool = False,
+) -> tuple[plt.Figure, np.ndarray]:
+    """Plot the scenario before and after the same normalization used in the data export.
+
+    The left panel shows the original Cartesian coordinates. The right panel shows the
+    road network, obstacles, and optional expert trajectory transformed by the exact
+    translation + rotation around ``expert_initial_state`` that is currently used in
+    ``src/irl/expert_trajectories.py``.
+
+    If ``expert_trajectory_frame`` is ``"curvilinear"``, the trajectory positions are
+    interpreted as ``(p_lon, p_lat)`` and are converted back to Cartesian coordinates via
+    ``ccs`` before plotting.
+    """
+    if expert_initial_state is None:
+        raise ValueError("expert_initial_state is required for normalization")
+
+    origin = np.asarray(getattr(expert_initial_state, "position", None), dtype=np.float32).reshape(-1)
+    if origin.size < 2:
+        raise ValueError("expert_initial_state.position must contain at least two coordinates")
+    origin = origin[:2]
+
+    yaw = float(getattr(expert_initial_state, "orientation", 0.0) or 0.0)
+    rotation = _rotation_matrix(yaw)
+
+    road_network = _extract_road_network_polylines(scenario, origin, sp=sp, sl=sl, dl=dl)
+    road_network_norm = _transform_polylines(road_network, origin, rotation)
+    obstacles = _extract_scene_obstacles(scenario)
+
+    trajectory_raw = None
+    if expert_trajectory_ground_truth is not None:
+        trajectory_raw = _trajectory_points_from_state_list(
+            expert_trajectory_ground_truth, trajectory_frame=expert_trajectory_frame, ccs=ccs
+        )
+
+    fig, axes = plt.subplots(1, 2, figsize=figsize, constrained_layout=True)
+    ax_before, ax_after = axes
+
+    # Before normalization
+    _plot_polyline_set(ax_before, road_network, color="0.45", alpha=0.85, linewidth=1.0, label="road network")
+    _plot_obstacles(ax_before, obstacles, origin=origin, rotation=None)
+    _plot_expert_state(ax_before, expert_initial_state, origin=origin, rotation=None)
+    if trajectory_raw is not None:
+        ax_before.plot(
+            trajectory_raw[:, 0],
+            trajectory_raw[:, 1],
+            color="crimson",
+            linewidth=2.0,
+            label="expert trajectory",
+            zorder=7,
+        )
+    _finish_axes(ax_before, "Before normalization")
+
+    # After normalization
+    _plot_polyline_set(ax_after, road_network_norm, color="0.45", alpha=0.85, linewidth=1.0, label="road network")
+    _plot_obstacles(ax_after, obstacles, origin=origin, rotation=rotation)
+    _plot_expert_state(ax_after, expert_initial_state, origin=origin, rotation=rotation)
+    if trajectory_raw is not None:
+        trajectory_norm = _normalize_points(trajectory_raw, origin, rotation)
+        ax_after.plot(
+            trajectory_norm[:, 0],
+            trajectory_norm[:, 1],
+            color="crimson",
+            linewidth=2.0,
+            label="expert trajectory",
+            zorder=7,
+        )
+    _finish_axes(ax_after, "After normalization")
+
+    fig.suptitle(f"Scenario normalization check\n{scenario_name}", fontsize=18)
+
+    if save_path is not None:
+        save_path = Path(save_path)
+        save_path.parent.mkdir(parents=True, exist_ok=True)
+        fig.savefig(save_path, dpi=400, bbox_inches="tight")
+
+    if show:
+        plt.show()
+
+    return fig, axes
+
+
+__all__ = [
+    "plot_before_after_normalization",
+    "_normalize_points",
+    "_rotation_matrix",
+]
