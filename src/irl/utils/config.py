@@ -95,11 +95,14 @@ MLFLOW_DIR = "../../mlflow/"
 
 
 # Expert trajectories settings
-xml_scenario_folder = "scenarios/exiD_converted/"
+xml_scenario_folder = "scenarios/highD_converted/"
+ACCEPTED_MAPS = [
+    []
+]  # list of maps that are accepted for a dataset (is a list of lists, for each folder in folder_path_DF one list of accepted maps)
 HEURISTIC = "trajectory"  # heuristic of deciding expert trajectory. Can be 'trajectory' or 'area'
 store_DF = GENERATE_DATA or True
 folder_path_DF = [  # for otf extraction, the first path is taken
-    "data/trajectories/dataframes/exiD_csv_traj_static_costs_normalized_fixed/",
+    "data/trajectories/dataframes/highD_csv_traj_static_costs_normalized_center_of_lanelet/",
     # "data/trajectories/dataframes/highD_csv_traj_static_costs_normalized/",
 ]
 

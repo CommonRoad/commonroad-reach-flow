@@ -18,6 +18,34 @@ from irl.utils import config
 from irl.value_iteration import ValueIterationAgent
 
 
+def files_for_maps(
+    folder_or_folders: Union[str, List[str]],
+    map_names: Optional[Union[str, List[str]]] = None,
+) -> Optional[List[str]]:
+    """
+    Return parquet filenames matching any of `map_names` (substring match)
+    across the given folder(s). If map_names is None, return None so the
+    loader falls back to "all files in folder" behavior.
+    """
+    if map_names is None:
+        return None
+
+    if isinstance(map_names, str):
+        map_names = [map_names]
+
+    folders = [folder_or_folders] if isinstance(folder_or_folders, str) else folder_or_folders
+
+    names = []
+    for folder in folders:
+        p = Path(folder)
+        if not p.exists():
+            continue
+        for f in p.iterdir():
+            if f.suffix == ".parquet" and any(m in f.name for m in map_names):
+                names.append(f.name)
+    return names
+
+
 class ScenarioDataLoader:
     """
     Main dataloader for IRL training and inference.
@@ -62,6 +90,8 @@ class ScenarioDataLoader:
         self.enable_cache = enable_cache
         self.verbose = verbose if verbose is not None else config.verbose
 
+        self.maps: List[List[str]] = config.ACCEPTED_MAPS
+
         def _as_folder_list(folder, config_attr):
             if folder is not None:
                 return [folder] if isinstance(folder, (str, Path)) else list(folder)
@@ -100,7 +130,7 @@ class ScenarioDataLoader:
                 print(f"  Mean: {sum(difficulty_scores.values()) / len(difficulty_scores.values()):.4f}")
 
     def _init_dataset(self, folders, filenames=None, split_name=""):
-        existing = [(f, name) for f, name in zip(folders, self.source_names) if f.exists()]
+        existing = [(f, name, i) for i, (f, name) in enumerate(zip(folders, self.source_names)) if f.exists()]
         for folder, _ in [(f, n) for f, n in zip(folders, self.source_names) if not f.exists()]:
             print(f"Warning: {split_name} folder not found: {folder}")
 
@@ -109,24 +139,31 @@ class ScenarioDataLoader:
 
         if filenames is None:
             parquet_files, file_sources = [], []
-            for folder, name in existing:
+            for folder, name, i in existing:
                 files = sorted(f for f in folder.iterdir() if f.suffix == ".parquet")
+                # filter out all scenarios that are not placed in one of the allowed maps
+                allowed_maps = self.maps[i] if self.maps and i < len(self.maps) else None
+                if allowed_maps:
+                    files = [f for f in files if any(m in f.name for m in allowed_maps)]
+
                 parquet_files.extend(files)
                 file_sources.extend([name] * len(files))
         else:
             parquet_files, file_sources = [], []
             for fname in filenames:
-                for folder, name in existing:
+                for folder, name, _ in existing:
                     candidate = folder / fname
                     if candidate.exists():
                         parquet_files.append(candidate)
                         file_sources.append(name)
                         break
                 else:
-                    raise FileNotFoundError(f"{fname} not found in any {split_name} folder: {[f for f, _ in existing]}")
+                    raise FileNotFoundError(
+                        f"{fname} not found in any {split_name} folder: {[f for f, _, _ in existing]}"
+                    )
 
         if not parquet_files:
-            print(f"Warning: No Parquet files found in {split_name} folders: {[f for f, _ in existing]}")
+            print(f"Warning: No Parquet files found in {split_name} folders: {[f for f, _, _ in existing]}")
             return None, []
 
         dataset = ScenarioDataset(
