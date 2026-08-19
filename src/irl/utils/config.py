@@ -97,12 +97,12 @@ MLFLOW_DIR = "../../mlflow/"
 # Expert trajectories settings
 xml_scenario_folder = "scenarios/highD_converted/"
 ACCEPTED_MAPS = [
-    []
+    ["MerzenichRather"]
 ]  # list of maps that are accepted for a dataset (is a list of lists, for each folder in folder_path_DF one list of accepted maps)
 HEURISTIC = "trajectory"  # heuristic of deciding expert trajectory. Can be 'trajectory' or 'area'
 store_DF = GENERATE_DATA or True
 folder_path_DF = [  # for otf extraction, the first path is taken
-    "data/trajectories/dataframes/highD_csv_traj_static_costs_normalized_center_of_lanelet/",
+    "data/trajectories/dataframes/exiD_csv_traj_static_costs_normalized_center_of_lanelet/",
     # "data/trajectories/dataframes/highD_csv_traj_static_costs_normalized/",
 ]
 
@@ -115,9 +115,16 @@ data_fraction = [  # Fraction of the dataset to use, if you don't want to use al
     1.0,
     # 0.4,
 ]
+UPSAMPLING = [  # defines if a dataset has to be upsampled (not copied multiple times but in the dataloader being loaded n times)
+    1,
+    # 1
+]
 
 if isinstance(data_fraction, (int, float)):
     data_fraction = [data_fraction] * len(folder_path_DF)
+
+if isinstance(UPSAMPLING, (int, float)):
+    UPSAMPLING = [UPSAMPLING] * len(folder_path_DF)
 
 if len(data_fraction) != len(folder_path_DF):
     raise ValueError(

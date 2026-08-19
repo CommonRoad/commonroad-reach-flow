@@ -90,8 +90,6 @@ class ScenarioDataLoader:
         self.enable_cache = enable_cache
         self.verbose = verbose if verbose is not None else config.verbose
 
-        self.maps: List[List[str]] = config.ACCEPTED_MAPS
-
         def _as_folder_list(folder, config_attr):
             if folder is not None:
                 return [folder] if isinstance(folder, (str, Path)) else list(folder)
@@ -137,25 +135,39 @@ class ScenarioDataLoader:
         if not existing:
             return None, []
 
+        def _upsample_factor(i):
+            # only upsample the train dataset
+            if split_name != "train":
+                return 1
+            n = config.UPSAMPLING[i] if config.UPSAMPLING and i < len(config.UPSAMPLING) else 1
+            return max(1, n)
+
         if filenames is None:
             parquet_files, file_sources = [], []
             for folder, name, i in existing:
                 files = sorted(f for f in folder.iterdir() if f.suffix == ".parquet")
-                # filter out all scenarios that are not placed in one of the allowed maps
-                allowed_maps = self.maps[i] if self.maps and i < len(self.maps) else None
+
+                allowed_maps = (
+                    config.ACCEPTED_MAPS[i] if config.ACCEPTED_MAPS and i < len(config.ACCEPTED_MAPS) else None
+                )
                 if allowed_maps:
                     files = [f for f in files if any(m in f.name for m in allowed_maps)]
+
+                n = _upsample_factor(i)
+                if n > 1:
+                    files = [f for f in files for _ in range(n)]
 
                 parquet_files.extend(files)
                 file_sources.extend([name] * len(files))
         else:
             parquet_files, file_sources = [], []
             for fname in filenames:
-                for folder, name, _ in existing:
+                for folder, name, i in existing:
                     candidate = folder / fname
                     if candidate.exists():
-                        parquet_files.append(candidate)
-                        file_sources.append(name)
+                        n = _upsample_factor(i)
+                        parquet_files.extend([candidate] * n)
+                        file_sources.extend([name] * n)
                         break
                 else:
                     raise FileNotFoundError(
