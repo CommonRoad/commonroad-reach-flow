@@ -459,7 +459,7 @@ def process_scenario_for_ego(
         print(f"    Failed: {e}")
 
 
-def process_scenario(scenario_path: Path, output_dir: Path):
+def process_scenario(scenario_path: Path, output_dir: Path, multiply_scenarios: bool):
     print(f"Processing {scenario_path.name}...")
     min_planning_problem_length = (
         12  # option for cutting the planning problem if expert trajectory is not long enough
@@ -468,12 +468,16 @@ def process_scenario(scenario_path: Path, output_dir: Path):
     new_dt = 0.2
 
     try:
-        base_scenario, _ = load_and_preprocess_scenario(scenario_path, new_dt)
+        base_scenario, planning_problems = load_and_preprocess_scenario(scenario_path, new_dt)
     except Exception as e:
         print(f"  Failed to load/preprocess scenario: {e}")
         return
-
-    candidate_ego_ids = get_candidate_ego_obstacle_ids(base_scenario, min_planning_problem_length)
+    if multiply_scenarios:
+        candidate_ego_ids = get_candidate_ego_obstacle_ids(base_scenario, min_planning_problem_length)
+    else:
+        first_problem = next(iter(planning_problems.planning_problem_dict.values()))
+        ego_vehicle_id = first_problem.planning_problem_id - 90000
+        candidate_ego_ids = [ego_vehicle_id]
 
     if not candidate_ego_ids:
         print("  No obstacle with a long enough trajectory found. Skipping scenario.")
@@ -511,10 +515,18 @@ def main():
         help="Output directory (defaults to input directory).",
     )
 
+    parser.add_argument(
+        "--multiply-scenarios",
+        type=bool,
+        default=False,
+        help="If true, each obstacle of the scenario will be tried out as ego vehicle.",
+    )
+
     args = parser.parse_args()
 
     scenario_dir = args.input.resolve()
     output_dir = args.output.resolve() if args.output else scenario_dir
+    multiply_scenarios = args.multiply_scenarios
 
     output_dir.mkdir(parents=True, exist_ok=True)
 
@@ -525,7 +537,7 @@ def main():
     total_start = time.perf_counter()
 
     for scenario_path in xml_files:
-        process_scenario(scenario_path, output_dir)
+        process_scenario(scenario_path, output_dir, multiply_scenarios)
 
     total_end = time.perf_counter()
 

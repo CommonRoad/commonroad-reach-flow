@@ -21,10 +21,11 @@ ConnCompGraph_costGraphTitle = "Cost graph"
 
 
 # oft extraction settings
-GENERATE_DATA = True
+GENERATE_DATA = False
+MULTIPLY_SCENARIOS = False  # if True, then take every obstacle once as ego in otf extraction, if False, just take the initial ego of the planning problem
 RANDOM_SEED = 42  # seed used for dataset creation and splitting into train,val,test
 DETERMINISTIC = True  # Set to True to enable deterministic behavior with fixed seeds
-SCENARIO_TIMEOUT_SECONDS = 40  # timeout for scenario solving in seconds for otf extraction script
+SCENARIO_TIMEOUT_SECONDS = 60  # timeout for scenario solving in seconds for otf extraction script
 MAX_CORRIDORS_PER_SCENARIO = 8  # max number of corridors for a scenario to be considered valid
 # Road Network Feature settings
 SP = 10  # Number of points to sample per polyline
@@ -95,14 +96,14 @@ MLFLOW_DIR = "../../mlflow/"
 
 
 # Expert trajectories settings
-xml_scenario_folder = "scenarios/highD_converted/"
+xml_scenario_folder = "scenarios/exiD_converted/"
 ACCEPTED_MAPS = [
-    ["MerzenichRather"]
+    []
 ]  # list of maps that are accepted for a dataset (is a list of lists, for each folder in folder_path_DF one list of accepted maps)
 HEURISTIC = "trajectory"  # heuristic of deciding expert trajectory. Can be 'trajectory' or 'area'
 store_DF = GENERATE_DATA or True
 folder_path_DF = [  # for otf extraction, the first path is taken
-    "data/trajectories/dataframes/exiD_csv_traj_static_costs_normalized_center_of_lanelet/",
+    "data/trajectories/dataframes/exiD_csv_traj_static_costs_normalized_center_of_lanelet_multiple_egos/",
     # "data/trajectories/dataframes/highD_csv_traj_static_costs_normalized/",
 ]
 

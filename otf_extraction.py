@@ -1056,10 +1056,13 @@ def _worker_run_otf_dc(scenario_path, seed, result_queue):
         dt = 0.2
         min_planning_problem_length = 12
 
-        base_scenario, _ = load_and_preprocess_scenario(scenario_path, dt)
-        candidate_ego_ids = get_candidate_ego_obstacle_ids(base_scenario, min_planning_problem_length)
-
-        # todo: make it backwards compatable to only take the intended ego vehicle
+        base_scenario, planning_problems = load_and_preprocess_scenario(scenario_path, dt)
+        if config.MULTIPLY_SCENARIOS:
+            candidate_ego_ids = get_candidate_ego_obstacle_ids(base_scenario, min_planning_problem_length)
+        else:
+            first_problem = next(iter(planning_problems.planning_problem_dict.values()))
+            ego_vehicle_id = first_problem.planning_problem_id - 90000
+            candidate_ego_ids = [ego_vehicle_id]
 
         results = []  # list of (ego_obstacle_id, n_corridors, traj_len) or (ego_obstacle_id, None, None) on failure
         for ego_obstacle_id in candidate_ego_ids:
