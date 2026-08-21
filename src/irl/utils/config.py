@@ -21,8 +21,8 @@ ConnCompGraph_costGraphTitle = "Cost graph"
 
 
 # oft extraction settings
-GENERATE_DATA = False
-MULTIPLY_SCENARIOS = False  # if True, then take every obstacle once as ego in otf extraction, if False, just take the initial ego of the planning problem
+GENERATE_DATA = True
+MULTIPLY_SCENARIOS = True  # if True, then take every obstacle once as ego in otf extraction, if False, just take the initial ego of the planning problem
 RANDOM_SEED = 42  # seed used for dataset creation and splitting into train,val,test
 DETERMINISTIC = True  # Set to True to enable deterministic behavior with fixed seeds
 SCENARIO_TIMEOUT_SECONDS = 60  # timeout for scenario solving in seconds for otf extraction script

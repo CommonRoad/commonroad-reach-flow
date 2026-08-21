@@ -1,11 +1,96 @@
 from __future__ import annotations
 
+from collections import deque
 from pathlib import Path
 from typing import Any, Iterable, Literal
 
 import matplotlib.pyplot as plt
 import numpy as np
 from commonroad.scenario.scenario import Scenario
+
+
+def group_lanelets_by_direction(lanelet_network, use_predecessor_successor=True):
+    """
+    Groups all lanelets in a CommonRoad lanelet_network into direction-consistent
+    groups, splitting each group into two sides ("direction 1" / "direction 2")
+    based on adj_left/adj_right + their *_same_direction flags.
+    ...
+    """
+    lanelets = {lane.lanelet_id: lane for lane in lanelet_network.lanelets}
+    visited = {}
+    components = []
+    for start_id in lanelets:
+        if start_id in visited:
+            continue
+        group = {1: set(), 2: set()}
+        visited[start_id] = 1
+        group[1].add(start_id)
+        queue = deque([(start_id, 1)])
+        while queue:
+            current_id, current_label = queue.popleft()
+            lanelet = lanelets[current_id]
+            neighbors = []
+            if lanelet.adj_left is not None:
+                neighbors.append((lanelet.adj_left, lanelet.adj_left_same_direction))
+            if lanelet.adj_right is not None:
+                neighbors.append((lanelet.adj_right, lanelet.adj_right_same_direction))
+            if use_predecessor_successor:
+                for pred_id in getattr(lanelet, "predecessor", []) or []:
+                    neighbors.append((pred_id, True))
+                for succ_id in getattr(lanelet, "successor", []) or []:
+                    neighbors.append((succ_id, True))
+            for neighbor_id, same_direction in neighbors:
+                if neighbor_id not in lanelets:
+                    continue
+                label = current_label if same_direction else (3 - current_label)
+                if neighbor_id in visited:
+                    if visited[neighbor_id] != label:
+                        print(
+                            f"Warning: conflicting direction label for lanelet "
+                            f"{neighbor_id} (already {visited[neighbor_id]}, "
+                            f"now inferred {label} via lanelet {current_id})"
+                        )
+                    continue
+                visited[neighbor_id] = label
+                group[label].add(neighbor_id)
+                queue.append((neighbor_id, label))
+        components.append(group)
+    return components
+
+
+def _get_same_direction_lanelet_ids(lanelet_network, ego_initial_state):
+    """
+    Resolve the set of lanelet ids on the same side (driving direction) as the
+    ego vehicle, using group_lanelets_by_direction.
+
+    :param lanelet_network: CommonRoad LaneletNetwork
+    :param ego_initial_state: Ego's initial state (Cartesian), used to locate the
+        lanelet(s) the ego starts on.
+    :return: Set of lanelet ids on ego's side, or None if it couldn't be resolved
+        (in which case callers should fall back to not filtering).
+    """
+    try:
+        components = group_lanelets_by_direction(lanelet_network, use_predecessor_successor=True)
+        starting_lanelet_ids = lanelet_network.find_most_likely_lanelet_by_state([ego_initial_state])
+
+        same_side = None
+        for comp in components:
+            for _label, ids in comp.items():
+                if any(lid in ids for lid in starting_lanelet_ids):
+                    same_side = ids
+                    break
+            if same_side is not None:
+                break
+
+        if same_side is None:
+            print(
+                "Warning: Could not find ego's lanelet in any direction component. "
+                "Road network / obstacle direction filtering will be skipped."
+            )
+        return same_side
+    except Exception as e:
+        print(f"Warning: Could not compute same-direction lanelet ids: {e}")
+        return None
 
 
 def _rotation_matrix(theta: float) -> np.ndarray:
@@ -103,7 +188,7 @@ def _obstacle_shape_vertices(obstacle: Any) -> np.ndarray | None:
     return vertices[:, :2]
 
 
-def _extract_scene_obstacles(scenario: Any) -> list[dict[str, Any]]:
+def _extract_scene_obstacles(scenario: Any, same_direction_lanelet_ids: list[int]) -> list[dict[str, Any]]:
     obstacles: list[dict[str, Any]] = []
     for obstacle in list(getattr(scenario, "dynamic_obstacles", []) or []) + list(
         getattr(scenario, "static_obstacles", []) or []
@@ -112,6 +197,11 @@ def _extract_scene_obstacles(scenario: Any) -> list[dict[str, Any]]:
         initial_position = _state_position_array(initial_state) if initial_state is not None else None
         if initial_position is None:
             continue
+
+        if same_direction_lanelet_ids is not None:
+            obstacle_lanelet_ids = scenario.lanelet_network.find_most_likely_lanelet_by_state([obstacle.initial_state])
+            if not obstacle_lanelet_ids or not any(lid in same_direction_lanelet_ids for lid in obstacle_lanelet_ids):
+                continue
 
         trajectory = None
         prediction = getattr(obstacle, "prediction", None)
@@ -133,6 +223,7 @@ def _extract_scene_obstacles(scenario: Any) -> list[dict[str, Any]]:
 def _extract_road_network_polylines(
     scenario: Scenario,
     initial_position: np.ndarray,
+    same_direction_lanelet_ids: list[int],
     *,
     sp: int,
     sl: int,
@@ -149,7 +240,13 @@ def _extract_road_network_polylines(
         from irl.expert_trajectories import _extract_polylines_from_lanelet_network
 
         road_network = _extract_polylines_from_lanelet_network(
-            scenario, initial_position, sp=sp, sl=sl, dl=dl, ccs=None
+            scenario,
+            initial_position,
+            same_direction_lanelet_ids=same_direction_lanelet_ids,
+            sp=sp,
+            sl=sl,
+            dl=dl,
+            ccs=None,
         )
     except Exception:
         return None
@@ -340,9 +437,13 @@ def plot_before_after_normalization(
     yaw = float(getattr(expert_initial_state, "orientation", 0.0) or 0.0)
     rotation = _rotation_matrix(yaw)
 
-    road_network = _extract_road_network_polylines(scenario, origin, sp=sp, sl=sl, dl=dl)
+    same_direction_lanelet_ids = _get_same_direction_lanelet_ids(scenario.lanelet_network, expert_initial_state)
+
+    road_network = _extract_road_network_polylines(
+        scenario, origin, same_direction_lanelet_ids=same_direction_lanelet_ids, sp=sp, sl=sl, dl=dl
+    )
     road_network_norm = _transform_polylines(road_network, origin, rotation)
-    obstacles = _extract_scene_obstacles(scenario)
+    obstacles = _extract_scene_obstacles(scenario, same_direction_lanelet_ids=same_direction_lanelet_ids)
 
     trajectory_raw = None
     if expert_trajectory_ground_truth is not None:

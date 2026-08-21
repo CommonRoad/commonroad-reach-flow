@@ -8,6 +8,7 @@ by: Joakim Vik Haukedal
 import ast
 import os
 import time
+from collections import deque
 from typing import Any, Literal
 
 import numpy as np
@@ -21,8 +22,92 @@ from irl.utils import config
 from irl.utils.plot_normalization import plot_before_after_normalization
 
 
+def group_lanelets_by_direction(lanelet_network, use_predecessor_successor=True):
+    """
+    Groups all lanelets in a CommonRoad lanelet_network into direction-consistent
+    groups, splitting each group into two sides ("direction 1" / "direction 2")
+    based on adj_left/adj_right + their *_same_direction flags.
+    ...
+    """
+    lanelets = {lane.lanelet_id: lane for lane in lanelet_network.lanelets}
+    visited = {}
+    components = []
+    for start_id in lanelets:
+        if start_id in visited:
+            continue
+        group = {1: set(), 2: set()}
+        visited[start_id] = 1
+        group[1].add(start_id)
+        queue = deque([(start_id, 1)])
+        while queue:
+            current_id, current_label = queue.popleft()
+            lanelet = lanelets[current_id]
+            neighbors = []
+            if lanelet.adj_left is not None:
+                neighbors.append((lanelet.adj_left, lanelet.adj_left_same_direction))
+            if lanelet.adj_right is not None:
+                neighbors.append((lanelet.adj_right, lanelet.adj_right_same_direction))
+            if use_predecessor_successor:
+                for pred_id in getattr(lanelet, "predecessor", []) or []:
+                    neighbors.append((pred_id, True))
+                for succ_id in getattr(lanelet, "successor", []) or []:
+                    neighbors.append((succ_id, True))
+            for neighbor_id, same_direction in neighbors:
+                if neighbor_id not in lanelets:
+                    continue
+                label = current_label if same_direction else (3 - current_label)
+                if neighbor_id in visited:
+                    if visited[neighbor_id] != label:
+                        print(
+                            f"Warning: conflicting direction label for lanelet "
+                            f"{neighbor_id} (already {visited[neighbor_id]}, "
+                            f"now inferred {label} via lanelet {current_id})"
+                        )
+                    continue
+                visited[neighbor_id] = label
+                group[label].add(neighbor_id)
+                queue.append((neighbor_id, label))
+        components.append(group)
+    return components
+
+
+def _get_same_direction_lanelet_ids(lanelet_network, ego_initial_state):
+    """
+    Resolve the set of lanelet ids on the same side (driving direction) as the
+    ego vehicle, using group_lanelets_by_direction.
+
+    :param lanelet_network: CommonRoad LaneletNetwork
+    :param ego_initial_state: Ego's initial state (Cartesian), used to locate the
+        lanelet(s) the ego starts on.
+    :return: Set of lanelet ids on ego's side, or None if it couldn't be resolved
+        (in which case callers should fall back to not filtering).
+    """
+    try:
+        components = group_lanelets_by_direction(lanelet_network, use_predecessor_successor=True)
+        starting_lanelet_ids = lanelet_network.find_most_likely_lanelet_by_state([ego_initial_state])
+
+        same_side = None
+        for comp in components:
+            for _label, ids in comp.items():
+                if any(lid in ids for lid in starting_lanelet_ids):
+                    same_side = ids
+                    break
+            if same_side is not None:
+                break
+
+        if same_side is None:
+            print(
+                "Warning: Could not find ego's lanelet in any direction component. "
+                "Road network / obstacle direction filtering will be skipped."
+            )
+        return same_side
+    except Exception as e:
+        print(f"Warning: Could not compute same-direction lanelet ids: {e}")
+        return None
+
+
 def _extract_polylines_from_lanelet_network(
-    scenario, initial_position, sp=config.SP, sl=config.SL, dl=config.DL, ccs=None
+    scenario, initial_position, same_direction_lanelet_ids=None, sp=config.SP, sl=config.SL, dl=config.DL, ccs=None
 ):
     """
     Extract road network as spatial sequences of lane boundaries (polylines).
@@ -36,6 +121,9 @@ def _extract_polylines_from_lanelet_network(
 
     :param scenario: CommonRoad scenario containing lanelet network
     :param initial_position: Initial position of ego vehicle [p_lon, p_lat] (curvilinear coords)
+    :param same_direction_lanelet_ids: Optional set of lanelet ids on the ego's side
+        of traffic. If provided, obstacles whose most-likely lanelet is not in this
+        set are excluded (treated as not present).
     :param sp: Number of points to sample per polyline
     :param sl: Number of nearest polylines to select
     :param dl: Dimension for one-hot encoded lane marking attributes
@@ -47,13 +135,12 @@ def _extract_polylines_from_lanelet_network(
         if lanelet_network is None or len(lanelet_network.lanelets) == 0:
             return None
 
-        polylines_with_info = []  # List of (polyline, distance_to_ego, marking_type)
+        polylines_with_info = []
 
-        # Extract polylines from each lanelet's boundaries
         for lanelet in lanelet_network.lanelets:
-            # Get left and right boundaries
-            # left_vertices = lanelet.left_vertices
-            # right_vertices = lanelet.right_vertices
+            if same_direction_lanelet_ids is not None and lanelet.lanelet_id not in same_direction_lanelet_ids:
+                continue
+
             center_vertices = lanelet.center_vertices
 
             # Get lane marking information
@@ -418,7 +505,9 @@ def _trajectory_to_tensor(trajectory: Trajectory | None, max_length: int, ccs=No
     return tensor, length
 
 
-def _extract_nearest_dynamic_obstacles(scenario, initial_position, on=config.ON, ccs=None, shape_points=config.SP):
+def _extract_nearest_dynamic_obstacles(
+    scenario, initial_position, same_direction_lanelet_ids=None, on=config.ON, ccs=None, shape_points=config.SP
+):
     """
     Extract the ON nearest dynamic obstacles relative to the ego initial position.
 
@@ -438,6 +527,9 @@ def _extract_nearest_dynamic_obstacles(scenario, initial_position, on=config.ON,
 
     :param scenario: CommonRoad scenario (obstacle positions remain Cartesian)
     :param initial_position: Ego initial position in curvilinear coords [p_lon, p_lat]
+    :param same_direction_lanelet_ids: Optional set of lanelet ids on the ego's side
+        of traffic. If provided, obstacles whose most-likely lanelet is not in this
+        set are excluded (treated as not present).
     :param on: Number of nearest obstacles to keep
     :param ccs: Curvilinear coordinate system used to convert obstacle Cartesian states
     :param shape_points: Number of points to sample per obstacle shape
@@ -463,8 +555,19 @@ def _extract_nearest_dynamic_obstacles(scenario, initial_position, on=config.ON,
 
     obstacle_entries = []
     skipped_outside_domain = 0
+    skipped_wrong_direction = 0
     for obstacle in dynamic_obstacles:
         try:
+            if same_direction_lanelet_ids is not None:
+                obstacle_lanelet_ids = scenario.lanelet_network.find_most_likely_lanelet_by_state(
+                    [obstacle.initial_state]
+                )
+                if not obstacle_lanelet_ids or not any(
+                    lid in same_direction_lanelet_ids for lid in obstacle_lanelet_ids
+                ):
+                    skipped_wrong_direction += 1
+                    continue
+
             initial_state = obstacle.initial_state
             # Scenario obstacle states are Cartesian and need CCS conversion
             if ccs is None:
@@ -529,6 +632,8 @@ def _extract_nearest_dynamic_obstacles(scenario, initial_position, on=config.ON,
         except Exception as e:
             print(f"Warning: Could not extract obstacle representation: {e}")
 
+    if skipped_wrong_direction > 0:
+        print(f"Skipped {skipped_wrong_direction} dynamic obstacle(s) driving in the opposite direction to ego.")
     if skipped_outside_domain > 0:
         print(
             f"Skipped {skipped_outside_domain} dynamic obstacle(s) outside the CCS projection domain "
@@ -733,8 +838,16 @@ def save_conncomp_graph_as_dataframe(
         initial_state = expert_initial_state
         initial_position = np.array(initial_state.position)
 
+        same_direction_lanelet_ids = _get_same_direction_lanelet_ids(scenario.lanelet_network, expert_initial_state)
+
         road_network_tensor = _extract_polylines_from_lanelet_network(
-            scenario, initial_position, sp=config.SP, sl=config.SL, dl=config.DL, ccs=None
+            scenario,
+            initial_position,
+            same_direction_lanelet_ids=same_direction_lanelet_ids,
+            sp=config.SP,
+            sl=config.SL,
+            dl=config.DL,
+            ccs=None,
         )
 
         # Normalize road network coordinates to expert_initial_state (Cartesian) if provided
@@ -762,6 +875,7 @@ def save_conncomp_graph_as_dataframe(
         obstacle_tensor = _extract_nearest_dynamic_obstacles(
             scenario,
             expert_initial_state.position,
+            same_direction_lanelet_ids=same_direction_lanelet_ids,
             on=config.ON,
             ccs=None,
             shape_points=config.SP,
