@@ -244,17 +244,6 @@ def _plot_obstacles(
             label=f"{label_prefix} start" if index == 0 else None,
         )
 
-        if shape_vertices is not None and shape_vertices.shape[0] >= 2:
-            closed = np.vstack([shape_vertices, shape_vertices[0]])
-            ax.plot(
-                closed[:, 0],
-                closed[:, 1],
-                color=color,
-                linewidth=1.2,
-                alpha=0.95,
-                label=f"{label_prefix} shape" if index == 0 else None,
-            )
-
         if trajectory_points is not None and trajectory_points.shape[0] >= 2:
             ax.plot(
                 trajectory_points[:, 0],

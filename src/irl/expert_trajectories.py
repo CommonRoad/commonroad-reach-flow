@@ -18,6 +18,7 @@ from commonroad.scenario.state import InitialState
 from commonroad.scenario.trajectory import Trajectory
 
 from irl.utils import config
+from irl.utils.plot_normalization import plot_before_after_normalization
 
 
 def _extract_polylines_from_lanelet_network(
@@ -1086,16 +1087,17 @@ def save_conncomp_graph_as_dataframe(
         stem = scenario_name if scenario_name is not None else config.time_at_computation
 
         # save plots of normalization
-        # fig, axes = plot_before_after_normalization(
-        #     scenario=scenario,
-        #     expert_initial_state=expert_initial_state,
-        #     expert_trajectory_ground_truth=expert_trajectory_ground_truth,  # optional
-        #     ccs=ccs,
-        #     expert_trajectory_frame="curvilinear",  # or "cartesian"
-        #     save_path=f"data/plots/normalization/{stem}.png",
-        #     scenario_name=stem,
-        #     show=False,
-        # )
+        if config.verbose:
+            _, _ = plot_before_after_normalization(
+                scenario=scenario,
+                expert_initial_state=expert_initial_state,
+                expert_trajectory_ground_truth=expert_trajectory_ground_truth,  # optional
+                ccs=ccs,
+                expert_trajectory_frame="curvilinear",  # or "cartesian"
+                save_path=f"data/plots/normalization/highD/{stem}.png",
+                scenario_name=stem,
+                show=False,
+            )
 
         # save tabular data as parquet - faster reading and writing
         reach_path = f"{folder_path}{stem}_ReachGraph.parquet"

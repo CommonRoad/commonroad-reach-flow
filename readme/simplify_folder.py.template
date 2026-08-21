@@ -1,7 +1,8 @@
 from pathlib import Path
 import json
+import argparse
 import time
-from typing import Tuple
+from typing import List, Tuple
 import copy
 from collections import deque
 
@@ -20,6 +21,7 @@ from commonroad_clcs import pycrccosy
 from cr_rule_simplification import TrafficRuleFacade, Configuration
 from cr_rule_simplification.formula.formatting import format_formula_for_reach
 from cr_rule_simplification.scenario.resampling import resample_scenario
+
 
 def group_lanelets_by_direction(lanelet_network, use_predecessor_successor=True):
     """
@@ -166,27 +168,25 @@ def _convert_final_state_to_goal_region(final_state):
     # Create and return GoalRegion
     return GoalRegion(state_list=[goal_state])
 
-def _find_replacement_ego_obstacle(
-    scenario: Scenario, planning_problem_length: int
-) -> Tuple[object, Trajectory, PlanningProblem]:
-    """Return the first obstacle with a prediction trajectory long enough to serve as ego."""
-    for obstacle in scenario.obstacles:
-        if obstacle.prediction and len(obstacle.prediction.trajectory.state_list) >= planning_problem_length:
-            ego_trajectory_cartesian = obstacle.prediction.trajectory
-            final_state = obstacle.prediction.trajectory.final_state
-            goal_region = _convert_final_state_to_goal_region(final_state)
-            planning_problem = PlanningProblem(
-                planning_problem_id=obstacle.obstacle_id + 90000,
-                initial_state=obstacle.initial_state,
-                goal_region=goal_region,
-                ego_id=obstacle.obstacle_id,
-            )
-            return obstacle, ego_trajectory_cartesian, planning_problem
 
-    raise ValueError(
-        f"No obstacle with trajectory of at least {planning_problem_length} timesteps found. "
-        f"Scenario {scenario.scenario_id} cannot be used for trajectory extraction."
+def _build_planning_problem_from_obstacle(obstacle) -> Tuple[PlanningProblem, Trajectory]:
+    """
+    Build a PlanningProblem that uses the given obstacle as the ego vehicle,
+    with the obstacle's own final predicted state as the goal.
+
+    :param obstacle: A dynamic obstacle with a valid prediction trajectory.
+    :return: (planning_problem, ego_trajectory_cartesian)
+    """
+    ego_trajectory_cartesian = obstacle.prediction.trajectory
+    final_state = obstacle.prediction.trajectory.final_state
+    goal_region = _convert_final_state_to_goal_region(final_state)
+    planning_problem = PlanningProblem(
+        planning_problem_id=obstacle.obstacle_id + 90000,
+        initial_state=obstacle.initial_state,
+        goal_region=goal_region,
+        ego_id=obstacle.obstacle_id,
     )
+    return planning_problem, ego_trajectory_cartesian
 
 
 def cut_scenario_and_planning_problems(
@@ -204,6 +204,19 @@ def cut_scenario_and_planning_problems(
     # cut the scenario so that we only start at the starting point of the ego vehicle
     for obstacle in scenario.obstacles:
         starts_before_ego = obstacle.initial_state.time_step < ego_ts
+
+        # Static obstacles (or any obstacle without a prediction) have no trajectory
+        # to cut — they either stay as-is (their single initial_state isn't affected
+        # by the ego time shift beyond re-basing time_step) or, if their single state
+        # is before ego_ts, they simply don't exist yet at the new t=0 and should be
+        # dropped like a fully-cut-away dynamic obstacle.
+        if obstacle.prediction is None:
+            if starts_before_ego:
+                scenario.remove_obstacle(obstacle)
+                continue
+            obstacle.initial_state.time_step -= ego_ts
+            continue
+
         # cut the trajectory of the obstacle so that it only starts at ego_ts
         if starts_before_ego:
             # in this case the new initial state is in the state_list
@@ -226,6 +239,11 @@ def cut_scenario_and_planning_problems(
         if starts_before_ego:
             # Initial state was cut away -> promote first trajectory state
             new_initial_state = obstacle.prediction.trajectory.state_list.pop(0)
+            if new_initial_state.position is None:
+                raise ValueError(
+                    f"Obstacle {obstacle.obstacle_id}: state at cut boundary (ts={new_initial_state.time_step}) "
+                    f"has position=None — likely a resampling artifact. Skipping/fixing needed before cutting."
+                )
             obstacle.initial_state = new_initial_state.convert_state_to_state(InitialState())
             if len(obstacle.prediction.trajectory.state_list) == 0:
                 # when no trajectory is left anymore, set the prediction to None
@@ -249,91 +267,114 @@ def cut_scenario_and_planning_problems(
     return scenario, PlanningProblemSet([planning_problem])
 
 
-def process_scenario(scenario_path: Path, output_dir: Path):
-    print(f"Processing {scenario_path.name}...")
-    min_planning_problem_length = (
-        12  # option for cutting the planning problem if expert trajectory is not long enough
-    )
-    planning_problem_length = 30
-    planning_cycle_steps = 2
-    new_dt = 0.08
+def _refresh_lanelet_network_spatial_index(scenario: Scenario) -> None:
+    """
+    Rebuild the lanelet network's cached shapely polygons and STRtree in place.
+
+    Needed after any operation that changes lanelet geometry (e.g. translate_rotate)
+    or that may not carry over cached/derived state cleanly (e.g. copy.deepcopy of
+    the scenario), since find_lanelet_by_position / find_most_likely_lanelet_by_state
+    rely on this cache being in sync with the actual lanelet polygons.
+    """
+    lanelet_network = scenario.lanelet_network
+    for lanelet_id, lanelet in lanelet_network._lanelets.items():
+        lanelet_network._buffered_polygons[lanelet_id] = lanelet.polygon.shapely_object
+    lanelet_network._create_strtree()
+
+
+def load_and_preprocess_scenario(
+    scenario_path: Path, new_dt: float
+) -> tuple[Scenario, PlanningProblemSet]:
+    """
+    Load a scenario from disk, cut it so it starts at the file's original
+    planning-problem ego (if that ego doesn't already start at time_step 0),
+    and resample it to new_dt.
+
+    This preprocessing is independent of which obstacle will later be used
+    as ego, so it's shared/deterministic across all ego candidates for a
+    given scenario file.
+    """
+    scenario, planning_problems = CommonRoadFileReader(str(scenario_path)).open()
+    if list(planning_problems.planning_problem_dict.values())[0].initial_state.time_step != 0:
+        scenario, planning_problems = cut_scenario_and_planning_problems(scenario, planning_problems)
+    scenario, planning_problems = resample_scenario(scenario, planning_problems, new_dt)
+    return scenario, planning_problems
+
+
+def get_candidate_ego_obstacle_ids(scenario: Scenario, min_planning_problem_length: int) -> List[int]:
+    """
+    Return the obstacle_ids of all obstacles in the (already preprocessed)
+    scenario whose prediction trajectory is long enough to serve as ego.
+    """
+    return [
+        obstacle.obstacle_id
+        for obstacle in scenario.obstacles
+        if obstacle.prediction and len(obstacle.prediction.trajectory.state_list) >= min_planning_problem_length
+    ]
+
+
+def process_scenario_for_ego(
+    base_scenario: Scenario,
+    scenario_path: Path,
+    output_dir: Path,
+    ego_obstacle_id: int,
+    min_planning_problem_length: int,
+    target_planning_problem_length: int,
+):
+    """
+    Run the full simplified-rule-extraction pipeline for a single scenario,
+    using the obstacle with id `ego_obstacle_id` as the ego vehicle.
+
+    `base_scenario` is the already-loaded-and-preprocessed (cut + resampled)
+    scenario shared across all ego candidates of this scenario file. It is
+    deep-copied here so that the per-ego mutations (cutting to this ego's
+    start, normalizing the world frame, removing the ego obstacle) never
+    leak into the processing of other ego candidates. Deep-copying is much
+    cheaper than re-parsing the XML file from disk for every candidate,
+    which matters when a scenario has dozens of obstacles.
+    """
+    output_stem = f"{scenario_path.stem}_{ego_obstacle_id}"
+    print(f"  Processing ego obstacle {ego_obstacle_id}...")
 
     try:
-        # Load scenario and planning problem
-        scenario, planning_problems = CommonRoadFileReader(str(scenario_path)).open()
-        if list(planning_problems.planning_problem_dict.values())[0].initial_state.time_step != 0:
+        scenario = copy.deepcopy(base_scenario)
+        # Deep-copying can leave the lanelet network's cached shapely polygons /
+        # STRtree in an inconsistent state, so rebuild it defensively before use.
+        _refresh_lanelet_network_spatial_index(scenario)
+
+        ego_obstacle = scenario.obstacle_by_id(ego_obstacle_id)
+        if ego_obstacle is None or not ego_obstacle.prediction:
+            print(f"    Skipped: obstacle {ego_obstacle_id} not found or has no trajectory after preprocessing.")
+            return
+
+        if ego_obstacle.initial_state.yaw_rate is None:
+            ego_obstacle.initial_state.yaw_rate = 0.0
+        if ego_obstacle.initial_state.slip_angle is None:
+            ego_obstacle.initial_state.slip_angle = 0.0
+
+        ego_trajectory_cartesian = ego_obstacle.prediction.trajectory
+        if len(ego_trajectory_cartesian.state_list) < min_planning_problem_length:
+            print(f"    Skipped: obstacle {ego_obstacle_id} trajectory too short after preprocessing.")
+            return
+
+        planning_problem_length = min(target_planning_problem_length, len(ego_trajectory_cartesian.state_list))
+
+        planning_problem, ego_trajectory_cartesian = _build_planning_problem_from_obstacle(ego_obstacle)
+        planning_problems = PlanningProblemSet([planning_problem])
+
+        # Align this ego's start to time_step 0, if it isn't already there
+        if ego_obstacle.initial_state.time_step != 0:
             scenario, planning_problems = cut_scenario_and_planning_problems(scenario, planning_problems)
-        # resample before simplify rules
-        scenario, planning_problems = resample_scenario(scenario, planning_problems, new_dt)
+            planning_problem = list(planning_problems.planning_problem_dict.values())[0]
+            ego_obstacle = scenario.obstacle_by_id(ego_obstacle_id)
 
-        planning_problem = list(planning_problems.planning_problem_dict.values())[0]
+        if ego_obstacle is None:
+            print(f"    Skipped: obstacle {ego_obstacle_id} vanished after cutting.")
+            return
 
-        # remove at least ego vehicle from scenario
-        # dynamic obstacle id of ego vehicle = planning_problem_id - 90,000
-        # reason: converter code planning_problem.py line 126: id = ego_vehicle_id + 100,000 and job_consumer.py line 172 dynamic obstacle id = obstacle_id + 10,000
-        # prediction: trajectory contains the ground-truth trajectory of the obstacle
-        max_reassignments = 5  # when we did not find an ego vehicle after trying out 5, we will skip
-        reassignment_ct = 0
-        while True:
-            ego_vehicle_id = planning_problem.planning_problem_id - 90000
-            ego_obstacle = scenario.obstacle_by_id(ego_vehicle_id)
+        assert ego_obstacle.initial_state.time_step == planning_problem.initial_state.time_step == 0
 
-            ego_trajectory_cartesian = None
-            if ego_obstacle is not None and ego_obstacle.prediction:
-                ego_trajectory_cartesian = ego_obstacle.prediction.trajectory
-
-            # Case 1: trajectory exists but is shorter than desired — cut planning problem length and stop
-            if (
-                    ego_obstacle is not None
-                    and ego_trajectory_cartesian
-                    and len(ego_trajectory_cartesian.state_list) >= min_planning_problem_length
-                    and len(ego_trajectory_cartesian.state_list) < planning_problem_length
-            ):
-                planning_problem_length = len(ego_trajectory_cartesian.state_list)
-                step_end = planning_problem_length - planning_cycle_steps
-                break  # planning_problem_length was cut — stop
-
-            # Case 2: missing ego, no trajectory, or below minimum — search for a replacement obstacle
-            elif (
-                    ego_obstacle is None
-                    or (not ego_trajectory_cartesian)
-                    or (len(ego_trajectory_cartesian.state_list) < min_planning_problem_length)
-            ):
-                if ego_obstacle is None:
-                    print(
-                        "Ego vehicle not found in scenario (e.g. removed during resampling). "
-                        "Ego vehicle will be exchanged to first obstacle with long enough trajectory."
-                    )
-                else:
-                    print(
-                        "Ego Vehicle trajectory too short or does not exist. "
-                        "Ego vehicle will be exchanged to first obstacle with long enough trajectory."
-                    )
-                ego_obstacle, ego_trajectory_cartesian, planning_problem = _find_replacement_ego_obstacle(
-                    scenario, planning_problem_length
-                )
-                planning_problems = PlanningProblemSet([planning_problem])
-                reassignment_ct += 1
-
-            # Case 3: trajectory is long enough — nothing to do
-            else:
-                pass  # ego_obstacle and ego_trajectory_cartesian are valid as-is
-
-            if ego_obstacle.initial_state.time_step != planning_problem.initial_state.time_step:
-                raise Exception(
-                    f"Ego Vehicle initial state {ego_obstacle.initial_state} is not fitting the "
-                    f"planning problem initial state {planning_problem.initial_state}"
-                )
-
-            # If the new ego's initial time_step is non-zero, re-cut and loop again to re-evaluate
-            if ego_obstacle.initial_state.time_step != 0 and reassignment_ct < max_reassignments:
-                scenario, planning_problems = cut_scenario_and_planning_problems(scenario, planning_problems)
-                planning_problem = list(planning_problems.planning_problem_dict.values())[0]
-                # continue loop to re-check the new ego vehicle
-            else:
-                break  # valid ego vehicle found with time_step == 0 — done
-
-        # we found a fitting ego vehicle, now we have to remove it from the scenario, so the ReachabilityAnalysis will not recognize it as an obstacle
+        # remove the chosen ego from the scenario so it isn't treated as an obstacle
         scenario.remove_obstacle(ego_obstacle)
 
         # Plan route and create curvilinear coordinate system
@@ -348,14 +389,13 @@ def process_scenario(scenario_path: Path, output_dir: Path):
         # Instantiate & simplify traffic rules
         tic = time.perf_counter()
 
-
         # max v max a etc auch setzten wie in der Erreichbarkeitsanalyse - beim Trafficrulefacade wird das glaub gesetzt
         conf = Configuration(
             a_lon_min=-9.5,
             a_lon_max=11.5,
             a_lat_min=-2.0,
             a_lat_max=2.0,
-            v_lon_min = 0.0,
+            v_lon_min=0.0,
             v_lon_max=63.9,
             v_lat_min=-10.0,
             v_lat_max=10.0,
@@ -403,25 +443,78 @@ def process_scenario(scenario_path: Path, output_dir: Path):
 
         toc = time.perf_counter()
 
-        print(f"  Simplified {len(simplified_rules)} rules")
-        print(f"  Took {toc - tic:.3f} s")
+        print(f"    Simplified {len(simplified_rules)} rules")
+        print(f"    Took {toc - tic:.3f} s")
 
         # Save simplified rules to JSON
         simplified_specs = [format_formula_for_reach(rule) for rule in simplified_rules]
 
         if len(simplified_specs) > 0:
-            output_file = output_dir / f"{scenario_path.stem}_rules.json"
+            output_file = output_dir / f"{output_stem}_rules.json"
             with open(output_file, "w", encoding="utf-8") as f:
                 json.dump(simplified_specs, f, indent=2, ensure_ascii=False)
-            print(f"  Saved to {output_file}")
+            print(f"    Saved to {output_file}")
 
     except Exception as e:
-        print(f"  Failed: {e}")
+        print(f"    Failed: {e}")
+
+
+def process_scenario(scenario_path: Path, output_dir: Path):
+    print(f"Processing {scenario_path.name}...")
+    min_planning_problem_length = (
+        12  # option for cutting the planning problem if expert trajectory is not long enough
+    )
+    target_planning_problem_length = 15
+    new_dt = 0.2
+
+    try:
+        base_scenario, _ = load_and_preprocess_scenario(scenario_path, new_dt)
+    except Exception as e:
+        print(f"  Failed to load/preprocess scenario: {e}")
+        return
+
+    candidate_ego_ids = get_candidate_ego_obstacle_ids(base_scenario, min_planning_problem_length)
+
+    if not candidate_ego_ids:
+        print("  No obstacle with a long enough trajectory found. Skipping scenario.")
+        return
+
+    print(f"  Found {len(candidate_ego_ids)} candidate ego obstacles: {candidate_ego_ids}")
+
+    for ego_obstacle_id in candidate_ego_ids:
+        process_scenario_for_ego(
+            base_scenario,
+            scenario_path,
+            output_dir,
+            ego_obstacle_id,
+            min_planning_problem_length,
+            target_planning_problem_length,
+        )
 
 
 def main():
-    scenario_dir = Path("../commonroad-dataset-converter/exiD_converted")
-    output_dir = scenario_dir
+    parser = argparse.ArgumentParser(
+        description="Simplify all CommonRoad scenarios in a directory."
+    )
+
+    parser.add_argument(
+        "--input",
+        type=Path,
+        default=Path("../commonroad-reach-flow/scenarios/exiD_converted_multiple_egos"),
+        help="Directory containing input XML scenarios.",
+    )
+
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=None,
+        help="Output directory (defaults to input directory).",
+    )
+
+    args = parser.parse_args()
+
+    scenario_dir = args.input.resolve()
+    output_dir = args.output.resolve() if args.output else scenario_dir
 
     output_dir.mkdir(parents=True, exist_ok=True)
 
@@ -430,11 +523,12 @@ def main():
     print(f"Found {len(xml_files)} scenario files.")
 
     total_start = time.perf_counter()
-    i = 0
+
     for scenario_path in xml_files:
         process_scenario(scenario_path, output_dir)
 
     total_end = time.perf_counter()
+
     print(f"\nFinished processing {len(xml_files)} scenarios.")
     print(f"Total runtime: {total_end - total_start:.2f} s")
 
