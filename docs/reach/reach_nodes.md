@@ -30,7 +30,7 @@ The continuous reachable set is represented as a base set, i.e., the Cartesian p
 
 ## `SemanticReachNode`
 
-Like `CollisionReachNode`, but it also tracks semantic information about the progress towards specification satisfaction.
+Like [`CollisionReachNode`](#collisionreachnode), but it also tracks semantic information about the progress towards specification satisfaction.
 
 ### Compatible Initializers
 

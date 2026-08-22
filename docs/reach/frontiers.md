@@ -25,7 +25,7 @@ This is useful for the following search strategies:
 
 ## `AccumulatingBestFirstFrontier`
 
-Like `NonAccumulatingBestFirstFrontier`, but additionally accepts an accumulating cost function.
+Like [`NonAccumulatingBestFirstFrontier`](#nonaccumulatingbestfirstfrontier), but additionally accepts an accumulating cost function.
 Let us call the accumulating cost function $f$ and the non-accumulating cost function $g$.
 Further, let $c$ be a connected component and $P$ denote the set of parents of $c$ in the graph.
 We compute the cost of $c$ as $f(c) + g(c) + \min_{p \in P}(f(p))$.

@@ -9,4 +9,4 @@ Creates the initial reachable set by adding fixed uncertainties to all dimension
 
 ## `CurvilinearUncertaintyInitializer`
 
-Like `CartesianUncertaintyInitializer`, but converts the initial state to curvilinear coordinates first.
+Like [`CartesianUncertaintyInitializer`](#cartesianuncertaintyinitializer), but converts the initial state to curvilinear coordinates first.
