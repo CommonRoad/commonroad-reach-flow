@@ -1,5 +1,7 @@
 import os
 
+from irl.expert_trajectories import create_and_save_scenario_tensors
+
 os.environ["SKBUILD_EDITABLE_SKIP"] = "cr_reach_flow;irl"
 
 # IRL Relevant imports:
@@ -1070,6 +1072,18 @@ def _worker_run_otf_dc(scenario_path, seed, result_queue):
                 runner_otf = Runner(
                     scenario_path=scenario_path, ego_obstacle_id=ego_obstacle_id, base_scenario=base_scenario
                 )
+                runner_otf.scenario.scenario_id = f"{runner_otf.scenario.scenario_id}_ego{ego_obstacle_id}"
+                if config.ONLY_UPDATE_SCENARIO_TENSORS:
+                    create_and_save_scenario_tensors(
+                        scenario_name=runner_otf.scenario.scenario_id,
+                        expert_trajectory_ground_truth=runner_otf.ego_vehicle_trajectory_groundtruth,
+                        expert_initial_state=runner_otf.ego_vehicle.initial_state,
+                        scenario=runner_otf.scenario,
+                        ccs=None,
+                        should_save=True,
+                    )
+                    results.append((ego_obstacle_id, None, None))
+                    continue
                 driving_corridors = list(runner_otf.run_otf_dc(min_violation=False))
                 n_corridors = len(driving_corridors)
                 traj_len = len(runner_otf.ego_vehicle_trajectory_groundtruth.state_list)
@@ -1140,8 +1154,6 @@ def identify_driving_corridors():
                 n_corridors = 0
                 while n_corridors <= 1 and retries_generation >= 0:
                     highD_scenario_path = f"{scenario_folder}/{scenario_name}"
-                    if "DEU_CologneFortiib-1_384950_T-5099.xml" in scenario_name:
-                        pass
                     print("\n=====On-the-Fly Driving Corridor Extraction=====")
                     print(
                         f"\t {file_ct} Scenario: {scenario_name}. Try {max_retries-retries_generation} of {max_retries}"
@@ -1151,19 +1163,27 @@ def identify_driving_corridors():
                         highD_scenario_path, current_seed, config.SCENARIO_TIMEOUT_SECONDS
                     )
                     if status == "ok":
-                        results = payload  # list of (ego_id, n_corridors, traj_len)
-                        for r in results:
-                            i += 1
-                            writer.add_scalar("Corridors", r[1], i)
-                            writer.add_scalar("Szenario_Length", r[2], i)
-                            if r[1] > 1:
-                                print(f"Found {r[1]} driving corridors for ego {r[0]} with trajectory length {r[2]}")
-                                writer.add_scalar("Valid_Corridors", r[1], i)
-                            else:
-                                one_corridor.append(r[0])
-                        for ego_id, ego_corridors, _ in results:
-                            if ego_corridors is None:
-                                error_log.append(f"**{scenario_name}** (ego {ego_id}): failed")
+                        if config.ONLY_UPDATE_SCENARIO_TENSORS:
+                            print(
+                                "In mode to only save tensors, no reach analysis was done and no connected components were created"
+                            )
+                            print("Created and saved tensors for nearest obstacles and road network")
+                        else:
+                            results = payload  # list of (ego_id, n_corridors, traj_len)
+                            for r in results:
+                                i += 1
+                                writer.add_scalar("Corridors", r[1], i)
+                                writer.add_scalar("Szenario_Length", r[2], i)
+                                if r[1] > 1:
+                                    print(
+                                        f"Found {r[1]} driving corridors for ego {r[0]} with trajectory length {r[2]}"
+                                    )
+                                    writer.add_scalar("Valid_Corridors", r[1], i)
+                                else:
+                                    one_corridor.append(r[0])
+                            for ego_id, ego_corridors, _ in results:
+                                if ego_corridors is None:
+                                    error_log.append(f"**{scenario_name}** (ego {ego_id}): failed")
                     elif status == "timeout":
                         print(
                             f"\t Scenario {scenario_name} exceeded {config.SCENARIO_TIMEOUT_SECONDS}s — killed, skipping."
@@ -1220,16 +1240,24 @@ def identify_driving_corridors():
                         highD_scenario_path, current_seed, config.SCENARIO_TIMEOUT_SECONDS
                     )
                     if status == "ok":
-                        results = payload  # list of (ego_id, n_corridors, traj_len)
-                        for r in results:
-                            i += 1
-                            writer.add_scalar("Corridors", r[1], i)
-                            writer.add_scalar("Szenario_Length", r[2], i)
-                            if r[1] > 1:
-                                print(f"Found {r[1]} driving corridors for ego {r[0]} with trajectory length {r[2]}")
-                                writer.add_scalar("Valid_Corridors", r[1], i)
-                            else:
-                                one_corridor.append(r[0])
+                        if config.ONLY_UPDATE_SCENARIO_TENSORS:
+                            print(
+                                "In mode to only save tensors, no reach analysis was done and no connected components were created"
+                            )
+                            print("Created and saved tensors for nearest obstacles and road network")
+                        else:
+                            results = payload  # list of (ego_id, n_corridors, traj_len)
+                            for r in results:
+                                i += 1
+                                writer.add_scalar("Corridors", r[1], i)
+                                writer.add_scalar("Szenario_Length", r[2], i)
+                                if r[1] > 1:
+                                    print(
+                                        f"Found {r[1]} driving corridors for ego {r[0]} with trajectory length {r[2]}"
+                                    )
+                                    writer.add_scalar("Valid_Corridors", r[1], i)
+                                else:
+                                    one_corridor.append(r[0])
                         for ego_id, ego_corridors, _ in results:
                             if ego_corridors is None:
                                 error_log.append(f"**{scenario_name}** (ego {ego_id}): failed")

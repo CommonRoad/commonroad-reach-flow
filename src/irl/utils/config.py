@@ -22,6 +22,7 @@ ConnCompGraph_costGraphTitle = "Cost graph"
 
 # oft extraction settings
 GENERATE_DATA = True
+ONLY_UPDATE_SCENARIO_TENSORS = False  # If True, then only the obstacle tensor and the roadnetwork tensor will be saved, no reachability anaylsis or parquet files will be created
 MULTIPLY_SCENARIOS = True  # if True, then take every obstacle once as ego in otf extraction, if False, just take the initial ego of the planning problem
 RANDOM_SEED = 42  # seed used for dataset creation and splitting into train,val,test
 DETERMINISTIC = True  # Set to True to enable deterministic behavior with fixed seeds

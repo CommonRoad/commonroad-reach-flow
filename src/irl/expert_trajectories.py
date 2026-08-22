@@ -715,6 +715,95 @@ def generate_demonstrations(agent, mdp, n_trajectories, jitter=0, seed=0, full_c
     return demonstrations
 
 
+def _rotation_matrix(theta: float):
+    c = float(np.cos(-theta))
+    s = float(np.sin(-theta))
+    return np.array([[c, -s], [s, c]], dtype=np.float32)
+
+
+def create_and_save_scenario_tensors(
+    scenario_name=None,
+    expert_trajectory_ground_truth: Trajectory = None,
+    expert_initial_state: InitialState = None,
+    scenario=None,
+    ccs=None,
+    should_save=True,
+):
+    """
+    Function that gets the scenario and expert trajectory information and creates tensors of the nearest obstacles and the road network in the driving direction of the ego vehicle.
+    The road network and obstacle trajectories are normalized based on the initial state of the ego vehicle as coordinate (0,0)
+    The function directly saves the created Tensors.
+
+    :param scenario_name: Name of the scenario - needed for filenames of the tensors
+    :param expert_trajectory_ground_truth: Ground truth trajectory of the ego vehicle (Curvilinear Coordinate System)
+    :param expert_initial_state: Initial state of the ego vehicle (Cartesian Coordinate System)
+    :param scenario: CommonRoad scenario containing lanelet network and dynamic obstacles
+    :param ccs: Curvilinear coordinate system for coordinate conversions - can be None - if None, no transformation into curvilinear coordinates
+    :param should_save: Whether to save the created tensors
+    """
+    # Cartesian normalization: reference = expert_initial_state (Cartesian coordinates)
+    cart_origin = None
+    cart_yaw = 0.0
+    if expert_initial_state is not None:
+        try:
+            cart_origin = np.asarray(expert_initial_state.position[:2], dtype=np.float32)
+            cart_yaw = float(getattr(expert_initial_state, "orientation", 0.0) or 0.0)
+        except Exception:
+            cart_origin = None
+
+    R_cart = _rotation_matrix(cart_yaw) if cart_origin is not None else None
+
+    # create obstacle tensor and roadnetwork tensor for the scenario encoder
+    obstacle_tensor, road_network_tensor = create_scenario_tensors(
+        R_cart, cart_origin, cart_yaw, ccs, expert_initial_state, expert_trajectory_ground_truth, scenario
+    )
+
+    if config.store_DF and should_save:
+        folder_path = config.folder_path_DF[0]  # take the first index of the folder paths
+        os.makedirs(folder_path, exist_ok=True)
+        stem = scenario_name if scenario_name is not None else config.time_at_computation
+
+        # save plots of normalization
+        if config.verbose:
+            _, _ = plot_before_after_normalization(
+                scenario=scenario,
+                expert_initial_state=expert_initial_state,
+                expert_trajectory_ground_truth=expert_trajectory_ground_truth,  # optional
+                ccs=ccs,
+                expert_trajectory_frame="curvilinear",  # or "cartesian"
+                save_path=f"data/plots/normalization/highD/{stem}.png",
+                scenario_name=stem,
+                show=False,
+            )
+
+        # save tensor data as pytorch tensor
+        road_network_path = f"{folder_path}{stem}_RoadNetwork.pt"
+        obstacle_path = f"{folder_path}{stem}_Obstacles.pt"
+
+        if road_network_tensor is not None:
+            torch.save(
+                {
+                    "coordinates": torch.as_tensor(road_network_tensor["coordinates"], dtype=torch.float32),
+                    "markings": torch.as_tensor(road_network_tensor["markings"], dtype=torch.float32),
+                },
+                road_network_path,
+            )
+
+        if obstacle_tensor is not None:
+            torch.save(
+                {
+                    "types": torch.as_tensor(obstacle_tensor["types"], dtype=torch.float32),
+                    "shapes": torch.as_tensor(obstacle_tensor["shapes"], dtype=torch.float32),
+                    "initial_states": torch.as_tensor(obstacle_tensor["initial_states"], dtype=torch.float32),
+                    "trajectories": torch.as_tensor(obstacle_tensor["trajectories"], dtype=torch.float32),
+                    "trajectory_lengths": torch.as_tensor(obstacle_tensor["trajectory_lengths"], dtype=torch.int64),
+                    "distances": torch.as_tensor(obstacle_tensor["distances"], dtype=torch.float32),
+                    "valid": torch.as_tensor(obstacle_tensor["valid"], dtype=torch.bool),
+                },
+                obstacle_path,
+            )
+
+
 def save_conncomp_graph_as_dataframe(
     component_graph,
     driving_corridors,
@@ -806,129 +895,7 @@ def save_conncomp_graph_as_dataframe(
         except Exception:
             curv_origin = None
 
-    # Cartesian normalization: reference = expert_initial_state (Cartesian coordinates)
-    cart_origin = None
-    cart_yaw = 0.0
-    if expert_initial_state is not None:
-        try:
-            cart_origin = np.asarray(expert_initial_state.position[:2], dtype=np.float32)
-            cart_yaw = float(getattr(expert_initial_state, "orientation", 0.0) or 0.0)
-        except Exception:
-            cart_origin = None
-
-    def _rotation_matrix(theta: float):
-        c = float(np.cos(-theta))
-        s = float(np.sin(-theta))
-        return np.array([[c, -s], [s, c]], dtype=np.float32)
-
     R_curv = _rotation_matrix(curv_yaw) if curv_origin is not None else None
-    R_cart = _rotation_matrix(cart_yaw) if cart_origin is not None else None
-
-    def _apply_transform_to_point_pair(p, origin, R):
-        # p: (lon, lat) or (x,y)
-        v = np.asarray(p, dtype=np.float32) - origin
-        return R.dot(v)
-
-    # Extract road network information if scenario is provided
-    road_network_tensor = None
-    obstacle_tensor = None
-    if scenario is not None and expert_trajectory_ground_truth is not None:
-        print("=====Extracting road network information=====")
-        # we use cartesian expert initial state as we want to stay in cartesian coordinate system
-        initial_state = expert_initial_state
-        initial_position = np.array(initial_state.position)
-
-        same_direction_lanelet_ids = _get_same_direction_lanelet_ids(scenario.lanelet_network, expert_initial_state)
-
-        road_network_tensor = _extract_polylines_from_lanelet_network(
-            scenario,
-            initial_position,
-            same_direction_lanelet_ids=same_direction_lanelet_ids,
-            sp=config.SP,
-            sl=config.SL,
-            dl=config.DL,
-            ccs=None,
-        )
-
-        # Normalize road network coordinates to expert_initial_state (Cartesian) if provided
-        if road_network_tensor is not None and cart_origin is not None and R_cart is not None:
-            try:
-                coords = road_network_tensor["coordinates"]  # shape: (SL, 2*SP)
-                SL = coords.shape[0]
-                sp = int(coords.shape[1] // 2)
-                coords_reshaped = coords.reshape((SL, sp, 2)).astype(np.float32)
-                for i in range(SL):
-                    coords_reshaped[i] = (R_cart.dot((coords_reshaped[i] - cart_origin).T)).T
-                road_network_tensor["coordinates"] = coords_reshaped.reshape((SL, 2 * sp))
-            except Exception as e:
-                print(f"Warning: Could not normalize road network coordinates: {e}")
-
-        if road_network_tensor is not None:
-            print(
-                f"Coordinates shape: {road_network_tensor['coordinates'].shape}, "
-                f"Markings shape: {road_network_tensor['markings'].shape}"
-            )
-        else:
-            print("Warning: Could not extract road network from scenario")
-
-        print("=====Extracting nearest obstacle information=====")
-        obstacle_tensor = _extract_nearest_dynamic_obstacles(
-            scenario,
-            expert_initial_state.position,
-            same_direction_lanelet_ids=same_direction_lanelet_ids,
-            on=config.ON,
-            ccs=None,
-            shape_points=config.SP,
-        )
-        print(
-            f"Obstacle types shape: {obstacle_tensor['types'].shape}, "
-            f"Obstacle shapes shape: {obstacle_tensor['shapes'].shape}, "
-            f"Obstacle trajectories shape: {obstacle_tensor['trajectories'].shape}"
-        )
-        # Normalize obstacle coordinates (Cartesian) to expert_initial_state if provided
-        if obstacle_tensor is not None and cart_origin is not None and R_cart is not None:
-            try:
-                # shapes: (on, shape_points, 2)
-                obstacle_tensor["shapes"] = R_cart.dot(
-                    (obstacle_tensor["shapes"] - cart_origin).transpose((0, 2, 1))
-                ).transpose((0, 2, 1))
-            except Exception:
-                # fallback element-wise
-                try:
-                    for i in range(obstacle_tensor["shapes"].shape[0]):
-                        obstacle_tensor["shapes"][i] = (R_cart.dot((obstacle_tensor["shapes"][i] - cart_origin).T)).T
-                except Exception as e:
-                    print(f"Warning: Could not normalize obstacle shapes: {e}")
-
-            try:
-                # initial_states: (on, 7) -> position at indices 1,2, orientation at 5
-                for i in range(obstacle_tensor["initial_states"].shape[0]):
-                    pos = obstacle_tensor["initial_states"][i, 1:3]
-                    newpos = R_cart.dot((pos - cart_origin))
-                    obstacle_tensor["initial_states"][i, 1:3] = newpos
-                    # adjust orientation to rotated frame
-                    obstacle_tensor["initial_states"][i, 5] = float(obstacle_tensor["initial_states"][i, 5] - cart_yaw)
-            except Exception as e:
-                print(f"Warning: Could not normalize obstacle initial states: {e}")
-
-            try:
-                # trajectories: (on, T, 7) -> positions at :, :, 1:3 and orientation at 5
-                for i in range(obstacle_tensor["trajectories"].shape[0]):  # i is ith obstacle
-                    for t in range(obstacle_tensor["trajectories"].shape[1]):  # t is timestep t
-                        pos = obstacle_tensor["trajectories"][i, t, 1:3]
-                        newpos = R_cart.dot((pos - cart_origin))
-                        obstacle_tensor["trajectories"][i, t, 1:3] = newpos
-                        obstacle_tensor["trajectories"][i, t, 5] = float(
-                            obstacle_tensor["trajectories"][i, t, 5] - cart_yaw
-                        )
-            except Exception as e:
-                print(f"Warning: Could not normalize obstacle trajectories: {e}")
-    elif scenario is None and expert_trajectory_ground_truth is not None:
-        print("Warning: Scenario not provided. Road network information will not be extracted.")
-    elif ccs is None and scenario is not None and expert_trajectory_ground_truth is not None:
-        print(
-            "Warning: Curvilinear coordinate system (CCS) not provided. Road network will be extracted in Cartesian coordinates."
-        )
 
     if verbose:
         print(reach_graph_dataframe)
@@ -1200,54 +1167,138 @@ def save_conncomp_graph_as_dataframe(
         os.makedirs(folder_path, exist_ok=True)
         stem = scenario_name if scenario_name is not None else config.time_at_computation
 
-        # save plots of normalization
-        if config.verbose:
-            _, _ = plot_before_after_normalization(
-                scenario=scenario,
-                expert_initial_state=expert_initial_state,
-                expert_trajectory_ground_truth=expert_trajectory_ground_truth,  # optional
-                ccs=ccs,
-                expert_trajectory_frame="curvilinear",  # or "cartesian"
-                save_path=f"data/plots/normalization/highD/{stem}.png",
-                scenario_name=stem,
-                show=False,
-            )
-
         # save tabular data as parquet - faster reading and writing
         reach_path = f"{folder_path}{stem}_ReachGraph.parquet"
         comp_path = f"{folder_path}{stem}_ConnCompGraph.parquet"
-        # save tensor data as pytorch tensor
-        road_network_path = f"{folder_path}{stem}_RoadNetwork.pt"
-        obstacle_path = f"{folder_path}{stem}_Obstacles.pt"
-
         reach_graph_dataframe.reset_index(inplace=True)
         comp_graph_dataframe.reset_index(inplace=True)
 
         reach_graph_dataframe.to_parquet(reach_path, index=False)
         comp_graph_dataframe.to_parquet(comp_path, index=False)
 
-        if road_network_tensor is not None:
-            torch.save(
-                {
-                    "coordinates": torch.as_tensor(road_network_tensor["coordinates"], dtype=torch.float32),
-                    "markings": torch.as_tensor(road_network_tensor["markings"], dtype=torch.float32),
-                },
-                road_network_path,
-            )
+        # create obstacle tensor and roadnetwork tensor for the scenario encoder
+        create_and_save_scenario_tensors(
+            scenario_name, expert_trajectory_ground_truth, expert_initial_state, scenario, ccs, should_save
+        )
 
-        if obstacle_tensor is not None:
-            torch.save(
-                {
-                    "types": torch.as_tensor(obstacle_tensor["types"], dtype=torch.float32),
-                    "shapes": torch.as_tensor(obstacle_tensor["shapes"], dtype=torch.float32),
-                    "initial_states": torch.as_tensor(obstacle_tensor["initial_states"], dtype=torch.float32),
-                    "trajectories": torch.as_tensor(obstacle_tensor["trajectories"], dtype=torch.float32),
-                    "trajectory_lengths": torch.as_tensor(obstacle_tensor["trajectory_lengths"], dtype=torch.int64),
-                    "distances": torch.as_tensor(obstacle_tensor["distances"], dtype=torch.float32),
-                    "valid": torch.as_tensor(obstacle_tensor["valid"], dtype=torch.bool),
-                },
-                obstacle_path,
+
+def create_scenario_tensors(
+    R_cart, cart_origin, cart_yaw, ccs, expert_initial_state, expert_trajectory_ground_truth, scenario
+):
+    """
+    Create two Tensors representing the scenario. One tensor captures the nearest dynamic obstacles and the other the road network, both only for the driving direction of the ego vehicle.
+    Both Tensors are normalized based on the experts initial state being (0,0) in the coordinate system. The road network is extracted from the scenario if provided, otherwise it will be None.
+
+    :param R_cart: Rotation matrix for the cartesian coordinate system
+    :param cart_origin: Origin of the cartesian coordinate system - being the original initial state of the ego vehicle
+    :param cart_yaw: Yaw angle of the cartesian coordinate system
+    :param expert_initial_state: Initial state of the ego vehicle (in Cartesian coordinates)
+    :param expert_trajectory_ground_truth: Ground truth trajectory of the ego vehicle (in Curvilinear coordinates)
+    :param scenario: Commonroad Scenario
+
+    :returns Obstacle Tensor, Roadnetwork Tensor
+    """
+    # Extract road network information if scenario is provided
+    road_network_tensor = None
+    obstacle_tensor = None
+    if scenario is not None and expert_trajectory_ground_truth is not None:
+        print("=====Extracting road network information=====")
+        # we use cartesian expert initial state as we want to stay in cartesian coordinate system
+        initial_state = expert_initial_state
+        initial_position = np.array(initial_state.position)
+
+        same_direction_lanelet_ids = _get_same_direction_lanelet_ids(scenario.lanelet_network, expert_initial_state)
+
+        road_network_tensor = _extract_polylines_from_lanelet_network(
+            scenario,
+            initial_position,
+            same_direction_lanelet_ids=same_direction_lanelet_ids,
+            sp=config.SP,
+            sl=config.SL,
+            dl=config.DL,
+            ccs=None,
+        )
+
+        # Normalize road network coordinates to expert_initial_state (Cartesian) if provided
+        if road_network_tensor is not None and cart_origin is not None and R_cart is not None:
+            try:
+                coords = road_network_tensor["coordinates"]  # shape: (SL, 2*SP)
+                SL = coords.shape[0]
+                sp = int(coords.shape[1] // 2)
+                coords_reshaped = coords.reshape((SL, sp, 2)).astype(np.float32)
+                for i in range(SL):
+                    coords_reshaped[i] = (R_cart.dot((coords_reshaped[i] - cart_origin).T)).T
+                road_network_tensor["coordinates"] = coords_reshaped.reshape((SL, 2 * sp))
+            except Exception as e:
+                print(f"Warning: Could not normalize road network coordinates: {e}")
+
+        if road_network_tensor is not None:
+            print(
+                f"Coordinates shape: {road_network_tensor['coordinates'].shape}, "
+                f"Markings shape: {road_network_tensor['markings'].shape}"
             )
+        else:
+            print("Warning: Could not extract road network from scenario")
+
+        print("=====Extracting nearest obstacle information=====")
+        obstacle_tensor = _extract_nearest_dynamic_obstacles(
+            scenario,
+            expert_initial_state.position,
+            same_direction_lanelet_ids=same_direction_lanelet_ids,
+            on=config.ON,
+            ccs=None,
+            shape_points=config.SP,
+        )
+        print(
+            f"Obstacle types shape: {obstacle_tensor['types'].shape}, "
+            f"Obstacle shapes shape: {obstacle_tensor['shapes'].shape}, "
+            f"Obstacle trajectories shape: {obstacle_tensor['trajectories'].shape}"
+        )
+        # Normalize obstacle coordinates (Cartesian) to expert_initial_state if provided
+        if obstacle_tensor is not None and cart_origin is not None and R_cart is not None:
+            try:
+                # shapes: (on, shape_points, 2)
+                obstacle_tensor["shapes"] = R_cart.dot(
+                    (obstacle_tensor["shapes"] - cart_origin).transpose((0, 2, 1))
+                ).transpose((0, 2, 1))
+            except Exception:
+                # fallback element-wise
+                try:
+                    for i in range(obstacle_tensor["shapes"].shape[0]):
+                        obstacle_tensor["shapes"][i] = (R_cart.dot((obstacle_tensor["shapes"][i] - cart_origin).T)).T
+                except Exception as e:
+                    print(f"Warning: Could not normalize obstacle shapes: {e}")
+
+            try:
+                # initial_states: (on, 7) -> position at indices 1,2, orientation at 5
+                for i in range(obstacle_tensor["initial_states"].shape[0]):
+                    pos = obstacle_tensor["initial_states"][i, 1:3]
+                    newpos = R_cart.dot((pos - cart_origin))
+                    obstacle_tensor["initial_states"][i, 1:3] = newpos
+                    # adjust orientation to rotated frame
+                    obstacle_tensor["initial_states"][i, 5] = float(obstacle_tensor["initial_states"][i, 5] - cart_yaw)
+            except Exception as e:
+                print(f"Warning: Could not normalize obstacle initial states: {e}")
+
+            try:
+                # trajectories: (on, T, 7) -> positions at :, :, 1:3 and orientation at 5
+                for i in range(obstacle_tensor["trajectories"].shape[0]):  # i is ith obstacle
+                    for t in range(obstacle_tensor["trajectories"].shape[1]):  # t is timestep t
+                        pos = obstacle_tensor["trajectories"][i, t, 1:3]
+                        newpos = R_cart.dot((pos - cart_origin))
+                        obstacle_tensor["trajectories"][i, t, 1:3] = newpos
+                        obstacle_tensor["trajectories"][i, t, 5] = float(
+                            obstacle_tensor["trajectories"][i, t, 5] - cart_yaw
+                        )
+            except Exception as e:
+                print(f"Warning: Could not normalize obstacle trajectories: {e}")
+    elif scenario is None and expert_trajectory_ground_truth is not None:
+        print("Warning: Scenario not provided. Road network information will not be extracted.")
+    elif ccs is None and scenario is not None and expert_trajectory_ground_truth is not None:
+        print(
+            "Warning: Curvilinear coordinate system (CCS) not provided. Road network will be extracted in Cartesian coordinates."
+        )
+    return obstacle_tensor, road_network_tensor
 
 
 def _calculate_distance_to_bounding_box(point, bbox_mins, bbox_maxs):
