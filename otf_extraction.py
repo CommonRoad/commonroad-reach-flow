@@ -8,6 +8,7 @@ os.environ["SKBUILD_EDITABLE_SKIP"] = "cr_reach_flow;irl"
 import copy
 import json
 import multiprocessing as mp
+import shutil
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -1072,8 +1073,41 @@ def _worker_run_otf_dc(scenario_path, seed, result_queue):
                 runner_otf = Runner(
                     scenario_path=scenario_path, ego_obstacle_id=ego_obstacle_id, base_scenario=base_scenario
                 )
-                runner_otf.scenario.scenario_id = f"{runner_otf.scenario.scenario_id}_ego{ego_obstacle_id}"
                 if config.ONLY_UPDATE_SCENARIO_TENSORS:
+                    runner_otf.scenario.scenario_id = f"{runner_otf.scenario.scenario_id}_ego{ego_obstacle_id}"
+
+                    # Check if parquet files use the new naming convention.
+                    # If not, copy the files from the old naming convention.
+                    folder = Path(config.folder_path_DF[0])
+
+                    new_scenario_id = runner_otf.scenario.scenario_id
+                    old_scenario_id = new_scenario_id.replace(f"_ego{ego_obstacle_id}", "")
+
+                    new_parquet_files = list(folder.glob(f"{new_scenario_id}_*.parquet"))
+
+                    if not new_parquet_files:
+                        old_parquet_files = list(folder.glob(f"{old_scenario_id}_*.parquet"))
+
+                        if old_parquet_files:
+                            for old_file in old_parquet_files:
+                                new_file = folder / old_file.name.replace(
+                                    old_scenario_id,
+                                    new_scenario_id,
+                                    1,
+                                )
+
+                                shutil.copy2(old_file, new_file)
+
+                                print(f"Copied: {old_file.name} -> {new_file.name}")
+                        else:
+                            print(
+                                f"WARNING: No parquet files found for either "
+                                f"'{new_scenario_id}_*.parquet' or "
+                                f"'{old_scenario_id}_*.parquet'"
+                            )
+                            results.append((ego_obstacle_id, None, None))
+                            continue
+
                     create_and_save_scenario_tensors(
                         scenario_name=runner_otf.scenario.scenario_id,
                         expert_trajectory_ground_truth=runner_otf.ego_vehicle_trajectory_groundtruth,
@@ -1082,6 +1116,7 @@ def _worker_run_otf_dc(scenario_path, seed, result_queue):
                         ccs=None,
                         should_save=True,
                     )
+
                     results.append((ego_obstacle_id, None, None))
                     continue
                 driving_corridors = list(runner_otf.run_otf_dc(min_violation=False))
