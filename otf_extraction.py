@@ -1073,9 +1073,8 @@ def _worker_run_otf_dc(scenario_path, seed, result_queue):
                 runner_otf = Runner(
                     scenario_path=scenario_path, ego_obstacle_id=ego_obstacle_id, base_scenario=base_scenario
                 )
+                runner_otf.scenario.scenario_id = f"{runner_otf.scenario.scenario_id}_ego{ego_obstacle_id}"
                 if config.ONLY_UPDATE_SCENARIO_TENSORS:
-                    runner_otf.scenario.scenario_id = f"{runner_otf.scenario.scenario_id}_ego{ego_obstacle_id}"
-
                     # Check if parquet files use the new naming convention.
                     # If not, copy the files from the old naming convention.
                     folder = Path(config.folder_path_DF[0])
