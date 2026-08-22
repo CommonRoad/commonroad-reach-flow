@@ -28,8 +28,18 @@ plugins:
             TEMPLATE_RELATIONS: True
 
 nav:
-  - Home:
-      - "Overview": "index.md"
+  - Home: "index.md"
+  - Reachability Analysis:
+      - "Reachability Analysis": "reach/reachability_analysis.md"
+      - "Reach Nodes": "reach/reach_nodes.md"
+      - "Initializers": "reach/initializers.md"
+      - "Layers": "reach/layers.md"
+      - "Post-Processors": "reach/post_processors.md"
+      - "Frontiers": "reach/frontiers.md"
+  - Driving Corridors:
+      - "Driving Corridors": "driving_corridors/driving_corridors.md"
+      - "Driving Corridor Extraction": "driving_corridors/driving_corridor_extraction.md"
+      - "Cost Functions": "driving_corridors/cost_functions.md"
   - Python API Documentation:
       - "Collision Checker": "reference/collision_checker.md"
       - "Scenario": "reference/scenario.md"
