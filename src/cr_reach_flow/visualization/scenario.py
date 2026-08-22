@@ -24,6 +24,17 @@ def draw_with_slider(
     graph: core.graphs.DynamicReachGraph,
     clcs: CurvilinearCoordinateSystem,
 ) -> None:
+    """Draw the scenario with the reachable set over all time steps.
+
+    Creates an interactive plot with a slider to select a specific time step.
+
+    :param step_start: The first time step to show.
+    :param step_end: The last time step to show.
+    :param scenario: The scenario.
+    :param planning_problem: The planning problem.
+    :param graph: The reachability graph.
+    :param clcs: The curvilinear coordinate system of the reachable set.
+    """
     fig, ax = plt.subplots()
     step_slider = Slider(
         fig.add_axes([0.2, 0.1, 0.65, 0.03]),
@@ -52,10 +63,19 @@ def draw_with_reach_set(
     clcs: CurvilinearCoordinateSystem,
     ax: Axes,
 ) -> None:
-    """Draw the scenario with the reachable set."""
+    """Draw the scenario with the reachable set.
+
+    :param step: The time step to show.
+    :param scenario: The scenario.
+    :param planning_problem: The planning problem.
+    :param graph: The reachability graph.
+    :param clcs: The curvilinear coordinate system of the reachable set.
+    :param ax: The matplotlib axes to draw on.
+    """
     # draw scenario
     draw_params = MPDrawParams()
     draw_params.time_begin = step
+    draw_params.dynamic_obstacle.show_label = True
     rnd = MPRenderer(draw_params, ax=ax)
     scenario.draw(rnd)
     planning_problem.draw(rnd)
@@ -79,7 +99,15 @@ def draw_with_regions(
     clcs: CurvilinearCoordinateSystem,
     ax: Axes,
 ) -> None:
-    """Draw the scenario with the lanelet regions."""
+    """Draw the scenario with the lanelet regions.
+
+    :param step: The time step to show.
+    :param scenario: The scenario.
+    :param planning_problem: The planning problem.
+    :param regions: The lanelet regions.
+    :param clcs: The curvilinear coordinate system of the regions.
+    :param ax: The matplotlib axes to draw on.
+    """
     # draw scenario
     draw_params = MPDrawParams()
     draw_params.time_begin = step
@@ -103,10 +131,13 @@ def draw_with_regions(
 def convert_to_cartesian_polygons(
     rectangle: Tuple[float, float, float, float], CLCS: CurvilinearCoordinateSystem, split_wrt_angle: bool
 ) -> List[Polygon]:
-    """Converts a curvilinear rectangle into list of cartesian polygons.
+    """Converts a curvilinear rectangle into list of Cartesian polygons.
 
-    If split_wrt_angle is set to True, the converted rectangle will be recursively split if its upper and lower edges
-    have a difference in angle greater than the threshold. This is to smoothen the plotting.
+    :param rectangle: The rectangle in curvilinear coordinates.
+    :param CLCS: The curvilinear coordinate system.
+    :param split_wrt_angle: If True, the converted rectangle will be recursively split if its upper and lower edges
+        have a difference in angle greater than the threshold. This is to smoothen the plotting.
+    :return: The list of Cartesian polygons.
     """
     p_lon_min, p_lat_min, p_lon_max, p_lat_max = rectangle
 
