@@ -47,6 +47,7 @@ template <nodes::concepts::BaseSetRepresented T> class FilteringDrivingCorridorE
     /**
      * Extract driving corridors from the reachability graph.
      *
+     * We prioritize corridors with the lowest cost according to the given cost function.
      * Corridors already returned by a previous call to this function or extract_with_costs are filtered out.
      *
      * @param component_graph The reachability graph.
@@ -59,6 +60,7 @@ template <nodes::concepts::BaseSetRepresented T> class FilteringDrivingCorridorE
     /**
      * Extract driving corridors from the given component graph and determine their cost.
      *
+     * We prioritize the corridors with the lowest cost according to the given cost function.
      * Corridors already returned by a previous call to this function or extract_with_costs are filtered out.
      *
      * @param component_graph The component graph.

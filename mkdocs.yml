@@ -38,7 +38,7 @@ nav:
       - "Frontiers": "reach/frontiers.md"
   - Driving Corridors:
       - "Driving Corridors": "driving_corridors/driving_corridors.md"
-      - "Driving Corridor Extraction": "driving_corridors/driving_corridor_extraction.md"
+      - "Driving Corridor Extractors": "driving_corridors/driving_corridor_extractors.md"
       - "Cost Functions": "driving_corridors/cost_functions.md"
   - Python API Documentation:
       - "Collision Checker": "reference/collision_checker.md"

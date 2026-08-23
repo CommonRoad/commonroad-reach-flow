@@ -69,15 +69,19 @@ template <typename T> class DrivingCorridorExtractor {
     /**
      * Extract driving corridors from the given component graph.
      *
+     * We prioritize the corridors with the lowest cost according to the given cost function.
+     *
      * @param component_graph The component graph.
      * @param max_corridors The maximum number of corridors to extract.
-     * @return The extracted driving corridors.
+     * @return The extracted driving corridors ordered by increasing cost.
      */
     std::vector<DrivingCorridor<T>> extract(const graphs::ComponentGraph<T> &component_graph,
                                             int max_corridors = std::numeric_limits<int>::max());
 
     /**
      * Extract driving corridors from the given component graph and determine their cost.
+     *
+     * We prioritize the corridors with the lowest cost according to the given cost function.
      *
      * @param component_graph The component graph.
      * @param max_corridors The maximum number of corridors to extract.
