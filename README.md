@@ -1,5 +1,16 @@
 ## CommonRoad-Reach-Flow: A Modular Toolbox for Specification-Compliant Reachability Analysis of Automated Vehicles
 
+Reachability analysis has gained increasing popularity in motion planning and safeguarding of automated vehicles.
+Restricting the search space of the motion planner to the reachable set of the ego vehicle can significantly accelerate planning, as it eliminates many infeasible solutions a priori.
+In particular, in critical scenarios, where the solution space is much smaller than the unconstrained search space, this approach keeps planning times manageable.
+CommonRoad-Reach-Flow is a Python package with a C++ backend that provides a modular toolbox for computing reachable sets in traffic scenarios.
+The key features of the toolbox are:
+
+- Computation of collision-free and rule-compliant reachable sets
+- Extraction of driving corridors (subsets corresponding to one high-level maneuver) from the reachable set
+- Best-first reachability analysis to provide a first driving corridor quickly
+- Flexible configuration of the reachability analysis by the composition of several processing layers
+
 ### System Requirements
 
 The software is written in Python 3.10 and C++-20, and was tested on Ubuntu 22.04.
@@ -149,3 +160,17 @@ The scenarios themselves are located in the `./scenarios/` directory.
 ### Development
 
 Check out the [README_FOR_DEVS](./readme/README_FOR_DEVS.md) for information on setting up your development environment.
+
+### References
+
+#### Collision-Free Reachability Analysis
+
+S. Söntges and M. Althoff, "Computing the Drivable Area of Autonomous Road Vehicles in Dynamic Road Scenes," IEEE Transactions on Intelligent Transportation Systems, vol. 19, no. 6, pp. 1855–1866, 2018, doi: [10.1109/TITS.2017.2742141](https://doi.org/10.1109/TITS.2017.2742141).
+
+#### Rule-Compliant Reachability Analysis
+
+F. Lercher and M. Althoff, "Specification-Compliant Reachability Analysis for Autonomous Vehicles Using On-the-Fly Model Checking," in Proc. of the IEEE Intelligent Vehicles Symposium (IV), 2024, pp. 1484–1491. doi: [10.1109/IV55156.2024.10588549](https://doi.org/10.1109/IV55156.2024.10588549).
+
+#### Best-First Reachability Analysis for Driving Corridors
+
+F. Lercher and M. Althoff, "Efficient Driving Corridor Extraction for Autonomous Vehicles Using Best-First Reachability Analysis," in Proc. of the IEEE International Conference on Intelligent Transportation Systems (ITSC), 2025, pp. 407–414. doi: [10.1109/ITSC60802.2025.11423713](https://doi.org/10.1109/ITSC60802.2025.11423713).
