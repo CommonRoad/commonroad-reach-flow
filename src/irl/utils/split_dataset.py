@@ -83,30 +83,45 @@ def verify_directory_state(dir_path: Path, planned_files: list, split_label: str
     return True
 
 
-def get_companion_files(comp_graph_file: Path) -> list[Path]:
+_REQUIRED_SUFFIXES = (
+    "_ConnCompGraph.parquet",
+    "_Obstacles.pt",
+    "_ReachGraph.parquet",
+    "_RoadNetwork.pt",
+)
+
+
+def get_companion_files(comp_graph_file: Path) -> list[Path] | None:
     """
-    Given a *_ConnCompGraph.parquet file, return every file belonging to that
-    scenario: the ConnCompGraph file itself plus any tensor companions
-    (currently RoadNetwork.pt; extend this list as more companions are added,
-    e.g. Obstacles.pt).
+    Given a *_ConnCompGraph.parquet file, return the full set of files
+    belonging to that scenario/ego sample: ConnCompGraph, Obstacles,
+    ReachGraph, and RoadNetwork.
+
+    A sample is only valid if ALL FOUR files are present. If any one of
+    them is missing, this returns None and the caller must skip the
+    sample entirely.
     """
-    files = [comp_graph_file]
-
-    road_network_file = comp_graph_file.with_name(
-        comp_graph_file.name.replace("_ConnCompGraph.parquet", "_RoadNetwork.pt")
-    )
-    if road_network_file.exists():
-        files.append(road_network_file)
-    else:
-        print(f"Warning: no companion road network file found for {comp_graph_file.name}")
-
-    obstacles_file = comp_graph_file.with_name(comp_graph_file.name.replace("_ConnCompGraph.parquet", "_Obstacles.pt"))
-    if obstacles_file.exists():
-        files.append(obstacles_file)
-    else:
-        print(f"Warning: no companion obstacle file found for {comp_graph_file.name}")
-
+    files = []
+    for suffix in _REQUIRED_SUFFIXES:
+        candidate = comp_graph_file.with_name(comp_graph_file.name.replace("_ConnCompGraph.parquet", suffix))
+        if not candidate.exists():
+            print(
+                f"Warning: missing '{suffix}' for sample "
+                f"{comp_graph_file.name.replace('_ConnCompGraph.parquet', '')} - skipping sample"
+            )
+            return None
+        files.append(candidate)
     return files
+
+
+def filter_complete_samples(comp_graph_files: list[Path]) -> list[Path]:
+    """Keep only ConnCompGraph files whose full companion set (Obstacles,
+    ReachGraph, RoadNetwork) is present. Skips (and warns about) the rest."""
+    complete = [f for f in comp_graph_files if get_companion_files(f) is not None]
+    n_skipped = len(comp_graph_files) - len(complete)
+    if n_skipped:
+        print(f"-> Skipped {n_skipped} incomplete sample(s) (missing one or more companion files)")
+    return complete
 
 
 def parse_scenario_and_ego(comp_graph_file: Path) -> tuple[str, str]:
@@ -272,6 +287,10 @@ def train_val_test_split(
 
     print(f"Found {len(source_files)} {file_format} files in {dataset_dir}")
 
+    source_files = filter_complete_samples(source_files)
+    if len(source_files) == 0:
+        raise ValueError(f"No complete samples (all 4 companion files present) found in {dataset_dir}")
+
     # Group by scenario_id, then balance-assign whole groups to splits
     scenario_groups = group_files_by_scenario(source_files)
     print(
@@ -390,6 +409,10 @@ def create_training_subset(
         train_files = [Path(p) for p in train_files]
         if len(train_files) == 0:
             raise ValueError("train_files was provided but is empty")
+
+    train_files = filter_complete_samples(train_files)
+    if len(train_files) == 0:
+        raise ValueError("No complete samples (all 4 companion files present) found")
 
     print("=" * 60)
     print("Creating training subset")
