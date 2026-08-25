@@ -16,6 +16,11 @@ import pandas as pd
 import torch
 
 _SCENARIO_EGO_RE = re.compile(r"^(?P<scenario_id>.+)_ego(?P<ego_id>[^_]+)$")
+_REQUIRED_SUFFIXES = (
+    "_ConnCompGraph.parquet",
+    "_Obstacles.pt",
+    "_RoadNetwork.pt",
+)
 
 
 def _tensor_dicts_equal(a: dict, b: dict) -> bool:
@@ -81,14 +86,6 @@ def verify_directory_state(dir_path: Path, planned_files: list, split_label: str
             )
 
     return True
-
-
-_REQUIRED_SUFFIXES = (
-    "_ConnCompGraph.parquet",
-    "_Obstacles.pt",
-    "_ReachGraph.parquet",
-    "_RoadNetwork.pt",
-)
 
 
 def get_companion_files(comp_graph_file: Path) -> list[Path] | None:
