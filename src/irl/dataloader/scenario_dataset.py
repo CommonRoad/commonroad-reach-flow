@@ -2,6 +2,7 @@
 ScenarioDataset and related classes for loading ReachGraphMDP environments from parquet and pt files.
 """
 
+import pickle as pickle_module
 from collections import namedtuple
 from pathlib import Path
 
@@ -32,6 +33,13 @@ Attributes:
     reward: torch.Tensor - reward vector of shape (n_states,)
     initial_state_distribution: torch.distributions.Categorical - initial state distribution
 """
+
+
+class CorruptedScenarioError(Exception):
+    """Raised when a scenario's underlying files (parquet, road network, obstacles)
+    fail to load or deserialize, e.g. due to an incomplete/corrupted save."""
+
+    pass
 
 
 class ScenarioDataset:
@@ -137,8 +145,19 @@ class ScenarioDataset:
 
             return scenario_item
 
+        except (pickle_module.UnpicklingError, EOFError, RuntimeError) as e:
+            # torch.load on a truncated/corrupted .pt file typically raises
+
+            # UnpicklingError, EOFError, or a RuntimeError from the C++ side
+
+            raise CorruptedScenarioError(f"Corrupted or unreadable scenario data at {parquet_filepath}: {e}") from e
+
         except Exception as e:
-            raise RuntimeError(f"Failed to load scenario from {parquet_filepath}: {str(e)}") from e
+            # anything else is a real bug - don't mask it as "corrupted"
+
+            raise RuntimeError(f"Failed to load scenario from {parquet_filepath}: {e}") from e
+
+        return ScenarioItem(...)
 
     def get_by_filename(self, filename: str) -> ScenarioItem:
         """

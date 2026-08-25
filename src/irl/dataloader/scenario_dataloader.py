@@ -12,7 +12,7 @@ from typing import List, Optional, Union
 
 import tqdm
 
-from irl.dataloader.scenario_dataset import ScenarioDataset, ScenarioItem
+from irl.dataloader.scenario_dataset import CorruptedScenarioError, ScenarioDataset, ScenarioItem
 from irl.expert_trajectories import generate_demonstrations
 from irl.utils import config
 from irl.value_iteration import ValueIterationAgent
@@ -243,7 +243,11 @@ class ScenarioDataLoader:
         dataset = getattr(self, f"{dataset_type}_dataset")
         scores = {}
         for idx in tqdm.tqdm(range(len(dataset)), desc=f"Scoring {dataset_type} difficulty"):
-            scenario_item = self.get_scenario(dataset_type, idx)
+            try:
+                scenario_item = self.get_scenario(dataset_type, idx)
+            except CorruptedScenarioError as e:
+                print(f"Warning: skipping corrupted {dataset_type} scenario at idx {idx}: {e}")
+                continue
             scores[idx] = self._compute_difficulty(scenario_item)
 
         cache_path.parent.mkdir(parents=True, exist_ok=True)
@@ -489,7 +493,11 @@ class ScenarioDataLoader:
         iterator = tqdm.tqdm(indices) if show_progress else indices
 
         for idx in iterator:
-            scenario_item = self.get_scenario("train", idx)
+            try:
+                scenario_item = self.get_scenario("train", idx)
+            except CorruptedScenarioError as e:
+                print(f"Warning: skipping corrupted train scenario at idx {idx}: {e}")
+                continue
 
             if generate_demonstrations_flag:
                 demonstrations = self.get_demonstrations(
@@ -520,7 +528,11 @@ class ScenarioDataLoader:
         iterator = tqdm.tqdm(range(len(self.val_dataset))) if show_progress else range(len(self.val_dataset))
 
         for idx in iterator:
-            scenario_item = self.get_scenario("val", idx)
+            try:
+                scenario_item = self.get_scenario("val", idx)
+            except CorruptedScenarioError as e:
+                print(f"Warning: skipping corrupted val scenario at idx {idx}: {e}")
+                continue
             yield scenario_item
 
     def iterate_test(self, show_progress=True, source_filter: Optional[str] = None):
@@ -537,7 +549,11 @@ class ScenarioDataLoader:
 
         iterator = tqdm.tqdm(indices) if show_progress else indices
         for idx in iterator:
-            yield self.get_scenario("test", idx)
+            try:
+                yield self.get_scenario("test", idx)
+            except CorruptedScenarioError as e:
+                print(f"Warning: skipping corrupted test scenario at idx {idx}: {e}")
+                continue
 
     def get_test_source_names(self) -> List[str]:
         """Unique source dataset names present in the test split, in first-seen order."""
