@@ -403,7 +403,7 @@ class Runner:
     scenario: Scenario
     world: World
     planning_problem: PlanningProblem
-    ego_vehicle_trajectory_groundtruth: Trajectory
+    ego_vehicle_trajectory_groundtruth_curvilinear: Trajectory
     ccs: pycrccosy.CurvilinearCoordinateSystem
     collision_checker: pycrcc.CollisionChecker
     specs: List[str]
@@ -545,7 +545,9 @@ class Runner:
         self.ccs = CurvilinearCoordinateSystem(route.reference_path, CLCSParams())
 
         # Convert ego vehicle trajectory from cartesian to curvilinear coordinates
-        self.ego_vehicle_trajectory_groundtruth = self._convert_trajectory_to_curvilinear(
+        self.ego_vehicle_trajectory_groundtruth_cartesian = ego_trajectory_cartesian
+        # TODO: don't use curvilinear trajectory anymore - only stay in cartesian
+        self.ego_vehicle_trajectory_groundtruth_curvilinear = self._convert_trajectory_to_curvilinear(
             ego_trajectory_cartesian, self.ccs, route.reference_path
         )
 
@@ -558,7 +560,7 @@ class Runner:
         self.specs = []
         # close the lane next to the ego vehicle trajectory - only needed for highD scenarios
         if "highd" in config.xml_scenario_folder.lower():
-            adjacent_lanelet_id = self._get_adjacent_lanelet(self.ego_vehicle_trajectory_groundtruth)
+            adjacent_lanelet_id = self._get_adjacent_lanelet(self.ego_vehicle_trajectory_groundtruth_curvilinear)
 
             if adjacent_lanelet_id is not None:
                 random_step = np.random.randint(self.step_start + 2, self.step_end)
@@ -716,7 +718,8 @@ class Runner:
                     component_graph,
                     driving_corridor_list,
                     scenario_name=self.scenario.scenario_id,
-                    expert_trajectory_ground_truth=self.ego_vehicle_trajectory_groundtruth,
+                    expert_trajectory_ground_truth_curvilinear=self.ego_vehicle_trajectory_groundtruth_curvilinear,
+                    expert_trajectory_ground_truth_cartesian=self.ego_vehicle_trajectory_groundtruth_cartesian,
                     expert_initial_state=self.ego_vehicle.initial_state,
                     scenario=self.scenario,
                     ccs=self.ccs,
@@ -1109,7 +1112,7 @@ def _worker_run_otf_dc(scenario_path, seed, result_queue):
 
                     create_and_save_scenario_tensors(
                         scenario_name=runner_otf.scenario.scenario_id,
-                        expert_trajectory_ground_truth=runner_otf.ego_vehicle_trajectory_groundtruth,
+                        expert_trajectory_ground_truth=runner_otf.ego_vehicle_trajectory_groundtruth_curvilinear,
                         expert_initial_state=runner_otf.ego_vehicle.initial_state,
                         scenario=runner_otf.scenario,
                         ccs=None,
@@ -1120,7 +1123,7 @@ def _worker_run_otf_dc(scenario_path, seed, result_queue):
                     continue
                 driving_corridors = list(runner_otf.run_otf_dc(min_violation=False))
                 n_corridors = len(driving_corridors)
-                traj_len = len(runner_otf.ego_vehicle_trajectory_groundtruth.state_list)
+                traj_len = len(runner_otf.ego_vehicle_trajectory_groundtruth_curvilinear.state_list)
                 results.append((ego_obstacle_id, n_corridors, traj_len))
             except Exception as e:
                 results.append((ego_obstacle_id, None, None))

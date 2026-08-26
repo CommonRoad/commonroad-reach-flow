@@ -167,14 +167,14 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
             Edit config.py if these features change. oft_extraction.py also needs to be changed manually
         """
         self.training_features = [
-            "p_lon_max_bb",
-            "p_lon_min_bb",
-            "p_lat_max_bb",
-            "p_lat_min_bb",
-            "v_lon_max_bb",
-            "v_lon_min_bb",
-            "v_lat_max_bb",
-            "v_lat_min_bb",
+            "p_lon_max_bb_cartesian",
+            "p_lon_min_bb_cartesian",
+            "p_lat_max_bb_cartesian",
+            "p_lat_min_bb_cartesian",
+            "v_lon_max_bb_cartesian",
+            "v_lon_min_bb_cartesian",
+            "v_lat_max_bb_cartesian",
+            "v_lat_min_bb_cartesian",
         ]
         return len(self.training_features)
 
