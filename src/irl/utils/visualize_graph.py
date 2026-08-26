@@ -869,20 +869,21 @@ def visualize_scenario(base_path, scenario_name):
     print("VISUALIZING REACH GRAPH")
     print("=" * 60)
 
-    # Create reach graph
-    G_reach, df_reach, reach_node_data = create_reach_graph_from_dataframe_file(reach_file)
+    if reach_file.is_file():
+        # Create reach graph
+        G_reach, df_reach, reach_node_data = create_reach_graph_from_dataframe_file(reach_file)
 
-    # Print statistics
-    print_reach_graph_stats(G_reach, df_reach, reach_node_data)
+        # Print statistics
+        print_reach_graph_stats(G_reach, df_reach, reach_node_data)
 
-    # Visualize (with scenario name in prefix)
-    visualize_reach_graph(
-        G_reach,
-        df_reach,
-        reach_node_data,
-        output_prefix=f"{scenario_name}_reach_network_graph",
-        scenario_name=scenario_name,
-    )
+        # Visualize (with scenario name in prefix)
+        visualize_reach_graph(
+            G_reach,
+            df_reach,
+            reach_node_data,
+            output_prefix=f"{scenario_name}_reach_network_graph",
+            scenario_name=scenario_name,
+        )
 
     plt.show()
 
@@ -992,8 +993,8 @@ def compare_versions_of_comp_graph(path_one, path_two):
 if __name__ == "__main__":
     # How to create visulatizion for one specific scenario
     # Specify the scenario name
-    base_path = "../../../data/trajectories/dataframes/exid_csv_traj_static_costs"
-    scenario_name = "DEU_AachenBrand-1_501500_T-1649"
+    base_path = "../../../data/trajectories/dataframes/exiD_from_server_test"
+    scenario_name = "DEU_AachenBrand-1_4522050_T-22199_ego10524"
 
     # Visualize the scenario
     visualize_scenario(base_path, scenario_name)
