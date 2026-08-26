@@ -108,6 +108,15 @@ class ScenarioDataLoader:
         self.val_dataset, self.val_sources = self._init_dataset(self.val_folder, val_files, "val")
         self.test_dataset, self.test_sources = self._init_dataset(self.test_folder, test_files, "test")
 
+        # Filter out zero-difficulty scenarios
+        self.train_dataset, self.train_sources = self._filter_zero_difficulty(
+            self.train_dataset, self.train_sources, "train"
+        )
+        self.val_dataset, self.val_sources = self._filter_zero_difficulty(self.val_dataset, self.val_sources, "val")
+        self.test_dataset, self.test_sources = self._filter_zero_difficulty(
+            self.test_dataset, self.test_sources, "test"
+        )
+
         # Initialize caches
         self._env_cache = {}
         self._demo_cache = {}
@@ -126,6 +135,43 @@ class ScenarioDataLoader:
                 print(f"  Max: {max(difficulty_scores.values())}")
                 print(f"  Min: {min(difficulty_scores.values())}")
                 print(f"  Mean: {sum(difficulty_scores.values()) / len(difficulty_scores.values()):.4f}")
+
+    def _filter_zero_difficulty(self, dataset, sources, split_name):
+        """Drop scenarios with difficulty 0.0, where no state has >1 valid action."""
+        if dataset is None:
+            return dataset, sources
+
+        keep_filepaths, keep_sources = [], []
+        dropped = 0
+
+        for idx in tqdm.tqdm(range(len(dataset)), desc=f"Filtering zero-difficulty {split_name} scenarios"):
+            try:
+                scenario_item = dataset[idx]
+            except CorruptedScenarioError as e:
+                print(f"Warning: skipping corrupted {split_name} scenario at idx {idx}: {e}")
+                continue
+
+            if self._compute_difficulty(scenario_item) > 0.0:
+                keep_filepaths.append(dataset.parquet_filepaths[idx])
+                keep_sources.append(sources[idx])
+            else:
+                dropped += 1
+
+        if dropped:
+            print(
+                f"Dropped {dropped} zero-difficulty scenario(s) from {split_name} split "
+                f"({len(keep_filepaths)} remaining out of {len(dataset)})"
+            )
+
+        if not keep_filepaths:
+            return None, []
+
+        filtered_dataset = ScenarioDataset(
+            parquet_filepaths=keep_filepaths,
+            initial_state_distribution=self.initial_state_distribution,
+            render_mode=self.render_mode,
+        )
+        return filtered_dataset, keep_sources
 
     def _init_dataset(self, folders, filenames=None, split_name=""):
         existing = [(f, name, i) for i, (f, name) in enumerate(zip(folders, self.source_names)) if f.exists()]
@@ -221,6 +267,8 @@ class ScenarioDataLoader:
         branch_weight = float((n_valid_actions_per_state[n_valid_actions_per_state > 1] - 1).sum())
 
         # return {"difficulty": branch_weight / max(n_states, 1), "n_splits": n_splits, "n_states": n_states}
+        if branch_weight / max(n_states, 1) == 0:
+            print(f"Warning: No valid actions in {scenario_item.filename}")
         return branch_weight / max(n_states, 1)
 
     def _get_dataset_name(self):
