@@ -108,14 +108,15 @@ class ScenarioDataLoader:
         self.val_dataset, self.val_sources = self._init_dataset(self.val_folder, val_files, "val")
         self.test_dataset, self.test_sources = self._init_dataset(self.test_folder, test_files, "test")
 
-        # Filter out zero-difficulty scenarios
-        self.train_dataset, self.train_sources = self._filter_zero_difficulty(
-            self.train_dataset, self.train_sources, "train"
-        )
-        self.val_dataset, self.val_sources = self._filter_zero_difficulty(self.val_dataset, self.val_sources, "val")
-        self.test_dataset, self.test_sources = self._filter_zero_difficulty(
-            self.test_dataset, self.test_sources, "test"
-        )
+        if config.FILTER_ZERO_DIFFICULTY:
+            # Filter out zero-difficulty scenarios
+            self.train_dataset, self.train_sources = self._filter_zero_difficulty(
+                self.train_dataset, self.train_sources, "train"
+            )
+            self.val_dataset, self.val_sources = self._filter_zero_difficulty(self.val_dataset, self.val_sources, "val")
+            self.test_dataset, self.test_sources = self._filter_zero_difficulty(
+                self.test_dataset, self.test_sources, "test"
+            )
 
         # Initialize caches
         self._env_cache = {}

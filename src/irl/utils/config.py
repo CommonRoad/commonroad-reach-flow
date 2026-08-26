@@ -73,7 +73,7 @@ EARLY_STOPPING = False  # Enable or disable early stopping logic during training
 EARLY_STOPPING_ON_OPT_COLLAPSE = False  # stop training if the optimizer seems to have collapsed
 EARLY_STOPPING_PATIENCE = 5  # Number of epochs without improvement before stopping
 EARLY_STOPPING_DELTA = 1e-4  # Minimum validation improvement required to reset patience
-CURRICULUM_TRAINING = False
+CURRICULUM_TRAINING = True
 CURRICULUM_TOTAL_EPOCHS = (
     N_EPOCHS  # Total number of epochs until curriculum training should reach the full dataset size
 )
@@ -104,7 +104,7 @@ ACCEPTED_MAPS = [
 HEURISTIC = "trajectory"  # heuristic of deciding expert trajectory. Can be 'trajectory' or 'area'
 store_DF = GENERATE_DATA or True
 folder_path_DF = [  # for otf extraction, the first path is taken
-    "data/trajectories/dataframes/exiD_csv_traj_static_costs_normalized_center_of_lanelet_multiple_egos/",
+    "data/trajectories/dataframes/exiD_csv_traj_static_costs_normalized_center_of_lanelet_multiple_egos_2/",
     # "data/trajectories/dataframes/highD_csv_traj_static_costs_normalized/",
 ]
 
@@ -114,13 +114,14 @@ val_percentage = 0.2
 test_percentage = 0.1
 link_mode = "hardlink"  # "copy" to copy files, "hardlink" to create hard links (also saves disk space but may not be supported on all filesystems)
 data_fraction = [  # Fraction of the dataset to use, if you don't want to use all your data
-    1.0,
+    0.8,
     # 0.4,
 ]
 UPSAMPLING = [  # defines if a dataset has to be upsampled (not copied multiple times but in the dataloader being loaded n times)
     1,
     # 1
 ]
+FILTER_ZERO_DIFFICULTY = True
 
 if isinstance(data_fraction, (int, float)):
     data_fraction = [data_fraction] * len(folder_path_DF)
