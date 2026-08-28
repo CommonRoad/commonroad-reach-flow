@@ -20,6 +20,7 @@ _REQUIRED_SUFFIXES = (
     "_ConnCompGraph.parquet",
     "_Obstacles.pt",
     "_RoadNetwork.pt",
+    "_PlanningProblem.pt",
 )
 
 
