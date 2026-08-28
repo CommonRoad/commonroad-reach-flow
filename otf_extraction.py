@@ -23,7 +23,7 @@ import pandas as pd
 import torch
 from commonroad.common.file_reader import CommonRoadFileReader
 from commonroad.common.util import AngleInterval, Interval
-from commonroad.geometry.shape import Rectangle
+from commonroad.geometry.shape import Polygon
 from commonroad.planning.goal import GoalRegion
 from commonroad.planning.planning_problem import PlanningProblem, PlanningProblemSet
 from commonroad.scenario.scenario import Scenario
@@ -134,26 +134,37 @@ def _generate_next_seed(current_seed: int) -> int:
     return int(np.random.randint(0, 2**31 - 1))
 
 
-def _convert_final_state_to_goal_region(final_state):
+def _convert_final_state_to_goal_region(final_state, width=4.0, length=5.0):
     """
-    Convert a final state from a trajectory to a GoalRegion.
-
-    GoalRegion requires:
-    - time_step as Interval
-    - position as Shape (Rectangle)
-    - velocity as optional Interval
-    - orientation as optional AngleInterval
-
-    :param final_state: The final state from a trajectory
-    :return: GoalRegion with the final state
+    Convert a final state from a trajectory to a GoalRegion using an
+    explicit Polygon (vehicle footprint at the final heading), instead
+    of a Rectangle shape.
     """
-    # Create a Rectangle around the final position with vehicle dimensions
-    width = 4.0  # vehicle width (meters)
-    length = 5.0  # vehicle length (meters)
     center = np.array(final_state.position)
-    goal_shape = Rectangle(length=length, width=width, center=center, orientation=0)
+    theta = final_state.orientation  # use the ACTUAL heading, not 0
 
-    # Create a copy of the final state and convert to goal format
+    # Corners of the vehicle footprint in the local (vehicle) frame
+    local_corners = np.array(
+        [
+            [length / 2, width / 2],
+            [length / 2, -width / 2],
+            [-length / 2, -width / 2],
+            [-length / 2, width / 2],
+            [length / 2, width / 2],  # close the polygon
+        ]
+    )
+
+    # Rotate by heading, translate to world position
+    rot = np.array(
+        [
+            [np.cos(theta), -np.sin(theta)],
+            [np.sin(theta), np.cos(theta)],
+        ]
+    )
+    world_corners = (rot @ local_corners.T).T + center
+
+    goal_shape = Polygon(vertices=world_corners)
+
     goal_state = copy.copy(final_state)
 
     # Convert time_step to Interval
@@ -490,6 +501,11 @@ class Runner:
             ego_obstacle.initial_state.slip_angle = 0.0
 
         ego_trajectory_cartesian = ego_obstacle.prediction.trajectory
+        # add initial state of the ego vehicle to ego vehicle trajectory
+        ego_trajectory_cartesian.state_list.insert(
+            0, ego_obstacle.initial_state.convert_state_to_state(ExtendedPMState())
+        )
+        ego_trajectory_cartesian.initial_time_step = 0
         if len(ego_trajectory_cartesian.state_list) < self.min_planning_problem_length:
             raise ValueError(
                 f"Obstacle {ego_obstacle_id} trajectory too short "
@@ -503,8 +519,12 @@ class Runner:
                 )
             self.planning_problem_length = len(ego_trajectory_cartesian.state_list)
             self.step_end = self.planning_problem_length - self.planning_cycle_steps
+        if len(ego_trajectory_cartesian.state_list) > (self.planning_problem_length - self.planning_cycle_steps):
+            # cut the state list
+            for state in ego_trajectory_cartesian.state_list[self.step_end + 1 :]:
+                ego_trajectory_cartesian.state_list.remove(state)
 
-        final_state = ego_trajectory_cartesian.final_state
+        final_state = ego_trajectory_cartesian.state_list[-1]
         goal_region = _convert_final_state_to_goal_region(final_state)
 
         self.planning_problem = PlanningProblem(
@@ -527,11 +547,6 @@ class Runner:
 
         # remove the chosen ego from the scenario so it isn't treated as an obstacle
         self.scenario.remove_obstacle(ego_obstacle)
-        # add initial state of the ego vehicle to ego vehicle trajectory
-        ego_trajectory_cartesian.state_list.insert(
-            0, ego_obstacle.initial_state.convert_state_to_state(ExtendedPMState())
-        )
-        ego_trajectory_cartesian.initial_time_step = 0
 
         self.ego_vehicle = ego_obstacle
 
@@ -713,6 +728,12 @@ class Runner:
 
             for corridor in driving_corridors:  # left as an iterator in case of multiple corridors
                 driving_corridor_list.append(corridor)
+
+        # if len(driving_corridor_list) > 1:
+        #     draw_with_slider_and_ego(
+        #         self.step_start, self.step_end, self.scenario, self.planning_problem, self.ego_vehicle, graph,
+        #         self.ccs
+        #     )
 
         try:  # Save CVS of ConnCompGraph, only when more than 1 driving corridor was found
             if config.GENERATE_DATA and 1 < len(driving_corridor_list) <= config.MAX_CORRIDORS_PER_SCENARIO:
@@ -1129,8 +1150,7 @@ def _worker_run_otf_dc(scenario_path, seed, result_queue):
                         ccs=runner_otf.ccs,
                         should_save=True,
                     )
-
-                    results.append((ego_obstacle_id, None, None))
+                    results.append((ego_obstacle_id, 9999, 9999))
                     continue
                 driving_corridors = list(runner_otf.run_otf_dc(min_violation=False))
                 n_corridors = len(driving_corridors)
@@ -1215,7 +1235,10 @@ def identify_driving_corridors():
                             print(
                                 "In mode to only save tensors, no reach analysis was done and no connected components were created"
                             )
-                            print("Created and saved tensors for nearest obstacles and road network")
+                            results = payload
+                            for r in results:
+                                if r[1] == 9999 and r[2] == 9999:
+                                    print(f"Updated Scenario Encoder Input tensors for scenario {r[0]}")
                         else:
                             results = payload  # list of (ego_id, n_corridors, traj_len)
                             for r in results:
@@ -1244,8 +1267,9 @@ def identify_driving_corridors():
                     # Generate next seed for next retry (deterministically derived from current seed)
                     current_seed = _generate_next_seed(current_seed)
                     retries_generation -= 1
-                print(f"Found 0 or 1 corridors for ego vehicles {one_corridor}")
-                writer.add_scalar("Retries", 4 - retries_generation, i)
+                if not config.ONLY_UPDATE_SCENARIO_TENSORS:
+                    print(f"Found 0 or 1 corridors for ego vehicles {one_corridor}")
+                    writer.add_scalar("Retries", 4 - retries_generation, i)
 
             except Exception as e:
                 print(f"Error in scenario {scenario_name}: {e}")
@@ -1292,7 +1316,10 @@ def identify_driving_corridors():
                             print(
                                 "In mode to only save tensors, no reach analysis was done and no connected components were created"
                             )
-                            print("Created and saved tensors for nearest obstacles and road network")
+                            results = payload
+                            for r in results:
+                                if r[1] == 9999 and r[2] == 9999:
+                                    print(f"Updated Scenario Encoder Input tensors for scenario {r[0]}")
                         else:
                             results = payload  # list of (ego_id, n_corridors, traj_len)
                             for r in results:
@@ -1322,8 +1349,9 @@ def identify_driving_corridors():
                     current_seed = _generate_next_seed(current_seed)
                     retries_generation -= 1
 
-                print(f"Found 0 or 1 corridors for ego vehicles {one_corridor}")
-                writer.add_scalar("Retries", 4 - retries_generation, i)
+                if not config.ONLY_UPDATE_SCENARIO_TENSORS:
+                    print(f"Found 0 or 1 corridors for ego vehicles {one_corridor}")
+                    writer.add_scalar("Retries", 4 - retries_generation, i)
 
             except Exception as e:
                 print(f"Error in scenario {scenario_name}: {e}")
