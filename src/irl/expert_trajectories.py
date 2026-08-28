@@ -867,7 +867,7 @@ def create_and_save_scenario_tensors(
                 reference_path=reference_path,
                 ccs=ccs,
                 expert_trajectory_frame="curvilinear",  # or "cartesian"
-                save_path=f"data/plots/normalization/planning_problem/{stem}.png",
+                save_path=f"data/plots/normalization/planning_problem/goal_state/{stem}.png",
                 scenario_name=stem,
                 show=False,
             )
@@ -875,6 +875,7 @@ def create_and_save_scenario_tensors(
         # save tensor data as pytorch tensor
         road_network_path = f"{folder_path}{stem}_RoadNetwork.pt"
         obstacle_path = f"{folder_path}{stem}_Obstacles.pt"
+        planning_problem_path = f"{folder_path}{stem}_PlanningProblem.pt"
 
         if road_network_tensor is not None:
             torch.save(
@@ -897,6 +898,34 @@ def create_and_save_scenario_tensors(
                     "valid": torch.as_tensor(obstacle_tensor["valid"], dtype=torch.bool),
                 },
                 obstacle_path,
+            )
+
+        if planning_problem_tensor is not None:
+            torch.save(
+                {
+                    "initial_state": torch.as_tensor(planning_problem_tensor["initial_state"], dtype=torch.float32),
+                    "goal_position": torch.as_tensor(planning_problem_tensor["goal_position"], dtype=torch.float32),
+                    "goal_extent": torch.as_tensor(planning_problem_tensor["goal_extent"], dtype=torch.float32),
+                    "goal_shape_orientation": torch.as_tensor(
+                        planning_problem_tensor["goal_shape_orientation"], dtype=torch.float32
+                    ),
+                    "goal_orientation": torch.as_tensor(
+                        planning_problem_tensor["goal_orientation"], dtype=torch.float32
+                    ),
+                    "goal_orientation_present": torch.as_tensor(
+                        planning_problem_tensor["goal_orientation_present"], dtype=torch.bool
+                    ),
+                    "goal_time": torch.as_tensor(planning_problem_tensor["goal_time"], dtype=torch.float32),
+                    "goal_velocity": torch.as_tensor(planning_problem_tensor["goal_velocity"], dtype=torch.float32),
+                    "goal_velocity_present": torch.as_tensor(
+                        planning_problem_tensor["goal_velocity_present"], dtype=torch.bool
+                    ),
+                    "reference_path": torch.as_tensor(planning_problem_tensor["reference_path"], dtype=torch.float32),
+                    "reference_path_mask": torch.as_tensor(
+                        planning_problem_tensor["reference_path_mask"], dtype=torch.bool
+                    ),
+                },
+                planning_problem_path,
             )
 
 
@@ -1549,15 +1578,37 @@ def _extract_planning_problem_tensor(planning_problem, reference_path, R_cart, c
     initial_state[1:3] = R_cart.dot(initial_state[1:3] - cart_origin)
     initial_state[5] = initial_state[5] - cart_yaw
 
-    # ---- Goal region: exactly one state, Rectangle position ----
+    # ---- Goal region: exactly one state, Polygon position ----
     goal_state = planning_problem.goal.state_list[0]
+    goal_shape = goal_state.position  # Polygon
 
-    goal_shape = goal_state.position  # Rectangle
-    center = np.array(goal_shape.center, dtype=np.float32)
+    # Polygon shape: derive center, extent, and orientation from vertices
+    verts = np.array(goal_shape.vertices, dtype=np.float64)
+    # Drop the closing vertex if the polygon repeats the first point at the end
+    if len(verts) > 1 and np.allclose(verts[0], verts[-1]):
+        verts = verts[:-1]
+
+    center = verts.mean(axis=0).astype(np.float32)
+
+    # Orientation: angle of the edge from vertex 0 -> vertex 1
+    edge = verts[1] - verts[0]
+    shape_orientation = float(np.arctan2(edge[1], edge[0]))
+
+    # Extent: half-lengths along the local (rotated) rectangle axes
+    c, s = np.cos(-shape_orientation), np.sin(-shape_orientation)
+    rot_inv = np.array([[c, -s], [s, c]])
+    local_verts = (rot_inv @ (verts - center).T).T
+    goal_extent = np.array(
+        [
+            (local_verts[:, 0].max() - local_verts[:, 0].min()) / 2.0,
+            (local_verts[:, 1].max() - local_verts[:, 1].min()) / 2.0,
+        ],
+        dtype=np.float32,
+    )
+
     goal_position = R_cart.dot(center - cart_origin).astype(np.float32)
-    goal_extent = np.array([goal_shape.length / 2.0, goal_shape.width / 2.0], dtype=np.float32)
     # rectangle's own orientation (its heading), normalized into ego frame
-    goal_shape_orientation = float(goal_shape.orientation) - cart_yaw
+    goal_shape_orientation = shape_orientation - cart_yaw
 
     goal_orientation = np.zeros((2,), dtype=np.float32)
     goal_orientation_present = False
