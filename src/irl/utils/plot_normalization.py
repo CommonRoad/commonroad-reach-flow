@@ -353,14 +353,25 @@ def _plot_obstacles(
             )
 
 
-def _plot_expert_state(
-    ax: plt.Axes, expert_initial_state: Any, *, origin: np.ndarray, rotation: np.ndarray | None
+def _plot_state_marker(
+    ax: plt.Axes,
+    state: Any,
+    *,
+    origin: np.ndarray,
+    rotation: np.ndarray | None,
+    color: str = "gold",
+    edge_color: str = "black",
+    marker: str = "*",
+    size: float = 90,
+    arrow_color: str = "goldenrod",
+    label: str = "state",
+    zorder: int = 6,
 ) -> None:
-    position = _state_position_array(expert_initial_state)
+    position = _state_position_array(state)
     if position is None:
         return
 
-    orientation = float(getattr(expert_initial_state, "orientation", 0.0) or 0.0)
+    orientation = float(getattr(state, "orientation", 0.0) or 0.0)
     heading = np.array([np.cos(orientation), np.sin(orientation)], dtype=np.float32)
     arrow_length = 5.0
 
@@ -371,13 +382,13 @@ def _plot_expert_state(
     ax.scatter(
         position[0],
         position[1],
-        s=90,
-        color="gold",
-        marker="*",
-        edgecolors="black",
+        s=size,
+        color=color,
+        marker=marker,
+        edgecolors=edge_color,
         linewidths=0.8,
-        zorder=6,
-        label="expert initial state",
+        zorder=zorder,
+        label=label,
     )
     ax.quiver(
         position[0],
@@ -387,8 +398,25 @@ def _plot_expert_state(
         angles="xy",
         scale_units="xy",
         scale=1.0 / arrow_length,
-        color="goldenrod",
+        color=arrow_color,
         width=0.004,
+        zorder=zorder,
+    )
+
+
+def _plot_expert_state(
+    ax: plt.Axes, expert_initial_state: Any, *, origin: np.ndarray, rotation: np.ndarray | None
+) -> None:
+    _plot_state_marker(
+        ax,
+        expert_initial_state,
+        origin=origin,
+        rotation=rotation,
+        color="gold",
+        marker="*",
+        size=90,
+        arrow_color="goldenrod",
+        label="expert initial state",
         zorder=6,
     )
 
@@ -400,12 +428,91 @@ def _finish_axes(ax: plt.Axes, title: str) -> None:
     ax.legend(loc="best", fontsize=8)
 
 
+def _goal_region_vertices(goal_region: Any) -> list[np.ndarray]:
+    """Extract Cartesian polygon vertices for each goal state's position shape."""
+    polygons: list[np.ndarray] = []
+    if goal_region is None:
+        return polygons
+
+    for gstate in getattr(goal_region, "state_list", []) or []:
+        shape = getattr(gstate, "position", None)
+        if shape is None:
+            continue
+        try:
+            from irl.expert_trajectories import _shape_vertices_from_commonroad_shape
+
+            vertices = _shape_vertices_from_commonroad_shape(shape)
+        except Exception:
+            vertices = None
+        if vertices is None:
+            continue
+        vertices = np.asarray(vertices, dtype=np.float32)
+        if vertices.ndim == 2 and vertices.shape[0] >= 3:
+            polygons.append(vertices[:, :2])
+    return polygons
+
+
+def _plot_goal_region(
+    ax: plt.Axes,
+    goal_region: Any,
+    *,
+    origin: np.ndarray,
+    rotation: np.ndarray | None,
+    label: str = "goal region",
+) -> None:
+    polygons = _goal_region_vertices(goal_region)
+    for index, polygon in enumerate(polygons):
+        if rotation is not None:
+            polygon = _normalize_points(polygon, origin, rotation)
+        patch = plt.Polygon(
+            polygon,
+            closed=True,
+            facecolor="limegreen",
+            edgecolor="darkgreen",
+            alpha=0.35,
+            linewidth=1.5,
+            zorder=5,
+            label=label if index == 0 else None,
+        )
+        ax.add_patch(patch)
+
+
+def _plot_reference_path(
+    ax: plt.Axes,
+    reference_path: Any,
+    *,
+    origin: np.ndarray,
+    rotation: np.ndarray | None,
+    label: str = "reference path",
+) -> None:
+    if reference_path is None:
+        return
+    path = np.asarray(reference_path, dtype=np.float32)
+    if path.ndim != 2 or path.shape[0] < 2 or path.shape[1] < 2:
+        return
+    path = path[:, :2]
+    if rotation is not None:
+        path = _normalize_points(path, origin, rotation)
+    ax.plot(
+        path[:, 0],
+        path[:, 1],
+        color="royalblue",
+        linewidth=1.6,
+        linestyle="-.",
+        alpha=0.9,
+        zorder=4,
+        label=label,
+    )
+
+
 def plot_before_after_normalization(
     scenario: Any,
     expert_initial_state: Any,
     expert_trajectory_ground_truth: Any | None = None,
     ccs: Any = None,
     *,
+    planning_problem: Any | None = None,
+    reference_path: Any | None = None,
     expert_trajectory_frame: Literal["cartesian", "curvilinear"] = "cartesian",
     sp: int = 10,
     sl: int = 128,
@@ -421,6 +528,10 @@ def plot_before_after_normalization(
     road network, obstacles, and optional expert trajectory transformed by the exact
     translation + rotation around ``expert_initial_state`` that is currently used in
     ``src/irl/expert_trajectories.py``.
+
+    If ``planning_problem`` is provided, its initial state and goal region (position
+    shape only) are plotted alongside the scenario. If ``reference_path`` is provided
+    (an (N, 2) array), it is plotted as a polyline.
 
     If ``expert_trajectory_frame`` is ``"curvilinear"``, the trajectory positions are
     interpreted as ``(p_lon, p_lat)`` and are converted back to Cartesian coordinates via
@@ -451,6 +562,11 @@ def plot_before_after_normalization(
             expert_trajectory_ground_truth, trajectory_frame=expert_trajectory_frame, ccs=ccs
         )
 
+    planning_problem_initial_state = (
+        getattr(planning_problem, "initial_state", None) if planning_problem is not None else None
+    )
+    goal_region = getattr(planning_problem, "goal", None) if planning_problem is not None else None
+
     fig, axes = plt.subplots(1, 2, figsize=figsize, constrained_layout=True)
     ax_before, ax_after = axes
 
@@ -458,6 +574,21 @@ def plot_before_after_normalization(
     _plot_polyline_set(ax_before, road_network, color="0.45", alpha=0.85, linewidth=1.0, label="road network")
     _plot_obstacles(ax_before, obstacles, origin=origin, rotation=None)
     _plot_expert_state(ax_before, expert_initial_state, origin=origin, rotation=None)
+    _plot_goal_region(ax_before, goal_region, origin=origin, rotation=None)
+    _plot_reference_path(ax_before, reference_path, origin=origin, rotation=None)
+    if planning_problem_initial_state is not None:
+        _plot_state_marker(
+            ax_before,
+            planning_problem_initial_state,
+            origin=origin,
+            rotation=None,
+            color="deepskyblue",
+            marker="P",
+            size=80,
+            arrow_color="dodgerblue",
+            label="planning problem initial state",
+            zorder=6,
+        )
     if trajectory_raw is not None:
         ax_before.plot(
             trajectory_raw[:, 0],
@@ -473,6 +604,21 @@ def plot_before_after_normalization(
     _plot_polyline_set(ax_after, road_network_norm, color="0.45", alpha=0.85, linewidth=1.0, label="road network")
     _plot_obstacles(ax_after, obstacles, origin=origin, rotation=rotation)
     _plot_expert_state(ax_after, expert_initial_state, origin=origin, rotation=rotation)
+    _plot_goal_region(ax_after, goal_region, origin=origin, rotation=rotation)
+    _plot_reference_path(ax_after, reference_path, origin=origin, rotation=rotation)
+    if planning_problem_initial_state is not None:
+        _plot_state_marker(
+            ax_after,
+            planning_problem_initial_state,
+            origin=origin,
+            rotation=rotation,
+            color="deepskyblue",
+            marker="P",
+            size=80,
+            arrow_color="dodgerblue",
+            label="planning problem initial state",
+            zorder=6,
+        )
     if trajectory_raw is not None:
         trajectory_norm = _normalize_points(trajectory_raw, origin, rotation)
         ax_after.plot(

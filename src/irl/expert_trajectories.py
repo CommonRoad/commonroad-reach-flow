@@ -813,11 +813,13 @@ def _convert_curvilinear_velocity_bbox_to_cartesian(
 
 def create_and_save_scenario_tensors(
     scenario_name=None,
-    expert_trajectory_ground_truth: Trajectory = None,
+    expert_trajectory_ground_truth_curvilinear: Trajectory = None,
     expert_initial_state: InitialState = None,
     scenario=None,
     ccs=None,
     should_save=True,
+    planning_problem=None,
+    reference_path=None,
 ):
     """
     Function that gets the scenario and expert trajectory information and creates tensors of the nearest obstacles and the road network in the driving direction of the ego vehicle.
@@ -825,11 +827,13 @@ def create_and_save_scenario_tensors(
     The function directly saves the created Tensors.
 
     :param scenario_name: Name of the scenario - needed for filenames of the tensors
-    :param expert_trajectory_ground_truth: Ground truth trajectory of the ego vehicle (Curvilinear Coordinate System)
+    :param expert_trajectory_ground_truth_curvilinear: Ground truth trajectory of the ego vehicle (Curvilinear Coordinate System)
     :param expert_initial_state: Initial state of the ego vehicle (Cartesian Coordinate System)
     :param scenario: CommonRoad scenario containing lanelet network and dynamic obstacles
     :param ccs: Curvilinear coordinate system for coordinate conversions - can be None - if None, no transformation into curvilinear coordinates
     :param should_save: Whether to save the created tensors
+    :param planning_problem: CommonRoad Planning Problem to extract the initial state and goal region
+    :param reference_path: Reference path for the ego vehicle from the route planner
     """
     # Cartesian normalization: reference = expert_initial_state (Cartesian coordinates)
     cart_origin = None
@@ -844,8 +848,8 @@ def create_and_save_scenario_tensors(
     R_cart = _rotation_matrix(cart_yaw) if cart_origin is not None else None
 
     # create obstacle tensor and roadnetwork tensor for the scenario encoder
-    obstacle_tensor, road_network_tensor = create_scenario_tensors(
-        R_cart, cart_origin, cart_yaw, ccs, expert_initial_state, expert_trajectory_ground_truth, scenario
+    obstacle_tensor, road_network_tensor, planning_problem_tensor = create_scenario_tensors(
+        R_cart, cart_origin, cart_yaw, expert_initial_state, scenario, planning_problem, reference_path
     )
 
     if config.store_DF and should_save:
@@ -854,14 +858,16 @@ def create_and_save_scenario_tensors(
         stem = scenario_name if scenario_name is not None else config.time_at_computation
 
         # save plots of normalization
-        if config.verbose:
+        if config.verbose and expert_trajectory_ground_truth_curvilinear is not None:
             _, _ = plot_before_after_normalization(
                 scenario=scenario,
                 expert_initial_state=expert_initial_state,
-                expert_trajectory_ground_truth=expert_trajectory_ground_truth,  # optional
+                expert_trajectory_ground_truth=expert_trajectory_ground_truth_curvilinear,  # optional
+                planning_problem=planning_problem,
+                reference_path=reference_path,
                 ccs=ccs,
                 expert_trajectory_frame="curvilinear",  # or "cartesian"
-                save_path=f"data/plots/normalization/{stem}.png",
+                save_path=f"data/plots/normalization/planning_problem/{stem}.png",
                 scenario_name=stem,
                 show=False,
             )
@@ -900,8 +906,9 @@ def save_conncomp_graph_as_dataframe(
     scenario_name=None,
     expert_trajectory_ground_truth_curvilinear: Trajectory = None,
     expert_trajectory_ground_truth_cartesian: Trajectory = None,
-    expert_initial_state: InitialState = None,
     scenario=None,
+    planning_problem=None,
+    reference_path=None,
     ccs=None,
 ):
     """
@@ -915,16 +922,19 @@ def save_conncomp_graph_as_dataframe(
     :param scenario_name: Name of the current scenario, used to save the .parquet and .pt files
     :param expert_trajectory_ground_truth_curvilinear: Expert trajectory already converted to CCS coordinates
     :param expert_trajectory_ground_truth_cartesian: Original Cartesian expert trajectory before CCS conversion
-    :param expert_initial_state: Initial state of the expert vehicle in Cartesian Coordinate System
     :param scenario: CommonRoad scenario containing lanelet network (optional, for road network extraction)
+    :param planning_problem: CommonRoad Planning Problem to extract intial state and goal region for scenario encoder input
+    :param reference_path: Reference path of the ego vehicle created by the route planner
     :param ccs: Curvilinear coordinate system (for coordinate conversions for expert trajectory for connected components)
     :return: None
     """
     verbose = config.verbose
-    if expert_initial_state is None:
+    if expert_trajectory_ground_truth_cartesian is None or expert_trajectory_ground_truth_curvilinear is None:
         raise ValueError(
-            "expert_initial_state cannot be None, as we currently need the startpoint in cartesian coordinates!"
+            "Both expert_trajectory_ground_truth_cartesian and expert_trajectory_ground_truth_curvilinear cannot be None, as we currently need the trajectory in cartesian and curvilinear coordinates!"
         )
+
+    expert_initial_state = expert_trajectory_ground_truth_cartesian.state_list[0]
     print("=====Saving the Connected Component Graph as parquet and pt files=====")
     # map from ids in the reachability graph to vertices in the component graph
     reach_graph_ids_to_comp_graph_vertex = []
@@ -1365,12 +1375,19 @@ def save_conncomp_graph_as_dataframe(
 
         # create obstacle tensor and roadnetwork tensor for the scenario encoder
         create_and_save_scenario_tensors(
-            scenario_name, expert_trajectory_ground_truth_curvilinear, expert_initial_state, scenario, ccs, should_save
+            scenario_name,
+            expert_trajectory_ground_truth_curvilinear,
+            expert_initial_state,
+            scenario,
+            ccs,
+            should_save,
+            planning_problem,
+            reference_path,
         )
 
 
 def create_scenario_tensors(
-    R_cart, cart_origin, cart_yaw, ccs, expert_initial_state, expert_trajectory_ground_truth, scenario
+    R_cart, cart_origin, cart_yaw, expert_initial_state, scenario, planning_problem, reference_path
 ):
     """
     Create two Tensors representing the scenario. One tensor captures the nearest dynamic obstacles and the other the road network, both only for the driving direction of the ego vehicle.
@@ -1380,15 +1397,16 @@ def create_scenario_tensors(
     :param cart_origin: Origin of the cartesian coordinate system - being the original initial state of the ego vehicle
     :param cart_yaw: Yaw angle of the cartesian coordinate system
     :param expert_initial_state: Initial state of the ego vehicle (in Cartesian coordinates)
-    :param expert_trajectory_ground_truth: Ground truth trajectory of the ego vehicle (in Curvilinear coordinates)
     :param scenario: Commonroad Scenario
+    :param planning_problem: Commonroad Planning Problem to extract the initial state and goal region
+    :param reference_path: Reference path for the ego vehicle from the route planner
 
-    :returns Obstacle Tensor, Roadnetwork Tensor
+    :returns Obstacle Tensor, Roadnetwork Tensor, Planning Problem Tensor
     """
     # Extract road network information if scenario is provided
     road_network_tensor = None
     obstacle_tensor = None
-    if scenario is not None and expert_trajectory_ground_truth is not None:
+    if scenario is not None:
         print("=====Extracting road network information=====")
         # we use cartesian expert initial state as we want to stay in cartesian coordinate system
         initial_state = expert_initial_state
@@ -1479,13 +1497,115 @@ def create_scenario_tensors(
                         )
             except Exception as e:
                 print(f"Warning: Could not normalize obstacle trajectories: {e}")
-    elif scenario is None and expert_trajectory_ground_truth is not None:
+    elif scenario is None:
         print("Warning: Scenario not provided. Road network information will not be extracted.")
-    elif ccs is None and scenario is not None and expert_trajectory_ground_truth is not None:
-        print(
-            "Warning: Curvilinear coordinate system (CCS) not provided. Road network will be extracted in Cartesian coordinates."
+
+    planning_problem_tensor = None
+    if planning_problem is not None and reference_path is not None:
+        planning_problem_tensor = _extract_planning_problem_tensor(
+            planning_problem,
+            reference_path,
+            R_cart,
+            cart_origin,
+            cart_yaw,
         )
-    return obstacle_tensor, road_network_tensor
+    return obstacle_tensor, road_network_tensor, planning_problem_tensor
+
+
+def _extract_planning_problem_tensor(planning_problem, reference_path, R_cart, cart_origin, cart_yaw, rp_points=15):
+    """
+    Build a tensor representation of the planning problem: initial state,
+    goal region (single goal state, Rectangle shape), and reference path —
+    all normalized into the ego's local (rotated/translated) frame.
+
+    :param planning_problem: CommonRoad PlanningProblem
+    :param reference_path: (N, 2) array from the route planner
+    :param R_cart, cart_origin, cart_yaw: normalization params (same as elsewhere)
+    :param rp_points: fixed number of points to resample the reference path to
+
+    :returns dict with keys: initial_state, goal_position, goal_extent,
+             goal_orientation, goal_orientation_present, goal_time,
+             goal_velocity, goal_velocity_present,
+             reference_path, reference_path_mask
+    """
+    init = planning_problem.initial_state
+
+    def _get(attr, default=0.0):
+        val = getattr(init, attr, default)
+        return float(val) if val is not None else default
+
+    initial_state = np.array(
+        [
+            _get("time_step"),
+            init.position[0],
+            init.position[1],
+            _get("velocity"),
+            _get("acceleration"),
+            _get("orientation"),
+            _get("yaw_rate"),
+        ],
+        dtype=np.float32,
+    )
+    initial_state[1:3] = R_cart.dot(initial_state[1:3] - cart_origin)
+    initial_state[5] = initial_state[5] - cart_yaw
+
+    # ---- Goal region: exactly one state, Rectangle position ----
+    goal_state = planning_problem.goal.state_list[0]
+
+    goal_shape = goal_state.position  # Rectangle
+    center = np.array(goal_shape.center, dtype=np.float32)
+    goal_position = R_cart.dot(center - cart_origin).astype(np.float32)
+    goal_extent = np.array([goal_shape.length / 2.0, goal_shape.width / 2.0], dtype=np.float32)
+    # rectangle's own orientation (its heading), normalized into ego frame
+    goal_shape_orientation = float(goal_shape.orientation) - cart_yaw
+
+    goal_orientation = np.zeros((2,), dtype=np.float32)
+    goal_orientation_present = False
+    if getattr(goal_state, "orientation", None) is not None:
+        oi = goal_state.orientation
+        goal_orientation[:] = [oi.start - cart_yaw, oi.end - cart_yaw]
+        goal_orientation_present = True
+
+    ti = goal_state.time_step
+    goal_time = np.array([ti.start, ti.end], dtype=np.float32)
+
+    goal_velocity = np.zeros((2,), dtype=np.float32)
+    goal_velocity_present = False
+    if getattr(goal_state, "velocity", None) is not None:
+        vi = goal_state.velocity
+        goal_velocity[:] = [vi.start, vi.end]
+        goal_velocity_present = True
+
+    # ---- Reference path: resample to fixed length, then normalize ----
+    reference_path_tensor = np.zeros((rp_points, 2), dtype=np.float32)
+    reference_path_mask = np.zeros((rp_points,), dtype=bool)
+    if reference_path is not None and len(reference_path) > 0:
+        rp = np.asarray(reference_path, dtype=np.float64)
+        if len(rp) != rp_points:
+            cumdist = np.concatenate(([0.0], np.cumsum(np.linalg.norm(np.diff(rp, axis=0), axis=1))))
+            target = np.linspace(0.0, cumdist[-1], rp_points)
+            rp_resampled = np.stack(
+                [np.interp(target, cumdist, rp[:, 0]), np.interp(target, cumdist, rp[:, 1])], axis=1
+            )
+        else:
+            rp_resampled = rp
+        rp_resampled = R_cart.dot((rp_resampled - cart_origin).T).T
+        reference_path_tensor[:] = rp_resampled.astype(np.float32)
+        reference_path_mask[:] = True
+
+    return {
+        "initial_state": initial_state,
+        "goal_position": goal_position,
+        "goal_extent": goal_extent,
+        "goal_shape_orientation": goal_shape_orientation,
+        "goal_orientation": goal_orientation,
+        "goal_orientation_present": goal_orientation_present,
+        "goal_time": goal_time,
+        "goal_velocity": goal_velocity,
+        "goal_velocity_present": goal_velocity_present,
+        "reference_path": reference_path_tensor,
+        "reference_path_mask": reference_path_mask,
+    }
 
 
 def _calculate_distance_to_bounding_box(point, bbox_mins, bbox_maxs):

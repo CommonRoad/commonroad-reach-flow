@@ -1,4 +1,5 @@
 import os
+import re
 
 from irl.expert_trajectories import create_and_save_scenario_tensors
 
@@ -540,6 +541,7 @@ class Runner:
         route = route_planner.generate_reference_path_from_lanelet_network_and_planning_problem(
             self.scenario.lanelet_network, self.planning_problem
         )
+        self.ego_reference_path = route.reference_path
         self.predicate_config.route_lanelet_ids = route.lanelet_ids
         self.splitter_params.predicate_config = self.predicate_config
         self.ccs = CurvilinearCoordinateSystem(route.reference_path, CLCSParams())
@@ -720,8 +722,9 @@ class Runner:
                     scenario_name=self.scenario.scenario_id,
                     expert_trajectory_ground_truth_curvilinear=self.ego_vehicle_trajectory_groundtruth_curvilinear,
                     expert_trajectory_ground_truth_cartesian=self.ego_vehicle_trajectory_groundtruth_cartesian,
-                    expert_initial_state=self.ego_vehicle.initial_state,
                     scenario=self.scenario,
+                    planning_problem=self.planning_problem,
+                    reference_path=self.ego_reference_path,
                     ccs=self.ccs,
                 )
         except Exception as e:
@@ -1074,9 +1077,11 @@ def _worker_run_otf_dc(scenario_path, seed, result_queue):
         for ego_obstacle_id in candidate_ego_ids:
             try:
                 runner_otf = Runner(
-                    scenario_path=scenario_path, ego_obstacle_id=ego_obstacle_id, base_scenario=base_scenario
+                    scenario_path=scenario_path,
+                    ego_obstacle_id=ego_obstacle_id,
+                    base_scenario=base_scenario,
                 )
-                runner_otf.scenario.scenario_id = f"{runner_otf.scenario.scenario_id}_ego{ego_obstacle_id}"
+                runner_otf.scenario.scenario_id = f"{base_scenario.scenario_id}_ego{ego_obstacle_id}"
                 if config.ONLY_UPDATE_SCENARIO_TENSORS:
                     # Check if parquet files use the new naming convention.
                     # If not, copy the files from the old naming convention.
@@ -1085,10 +1090,14 @@ def _worker_run_otf_dc(scenario_path, seed, result_queue):
                     new_scenario_id = runner_otf.scenario.scenario_id
                     old_scenario_id = new_scenario_id.replace(f"_ego{ego_obstacle_id}", "")
 
-                    new_parquet_files = list(folder.glob(f"{new_scenario_id}_*.parquet"))
+                    new_parquet_files = list(
+                        folder.glob(f"{new_scenario_id}_*.parquet")
+                    )  # _* is needed for ConnComp and ReachGraph sub-fix
 
                     if not new_parquet_files:
-                        old_parquet_files = list(folder.glob(f"{old_scenario_id}_*.parquet"))
+                        old_parquet_files = [
+                            f for f in folder.glob(f"{old_scenario_id}_*.parquet") if not re.search(r"_ego\d+", f.name)
+                        ]
 
                         if old_parquet_files:
                             for old_file in old_parquet_files:
@@ -1112,10 +1121,12 @@ def _worker_run_otf_dc(scenario_path, seed, result_queue):
 
                     create_and_save_scenario_tensors(
                         scenario_name=runner_otf.scenario.scenario_id,
-                        expert_trajectory_ground_truth=runner_otf.ego_vehicle_trajectory_groundtruth_curvilinear,
+                        expert_trajectory_ground_truth_curvilinear=runner_otf.ego_vehicle_trajectory_groundtruth_curvilinear,
                         expert_initial_state=runner_otf.ego_vehicle.initial_state,
                         scenario=runner_otf.scenario,
-                        ccs=None,
+                        planning_problem=runner_otf.planning_problem,
+                        reference_path=runner_otf.ego_reference_path,
+                        ccs=runner_otf.ccs,
                         should_save=True,
                     )
 
