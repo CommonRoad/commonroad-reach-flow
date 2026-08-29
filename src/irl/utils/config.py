@@ -51,7 +51,7 @@ USE_TRANSFORMER = True  # Should a transformer be used as the Reward net
 N_TRAJECTORIES = 5
 DISCOUNT_FACTOR = 0.90
 ## IRL Training settings
-N_EPOCHS = 10  # Training on entire dataset
+N_EPOCHS = 12  # Training on entire dataset
 N_ITERATIONS_PER_SCENARIO = 5  # Training per scenario / datapoint - should be equal to the number of trajectories
 assert (
     N_TRAJECTORIES == N_ITERATIONS_PER_SCENARIO
@@ -74,13 +74,15 @@ EARLY_STOPPING_ON_OPT_COLLAPSE = False  # stop training if the optimizer seems t
 EARLY_STOPPING_PATIENCE = 5  # Number of epochs without improvement before stopping
 EARLY_STOPPING_DELTA = 1e-4  # Minimum validation improvement required to reset patience
 CURRICULUM_TRAINING = True
-CURRICULUM_TOTAL_EPOCHS = (
-    N_EPOCHS  # Total number of epochs until curriculum training should reach the full dataset size
-)
+CURRICULUM_TOTAL_EPOCHS = 10  # Total number of epochs until curriculum training should reach the full dataset size
 CURRICULUM_EASY_FLOOR = 0.2  # Minimum percentage of sampled easy scenarios - starting percentage of training data
+p_p_init_state = True
+p_p_goal_region = True
+p_p_reference_path = True
 ## Storage settings
 SAVE_NETWORK = True  # Bool if NN to be saved at end of training
 folder_path_net = "data/networks/"  # when not using relative paths, replace 'commonroad-reach-flow' with '..'
+save_wrong_test_scenarios = True  # Bool if wrong test scenarios should be saved for later analysis
 ## Plotting settings
 CMAP = "viridis"
 
@@ -97,14 +99,14 @@ MLFLOW_DIR = "../../mlflow/"
 
 
 # Expert trajectories settings
-xml_scenario_folder = "scenarios/exiD_converted/"
+xml_scenario_folder = "scenarios/exiD_converted_multiple_egos_reachable_goal/"
 ACCEPTED_MAPS = [
     []
 ]  # list of maps that are accepted for a dataset (is a list of lists, for each folder in folder_path_DF one list of accepted maps)
 HEURISTIC = "trajectory"  # heuristic of deciding expert trajectory. Can be 'trajectory' or 'area'
 store_DF = GENERATE_DATA or True
 folder_path_DF = [  # for otf extraction, the first path is taken
-    "data/trajectories/dataframes/exiD_csv_traj_static_costs_normalized_center_of_lanelet_multiple_egos_2/",
+    "data/trajectories/dataframes/exiD_csv_traj_static_costs_cartesian_planprob_enc_reachable_goal_region/",
     # "data/trajectories/dataframes/highD_csv_traj_static_costs_normalized/",
 ]
 
@@ -114,7 +116,7 @@ val_percentage = 0.2
 test_percentage = 0.1
 link_mode = "hardlink"  # "copy" to copy files, "hardlink" to create hard links (also saves disk space but may not be supported on all filesystems)
 data_fraction = [  # Fraction of the dataset to use, if you don't want to use all your data
-    0.8,
+    1.0,
     # 0.4,
 ]
 UPSAMPLING = [  # defines if a dataset has to be upsampled (not copied multiple times but in the dataloader being loaded n times)
