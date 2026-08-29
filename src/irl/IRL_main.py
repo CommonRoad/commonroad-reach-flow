@@ -373,6 +373,7 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
                 "obstacle_type_dim": obstacle_type_dim,
                 "obstacle_shape_points": obstacle_shape_points,
                 "obstacle_state_dim": obstacle_state_dim,
+                "planning_problem_initial_state_dim": 7,  # [time_step, x, y, velocity, acceleration, orientation, yaw_rate]
             }
             reward_net = TransformerRewardNetwork(
                 num_features=input_dim,
@@ -387,6 +388,7 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
                 obstacle_type_dim=hparams["obstacle_type_dim"],
                 obstacle_shape_points=hparams["obstacle_shape_points"],
                 obstacle_state_dim=hparams["obstacle_state_dim"],
+                planning_problem_initial_state_dim=hparams["planning_problem_initial_state_dim"],
             )
         else:
             reward_net = torch.nn.Sequential(
@@ -415,6 +417,7 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
                 "obstacle_type_dim": reward_net.obstacle_type_dim,
                 "obstacle_shape_points": reward_net.obstacle_shape_points,
                 "obstacle_state_dim": reward_net.obstacle_state_dim,
+                "planning_problem_initial_state_dim": reward_net.planning_problem_initial_state_dim,
             }
 
     if optimizer is None:
@@ -746,6 +749,7 @@ def run_test_phase(
     i_test = 0
     skipped_test_scenarios = 0
     found_trajectories_list = []
+    wrong = []
 
     with torch.no_grad():
         for scenario_item in dataloader.iterate_test(show_progress=True, source_filter=source_filter):
@@ -770,6 +774,8 @@ def run_test_phase(
                 print(f"[{label}] Scenario {mdp.parquet_file} skipped during testing (not counted in score).")
                 continue
             found_trajectories_list.append(agent_found_expert_traj)
+            if agent_found_expert_traj == 0:
+                wrong.append(mdp.parquet_file)
 
             writer.add_scalar(
                 f"Test/{label}/Expert_trajectory_Epoch{epoch_for_logging}", agent_found_expert_traj, i_test
@@ -779,6 +785,12 @@ def run_test_phase(
             i_test += 1
 
     expert_percentage = sum(found_trajectories_list) / len(found_trajectories_list) if found_trajectories_list else 0.0
+
+    if config.save_wrong_test_scenarios and wrong:
+        writer.add_text(
+            f"Wrong Predicted epoch {epoch_for_logging}",
+            "\n\n".join(wrong),
+        )
 
     print(f"[{label}] Test/Percentage_Expert_Trajectory_Found: {expert_percentage}")
     if label == "merged":

@@ -103,6 +103,25 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
         else:
             self.nearest_obstacles = None
 
+        planning_problem_path = comp_graph_path.with_name(
+            comp_graph_path.name.replace("_ConnCompGraph.parquet", "_PlanningProblem.pt")
+        )
+        if planning_problem_path.exists():
+            planning_problem_tensor = torch.load(planning_problem_path, weights_only=True)
+            self.planning_problem = {
+                "initial_state": planning_problem_tensor["initial_state"].to(torch.float32),
+                "goal_position": planning_problem_tensor["goal_position"].to(torch.float32),
+                "goal_extent": planning_problem_tensor["goal_extent"].to(torch.float32),
+                "goal_shape_orientation": planning_problem_tensor["goal_shape_orientation"].to(torch.float32),
+                "goal_orientation": planning_problem_tensor["goal_orientation"].to(torch.float32),
+                "goal_orientation_present": planning_problem_tensor["goal_orientation_present"].to(torch.bool),
+                "goal_time": planning_problem_tensor["goal_time"].to(torch.float32),
+                "goal_velocity": planning_problem_tensor["goal_velocity"].to(torch.float32),
+                "goal_velocity_present": planning_problem_tensor["goal_velocity_present"].to(torch.bool),
+                "reference_path": planning_problem_tensor["reference_path"].to(torch.float32),
+                "reference_path_mask": planning_problem_tensor["reference_path_mask"].to(torch.bool),
+            }
+
         if initial_state_distribution is None:
             self._initial_state_distribution = torch.distributions.Categorical(
                 torch.ones(self.n_states) / self.n_states

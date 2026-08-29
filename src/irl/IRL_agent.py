@@ -62,6 +62,28 @@ def _neighbors_tensors(env, device="cpu"):
     }
 
 
+def _planning_problem_tensors(env, device="cpu"):
+    base_env = env
+    while hasattr(base_env, "base_mdp"):
+        base_env = base_env.base_mdp
+    pp = getattr(base_env, "planning_problem", None)
+    if pp is None:
+        return None
+    return {
+        "initial_state": pp["initial_state"].unsqueeze(0).to(device),
+        "goal_position": pp["goal_position"].unsqueeze(0).to(device),
+        "goal_extent": pp["goal_extent"].unsqueeze(0).to(device),
+        "goal_shape_orientation": pp["goal_shape_orientation"].unsqueeze(0).to(device),
+        "goal_orientation": pp["goal_orientation"].unsqueeze(0).to(device),
+        "goal_orientation_present": pp["goal_orientation_present"].unsqueeze(0).to(device),
+        "goal_time": pp["goal_time"].unsqueeze(0).to(device),
+        "goal_velocity": pp["goal_velocity"].unsqueeze(0).to(device),
+        "goal_velocity_present": pp["goal_velocity_present"].unsqueeze(0).to(device),
+        "reference_path": pp["reference_path"].unsqueeze(0).to(device),
+        "reference_path_mask": pp["reference_path_mask"].unsqueeze(0).to(device),
+    }
+
+
 class MaximumEntropyDeepIRL:
     def __init__(
         self,
@@ -120,6 +142,7 @@ class MaximumEntropyDeepIRL:
 
         self._road_network = _road_network_tensors(self.env, device=self.device)
         self._obstacles = _neighbors_tensors(self.env, device=self.device)
+        self._planning_problem = _planning_problem_tensors(self.env, device=self.device)
 
         self.grad_clip_norm = grad_clip_norm
 
@@ -163,7 +186,10 @@ class MaximumEntropyDeepIRL:
             features_at_step = self.env.feature_matrix[feature_index]
             rewards_at_step.append(
                 self.reward_net(
-                    features_at_step.unsqueeze(0), road_network=self._road_network, obstacles=self._obstacles
+                    features_at_step.unsqueeze(0),
+                    road_network=self._road_network,
+                    obstacles=self._obstacles,
+                    planning_problem=self._planning_problem,
                 )
                 .flatten()
                 .detach()
@@ -298,7 +324,10 @@ class MaximumEntropyDeepIRL:
             if self.verbose:
                 print(f"{iteration + 1}/{self.iterations}", end=", ")
             reward_estimation = self.reward_net(
-                features, road_network=self._road_network, obstacles=self._obstacles
+                features,
+                road_network=self._road_network,
+                obstacles=self._obstacles,
+                planning_problem=self._planning_problem,
             ).flatten()
 
             with torch.no_grad():
@@ -387,7 +416,10 @@ class MaximumEntropyDeepIRL:
         }
 
         reward = self.reward_net(
-            features, road_network=self._road_network, obstacles=self._obstacles
+            features,
+            road_network=self._road_network,
+            obstacles=self._obstacles,
+            planning_problem=self._planning_problem,
         ).flatten()  # Final reward prediction
 
         return reward, metrics, learned_value_function
@@ -516,6 +548,7 @@ class MaximumEntropyDeepIRL:
                         "obstacle_type_dim": self.reward_net.obstacle_type_dim,
                         "obstacle_shape_points": self.reward_net.obstacle_shape_points,
                         "obstacle_state_dim": self.reward_net.obstacle_state_dim,
+                        "planning_problem_initial_state_dim": self.reward_net.planning_problem_initial_state_dim,
                     },
                     savepath,
                 )
@@ -565,6 +598,7 @@ def load_network_checkpoint(model_path=None):
         obstacle_type_dim = checkpoint.get("obstacle_type_dim", None)
         obstacle_shape_points = checkpoint.get("obstacle_shape_points", None)
         obstacle_state_dim = checkpoint.get("obstacle_state_dim", None)
+        planning_problem_initial_state_dim = checkpoint.get("planning_problem_initial_state_dim", None)
 
         # n_features in the checkpoint was saved before the 3D refactor and
         # may encode the old flat size (n_base * (1 + depth)).  Normalise it.
@@ -590,6 +624,7 @@ def load_network_checkpoint(model_path=None):
             obstacle_type_dim=obstacle_type_dim,
             obstacle_shape_points=obstacle_shape_points,
             obstacle_state_dim=obstacle_state_dim,
+            planning_problem_initial_state_dim=planning_problem_initial_state_dim,
         )
 
         try:
@@ -609,52 +644,4 @@ def load_network_checkpoint(model_path=None):
     optimizer.load_state_dict(checkpoint["optimizer_state_dict"])
     epoch = checkpoint["epoch"]
     print(f"  epoch={epoch}")
-    return model, optimizer, epoch
-
-
-def load_network_checkpoint_old(model_path=None):
-    """
-    Loads the IRL agent from a checkpoint file. The agent should then be able to continue training
-    Currently optimizer and reward net parameters are hardcoded
-    :param model_path: The path to the checkpoint file. If not specified, no loading possible
-    :type model_path: str
-    :return: A tuple containing the loaded model, the optimizer, and the last saved epoch.
-    :rtype: Tuple[torch.nn.Module, torch.optim.Optimizer, int]
-    """
-    assert model_path is not None, "Checkpoint path not specified"
-    if config.USE_TRANSFORMER:
-        print("Loading Transformer Reward Network")
-        # model parameters have to be hardcoded for the transformer
-        model = TransformerRewardNetwork(  # TODO central storage of architecture
-            num_features=8,
-            dim_model=64,  # Transformer hidden dimension
-            num_heads=4,  # Number of attention heads
-            num_layers=2,  # Number of transformer layers
-            dim_feedforward=128,  # FFN dimension
-            dropout=0.1,
-            use_positional_encoding=False,  # Not needed for single-token
-        )
-
-        try:
-            # Model path has to be hardcoded currently
-            # NB Ensure model path is set correctly before training
-            checkpoint = torch.load(model_path, weights_only=False)
-            model.load_state_dict(checkpoint["model_state_dict"])
-            optimizer = torch.optim.Adam(model.parameters(), lr=1e-3)  # copied from IRL_main
-
-        except Exception as e:
-            print(f"Error loading reward network: {e}")
-    else:
-        print("Loading Fully Connected Reward Network")
-        # A standard fully connected network can be loaded without declaring the parameters, since it is a standard torch.nn.Module
-        model = torch.nn.Module()
-
-        checkpoint = torch.load(model_path, weights_only=False)
-        model.load_state_dict(checkpoint["model_state_dict"])
-        optimizer = torch.optim.Adagrad(model.parameters(), lr=0.05)  # copied from IRL_main
-
-    optimizer.load_state_dict(state_dict=checkpoint["optimizer_state_dict"])
-    epoch = checkpoint["epoch"]
-
-    print(f"Checkpoint loaded from {model_path}, epoch: {epoch}.\n\tKeys: {checkpoint.keys()}")
     return model, optimizer, epoch
