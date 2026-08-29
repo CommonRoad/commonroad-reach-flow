@@ -488,6 +488,11 @@ class Runner:
             with open(rules_path, "r", encoding="utf-8") as f:
                 self.simplified_rules = json.load(f)
 
+        if "highD" not in config.xml_scenario_folder:
+            assert os.path.isfile(
+                rules_path
+            ), "Only HighD scenarios are allowed without rules. Please first create simplified rules for your scenario with the commonroad-rule-simplification module."
+
         # --- Build ego from the explicitly given obstacle id. No fallback search:
         # the caller is expected to have enumerated valid candidates up front (see
         # get_candidate_ego_obstacle_ids) and to skip/try-the-next-one on failure. ---
@@ -519,7 +524,9 @@ class Runner:
                 )
             self.planning_problem_length = len(ego_trajectory_cartesian.state_list)
             self.step_end = self.planning_problem_length - self.planning_cycle_steps
-        if len(ego_trajectory_cartesian.state_list) > (self.planning_problem_length - self.planning_cycle_steps):
+        if len(ego_trajectory_cartesian.state_list) > (
+            self.step_end - self.step_start + 1
+        ):  # we go from step start to step end, including both
             # cut the state list
             for state in ego_trajectory_cartesian.state_list[self.step_end + 1 :]:
                 ego_trajectory_cartesian.state_list.remove(state)
