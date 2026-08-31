@@ -554,6 +554,8 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
         i_val = 0
         skipped_val_scenarios = 0
         found_trajectories_list = []
+        distance_scores = []
+        first_to_reach_list = []
         maxent_deep_irl_val = None
         validation_phase_start = time.perf_counter()
         with torch.no_grad():  # Optimization: No gradients needed for final testing
@@ -574,16 +576,19 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
                 )
 
                 log_index = (epoch + already_trained_epochs) * dataset_sizes["val"] + i_val
-                agent_found_expert_traj = maxent_deep_irl_val.validate()
-                if agent_found_expert_traj is None:
+                validation_result = maxent_deep_irl_val.validate()
+                scenario_scores = MaximumEntropyDeepIRL.scenario_score(validation_result)
+                if scenario_scores["strict_score"] is None:
                     skipped_val_scenarios += 1
                     print(f"Scenario {mdp.parquet_file} skipped during validation (not counted in score).")
                     continue  # don't append to found_trajectories_list, don't log per-scenario scalars for it, don't increment i_val
-                found_trajectories_list.append(agent_found_expert_traj)
+                distance_scores.append(scenario_scores["distance_score"])
+                first_to_reach_list.append(scenario_scores["first_reach_score"])
+                found_trajectories_list.append(scenario_scores["strict_score"])
                 validation_time_total += time.perf_counter() - validation_phase_start
                 writer.add_scalar(
                     f"Validation/Expert_trajectory_Epoch{epoch+already_trained_epochs}",
-                    agent_found_expert_traj,
+                    scenario_scores["strict_score"],
                     log_index,
                 )
                 writer.add_scalar(
@@ -595,9 +600,21 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
                 i_val += 1
 
         val_score = sum(found_trajectories_list) / len(found_trajectories_list) if found_trajectories_list else 0.0
+        val_dist_score = sum(distance_scores) / len(distance_scores) if distance_scores else 0.0
+        val_first_to_reach_score = sum(first_to_reach_list) / len(first_to_reach_list) if first_to_reach_list else 0.0
         writer.add_scalar(
             "Validation/Percentage_Expert_Trajectory_Found",
             val_score,
+            epoch + already_trained_epochs,
+        )
+        writer.add_scalar(
+            "Validation/Distance_Score",
+            val_dist_score,
+            epoch + already_trained_epochs,
+        )
+        writer.add_scalar(
+            "Validation/First_To_Reach_Score",
+            val_first_to_reach_score,
             epoch + already_trained_epochs,
         )
         writer.add_scalar(
@@ -663,7 +680,7 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
     test_phase_start = time.perf_counter()
     final_epoch = n_epochs - 1 + already_trained_epochs
 
-    expert_percentage = run_test_phase(
+    expert_percentage, distance_score_total, first_to_reach_total = run_test_phase(
         dataloader,
         reward_net,
         optimizer,
@@ -681,7 +698,12 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
         print(f"\nRunning per-dataset test breakdown for: {test_sources}")
         per_source_scores = {}
         for source_name in test_sources:
-            per_source_scores[source_name] = run_test_phase(
+            per_source_scores[source_name] = {}
+            (
+                per_source_scores[source_name]["expert_percentage"],
+                per_source_scores[source_name]["distance_score"],
+                per_source_scores[source_name]["first_to_reach"],
+            ) = run_test_phase(
                 dataloader,
                 reward_net,
                 optimizer,
@@ -709,6 +731,8 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
     )
 
     print(f"Test/Percentage_Expert_Trajectory_Found: {expert_percentage}")
+    print(f"Test/Distance_Score_Total: {distance_score_total}")
+    print(f"Test/First_To_Reach_Total: {first_to_reach_total}")
 
     # ── Final MLflow logging ──────────────────────────────────────────────────
     mlflow.log_metrics(
@@ -749,6 +773,8 @@ def run_test_phase(
     i_test = 0
     skipped_test_scenarios = 0
     found_trajectories_list = []
+    distance_scores = []
+    first_to_reach_list = []
     wrong = []
 
     with torch.no_grad():
@@ -768,23 +794,38 @@ def run_test_phase(
                 gamma=discount,
             )
 
-            agent_found_expert_traj = maxent_deep_irl.validate()
-            if agent_found_expert_traj is None:
+            validation_result = maxent_deep_irl.validate()
+            scenario_scores = MaximumEntropyDeepIRL.scenario_score(validation_result)
+            if scenario_scores["strict_score"] is None:
                 skipped_test_scenarios += 1
                 print(f"[{label}] Scenario {mdp.parquet_file} skipped during testing (not counted in score).")
                 continue
-            found_trajectories_list.append(agent_found_expert_traj)
-            if agent_found_expert_traj == 0:
+            distance_scores.append(scenario_scores["distance_score"])
+            first_to_reach_list.append(scenario_scores["first_reach_score"])
+            found_trajectories_list.append(scenario_scores["strict_score"])
+            if scenario_scores["strict_score"] == 0:
                 wrong.append(mdp.parquet_file)
 
             writer.add_scalar(
-                f"Test/{label}/Expert_trajectory_Epoch{epoch_for_logging}", agent_found_expert_traj, i_test
+                f"Test/{label}/Expert_trajectory_Epoch{epoch_for_logging}", scenario_scores["strict_score"], i_test
+            )
+            writer.add_scalar(
+                f"Test/{label}/Agent_Distance_To_Goal_Score_Epoch{epoch_for_logging}",
+                scenario_scores["distance_score"],
+                i_test,
+            )
+            writer.add_scalar(
+                f"Test/{label}/Agent_First_To_Reach_Score_Epoch{epoch_for_logging}",
+                scenario_scores["first_reach_score"],
+                i_test,
             )
             writer.add_scalar(f"Time/{label}/per_scenario_test", time.perf_counter() - tic_time_per_scenario, i_test)
             writer.add_scalar(f"Time/{label}/n_states_test", time.perf_counter() - tic_time_per_scenario, mdp.n_states)
             i_test += 1
 
     expert_percentage = sum(found_trajectories_list) / len(found_trajectories_list) if found_trajectories_list else 0.0
+    distance_score_total = sum(distance_scores) / len(distance_scores)
+    first_to_reach_total = sum(first_to_reach_list) / len(first_to_reach_list)
 
     if config.save_wrong_test_scenarios and wrong:
         writer.add_text(
@@ -793,20 +834,30 @@ def run_test_phase(
         )
 
     print(f"[{label}] Test/Percentage_Expert_Trajectory_Found: {expert_percentage}")
+    print(f"[{label}] Test/Distance_Score_Total: {distance_score_total}")
+    print(f"[{label}] Test/First_To_Reach_Total: {first_to_reach_total}")
     if label == "merged":
         writer.add_scalar("Test/Percentage_Expert_Trajectory_Found", expert_percentage, epoch_for_logging)
+        writer.add_scalar("Test/Distance_Score_Total", distance_score_total, epoch_for_logging)
+        writer.add_scalar("Test/First_To_Reach_Total", first_to_reach_total, epoch_for_logging)
         writer.add_scalar("Test/Skipped_Test_Scenarios", skipped_test_scenarios, epoch_for_logging)
         if log_mlflow:
             mlflow.log_metric("test/expert_trajectory_pct", expert_percentage)
             mlflow.log_metric("test/skipped_scenarios", skipped_test_scenarios)
+            mlflow.log_metric("test/distance_score_total", distance_score_total)
+            mlflow.log_metric("test/first_to_reach_total", first_to_reach_total)
     else:
         writer.add_scalar(f"Test/{label}/Percentage_Expert_Trajectory_Found", expert_percentage, epoch_for_logging)
+        writer.add_scalar(f"Test/{label}/Distance_Score_Total", distance_score_total, epoch_for_logging)
+        writer.add_scalar(f"Test/{label}/First_To_Reach_Total", first_to_reach_total, epoch_for_logging)
         writer.add_scalar(f"Test/{label}/Skipped_Test_Scenarios", skipped_test_scenarios, epoch_for_logging)
         if log_mlflow:
             mlflow.log_metric(f"test/{label}/expert_trajectory_pct", expert_percentage)
             mlflow.log_metric(f"test/{label}/skipped_scenarios", skipped_test_scenarios)
+            mlflow.log_metric(f"test/{label}/distance_score_total", distance_score_total)
+            mlflow.log_metric(f"test/{label}/first_to_reach_total", first_to_reach_total)
 
-    return expert_percentage
+    return expert_percentage, distance_score_total, first_to_reach_total
 
 
 def run_test_only(model_path, run_name=None):
@@ -870,9 +921,11 @@ def run_test_only(model_path, run_name=None):
         print(f"Dataloader initialized with {dataset_sizes['test']} test scenarios")
 
     expert_percentages = {}
+    distance_scores = {}
+    first_to_reach_scores = {}
 
     test_phase_start = time.perf_counter()
-    expert_percentage = run_test_phase(
+    expert_percentage, distance_score_total, first_to_reach_total = run_test_phase(
         dataloader,
         reward_net,
         optimizer,
@@ -886,6 +939,8 @@ def run_test_only(model_path, run_name=None):
     )
 
     expert_percentages["merged"] = expert_percentage
+    distance_scores["merged"] = distance_score_total
+    first_to_reach_scores["merged"] = first_to_reach_total
 
     # Per-dataset breakdown, only when the test set actually mixes >1 source
     test_sources = dataloader.get_test_source_names()
@@ -893,7 +948,12 @@ def run_test_only(model_path, run_name=None):
     if len(test_sources) > 1:
         print(f"\nRunning per-dataset test breakdown for: {test_sources}")
         for source_name in test_sources:
-            per_source_scores[source_name] = run_test_phase(
+            per_source_scores[source_name] = {}
+            (
+                per_source_scores[source_name]["expert_percentage"],
+                per_source_scores[source_name]["distance_score"],
+                per_source_scores[source_name]["first_to_reach"],
+            ) = run_test_phase(
                 dataloader,
                 reward_net,
                 optimizer,

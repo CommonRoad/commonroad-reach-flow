@@ -12,14 +12,11 @@ from ast import literal_eval
 import torch
 
 from irl.environmets.cr_mdp import ReachGraphMDP
+from irl.environmets.geometry_utils import _build_goal_polygon, _component_bbox
+from irl.expections import ScenarioValidationError
 from irl.transformer_net import TransformerRewardNetwork
 from irl.utils import config
 from irl.value_iteration import deterministic_value_iteration
-
-
-class ScenarioValidationError(Exception):
-    """Raised when a scenario cannot be validated due to env/data issues
-    (e.g. more successors than the action space supports)."""
 
 
 def _uses_history_augmented_mdp(env) -> bool:
@@ -477,43 +474,106 @@ class MaximumEntropyDeepIRL:
 
         print(f"Single inference trajectory:\n\t{trajectory_full_info}")
 
+    @staticmethod
+    def scenario_score(result):
+        if result is None:
+            return None
+
+        if result["goal_reached"]:
+            distance_score = 1.0  # full credit, reached the goal at all
+
+            if result.get("agent_was_first_to_reach", False):
+                first_reach_score = 1.0  # no earlier-ordered component also overlaps the goal
+            else:
+                first_reach_score = 0.5  # reached, but some other component got there earlier
+        elif result.get("goal_in_graph", False):
+            # goal was reachable somewhere in the graph but the agent missed it entirely
+            distance_score = 0.0
+            first_reach_score = 0.0
+        else:
+            # goal not represented in this graph at all -> partial credit by proximity
+            distance_score = result["distance_ratio"]  # in [0, 1], 1 = as close as the best component
+            first_reach_score = 0.0
+
+        return {
+            "strict_score": result["strict_success"],
+            "distance_score": distance_score,
+            "first_reach_score": first_reach_score,
+        }
+
     def validate(self):
         """
-        make a single pass of the environment, using the IRL reward network to predict cost,
-            and a simple greedy algorithm deciding which action to take
-        Checks if the reward network is able to identify the expert trajectories
-        :return:  0 if the agent at any point does not follow the expert trajectory, 1 if it does
+        Single greedy rollout through the environment, scored two ways:
+          - strict: did the agent stay on the expert's exact path the whole time
+          - lenient: did the agent's component ever enter the goal region,
+                     and if not, how close did it get relative to the best possible component
+        :return: dict of metrics, or None if the scenario couldn't be scored
         """
-        # - Set Seed -
         seed = config.SEED
         self.env.action_space.seed(seed)
         self.env.observation_space.seed(seed)
-
         state, _ = self.env.reset(seed=seed)
+
+        base_env = self.env
+        while hasattr(base_env, "base_mdp"):
+            base_env = base_env.base_mdp
+        df = base_env.connCompGraph_as_dataframe
+        planning_problem = getattr(base_env, "planning_problem", None)
+        goal_polygon = _build_goal_polygon(planning_problem) if planning_problem is not None else None
+
+        strict_success = 1  # flips to 0 the first time the agent leaves the expert path
+        goal_reach_step = None
+        step_idx = 0
+        visited_states = []
+
         while True:
+            visited_states.append(state)
             try:
                 rewards_at_step, terminal_state = self._score_successor_actions(state)
             except ScenarioValidationError as e:
                 print(f"Skipping scenario during validation: {e}")
-                return None  # sentinel: scenario could not be scored, exclude from stats
+                return None
+
+            # --- lenient check on the state we're currently in ---
+            if goal_polygon is not None and goal_reach_step is None:
+                idx = self._resolve_state_index(state)
+                if _component_bbox(df.iloc[idx]).intersects(goal_polygon):
+                    goal_reach_step = step_idx
 
             if terminal_state:
-                return 1
+                break
 
-            action = rewards_at_step.index(max(rewards_at_step))  # greedy take the action with the highest reward
-            # the order of successors in this method, is the same as in the environment -> order of actions are equal
-
+            action = rewards_at_step.index(max(rewards_at_step))
             next_state, reward, terminated, truncated, info = self.env.step(action)
 
-            is_on_expert_trajectory = self.env.connCompGraph_as_dataframe.iloc[self._resolve_state_index(next_state)][
-                "Expert_trajectory"
-            ]  # 0 or 1
-            if not is_on_expert_trajectory:
-                # The following state is not an expert trajectory, so we can stop the validation
-                return 0
+            # --- strict check ---
+            is_on_expert_trajectory = df.iloc[self._resolve_state_index(next_state)]["Expert_trajectory"]
+            if strict_success and not is_on_expert_trajectory:
+                strict_success = 0
 
-            # - Go to the next state -
             state = next_state
+            step_idx += 1
+
+            if terminated or truncated:
+                # one last lenient check on the final state
+                if goal_polygon is not None and goal_reach_step is None:
+                    idx = self._resolve_state_index(state)
+                    if _component_bbox(df.iloc[idx]).intersects(goal_polygon):
+                        goal_reach_step = step_idx
+                break
+
+        result = {
+            "strict_success": strict_success,
+        }
+
+        if goal_polygon is not None:
+            visited_indices = [self._resolve_state_index(s) for s in visited_states]
+            result.update(self.env.goal_reach_diagnostics(df, goal_polygon, visited_indices))
+
+            if not result["goal_reached"] and not result.get("goal_in_graph", True):
+                result.update(self.env.goal_unreached_diagnostics(df, goal_polygon, visited_indices))
+
+        return result
 
     def save_network_checkpoint(self, epoch, savepath=None) -> str:
         """

@@ -27,6 +27,7 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
     _action_mask_violation_scenarios: set[str] = set()
     road_network = None  # Class variable to store the road network
     nearest_obstacles = None  # Class variable to store the nearest obstacle tensor
+    planning_problem = None  # Class variable to store the planning problem tensor
 
     @classmethod
     def clear_action_mask_violations(cls) -> None:
