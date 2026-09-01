@@ -7,6 +7,7 @@ import json
 import os
 import pickle
 import random
+import re
 from pathlib import Path
 from typing import List, Optional, Union
 
@@ -118,6 +119,24 @@ class ScenarioDataLoader:
                 self.test_dataset, self.test_sources, "test"
             )
 
+        # Optional: keep only scenarios with a specific number of driving corridors.
+        # Controlled by config.FILTER_NUM_CORRIDORS, which can be:
+        #   - falsy (None/False/0) -> filter disabled (default)
+        #   - True                 -> filter enabled, defaults to requiring 2 corridors
+        #   - an int               -> filter enabled, requiring that exact corridor count
+        required_corridors = getattr(config, "FILTER_NUM_CORRIDORS", None)
+        if required_corridors:
+            required_corridors = 2 if required_corridors is True else int(required_corridors)
+            self.train_dataset, self.train_sources = self._filter_by_corridor_count(
+                self.train_dataset, self.train_sources, "train", required_corridors
+            )
+            self.val_dataset, self.val_sources = self._filter_by_corridor_count(
+                self.val_dataset, self.val_sources, "val", required_corridors
+            )
+            self.test_dataset, self.test_sources = self._filter_by_corridor_count(
+                self.test_dataset, self.test_sources, "test", required_corridors
+            )
+
         # Initialize caches
         self._env_cache = {}
         self._demo_cache = {}
@@ -162,6 +181,54 @@ class ScenarioDataLoader:
             print(
                 f"Dropped {dropped} zero-difficulty scenario(s) from {split_name} split "
                 f"({len(keep_filepaths)} remaining out of {len(dataset)})"
+            )
+
+        if not keep_filepaths:
+            return None, []
+
+        filtered_dataset = ScenarioDataset(
+            parquet_filepaths=keep_filepaths,
+            initial_state_distribution=self.initial_state_distribution,
+            render_mode=self.render_mode,
+        )
+        return filtered_dataset, keep_sources
+
+    def _count_corridors(self, scenario_item) -> int:
+        """
+        Count the driving corridors present in a scenario's connected-component
+        graph dataframe. Corridors are encoded as columns named "Corridor_0",
+        "Corridor_1", etc.
+        """
+        df = scenario_item.env.connCompGraph_as_dataframe
+        corridor_pattern = re.compile(r"^Corridor_\d+$")
+        corridor_cols = [c for c in df.columns if corridor_pattern.match(str(c))]
+        return len(corridor_cols)
+
+    def _filter_by_corridor_count(self, dataset, sources, split_name, required_corridors: int = 2):
+        """Keep only scenarios that have exactly `required_corridors` driving corridors."""
+        if dataset is None:
+            return dataset, sources
+
+        keep_filepaths, keep_sources = [], []
+        dropped = 0
+
+        for idx in tqdm.tqdm(range(len(dataset)), desc=f"Filtering by corridor count {split_name} scenarios"):
+            try:
+                scenario_item = dataset[idx]
+            except CorruptedScenarioError as e:
+                print(f"Warning: skipping corrupted {split_name} scenario at idx {idx}: {e}")
+                continue
+
+            if self._count_corridors(scenario_item) == required_corridors:
+                keep_filepaths.append(dataset.parquet_filepaths[idx])
+                keep_sources.append(sources[idx])
+            else:
+                dropped += 1
+
+        if dropped:
+            print(
+                f"Dropped {dropped} scenario(s) without exactly {required_corridors} corridor(s) "
+                f"from {split_name} split ({len(keep_filepaths)} remaining out of {len(dataset)})"
             )
 
         if not keep_filepaths:
