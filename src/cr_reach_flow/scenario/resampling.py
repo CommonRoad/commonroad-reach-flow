@@ -37,6 +37,14 @@ def resample_scenario(
             # print(f"Dynamic Obstacle {obs.obstacle_id} does not have a prediction. Continuing...")
             continue
         prediction_state_list = obs.prediction.trajectory.state_list
+        # add acceleration to the statelist if not existent yet
+        for state in prediction_state_list:
+            val = getattr(state, "acceleration", None)
+            # Checks both if the attribute exists AND if it has a value set (not None)
+            # acceleration has to be set, as the World initializer requires it
+            if val is None:
+                state.add_attribute("acceleration")
+                state.set_value("acceleration", 0.0)
         if not math.isclose(obs.initial_state.time_step % step_width, 0, abs_tol=1e-12):
             # find minimum time step in prediction that is a multiple of step_width
             candidates = [

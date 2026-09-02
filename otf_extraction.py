@@ -85,6 +85,30 @@ def load_and_preprocess_scenario(scenario_path, new_dt: float) -> Tuple[Scenario
     scenario, planning_problems = CommonRoadFileReader(str(scenario_path)).open()
     if list(planning_problems.planning_problem_dict.values())[0].initial_state.time_step != 0:
         scenario, planning_problems = cut_scenario_and_planning_problems(scenario, planning_problems)
+    for obstacle in scenario.obstacles:
+        for state in obstacle.prediction.trajectory.state_list:
+            val = getattr(state, "acceleration", None)
+            # Checks both if the attribute exists AND if it has a value set (not None)
+            # acceleration has to be set, as the World initializer requires it
+            if val is None:
+                state.add_attribute("acceleration")
+                state.set_value("acceleration", 0.0)
+
+        # all states should have the same attributes
+        # adjust if necessary
+        # 1. Gather the union of all attributes used across every state
+        all_attributes = set().union(*(state.used_attributes for state in obstacle.prediction.trajectory.state_list))
+
+        # 2. Ensure every state has all attributes present in the union
+        for state in obstacle.prediction.trajectory.state_list:
+            missing_attributes = all_attributes - set(state.used_attributes)
+            for attr in missing_attributes:
+                state.add_attribute(attr)
+                state.set_value(attr, 0.0)
+
+        # check initial state that it has acceleration
+        if not getattr(obstacle.initial_state, "acceleration", None):
+            obstacle.initial_state.acceleration = 0.0
     scenario, planning_problems = resample_scenario(scenario, planning_problems, new_dt)
     return scenario, planning_problems
 
@@ -488,7 +512,7 @@ class Runner:
             with open(rules_path, "r", encoding="utf-8") as f:
                 self.simplified_rules = json.load(f)
 
-        if "highD" not in config.xml_scenario_folder:
+        if "highD" not in config.xml_scenario_folder and "mona" not in config.xml_scenario_folder:
             assert os.path.isfile(
                 rules_path
             ), "Only HighD scenarios are allowed without rules. Please first create simplified rules for your scenario with the commonroad-rule-simplification module."
@@ -510,6 +534,11 @@ class Runner:
         ego_trajectory_cartesian.state_list.insert(
             0, ego_obstacle.initial_state.convert_state_to_state(ExtendedPMState())
         )
+        # set yaw rate for the initial state if it is missing
+        # yaw rate is needed as it is set with all other states
+        if not getattr(ego_trajectory_cartesian.state_list[0], "yaw_rate", None):
+            ego_trajectory_cartesian.state_list[0].yaw_rate = 0.0
+
         ego_trajectory_cartesian.initial_time_step = 0
         if len(ego_trajectory_cartesian.state_list) < self.min_planning_problem_length:
             raise ValueError(
@@ -1252,6 +1281,7 @@ def identify_driving_corridors():
                                 i += 1
                                 writer.add_scalar("Corridors", r[1], i)
                                 writer.add_scalar("Szenario_Length", r[2], i)
+                                print(f"Found {r[1]} driving corridors for ego {r[0]} with trajectory length {r[2]}")
                                 if r[1] > 1:
                                     print(
                                         f"Found {r[1]} driving corridors for ego {r[0]} with trajectory length {r[2]}"
