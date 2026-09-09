@@ -1131,6 +1131,7 @@ def _worker_run_otf_dc(scenario_path, seed, result_queue):
             candidate_ego_ids = [ego_vehicle_id]
 
         results = []  # list of (ego_obstacle_id, n_corridors, traj_len) or (ego_obstacle_id, None, None) on failure
+        valid_scenarios = 0
         for ego_obstacle_id in candidate_ego_ids:
             try:
                 runner_otf = Runner(
@@ -1190,8 +1191,13 @@ def _worker_run_otf_dc(scenario_path, seed, result_queue):
                     continue
                 driving_corridors = list(runner_otf.run_otf_dc(min_violation=False))
                 n_corridors = len(driving_corridors)
+                if n_corridors > 1:
+                    valid_scenarios += 1
                 traj_len = len(runner_otf.ego_vehicle_trajectory_groundtruth_curvilinear.state_list)
                 results.append((ego_obstacle_id, n_corridors, traj_len))
+                if valid_scenarios == config.MAX_NUMBERS_OF_SAMPLES_PER_SCENARIO:
+                    # we have enough samples for this scenario - continue
+                    break
             except Exception as e:
                 results.append((ego_obstacle_id, None, None))
                 print(f"    Ego {ego_obstacle_id} failed: {e}")
@@ -1281,7 +1287,6 @@ def identify_driving_corridors():
                                 i += 1
                                 writer.add_scalar("Corridors", r[1], i)
                                 writer.add_scalar("Szenario_Length", r[2], i)
-                                print(f"Found {r[1]} driving corridors for ego {r[0]} with trajectory length {r[2]}")
                                 if r[1] > 1:
                                     print(
                                         f"Found {r[1]} driving corridors for ego {r[0]} with trajectory length {r[2]}"

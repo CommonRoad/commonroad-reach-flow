@@ -24,10 +24,12 @@ ConnCompGraph_costGraphTitle = "Cost graph"
 GENERATE_DATA = True
 ONLY_UPDATE_SCENARIO_TENSORS = False  # If True, then only the obstacle tensor and the roadnetwork tensor will be saved, no reachability anaylsis or parquet files will be created
 MULTIPLY_SCENARIOS = True  # if True, then take every obstacle once as ego in otf extraction, if False, just take the initial ego of the planning problem
+MAX_NUMBERS_OF_SAMPLES_PER_SCENARIO = 1  # if MULTIPLY_SCENARIOS is True, then this defines how many samples per scenario should be created (if there are more than this number of obstacles, then only the first MAX_NUMBERS_OF_SAMPLES_PER_SCENARIO obstacles will be used as ego)
 RANDOM_SEED = 42  # seed used for dataset creation and splitting into train,val,test
 DETERMINISTIC = True  # Set to True to enable deterministic behavior with fixed seeds
 SCENARIO_TIMEOUT_SECONDS = 60  # timeout for scenario solving in seconds for otf extraction script
 MAX_CORRIDORS_PER_SCENARIO = 8  # max number of corridors for a scenario to be considered valid
+MAX_DISTANCE_TO_EXPERT = 0.1  # max distance of the assigned component to the tracked expert trajectory. If distance of closest component is higher, then the scenario will not be converted into training data
 # Road Network Feature settings
 SP = 10  # Number of points to sample per polyline
 SL = 128  # Number of nearest polylines to select
@@ -99,14 +101,15 @@ MLFLOW_DIR = "../../mlflow/"
 
 
 # Expert trajectories settings
-xml_scenario_folder = "scenarios/exiD_converted_multiple_egos_reachable_goal/"
+xml_scenario_folder = "scenarios/mona_converted/"
 ACCEPTED_MAPS = [
     []
 ]  # list of maps that are accepted for a dataset (is a list of lists, for each folder in folder_path_DF one list of accepted maps)
+FILTER_NUM_CORRIDORS = None  # only include samples of the dataset that have this exact amount of driving corridors
 HEURISTIC = "trajectory"  # heuristic of deciding expert trajectory. Can be 'trajectory' or 'area'
 store_DF = GENERATE_DATA or True
 folder_path_DF = [  # for otf extraction, the first path is taken
-    "data/trajectories/dataframes/exiD_csv_traj_static_costs_cartesian_planprob_enc_reachable_goal_region/",
+    "data/trajectories/dataframes/mona_csv_traj_static_costs_cartesian_planprob_enc_reachable_goal_region_cleaned_distance/",
     # "data/trajectories/dataframes/highD_csv_traj_static_costs_normalized/",
 ]
 

@@ -1380,6 +1380,23 @@ def save_conncomp_graph_as_dataframe(
     if config.HEURISTIC == "trajectory":
         # Clean up dataframe if the expert trajectory is switching between driving corridors
         comp_graph_dataframe, should_save = _cleanup_expert_trajectory_outliers(comp_graph_dataframe, verbose=verbose)
+        # check if the last connected component is not too far away from the actual experts trajectors - if it is outside of the accepted distance, then don't save
+        if should_save and "Traj_Distance_to_Comp" in comp_graph_dataframe.columns:
+            last_timestep = comp_graph_dataframe["Timestep"].max()
+            last_step_rows = comp_graph_dataframe[
+                (comp_graph_dataframe["Timestep"] == last_timestep)
+                # & (comp_graph_dataframe["Expert_trajectory"] == True)
+            ]
+            min_distance_last_comp = last_step_rows["Traj_Distance_to_Comp"].min()
+
+            if min_distance_last_comp > config.MAX_DISTANCE_TO_EXPERT:
+                should_save = False
+                if verbose:
+                    print(
+                        f"Last connected component's distance to expert trajectory "
+                        f"({min_distance_last_comp:.2f}) exceeds config.MAX_DISTANCE_TO_EXPERT "
+                        f"({config.MAX_DISTANCE_TO_EXPERT}); not saving."
+                    )
 
     if verbose:
         print(f"*** {ex_traj} is chosen as the expert trajectory (driving corridor)")
