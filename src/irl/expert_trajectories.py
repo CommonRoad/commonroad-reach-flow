@@ -433,6 +433,33 @@ def _shape_vertices_from_commonroad_shape(shape: Any):
             return None
 
 
+def _rectangle_wh_from_commonroad_shape(shape: Any) -> np.ndarray | None:
+    """
+    Extract rectangle size as ``[width, length]`` (CommonRoad convention: length along
+    orientation, width perpendicular). Non-rectangle shapes are ignored with a warning.
+    """
+    match shape:
+        case Rectangle() as rect:
+            return np.asarray([float(rect.width), float(rect.length)], dtype=np.float32)
+        case Circle():
+            print("Warning: Ignoring non-rectangle obstacle shape (Circle); only Rectangle width/length are used.")
+            return None
+        case Polygon():
+            print("Warning: Ignoring non-rectangle obstacle shape (Polygon); only Rectangle width/length are used.")
+            return None
+        case ShapeGroup():
+            print("Warning: Ignoring non-rectangle obstacle shape (ShapeGroup); only Rectangle width/length are used.")
+            return None
+        case None:
+            return None
+        case _:
+            print(
+                f"Warning: Ignoring non-rectangle obstacle shape ({type(shape).__name__}); "
+                "only Rectangle width/length are used."
+            )
+            return None
+
+
 def _encode_obstacle_type(obstacle, num_features: int = 10):
     encoding = np.zeros(num_features, dtype=np.float32)
     obstacle_type = str(getattr(obstacle, "obstacle_type", "unknown")).lower()
@@ -506,7 +533,7 @@ def _trajectory_to_tensor(trajectory: Trajectory | None, max_length: int, ccs=No
 
 
 def _extract_nearest_dynamic_obstacles(
-    scenario, initial_position, same_direction_lanelet_ids=None, on=config.ON, ccs=None, shape_points=config.SP
+    scenario, initial_position, same_direction_lanelet_ids=None, on=config.ON, ccs=None
 ):
     """
     Extract the ON nearest dynamic obstacles relative to the ego initial position.
@@ -515,10 +542,12 @@ def _extract_nearest_dynamic_obstacles(
     - ``initial_position`` (ego): already in curvilinear coords ``[p_lon, p_lat]``.
       Converted upstream in ``otf_extraction.Runner._convert_trajectory_to_curvilinear``.
       Must not be passed through the CCS again.
-    - Obstacle ``initial_state``, prediction trajectories, and shapes from ``scenario``:
+    - Obstacle ``initial_state`` and prediction trajectories from ``scenario``:
       still Cartesian ``[x, y]``. Only the ego ground-truth trajectory is converted in
       ``otf_extraction``; ``scenario.dynamic_obstacles`` are left unchanged. These must
       be converted here via ``ccs`` when a CCS is provided.
+    - Obstacle shapes are stored as intrinsic rectangle sizes ``[width, length]`` in
+      meters (no coordinate-frame transform). Non-rectangle shapes are ignored.
 
     Obstacles that cannot be projected near the ego reference path are skipped. Note that
     highD vehicles can be on the road yet outside the CCS *unique* projection domain
@@ -532,7 +561,6 @@ def _extract_nearest_dynamic_obstacles(
         set are excluded (treated as not present).
     :param on: Number of nearest obstacles to keep
     :param ccs: Curvilinear coordinate system used to convert obstacle Cartesian states
-    :param shape_points: Number of points to sample per obstacle shape
     """
     dynamic_obstacles = list(getattr(scenario, "dynamic_obstacles", []) or [])
     # Ego position is already curvilinear — do not convert again
@@ -540,10 +568,10 @@ def _extract_nearest_dynamic_obstacles(
 
     obstacle_type_dim = 10
     obstacle_state_dim = 7
-    shape_tensor_shape = (on, shape_points, 2)
+    shape_dim = 2  # [width, length]
     empty_obstacle_tensor = {
         "types": np.zeros((on, obstacle_type_dim), dtype=np.float32),
-        "shapes": np.zeros(shape_tensor_shape, dtype=np.float32),
+        "shapes": np.zeros((on, shape_dim), dtype=np.float32),
         "initial_states": np.zeros((on, obstacle_state_dim), dtype=np.float32),
         "trajectories": np.zeros((on, 1, obstacle_state_dim), dtype=np.float32),
         "trajectory_lengths": np.zeros((on,), dtype=np.int64),
@@ -580,28 +608,16 @@ def _extract_nearest_dynamic_obstacles(
 
             distance = float(np.linalg.norm(obstacle_position - initial_position))
 
-            shape = None
-            if hasattr(obstacle, "occupancy_at_time"):
+            # Prefer obstacle_shape for intrinsic size (length/width); occupancy is translated
+            # but has the same dimensions for Rectangle.
+            shape = getattr(obstacle, "obstacle_shape", None)
+            if shape is None and hasattr(obstacle, "occupancy_at_time"):
                 occupancy = obstacle.occupancy_at_time(0)
                 shape = occupancy.shape if occupancy is not None else None
-            if shape is None:
-                shape = getattr(obstacle, "obstacle_shape", None)  # last resort, may be untranslated
 
-            shape_vertices = _shape_vertices_from_commonroad_shape(shape) if shape is not None else None
-            if shape_vertices is not None and len(shape_vertices) >= 2:
-                # Shape vertices are Cartesian (body frame placed in scenario coords)
-                if ccs is not None:
-                    shape_vertices = _convert_polyline_to_coords(shape_vertices, ccs=ccs)
-                sampled_shape = (
-                    _sample_polyline_uniformly(np.asarray(shape_vertices, dtype=np.float32), shape_points)
-                    if shape_vertices is not None
-                    else None
-                )
-            else:
-                sampled_shape = None
-
-            if sampled_shape is None:
-                sampled_shape = np.zeros((shape_points, 2), dtype=np.float32)
+            shape_wh = _rectangle_wh_from_commonroad_shape(shape)
+            if shape_wh is None:
+                shape_wh = np.zeros((shape_dim,), dtype=np.float32)
 
             prediction = getattr(obstacle, "prediction", None)
             trajectory = getattr(prediction, "trajectory", None) if prediction is not None else None
@@ -623,7 +639,7 @@ def _extract_nearest_dynamic_obstacles(
                 {
                     "distance": distance,
                     "type": _encode_obstacle_type(obstacle, obstacle_type_dim),
-                    "shape": sampled_shape,
+                    "shape": shape_wh,
                     "initial_state": initial_state_tensor,
                     "trajectory": trajectory_tensor,
                     "trajectory_length": trajectory_length,
@@ -650,7 +666,7 @@ def _extract_nearest_dynamic_obstacles(
 
     obstacle_tensor = {
         "types": np.zeros((on, obstacle_type_dim), dtype=np.float32),
-        "shapes": np.zeros(shape_tensor_shape, dtype=np.float32),
+        "shapes": np.zeros((on, shape_dim), dtype=np.float32),
         "initial_states": np.zeros((on, obstacle_state_dim), dtype=np.float32),
         "trajectories": np.zeros((on, max_trajectory_length, obstacle_state_dim), dtype=np.float32),
         "trajectory_lengths": np.zeros((on,), dtype=np.int64),
@@ -1498,28 +1514,15 @@ def create_scenario_tensors(
             same_direction_lanelet_ids=same_direction_lanelet_ids,
             on=config.ON,
             ccs=None,
-            shape_points=config.SP,
         )
         print(
             f"Obstacle types shape: {obstacle_tensor['types'].shape}, "
             f"Obstacle shapes shape: {obstacle_tensor['shapes'].shape}, "
             f"Obstacle trajectories shape: {obstacle_tensor['trajectories'].shape}"
         )
-        # Normalize obstacle coordinates (Cartesian) to expert_initial_state if provided
+        # Normalize obstacle coordinates (Cartesian) to expert_initial_state if provided.
+        # Shapes are intrinsic [width, length] in meters — no ego-frame transform.
         if obstacle_tensor is not None and cart_origin is not None and R_cart is not None:
-            try:
-                # shapes: (on, shape_points, 2)
-                obstacle_tensor["shapes"] = R_cart.dot(
-                    (obstacle_tensor["shapes"] - cart_origin).transpose((0, 2, 1))
-                ).transpose((0, 2, 1))
-            except Exception:
-                # fallback element-wise
-                try:
-                    for i in range(obstacle_tensor["shapes"].shape[0]):
-                        obstacle_tensor["shapes"][i] = (R_cart.dot((obstacle_tensor["shapes"][i] - cart_origin).T)).T
-                except Exception as e:
-                    print(f"Warning: Could not normalize obstacle shapes: {e}")
-
             try:
                 # initial_states: (on, 7) -> position at indices 1,2, orientation at 5
                 for i in range(obstacle_tensor["initial_states"].shape[0]):

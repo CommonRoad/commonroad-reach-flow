@@ -93,11 +93,10 @@ class ObstacleEncoder(nn.Module):
 
     NUM_FEATURES = 4  # type, shape, initial_state, trajectory -- order fixed, matches feature_kind_embedding rows
 
-    def __init__(self, type_dim: int, shape_points: int, obstacle_state_dim: int, dim_model: int):
+    def __init__(self, type_dim: int, shape_dim: int, obstacle_state_dim: int, dim_model: int):
         """
         :param type_dim: Width of the one-hot/multi-hot obstacle-class encoding.
-        :param shape_points: Number of sampled polygon points per obstacle shape
-            (gets flattened to shape_points*2 before its projection).
+        :param shape_dim: Width of the obstacle size vector (``[width, length]``).
         :param obstacle_state_dim: Width of a single obstacle kinematic state
             (also the per-timestep feature width of `trajectories`).
         :param dim_model: Shared output width every feature is projected into,
@@ -106,7 +105,7 @@ class ObstacleEncoder(nn.Module):
         super().__init__()
 
         self.type_proj = nn.Sequential(nn.Linear(type_dim, dim_model), nn.ReLU())
-        self.shape_proj = nn.Sequential(nn.Linear(shape_points * 2, dim_model), nn.ReLU())
+        self.shape_proj = nn.Sequential(nn.Linear(shape_dim, dim_model), nn.ReLU())
         self.state_proj = nn.Sequential(nn.Linear(obstacle_state_dim, dim_model), nn.ReLU())
         self.traj_proj = nn.Sequential(nn.Linear(obstacle_state_dim, dim_model), nn.ReLU())
 
@@ -135,7 +134,7 @@ class ObstacleEncoder(nn.Module):
         :param initial_states:     (batch, on, obstacle_state_dim)
         :param valid:               (batch, on) bool, True = real obstacle
         :param types:               (batch, on, type_dim)
-        :param shapes:              (batch, on, shape_points, 2)
+        :param shapes:              (batch, on, shape_dim)  e.g. [width, length]
         :param trajectories:        (batch, on, T, obstacle_state_dim)
         :param trajectory_lengths:  (batch, on)
         :return: tokens (batch, on*NUM_FEATURES, dim_model), mask (batch, on*NUM_FEATURES)  True = ignore
@@ -144,8 +143,7 @@ class ObstacleEncoder(nn.Module):
 
         type_tok = self.type_proj(types)  # (batch, on, dim_model)
 
-        shapes_flat = shapes.reshape(batch, on, -1)  # (batch, on, shape_points*2)
-        shape_tok = self.shape_proj(shapes_flat)  # (batch, on, dim_model)
+        shape_tok = self.shape_proj(shapes)  # (batch, on, dim_model)
 
         state_tok = self.state_proj(initial_states)  # (batch, on, dim_model)
 
@@ -310,7 +308,7 @@ class TransformerRewardNetwork(nn.Module):
         coord_dim: int | None = None,
         marking_dim: int | None = None,
         obstacle_type_dim: int | None = None,
-        obstacle_shape_points: int | None = None,
+        obstacle_shape_dim: int | None = None,
         obstacle_state_dim: int | None = None,
         planning_problem_initial_state_dim: int | None = None,
     ):
@@ -367,13 +365,13 @@ class TransformerRewardNetwork(nn.Module):
             self.road_encoder = RoadNetworkEncoder(coord_dim=coord_dim, marking_dim=marking_dim, dim_road=dim_model)
 
         self.obstacle_type_dim = obstacle_type_dim
-        self.obstacle_shape_points = obstacle_shape_points
+        self.obstacle_shape_dim = obstacle_shape_dim
         self.obstacle_state_dim = obstacle_state_dim
         self.obstacle_encoder = None
-        if obstacle_type_dim is not None and obstacle_shape_points is not None and obstacle_state_dim is not None:
+        if obstacle_type_dim is not None and obstacle_shape_dim is not None and obstacle_state_dim is not None:
             self.obstacle_encoder = ObstacleEncoder(
                 type_dim=obstacle_type_dim,
-                shape_points=obstacle_shape_points,
+                shape_dim=obstacle_shape_dim,
                 obstacle_state_dim=obstacle_state_dim,
                 dim_model=dim_model,
             )

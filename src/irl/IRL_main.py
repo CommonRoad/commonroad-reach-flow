@@ -348,11 +348,11 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
 
         sample_neighbors = get_sample_neighbors(dataloader)
         if sample_neighbors is None:
-            obstacle_type_dim = obstacle_shape_points = obstacle_state_dim = None
+            obstacle_type_dim = obstacle_shape_dim = obstacle_state_dim = None
             num_neighbors = 0
         else:
             obstacle_type_dim = sample_neighbors["types"].shape[-1]
-            obstacle_shape_points = sample_neighbors["shapes"].shape[-2]
+            obstacle_shape_dim = sample_neighbors["shapes"].shape[-1]  # [width, length]
             obstacle_state_dim = sample_neighbors["initial_states"].shape[-1]
             num_neighbors = sample_neighbors["types"].shape[0]  # == shapes.shape[0] == initial_states.shape[0] == on
 
@@ -371,7 +371,7 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
                 "marking_dim": marking_dim,
                 "number_nearest_obstacles": num_neighbors,
                 "obstacle_type_dim": obstacle_type_dim,
-                "obstacle_shape_points": obstacle_shape_points,
+                "obstacle_shape_dim": obstacle_shape_dim,
                 "obstacle_state_dim": obstacle_state_dim,
                 "planning_problem_initial_state_dim": 7,  # [time_step, x, y, velocity, acceleration, orientation, yaw_rate]
             }
@@ -386,7 +386,7 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
                 coord_dim=hparams["coord_dim"],
                 marking_dim=hparams["marking_dim"],
                 obstacle_type_dim=hparams["obstacle_type_dim"],
-                obstacle_shape_points=hparams["obstacle_shape_points"],
+                obstacle_shape_dim=hparams["obstacle_shape_dim"],
                 obstacle_state_dim=hparams["obstacle_state_dim"],
                 planning_problem_initial_state_dim=hparams["planning_problem_initial_state_dim"],
             )
@@ -415,7 +415,7 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
                 "coord_dim": reward_net.coord_dim,
                 "marking_dim": reward_net.marking_dim,
                 "obstacle_type_dim": reward_net.obstacle_type_dim,
-                "obstacle_shape_points": reward_net.obstacle_shape_points,
+                "obstacle_shape_dim": reward_net.obstacle_shape_dim,
                 "obstacle_state_dim": reward_net.obstacle_state_dim,
                 "planning_problem_initial_state_dim": reward_net.planning_problem_initial_state_dim,
             }
@@ -910,7 +910,7 @@ def run_test_only(model_path, run_name=None):
             "coord_dim": reward_net.coord_dim,
             "marking_dim": reward_net.marking_dim,
             "obstacle_type_dim": reward_net.obstacle_type_dim,
-            "obstacle_shape_points": reward_net.obstacle_shape_points,
+            "obstacle_shape_dim": reward_net.obstacle_shape_dim,
             "obstacle_state_dim": reward_net.obstacle_state_dim,
         }
         hparams.update(transformer_params)
@@ -1014,12 +1014,12 @@ def get_sample_road_network(dataloader):
 def get_sample_neighbors(dataloader):
     """
     Grab one scenario's neighbors (nearest dynamic obstacles) from the
-    dataloader, purely to read off type_dim/shape_points/obstacle_state_dim
+    dataloader, purely to read off type_dim/shape_dim/obstacle_state_dim
     before the reward network is constructed. Mirrors get_sample_road_network:
     pulls straight off the underlying ReachGraphMDP without generating
     demonstrations, since we only need static shapes, not trajectories.
     :param dataloader: A ScenarioDataLoader instance (already constructed).
-    :return: dict with "types" (on, type_dim), "shapes" (on, shape_points, 2),
+    :return: dict with "types" (on, type_dim), "shapes" (on, shape_dim),
              "initial_states" (on, obstacle_state_dim), etc. torch tensors,
              or None if no scenario/neighbors could be found.
     """
