@@ -16,6 +16,7 @@ import torch
 
 from irl.environmets.base_mdp import BaseMDP
 from irl.utils import config
+from irl.utils.normalization import VEL_SCALE_LAT, VEL_SCALE_LON, compute_pos_scale
 
 
 class ReachGraphMDP(gymnasium.Env, BaseMDP):
@@ -76,6 +77,11 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
                 "coordinates": road_network["coordinates"].to(torch.float32),
                 "markings": road_network["markings"].to(torch.float32),
             }
+            self.pos_scale = (
+                compute_pos_scale(self.road_network["coordinates"]) if self.road_network is not None else 1.0
+            )
+            # do not normalize roadnetwork, obstacles and planning problem yet, only in MaximumEntropyDeepIRL
+            #  so we have the raw data still in the env
 
         obstacles_path = comp_graph_path.with_name(
             comp_graph_path.name.replace("_ConnCompGraph.parquet", "_Obstacles.pt")
@@ -354,10 +360,23 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
 
         return torch.tensor(transition_matrix)
 
+    def _feature_scale_vector(self) -> np.ndarray:
+        """Per-column normalization divisor, aligned with self.training_features order."""
+        scale = np.ones(self.n_features, dtype=np.float32)
+        pos_scale = getattr(self, "pos_scale", 1.0)
+        for idx, name in enumerate(self.training_features):
+            if name.startswith("p_lon") or name.startswith("p_lat"):
+                scale[idx] = pos_scale
+            elif name.startswith("v_lon"):
+                scale[idx] = VEL_SCALE_LON
+            elif name.startswith("v_lat"):
+                scale[idx] = VEL_SCALE_LAT
+        return scale
+
     def _build_feature_matrix(self):
         """
         Build a feature matrix of size n_features x n_states
-        :return: torch tensor of the feature matrix (n_features x n_states)
+        :return: torch tensor of the feature matrix (n_states x n_features)
         """
         if self.verbose:
             print("=====Building Feature Matrix=====")
@@ -367,6 +386,8 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
                 feature_matrix[state][feature_idx] = self.connCompGraph_as_dataframe.iloc[state][
                     self.training_features[feature_idx]
                 ]
+
+        feature_matrix /= self._feature_scale_vector()  # normalize position/velocity columns in place
 
         feature_matrix = torch.tensor(feature_matrix)
 

@@ -16,6 +16,7 @@ from irl.environmets.geometry_utils import _build_goal_polygon, _component_bbox
 from irl.expections import ScenarioValidationError
 from irl.transformer_net import TransformerRewardNetwork
 from irl.utils import config
+from irl.utils.normalization import VEL_SCALE_LON
 from irl.value_iteration import deterministic_value_iteration
 
 
@@ -36,9 +37,12 @@ def _road_network_tensors(env, device="cpu"):
     if road_network is None:
         return None
 
+    # get position scale for normalizing the road network tensor
+    pos_scale = getattr(base_env, "pos_scale", 1.0)
+
     return {
-        "coordinates": road_network["coordinates"].unsqueeze(0).to(device),
-        "markings": road_network["markings"].unsqueeze(0).to(device),
+        "coordinates": (road_network["coordinates"] / pos_scale).unsqueeze(0).to(device),  # scaled normalized
+        "markings": road_network["markings"].unsqueeze(0).to(device),  # one-hot
     }
 
 
@@ -49,13 +53,25 @@ def _neighbors_tensors(env, device="cpu"):
     neighbors = getattr(base_env, "nearest_obstacles", None)
     if neighbors is None:
         return None
+
+    # get position scale of the road network - to normalize the neighbor obstacles on the normalized scale
+    pos_scale = getattr(base_env, "pos_scale", 1.0)
+
+    initial_states = neighbors["initial_states"].clone()
+    initial_states[..., 1:3] /= pos_scale
+    initial_states[..., 3] /= VEL_SCALE_LON  # velocity of initial states is the x velocity (longitudinal)
+
+    trajectories = neighbors["trajectories"].clone()
+    trajectories[..., 1:3] /= pos_scale
+    trajectories[..., 3] /= VEL_SCALE_LON  # velocity of initial states is the x velocity (longitudinal)
+
     return {
-        "types": neighbors["types"].unsqueeze(0).to(device),
-        "shapes": neighbors["shapes"].unsqueeze(0).to(device),
-        "initial_states": neighbors["initial_states"].unsqueeze(0).to(device),
-        "trajectories": neighbors["trajectories"].unsqueeze(0).to(device),
-        "trajectory_lengths": neighbors["trajectory_lengths"].unsqueeze(0).to(device),
-        "valid": neighbors["valid"].unsqueeze(0).to(device),
+        "types": neighbors["types"].unsqueeze(0).to(device),  # one-hot
+        "shapes": (neighbors["shapes"] / pos_scale).unsqueeze(0).to(device),  # [width, length] / pos_scale
+        "initial_states": initial_states.unsqueeze(0).to(device),  # initial states normalized
+        "trajectories": trajectories.unsqueeze(0).to(device),  # trajectories normalized
+        "trajectory_lengths": neighbors["trajectory_lengths"].unsqueeze(0).to(device),  # count
+        "valid": neighbors["valid"].unsqueeze(0).to(device),  # bool
     }
 
 
@@ -66,17 +82,25 @@ def _planning_problem_tensors(env, device="cpu"):
     pp = getattr(base_env, "planning_problem", None)
     if pp is None:
         return None
+
+    # get position scale of the road network - to normalize the planning problem initial and goal states on the normalized scale
+    pos_scale = getattr(base_env, "pos_scale", 1.0)
+
+    initial_state = pp["initial_state"].clone()
+    initial_state[..., 1:3] /= pos_scale
+    initial_state[..., 3] /= VEL_SCALE_LON  # velocity of initial states is the x velocity (longitudinal)
+
     return {
-        "initial_state": pp["initial_state"].unsqueeze(0).to(device),
-        "goal_position": pp["goal_position"].unsqueeze(0).to(device),
-        "goal_extent": pp["goal_extent"].unsqueeze(0).to(device),
-        "goal_shape_orientation": pp["goal_shape_orientation"].unsqueeze(0).to(device),
-        "goal_orientation": pp["goal_orientation"].unsqueeze(0).to(device),
-        "goal_orientation_present": pp["goal_orientation_present"].unsqueeze(0).to(device),
-        "goal_time": pp["goal_time"].unsqueeze(0).to(device),
-        "goal_velocity": pp["goal_velocity"].unsqueeze(0).to(device),
-        "goal_velocity_present": pp["goal_velocity_present"].unsqueeze(0).to(device),
-        "reference_path": pp["reference_path"].unsqueeze(0).to(device),
+        "initial_state": initial_state.unsqueeze(0).to(device),
+        "goal_position": (pp["goal_position"] / pos_scale).unsqueeze(0).to(device),
+        "goal_extent": (pp["goal_extent"] / pos_scale).unsqueeze(0).to(device),
+        "goal_shape_orientation": pp["goal_shape_orientation"].unsqueeze(0).to(device),  # radians
+        "goal_orientation": pp["goal_orientation"].unsqueeze(0).to(device),  # radians
+        "goal_orientation_present": pp["goal_orientation_present"].unsqueeze(0).to(device),  # bool
+        "goal_time": pp["goal_time"].unsqueeze(0).to(device),  # step count
+        "goal_velocity": (pp["goal_velocity"] / VEL_SCALE_LON).unsqueeze(0).to(device),
+        "goal_velocity_present": pp["goal_velocity_present"].unsqueeze(0).to(device),  # bool
+        "reference_path": (pp["reference_path"] / pos_scale).unsqueeze(0).to(device),
         "reference_path_mask": pp["reference_path_mask"].unsqueeze(0).to(device),
     }
 
@@ -606,7 +630,7 @@ class MaximumEntropyDeepIRL:
                         "coord_dim": self.reward_net.coord_dim,
                         "marking_dim": self.reward_net.marking_dim,
                         "obstacle_type_dim": self.reward_net.obstacle_type_dim,
-                        "obstacle_shape_points": self.reward_net.obstacle_shape_points,
+                        "obstacle_shape_dim": self.reward_net.obstacle_shape_dim,
                         "obstacle_state_dim": self.reward_net.obstacle_state_dim,
                         "planning_problem_initial_state_dim": self.reward_net.planning_problem_initial_state_dim,
                     },
@@ -656,7 +680,7 @@ def load_network_checkpoint(model_path=None):
         coord_dim = checkpoint.get("coord_dim", None)
         marking_dim = checkpoint.get("marking_dim", None)
         obstacle_type_dim = checkpoint.get("obstacle_type_dim", None)
-        obstacle_shape_points = checkpoint.get("obstacle_shape_points", None)
+        obstacle_shape_dim = checkpoint.get("obstacle_shape_dim", checkpoint.get("obstacle_shape_points", None))
         obstacle_state_dim = checkpoint.get("obstacle_state_dim", None)
         planning_problem_initial_state_dim = checkpoint.get("planning_problem_initial_state_dim", None)
 
@@ -682,7 +706,7 @@ def load_network_checkpoint(model_path=None):
             coord_dim=coord_dim,
             marking_dim=marking_dim,
             obstacle_type_dim=obstacle_type_dim,
-            obstacle_shape_points=obstacle_shape_points,
+            obstacle_shape_dim=obstacle_shape_dim,
             obstacle_state_dim=obstacle_state_dim,
             planning_problem_initial_state_dim=planning_problem_initial_state_dim,
         )

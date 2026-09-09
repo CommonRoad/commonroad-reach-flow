@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import matplotlib.pyplot as plt
+import numpy as np
 import pandas as pd
 import torch
 
@@ -123,25 +124,36 @@ def plot_scenario(
             zorder=5,
         )
 
-    # Plot obstacle shapes.
-    #
-    # These have ALREADY been converted with CCS in
-    # _extract_nearest_dynamic_obstacles(), so do not transform them.
+    # Plot obstacle footprints from [width, length] + center/orientation.
+    # length is along orientation; width is perpendicular (CommonRoad convention).
     for i in range(shapes.shape[0]):
         if not valid[i]:
             continue
 
         shape = shapes[i]
-
-        if shape.ndim != 2 or shape.shape[1] != 2:
+        if shape.shape[-1] != 2 or not shape.any():
             continue
 
-        if not shape.any():
-            continue
+        width, length = float(shape[0]), float(shape[1])
+        cx, cy = obstacle_xy[i]
+        orientation = float(initial_states[i, 5])
+        c, s = np.cos(orientation), np.sin(orientation)
+        local = np.array(
+            [
+                [-length / 2, -width / 2],
+                [length / 2, -width / 2],
+                [length / 2, width / 2],
+                [-length / 2, width / 2],
+                [-length / 2, -width / 2],
+            ],
+            dtype=np.float64,
+        )
+        rot = np.array([[c, -s], [s, c]])
+        corners = (rot @ local.T).T + np.array([cx, cy])
 
         ax.plot(
-            shape[:, 0],
-            shape[:, 1],
+            corners[:, 0],
+            corners[:, 1],
             linewidth=1.2,
             alpha=0.8,
             label="obstacle shape" if i == 0 else "_nolegend_",
