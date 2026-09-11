@@ -5,6 +5,8 @@ import numpy as np
 import pandas as pd
 import torch
 
+from irl.utils.normalization import compute_pos_scale
+
 
 def load_scenario(folder: str | Path, scenario_name: str):
     folder = Path(folder)
@@ -33,34 +35,13 @@ def load_scenario(folder: str | Path, scenario_name: str):
     )
 
 
-def plot_scenario(
-    folder: str | Path,
-    scenario_name: str,
-    save_path: str | Path | None = None,
-    show: bool = True,
-):
-    (
-        obstacles,
-        planning_problem,
-        road_network,
-        conn_comp,
-    ) = load_scenario(folder, scenario_name)
+def _prepare_coordinates(coordinates):
+    """
+    Convert road-network coordinates to:
+        [num_polylines, num_points, 2]
+    """
+    coordinates = coordinates.detach().cpu().numpy()
 
-    fig, ax = plt.subplots(figsize=(14, 12))
-
-    # ============================================================
-    # ROAD NETWORK
-    # ============================================================
-
-    coordinates = road_network["coordinates"].detach().cpu().numpy()
-
-    print(f"Road network coordinates shape: {coordinates.shape}")
-
-    # Expected format:
-    # [num_polylines, num_points * 2]
-    #
-    # Convert to:
-    # [num_polylines, num_points, 2]
     if coordinates.ndim == 2:
         if coordinates.shape[-1] % 2 != 0:
             raise ValueError(f"Unexpected road network shape: {coordinates.shape}")
@@ -73,6 +54,39 @@ def plot_scenario(
 
     elif coordinates.ndim != 3 or coordinates.shape[-1] != 2:
         raise ValueError(f"Unexpected road network shape: {coordinates.shape}")
+
+    return coordinates
+
+
+def _plot_single_scenario(
+    ax,
+    scenario_name,
+    obstacles,
+    planning_problem,
+    road_network,
+    conn_comp,
+    normalized=False,
+    pos_scale=1.0,
+):
+    """
+    Plot one scenario onto `ax`.
+
+    If normalized=True, all position/size quantities are divided
+    by the scenario's road-network position scale.
+    """
+
+    scale = pos_scale if normalized else 1.0
+
+    # ============================================================
+    # ROAD NETWORK
+    # ============================================================
+
+    coordinates = _prepare_coordinates(road_network["coordinates"])
+
+    if normalized:
+        coordinates = coordinates / scale
+
+    print(f"Road network coordinates shape: {coordinates.shape}")
 
     for polyline in coordinates:
         # Ignore completely padded polylines
@@ -95,9 +109,9 @@ def plot_scenario(
     # OBSTACLES
     # ============================================================
 
-    initial_states = obstacles["initial_states"].detach().cpu().numpy()
+    initial_states = obstacles["initial_states"].detach().cpu().numpy().copy()
 
-    shapes = obstacles["shapes"].detach().cpu().numpy()
+    shapes = obstacles["shapes"].detach().cpu().numpy().copy()
 
     valid = obstacles["valid"].detach().cpu().numpy()
 
@@ -105,12 +119,19 @@ def plot_scenario(
     print(f"Obstacle shapes shape: {shapes.shape}")
     print(f"Number of valid obstacles: {valid.sum()}")
 
-    # Your state representation is:
+    # State representation:
     #
     # [time, p_lon, p_lat, ...]
     #
     # Therefore coordinates are columns 1 and 2.
     obstacle_xy = initial_states[:, 1:3]
+
+    if normalized:
+        obstacle_xy = obstacle_xy / scale
+
+        # Shape representation:
+        # [width, length]
+        shapes = shapes / scale
 
     valid_xy = obstacle_xy[valid]
 
@@ -124,20 +145,30 @@ def plot_scenario(
             zorder=5,
         )
 
-    # Plot obstacle footprints from [width, length] + center/orientation.
-    # length is along orientation; width is perpendicular (CommonRoad convention).
+    # Plot obstacle footprints from:
+    #
+    # [width, length] + center/orientation
+    #
+    # length is along orientation;
+    # width is perpendicular.
     for i in range(shapes.shape[0]):
         if not valid[i]:
             continue
 
         shape = shapes[i]
+
         if shape.shape[-1] != 2 or not shape.any():
             continue
 
         width, length = float(shape[0]), float(shape[1])
+
         cx, cy = obstacle_xy[i]
+
+        # Orientation is NOT normalized.
         orientation = float(initial_states[i, 5])
+
         c, s = np.cos(orientation), np.sin(orientation)
+
         local = np.array(
             [
                 [-length / 2, -width / 2],
@@ -148,7 +179,14 @@ def plot_scenario(
             ],
             dtype=np.float64,
         )
-        rot = np.array([[c, -s], [s, c]])
+
+        rot = np.array(
+            [
+                [c, -s],
+                [s, c],
+            ]
+        )
+
         corners = (rot @ local.T).T + np.array([cx, cy])
 
         ax.plot(
@@ -156,7 +194,7 @@ def plot_scenario(
             corners[:, 1],
             linewidth=1.2,
             alpha=0.8,
-            label="obstacle shape" if i == 0 else "_nolegend_",
+            label=("obstacle shape" if i == 0 else "_nolegend_"),
             zorder=4,
         )
 
@@ -164,14 +202,14 @@ def plot_scenario(
     # PLANNING PROBLEM
     # ============================================================
 
-    initial_state = planning_problem["initial_state"].detach().cpu().numpy().reshape(-1)
+    initial_state = planning_problem["initial_state"].detach().cpu().numpy().reshape(-1).copy()
 
     print(f"Planning problem initial state: {initial_state}")
 
-    # Assuming planning problem state follows the same convention:
-    #
-    # [time, p_lon, p_lat, ...]
     pp_position = initial_state[1:3]
+
+    if normalized:
+        pp_position = pp_position / scale
 
     ax.scatter(
         pp_position[0],
@@ -186,11 +224,14 @@ def plot_scenario(
     # GOAL POSITION
     # ============================================================
 
-    goal_position = planning_problem["goal_position"].detach().cpu().numpy()
+    goal_position = planning_problem["goal_position"].detach().cpu().numpy().copy()
 
     print(f"Goal position shape: {goal_position.shape}")
 
     goal_position = goal_position.reshape(-1, 2)
+
+    if normalized:
+        goal_position = goal_position / scale
 
     ax.scatter(
         goal_position[:, 0],
@@ -202,15 +243,30 @@ def plot_scenario(
     )
 
     # ============================================================
+    # GOAL EXTENT
+    # ============================================================
+    #
+    # The current plotting code does not explicitly draw the goal
+    # extent, but if you later do, it must also be divided by
+    # pos_scale.
+    #
+    # goal_extent = planning_problem["goal_extent"].detach().cpu().numpy()
+    # if normalized:
+    #     goal_extent = goal_extent / scale
+
+    # ============================================================
     # REFERENCE PATH
     # ============================================================
 
-    reference_path = planning_problem["reference_path"].detach().cpu().numpy()
+    reference_path = planning_problem["reference_path"].detach().cpu().numpy().copy()
 
     reference_path_mask = planning_problem["reference_path_mask"].detach().cpu().numpy()
 
     # Only use valid reference-path points
     reference_path = reference_path[reference_path_mask]
+
+    if normalized:
+        reference_path = reference_path / scale
 
     print(f"Reference path shape: {reference_path.shape}")
 
@@ -258,7 +314,12 @@ def plot_scenario(
         if pd.isna(y_min) or pd.isna(y_max):
             continue
 
-        # Bounding box corners
+        if normalized:
+            x_min /= scale
+            x_max /= scale
+            y_min /= scale
+            y_max /= scale
+
         xs = [
             x_min,
             x_max,
@@ -292,10 +353,12 @@ def plot_scenario(
 
     ax.set_aspect("equal", adjustable="box")
 
-    ax.set_xlabel("p_lon")
-    ax.set_ylabel("p_lat")
+    ax.set_xlabel("p_lon" + (" (normalized)" if normalized else ""))
+    ax.set_ylabel("p_lat" + (" (normalized)" if normalized else ""))
 
-    ax.set_title(f"Scenario coordinates\n{scenario_name}")
+    title = f"{scenario_name}\n" + (f"Normalized (pos_scale={pos_scale:.4f})" if normalized else "Unnormalized")
+
+    ax.set_title(title)
 
     ax.grid(True, alpha=0.2)
 
@@ -304,8 +367,133 @@ def plot_scenario(
         fontsize=9,
     )
 
+
+def plot_scenario(
+    folder: str | Path,
+    scenario_name: str,
+    save_path: str | Path | None = None,
+    show: bool = True,
+    normalization: str = "unnormalized",
+):
+    """
+    Plot a scenario in unnormalized, normalized, or both forms.
+
+    Parameters
+    ----------
+    folder:
+        Folder containing the scenario files.
+
+    scenario_name:
+        Scenario name.
+
+    save_path:
+        Optional path for saving the figure.
+
+    show:
+        Whether to call plt.show().
+
+    normalization:
+        One of:
+
+        "unnormalized"
+            Plot only the original coordinates.
+
+        "normalized"
+            Plot only coordinates divided by the scenario's
+            road-network position scale.
+
+        "both"
+            Plot unnormalized and normalized side-by-side.
+    """
+
+    if normalization not in {
+        "unnormalized",
+        "normalized",
+        "both",
+    }:
+        raise ValueError("normalization must be one of " "'unnormalized', 'normalized', or 'both'")
+
+    (
+        obstacles,
+        planning_problem,
+        road_network,
+        conn_comp,
+    ) = load_scenario(
+        folder,
+        scenario_name,
+    )
+
+    # ============================================================
+    # COMPUTE THE EXACT SAME POSITION SCALE AS THE ENVIRONMENT
+    # ============================================================
+
+    road_coordinates = road_network["coordinates"]
+
+    pos_scale = compute_pos_scale(road_coordinates)
+
+    print(f"Scenario position scale: {pos_scale}")
+
+    # ============================================================
+    # CREATE FIGURE
+    # ============================================================
+
+    if normalization == "both":
+        fig, axes = plt.subplots(
+            1,
+            2,
+            figsize=(28, 12),
+        )
+
+        ax_unnormalized, ax_normalized = axes
+
+        _plot_single_scenario(
+            ax=ax_unnormalized,
+            scenario_name=scenario_name,
+            obstacles=obstacles,
+            planning_problem=planning_problem,
+            road_network=road_network,
+            conn_comp=conn_comp,
+            normalized=False,
+            pos_scale=pos_scale,
+        )
+
+        _plot_single_scenario(
+            ax=ax_normalized,
+            scenario_name=scenario_name,
+            obstacles=obstacles,
+            planning_problem=planning_problem,
+            road_network=road_network,
+            conn_comp=conn_comp,
+            normalized=True,
+            pos_scale=pos_scale,
+        )
+
+        fig.suptitle(
+            f"Scenario coordinates\n{scenario_name}",
+            fontsize=14,
+        )
+
+    else:
+        fig, ax = plt.subplots(figsize=(14, 12))
+
+        _plot_single_scenario(
+            ax=ax,
+            scenario_name=scenario_name,
+            obstacles=obstacles,
+            planning_problem=planning_problem,
+            road_network=road_network,
+            conn_comp=conn_comp,
+            normalized=(normalization == "normalized"),
+            pos_scale=pos_scale,
+        )
+
+    # ============================================================
+    # SAVE
+    # ============================================================
+
     if save_path is not None:
         save_path = Path(save_path)
+
         save_path.parent.mkdir(
             parents=True,
             exist_ok=True,
@@ -320,16 +508,22 @@ def plot_scenario(
     if show:
         plt.show()
 
-    return fig, ax
+    return fig, ax if normalization != "both" else axes
 
 
 if __name__ == "__main__":
-    folder = "../../../data/trajectories/dataframes/mona_csv_traj_static_costs_cartesian_planprob_enc_reachable_goal_region_cleaned_distance"
+    folder = (
+        "../../../data/trajectories/"
+        "dataframes/"
+        "mona_csv_traj_static_costs_cartesian_planprob_enc_reachable_goal_region_cleaned_distance"
+    )
+
     scenario_name = "DEU_MONAEast-2_138550_T-38699_ego19272"
 
     plot_scenario(
         folder=folder,
         scenario_name=scenario_name,
-        save_path=f"../../../data/plots/checking_trainingdata/{scenario_name}_plot.png",
+        save_path=(f"../../../data/plots/checking_trainingdata/" f"{scenario_name}_plot.png"),
         show=True,
+        normalization="both",
     )
