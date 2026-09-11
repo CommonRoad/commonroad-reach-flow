@@ -1,5 +1,8 @@
+import itertools
+import math
 from pathlib import Path
 
+import matplotlib.patches as mpatches
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -56,6 +59,133 @@ def _prepare_coordinates(coordinates):
         raise ValueError(f"Unexpected road network shape: {coordinates.shape}")
 
     return coordinates
+
+
+# ================================================================
+# CONNECTED-COMPONENT BOUNDING BOX HELPERS
+# (shared between the single-scenario plot and the per-timestep plot)
+# ================================================================
+
+_CONN_COMP_BB_COLUMNS = [
+    "p_lon_max_bb_cartesian",
+    "p_lon_min_bb_cartesian",
+    "p_lat_max_bb_cartesian",
+    "p_lat_min_bb_cartesian",
+]
+
+
+def _check_conn_comp_columns(conn_comp, extra_required=()):
+    required_columns = list(_CONN_COMP_BB_COLUMNS) + list(extra_required)
+
+    missing = [column for column in required_columns if column not in conn_comp.columns]
+
+    if missing:
+        raise ValueError(f"Missing columns in ConnCompGraph parquet: {missing}")
+
+
+def _bb_bounds_from_row(row, normalized, scale):
+    """
+    Extract (x_min, x_max, y_min, y_max) from one connected-component
+    row, applying normalization if requested. Returns None if the box
+    is invalid (NaN bounds).
+    """
+
+    x_min = row["p_lon_min_bb_cartesian"]
+    x_max = row["p_lon_max_bb_cartesian"]
+
+    y_min = row["p_lat_min_bb_cartesian"]
+    y_max = row["p_lat_max_bb_cartesian"]
+
+    if pd.isna(x_min) or pd.isna(x_max):
+        return None
+
+    if pd.isna(y_min) or pd.isna(y_max):
+        return None
+
+    if normalized:
+        x_min /= scale
+        x_max /= scale
+        y_min /= scale
+        y_max /= scale
+
+    return (x_min, x_max, y_min, y_max)
+
+
+def _rect_intersection(bounds_a, bounds_b):
+    """
+    Axis-aligned intersection of two (x_min, x_max, y_min, y_max)
+    boxes. Returns None if they don't overlap (or only touch).
+    """
+
+    x_min = max(bounds_a[0], bounds_b[0])
+    x_max = min(bounds_a[1], bounds_b[1])
+
+    y_min = max(bounds_a[2], bounds_b[2])
+    y_max = min(bounds_a[3], bounds_b[3])
+
+    if x_max > x_min and y_max > y_min:
+        return (x_min, x_max, y_min, y_max)
+
+    return None
+
+
+def _rect_overlap_percentage(bounds_a, bounds_b):
+    """
+    Compute the overlap between two axis-aligned bounding boxes as
+    Intersection over Union (IoU).
+
+    Returns:
+        float: overlap percentage from 0 to 100.
+               100% means the boxes are exactly identical.
+    """
+    overlap = _rect_intersection(bounds_a, bounds_b)
+
+    if overlap is None:
+        return 0.0
+
+    # Areas of the two boxes
+    area_a = (bounds_a[1] - bounds_a[0]) * (bounds_a[3] - bounds_a[2])
+    area_b = (bounds_b[1] - bounds_b[0]) * (bounds_b[3] - bounds_b[2])
+
+    # Area of their intersection
+    overlap_area = (overlap[1] - overlap[0]) * (overlap[3] - overlap[2])
+
+    union_area = area_a + area_b - overlap_area
+
+    if union_area <= 0:
+        return 0.0
+
+    return 100.0 * overlap_area / union_area
+
+
+def _draw_conn_comp_box(ax, row, normalized, scale, color=None, label=None, linewidth=1.2, alpha=0.8, zorder=3):
+    """
+    Draw a single connected-component bounding box (one row of the
+    conn_comp dataframe) onto `ax`. Returns True if the box was drawn,
+    False if it was skipped (invalid / NaN box).
+    """
+
+    bounds = _bb_bounds_from_row(row, normalized, scale)
+
+    if bounds is None:
+        return False
+
+    x_min, x_max, y_min, y_max = bounds
+
+    xs = [x_min, x_max, x_max, x_min, x_min]
+    ys = [y_min, y_min, y_max, y_max, y_min]
+
+    ax.plot(
+        xs,
+        ys,
+        linewidth=linewidth,
+        alpha=alpha,
+        color=color,
+        label=label if label is not None else "_nolegend_",
+        zorder=zorder,
+    )
+
+    return True
 
 
 def _plot_single_scenario(
@@ -284,68 +414,23 @@ def _plot_single_scenario(
     # CONNECTED COMPONENT BOUNDING BOXES
     # ============================================================
 
-    required_columns = [
-        "p_lon_max_bb_cartesian",
-        "p_lon_min_bb_cartesian",
-        "p_lat_max_bb_cartesian",
-        "p_lat_min_bb_cartesian",
-    ]
-
-    missing = [column for column in required_columns if column not in conn_comp.columns]
-
-    if missing:
-        raise ValueError(f"Missing columns in ConnCompGraph parquet: {missing}")
+    _check_conn_comp_columns(conn_comp)
 
     print(f"Number of connected components: {len(conn_comp)}")
 
     first_box = True
 
     for _, row in conn_comp.iterrows():
-        x_min = row["p_lon_min_bb_cartesian"]
-        x_max = row["p_lon_max_bb_cartesian"]
-
-        y_min = row["p_lat_min_bb_cartesian"]
-        y_max = row["p_lat_max_bb_cartesian"]
-
-        # Skip invalid boxes
-        if pd.isna(x_min) or pd.isna(x_max):
-            continue
-
-        if pd.isna(y_min) or pd.isna(y_max):
-            continue
-
-        if normalized:
-            x_min /= scale
-            x_max /= scale
-            y_min /= scale
-            y_max /= scale
-
-        xs = [
-            x_min,
-            x_max,
-            x_max,
-            x_min,
-            x_min,
-        ]
-
-        ys = [
-            y_min,
-            y_min,
-            y_max,
-            y_max,
-            y_min,
-        ]
-
-        ax.plot(
-            xs,
-            ys,
-            linewidth=1.2,
-            alpha=0.8,
-            label=("connected component bounding box" if first_box else "_nolegend_"),
-            zorder=3,
+        drawn = _draw_conn_comp_box(
+            ax,
+            row,
+            normalized=normalized,
+            scale=scale,
+            label=("connected component bounding box" if first_box else None),
         )
 
-        first_box = False
+        if drawn:
+            first_box = False
 
     # ============================================================
     # FORMAT
@@ -511,19 +596,343 @@ def plot_scenario(
     return fig, ax if normalization != "both" else axes
 
 
+# ================================================================
+# NEW: ONE SUBPLOT PER TIMESTEP, SHOWING CONNECTED-COMPONENT OVERLAP
+# ================================================================
+
+
+def _plot_conn_comps_for_timestep(
+    ax,
+    timestep,
+    conn_comp_ts,
+    road_network_coordinates=None,
+    normalized=False,
+    scale=1.0,
+    show_road_network=True,
+    cmap_name="tab20",
+    fill_alpha=0.25,
+    hatch_pattern="///",
+    hatch_color="black",
+):
+    """
+    Plot every connected-component bounding box belonging to a single
+    timestep onto `ax`, each filled with its own (semi-transparent)
+    color. Any region where two or more boxes overlap is additionally
+    outlined and filled with a hatch pattern, so overlaps are obvious
+    even when many components are drawn at once.
+    """
+
+    # Optional faint road network for spatial context.
+    if show_road_network and road_network_coordinates is not None:
+        coords = road_network_coordinates
+
+        if normalized:
+            coords = coords / scale
+
+        for polyline in coords:
+            if polyline.shape[0] < 2:
+                continue
+
+            if not polyline.any():
+                continue
+
+            ax.plot(
+                polyline[:, 0],
+                polyline[:, 1],
+                color="grey",
+                linewidth=0.6,
+                alpha=0.4,
+                zorder=1,
+                label="_nolegend_",
+            )
+
+    cmap = plt.get_cmap(cmap_name)
+
+    n_rows = len(conn_comp_ts)
+
+    # ============================================================
+    # DRAW EACH BOX (filled + outlined), COLLECTING VALID BOUNDS
+    # ============================================================
+
+    all_bounds = []
+
+    for i, (_, row) in enumerate(conn_comp_ts.iterrows()):
+        bounds = _bb_bounds_from_row(row, normalized=normalized, scale=scale)
+
+        if bounds is None:
+            continue
+
+        color = cmap(i % cmap.N)
+
+        x_min, x_max, y_min, y_max = bounds
+
+        rect = mpatches.Rectangle(
+            (x_min, y_min),
+            x_max - x_min,
+            y_max - y_min,
+            facecolor=color,
+            edgecolor=color,
+            linewidth=1.6,
+            alpha=fill_alpha,
+            zorder=3,
+        )
+        ax.add_patch(rect)
+
+        # Redraw a fully-opaque outline on top so borders stay crisp
+        # even though the fill is transparent.
+        ax.plot(
+            [x_min, x_max, x_max, x_min, x_min],
+            [y_min, y_min, y_max, y_max, y_min],
+            color=color,
+            linewidth=1.6,
+            alpha=1.0,
+            zorder=4,
+            label="_nolegend_",
+        )
+
+        all_bounds.append(bounds)
+
+    n_drawn = len(all_bounds)
+
+    # ============================================================
+    # HATCH EVERY PAIRWISE OVERLAP REGION + CALCULATE OVERLAP %
+    # ============================================================
+
+    n_overlaps = 0
+    overlap_percentages = []
+    first_overlap = True
+
+    for pair_idx, (bounds_a, bounds_b) in enumerate(
+        itertools.combinations(all_bounds, 2),
+        start=1,
+    ):
+        overlap = _rect_intersection(bounds_a, bounds_b)
+
+        if overlap is None:
+            continue
+
+        overlap_percentage = _rect_overlap_percentage(
+            bounds_a,
+            bounds_b,
+        )
+
+        overlap_percentages.append(overlap_percentage)
+
+        x_min, x_max, y_min, y_max = overlap
+
+        overlap_rect = mpatches.Rectangle(
+            (x_min, y_min),
+            x_max - x_min,
+            y_max - y_min,
+            facecolor="none",
+            edgecolor=hatch_color,
+            hatch=hatch_pattern,
+            linewidth=0.6,
+            zorder=6,
+            label=("overlap" if first_overlap else None),
+        )
+        ax.add_patch(overlap_rect)
+
+        n_overlaps += 1
+        first_overlap = False
+
+    ax.set_aspect("equal", adjustable="box")
+
+    title = f"t = {timestep}  ({n_drawn}/{n_rows} comps"
+
+    if n_overlaps:
+        mean_overlap = np.mean(overlap_percentages)
+        max_overlap = np.max(overlap_percentages)
+
+        title += f", {n_overlaps} overlaps" f", mean IoU={mean_overlap:.1f}%" f", max IoU={max_overlap:.1f}%)"
+    else:
+        title += ")"
+
+    ax.set_title(title, fontsize=9)
+
+    ax.tick_params(axis="both", labelsize=6)
+
+    ax.grid(True, alpha=0.2)
+
+
+def plot_conn_comps_by_timestep(
+    folder: str | Path,
+    scenario_name: str,
+    save_path: str | Path | None = None,
+    show: bool = True,
+    normalized: bool = False,
+    ncols: int = 4,
+    subplot_size: tuple[float, float] = (4.5, 4.5),
+    show_road_network: bool = True,
+    timestep_column: str = "Timestep",
+):
+    """
+    Plot connected components one subplot per timestep, all combined
+    into a single large figure, to visually inspect the overlap of
+    connected components within each timestep.
+
+    Parameters
+    ----------
+    folder:
+        Folder containing the scenario files.
+
+    scenario_name:
+        Scenario name.
+
+    save_path:
+        Optional path for saving the figure.
+
+    show:
+        Whether to call plt.show().
+
+    normalized:
+        If True, divide all positions by the scenario's road-network
+        position scale (same scale used elsewhere in this module).
+
+    ncols:
+        Number of subplot columns in the grid.
+
+    subplot_size:
+        (width, height) in inches for each individual subplot.
+
+    show_road_network:
+        If True, draw the (faint) road network in every subplot for
+        spatial context.
+
+    timestep_column:
+        Name of the column in the ConnCompGraph parquet holding the
+        timestep of each connected component. Defaults to "Timestep".
+    """
+
+    (
+        _obstacles,
+        _planning_problem,
+        road_network,
+        conn_comp,
+    ) = load_scenario(
+        folder,
+        scenario_name,
+    )
+
+    if timestep_column not in conn_comp.columns:
+        raise ValueError(
+            f"Column '{timestep_column}' not found in ConnCompGraph parquet. "
+            f"Available columns: {list(conn_comp.columns)}"
+        )
+
+    _check_conn_comp_columns(conn_comp, extra_required=[timestep_column])
+
+    # ============================================================
+    # POSITION SCALE (only needed if normalizing)
+    # ============================================================
+
+    if normalized:
+        pos_scale = compute_pos_scale(road_network["coordinates"])
+        print(f"Scenario position scale: {pos_scale}")
+    else:
+        pos_scale = 1.0
+
+    road_network_coordinates = None
+
+    if show_road_network:
+        road_network_coordinates = _prepare_coordinates(road_network["coordinates"])
+
+    # ============================================================
+    # ONE SUBPLOT PER TIMESTEP
+    # ============================================================
+
+    timesteps = sorted(conn_comp[timestep_column].dropna().unique())
+
+    n_timesteps = len(timesteps)
+
+    if n_timesteps == 0:
+        raise ValueError(f"No timesteps found in column '{timestep_column}'.")
+
+    ncols = min(ncols, n_timesteps)
+    nrows = math.ceil(n_timesteps / ncols)
+
+    fig, axes = plt.subplots(
+        nrows,
+        ncols,
+        figsize=(subplot_size[0] * ncols, subplot_size[1] * nrows),
+        squeeze=False,
+    )
+
+    axes_flat = axes.flatten()
+
+    for ax, timestep in zip(axes_flat, timesteps):
+        conn_comp_ts = conn_comp[conn_comp[timestep_column] == timestep]
+
+        _plot_conn_comps_for_timestep(
+            ax=ax,
+            timestep=timestep,
+            conn_comp_ts=conn_comp_ts,
+            road_network_coordinates=road_network_coordinates,
+            normalized=normalized,
+            scale=pos_scale,
+            show_road_network=show_road_network,
+        )
+
+    # Hide any unused subplot axes (grid may be larger than n_timesteps).
+    for ax in axes_flat[n_timesteps:]:
+        ax.axis("off")
+
+    fig.suptitle(
+        f"Connected components per timestep\n{scenario_name}"
+        + (f" (normalized, pos_scale={pos_scale:.4f})" if normalized else ""),
+        fontsize=14,
+    )
+
+    fig.tight_layout(rect=[0, 0, 1, 0.97])
+
+    # ============================================================
+    # SAVE
+    # ============================================================
+
+    if save_path is not None:
+        save_path = Path(save_path)
+
+        save_path.parent.mkdir(
+            parents=True,
+            exist_ok=True,
+        )
+
+        fig.savefig(
+            save_path,
+            dpi=300,
+            bbox_inches="tight",
+        )
+
+    if show:
+        plt.show()
+
+    return fig, axes
+
+
 if __name__ == "__main__":
     folder = (
         "../../../data/trajectories/"
         "dataframes/"
-        "mona_csv_traj_static_costs_cartesian_planprob_enc_reachable_goal_region_cleaned_distance"
+        # "mona_csv_traj_static_costs_cartesian_planprob_enc_reachable_goal_region_cleaned_distance_adj_shape"
+        "exiD_csv_traj_static_costs_cartesian_planprob_enc_reachable_goal_region"
     )
 
-    scenario_name = "DEU_MONAEast-2_138550_T-38699_ego19272"
+    scenario_name = "DEU_MerzenichRather-1_8410650_T-10799_ego10420"
 
-    plot_scenario(
+    # plot_scenario(
+    #     folder=folder,
+    #     scenario_name=scenario_name,
+    #     save_path=(f"../../../data/plots/checking_trainingdata/" f"{scenario_name}_plot.png"),
+    #     show=True,
+    #     normalization="both",
+    # )
+
+    # New: one subplot per timestep, showing conn-comp overlap
+    plot_conn_comps_by_timestep(
         folder=folder,
         scenario_name=scenario_name,
-        save_path=(f"../../../data/plots/checking_trainingdata/" f"{scenario_name}_plot.png"),
+        save_path=(f"../../../data/plots/checking_trainingdata/" f"{scenario_name}_conn_comps_by_timestep.png"),
         show=True,
-        normalization="both",
+        normalized=False,
+        ncols=5,
     )
