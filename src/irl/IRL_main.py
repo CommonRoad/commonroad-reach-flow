@@ -373,7 +373,7 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
                 "obstacle_type_dim": obstacle_type_dim,
                 "obstacle_shape_dim": obstacle_shape_dim,
                 "obstacle_state_dim": obstacle_state_dim,
-                "planning_problem_initial_state_dim": 7,  # [time_step, x, y, velocity, acceleration, orientation, yaw_rate]
+                "planning_problem_initial_state_dim": 3,  # [x, y, velocity]
             }
             reward_net = TransformerRewardNetwork(
                 num_features=input_dim,
@@ -556,6 +556,7 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
         found_trajectories_list = []
         distance_scores = []
         first_to_reach_list = []
+        branch_point_accuracy_list = []
         maxent_deep_irl_val = None
         validation_phase_start = time.perf_counter()
         with torch.no_grad():  # Optimization: No gradients needed for final testing
@@ -585,6 +586,7 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
                 distance_scores.append(scenario_scores["distance_score"])
                 first_to_reach_list.append(scenario_scores["first_reach_score"])
                 found_trajectories_list.append(scenario_scores["strict_score"])
+                branch_point_accuracy_list.append(validation_result["branch_point_accuracy"])
                 validation_time_total += time.perf_counter() - validation_phase_start
                 writer.add_scalar(
                     f"Validation/Expert_trajectory_Epoch{epoch+already_trained_epochs}",
@@ -602,6 +604,9 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
         val_score = sum(found_trajectories_list) / len(found_trajectories_list) if found_trajectories_list else 0.0
         val_dist_score = sum(distance_scores) / len(distance_scores) if distance_scores else 0.0
         val_first_to_reach_score = sum(first_to_reach_list) / len(first_to_reach_list) if first_to_reach_list else 0.0
+        val_branch_point_accuracy = (
+            sum(branch_point_accuracy_list) / len(branch_point_accuracy_list) if branch_point_accuracy_list else 0.0
+        )
         writer.add_scalar(
             "Validation/Percentage_Expert_Trajectory_Found",
             val_score,
@@ -615,6 +620,11 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
         writer.add_scalar(
             "Validation/First_To_Reach_Score",
             val_first_to_reach_score,
+            epoch + already_trained_epochs,
+        )
+        writer.add_scalar(
+            "Validation/Branch_Point_Accuracy",
+            val_branch_point_accuracy,
             epoch + already_trained_epochs,
         )
         writer.add_scalar(
@@ -775,6 +785,7 @@ def run_test_phase(
     found_trajectories_list = []
     distance_scores = []
     first_to_reach_list = []
+    branch_point_accuracy_list = []
     wrong = []
 
     with torch.no_grad():
@@ -803,6 +814,7 @@ def run_test_phase(
             distance_scores.append(scenario_scores["distance_score"])
             first_to_reach_list.append(scenario_scores["first_reach_score"])
             found_trajectories_list.append(scenario_scores["strict_score"])
+            branch_point_accuracy_list.append(validation_result["branch_point_accuracy"])
             if scenario_scores["strict_score"] == 0:
                 wrong.append(mdp.parquet_file)
 
@@ -812,6 +824,11 @@ def run_test_phase(
             writer.add_scalar(
                 f"Test/{label}/Agent_Distance_To_Goal_Score_Epoch{epoch_for_logging}",
                 scenario_scores["distance_score"],
+                i_test,
+            )
+            writer.add_scalar(
+                f"Test/{label}/Agent_Branch_Point_Accuracy_Epoch{epoch_for_logging}",
+                validation_result["branch_point_accuracy"],
                 i_test,
             )
             writer.add_scalar(
@@ -826,6 +843,9 @@ def run_test_phase(
     expert_percentage = sum(found_trajectories_list) / len(found_trajectories_list) if found_trajectories_list else 0.0
     distance_score_total = sum(distance_scores) / len(distance_scores)
     first_to_reach_total = sum(first_to_reach_list) / len(first_to_reach_list)
+    branch_point_accuracy_total = (
+        sum(branch_point_accuracy_list) / len(branch_point_accuracy_list) if branch_point_accuracy_list else 0.0
+    )
 
     if config.save_wrong_test_scenarios and wrong:
         writer.add_text(
@@ -840,15 +860,18 @@ def run_test_phase(
         writer.add_scalar("Test/Percentage_Expert_Trajectory_Found", expert_percentage, epoch_for_logging)
         writer.add_scalar("Test/Distance_Score_Total", distance_score_total, epoch_for_logging)
         writer.add_scalar("Test/First_To_Reach_Total", first_to_reach_total, epoch_for_logging)
+        writer.add_scalar("Test/Branch_Point_Accuracy_Total", branch_point_accuracy_total, epoch_for_logging)
         writer.add_scalar("Test/Skipped_Test_Scenarios", skipped_test_scenarios, epoch_for_logging)
         if log_mlflow:
             mlflow.log_metric("test/expert_trajectory_pct", expert_percentage)
             mlflow.log_metric("test/skipped_scenarios", skipped_test_scenarios)
             mlflow.log_metric("test/distance_score_total", distance_score_total)
             mlflow.log_metric("test/first_to_reach_total", first_to_reach_total)
+            mlflow.log_metric("test/branch_point_accuracy_total", branch_point_accuracy_total)
     else:
         writer.add_scalar(f"Test/{label}/Percentage_Expert_Trajectory_Found", expert_percentage, epoch_for_logging)
         writer.add_scalar(f"Test/{label}/Distance_Score_Total", distance_score_total, epoch_for_logging)
+        writer.add_scalar(f"Test/{label}/Branch_Point_Accuracy_Total", branch_point_accuracy_total, epoch_for_logging)
         writer.add_scalar(f"Test/{label}/First_To_Reach_Total", first_to_reach_total, epoch_for_logging)
         writer.add_scalar(f"Test/{label}/Skipped_Test_Scenarios", skipped_test_scenarios, epoch_for_logging)
         if log_mlflow:
@@ -856,6 +879,7 @@ def run_test_phase(
             mlflow.log_metric(f"test/{label}/skipped_scenarios", skipped_test_scenarios)
             mlflow.log_metric(f"test/{label}/distance_score_total", distance_score_total)
             mlflow.log_metric(f"test/{label}/first_to_reach_total", first_to_reach_total)
+            mlflow.log_metric(f"test/{label}/branch_point_accuracy_total", branch_point_accuracy_total)
 
     return expert_percentage, distance_score_total, first_to_reach_total
 

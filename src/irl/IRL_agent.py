@@ -86,20 +86,16 @@ def _planning_problem_tensors(env, device="cpu"):
     # get position scale of the road network - to normalize the planning problem initial and goal states on the normalized scale
     pos_scale = getattr(base_env, "pos_scale", 1.0)
 
-    initial_state = pp["initial_state"].clone()
-    initial_state[..., 1:3] /= pos_scale
-    initial_state[..., 3] /= VEL_SCALE_LON  # velocity of initial states is the x velocity (longitudinal)
+    # initial_state saved as [time_step, x, y, velocity, acceleration, orientation, yaw_rate]
+    # -> keep only position (x, y) and velocity
+    full_initial_state = pp["initial_state"]
+    initial_position = full_initial_state[..., 1:3] / pos_scale
+    initial_velocity = full_initial_state[..., 3:4] / VEL_SCALE_LON
+    initial_state = torch.cat([initial_position, initial_velocity], dim=-1)
 
     return {
-        "initial_state": initial_state.unsqueeze(0).to(device),
+        "initial_state": initial_state.unsqueeze(0).to(device),  # [x, y, velocity]
         "goal_position": (pp["goal_position"] / pos_scale).unsqueeze(0).to(device),
-        "goal_extent": (pp["goal_extent"] / pos_scale).unsqueeze(0).to(device),
-        "goal_shape_orientation": pp["goal_shape_orientation"].unsqueeze(0).to(device),  # radians
-        "goal_orientation": pp["goal_orientation"].unsqueeze(0).to(device),  # radians
-        "goal_orientation_present": pp["goal_orientation_present"].unsqueeze(0).to(device),  # bool
-        "goal_time": pp["goal_time"].unsqueeze(0).to(device),  # step count
-        "goal_velocity": (pp["goal_velocity"] / VEL_SCALE_LON).unsqueeze(0).to(device),
-        "goal_velocity_present": pp["goal_velocity_present"].unsqueeze(0).to(device),  # bool
         "reference_path": (pp["reference_path"] / pos_scale).unsqueeze(0).to(device),
         "reference_path_mask": pp["reference_path_mask"].unsqueeze(0).to(device),
     }
@@ -344,6 +340,7 @@ class MaximumEntropyDeepIRL:
         for iteration in range(self.iterations):
             if self.verbose:
                 print(f"{iteration + 1}/{self.iterations}", end=", ")
+
             reward_estimation = self.reward_net(
                 features,
                 road_network=self._road_network,
@@ -351,6 +348,7 @@ class MaximumEntropyDeepIRL:
                 planning_problem=self._planning_problem,
             ).flatten()
 
+            # --- Running statistics: this part should stay detached, it's just bookkeeping ---
             with torch.no_grad():
                 batch_mean = reward_estimation.mean()
                 batch_std = reward_estimation.std()
@@ -365,16 +363,22 @@ class MaximumEntropyDeepIRL:
 
                 # avoid divide-by-zero if the network collapses to a near-constant output
                 safe_std = torch.clamp(self.running_std, min=1e-4)
+                # lower/upper are constants w.r.t. reward_estimation -- detach explicitly so
+                # autograd never tries to backprop into the running-mean/std EMA itself.
+                lower = (self.running_mean - self.norm_k * safe_std).detach()
+                upper = (self.running_mean + self.norm_k * safe_std).detach()
 
-                # clamp to running mean +/- k*std, then rescale that fixed window to [0, 1]
-                lower = self.running_mean - self.norm_k * safe_std
-                upper = self.running_mean + self.norm_k * safe_std
-                clamped = torch.clamp(reward_estimation, min=lower, max=upper)
-                reward_for_vi = (clamped - lower) / (upper - lower)
+            # --- Clamp + rescale: NOT under no_grad.
+            # torch.clamp's gradient is 1 inside [lower, upper] and 0 outside it, and the
+            # division below contributes the missing 1/(upper-lower) scale factor.
+            # Both are now applied automatically and correctly by autograd.
+            clamped = torch.clamp(reward_estimation, min=lower, max=upper)
+            reward_for_vi = (clamped - lower) / (upper - lower)
 
-            policy, learned_value_function, taken_iterations = self.approximate_value_iteration(reward_for_vi)
+            # Value iteration is iterative/non-differentiable -- detach only here, right
+            # before it's consumed by the non-autograd VI routine.
+            policy, learned_value_function, taken_iterations = self.approximate_value_iteration(reward_for_vi.detach())
             if config.USE_WARM_V_INITIALIZATION:
-                # only reuse value function for next iteration, if warm initialization is enabled
                 self.prev_estimated_V = learned_value_function
             state_visitation_frequency = self.propagate_policy(policy)
 
@@ -389,7 +393,11 @@ class MaximumEntropyDeepIRL:
                 return sum(p.grad.norm().item() for n, p in named_params if p.grad is not None and predicate(n))
 
             self.optimizer.zero_grad()
-            reward_estimation.backward(-loss_gradient)
+            # CHANGED: backward through reward_for_vi (which is still connected to
+            # reward_estimation via the clamp+rescale graph), not through reward_estimation
+            # directly. This lets autograd chain the correct local gradient of the
+            # clamp/rescale before it reaches the network's parameters.
+            reward_for_vi.backward(-loss_gradient)
 
             named = list(self.reward_net.named_parameters())
             grad_norms.append(_grad_norm(named, lambda n: True))
@@ -531,6 +539,7 @@ class MaximumEntropyDeepIRL:
           - strict: did the agent stay on the expert's exact path the whole time
           - lenient: did the agent's component ever enter the goal region,
                      and if not, how close did it get relative to the best possible component
+                     todo: adjust docstring
         :return: dict of metrics, or None if the scenario couldn't be scored
         """
         seed = config.SEED
@@ -545,10 +554,15 @@ class MaximumEntropyDeepIRL:
         planning_problem = getattr(base_env, "planning_problem", None)
         goal_polygon = _build_goal_polygon(planning_problem) if planning_problem is not None else None
 
-        strict_success = 1  # flips to 0 the first time the agent leaves the expert path
+        strict_success = 1
         goal_reach_step = None
         step_idx = 0
         visited_states = []
+
+        total_steps = 0
+        correct_steps = 0
+        branch_points = 0
+        correct_branch_points = 0
 
         while True:
             visited_states.append(state)
@@ -567,6 +581,8 @@ class MaximumEntropyDeepIRL:
             if terminal_state:
                 break
 
+            is_branch_point = len(rewards_at_step) > 1
+
             action = rewards_at_step.index(max(rewards_at_step))
             next_state, reward, terminated, truncated, info = self.env.step(action)
 
@@ -575,11 +591,19 @@ class MaximumEntropyDeepIRL:
             if strict_success and not is_on_expert_trajectory:
                 strict_success = 0
 
+            # --- per-step / per-branch bookkeeping ---
+            total_steps += 1
+            if is_on_expert_trajectory:
+                correct_steps += 1
+            if is_branch_point:
+                branch_points += 1
+                if is_on_expert_trajectory:
+                    correct_branch_points += 1
+
             state = next_state
             step_idx += 1
 
             if terminated or truncated:
-                # one last lenient check on the final state
                 if goal_polygon is not None and goal_reach_step is None:
                     idx = self._resolve_state_index(state)
                     if _component_bbox(df.iloc[idx]).intersects(goal_polygon):
@@ -588,6 +612,10 @@ class MaximumEntropyDeepIRL:
 
         result = {
             "strict_success": strict_success,
+            "step_accuracy": correct_steps / total_steps if total_steps else None,
+            "branch_point_accuracy": correct_branch_points / branch_points if branch_points else None,
+            "branch_points_total": branch_points,
+            "branch_points_correct": correct_branch_points,
         }
 
         if goal_polygon is not None:

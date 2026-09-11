@@ -183,15 +183,11 @@ class PlanningProblemEncoder(nn.Module):
     shape matters rather than pooling it away up front.
 
     Expects the dict layout produced by `_extract_planning_problem_tensor`:
-    initial_state, goal_position, goal_extent, goal_shape_orientation,
-    goal_orientation, goal_orientation_present, goal_time, goal_velocity,
-    goal_velocity_present, reference_path, reference_path_mask.
+    initial_state, goal_position, reference_path, reference_path_mask.
     """
 
-    # goal_position(2) + goal_extent(2) + goal_shape_orientation(1)
-    # + goal_orientation(2) + goal_orientation_present(1)
-    # + goal_time(2) + goal_velocity(2) + goal_velocity_present(1) = 13
-    GOAL_FEATURE_DIM = 13
+    # goal_position(2)
+    GOAL_FEATURE_DIM = 2
 
     def __init__(self, initial_state_dim: int, dim_model: int):
         """
@@ -214,25 +210,6 @@ class PlanningProblemEncoder(nn.Module):
 
         self.token_norm = nn.LayerNorm(dim_model)
 
-    @staticmethod
-    def _build_goal_features(planning_problem: dict) -> torch.Tensor:
-        """Concatenate the goal-region fields into one (batch, GOAL_FEATURE_DIM) vector."""
-        orientation_present = planning_problem["goal_orientation_present"].to(planning_problem["goal_position"].dtype)
-        velocity_present = planning_problem["goal_velocity_present"].to(planning_problem["goal_position"].dtype)
-        return torch.cat(
-            [
-                planning_problem["goal_position"],  # (batch, 2)
-                planning_problem["goal_extent"],  # (batch, 2)
-                planning_problem["goal_shape_orientation"].unsqueeze(-1),  # (batch, 1)
-                planning_problem["goal_orientation"],  # (batch, 2)
-                orientation_present.unsqueeze(-1),  # (batch, 1)
-                planning_problem["goal_time"],  # (batch, 2)
-                planning_problem["goal_velocity"],  # (batch, 2)
-                velocity_present.unsqueeze(-1),  # (batch, 1)
-            ],
-            dim=-1,
-        )  # (batch, GOAL_FEATURE_DIM)
-
     def forward(self, planning_problem: dict):
         """
         :param planning_problem: dict with keys "initial_state" (batch, initial_state_dim),
@@ -252,8 +229,7 @@ class PlanningProblemEncoder(nn.Module):
             masks.append(torch.zeros(batch, 1, dtype=torch.bool, device=device))
 
         if self.goal_proj is not None:
-            goal_features = self._build_goal_features(planning_problem)  # (batch, GOAL_FEATURE_DIM)
-            goal_tok = self.goal_proj(goal_features).unsqueeze(1)  # (batch, 1, dim_model)
+            goal_tok = self.goal_proj(planning_problem["goal_position"]).unsqueeze(1)  # (batch, 1, dim_model)
             tokens.append(goal_tok)
             masks.append(torch.zeros(batch, 1, dtype=torch.bool, device=device))
 
