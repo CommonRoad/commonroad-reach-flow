@@ -323,17 +323,6 @@ class SizeCost(core.driving_corridor.cost_functions.DynamicDrivabilityCost):
         return torch.tensor(training_features)
 
 
-def find_bad_states(scenario, around_ts, window=3):
-    for obstacle in scenario.obstacles:
-        if not obstacle.prediction:
-            continue
-        for s in obstacle.prediction.trajectory.state_list:
-            if abs(s.time_step - around_ts) <= window:
-                pos = getattr(s, "position", "MISSING")
-                if pos is None or (hasattr(pos, "__len__") and len(pos) == 0):
-                    print(f"BAD STATE: obstacle {obstacle.obstacle_id}, ts={s.time_step}, position={pos}")
-
-
 def cut_scenario_and_planning_problems(
     scenario: Scenario, planning_problems: PlanningProblemSet
 ) -> tuple[Scenario, PlanningProblemSet]:
@@ -534,9 +523,10 @@ class Runner:
         ego_trajectory_cartesian.state_list.insert(
             0, ego_obstacle.initial_state.convert_state_to_state(ExtendedPMState())
         )
-        # set yaw rate for the initial state if it is missing
-        # yaw rate is needed as it is set with all other states
-        if not getattr(ego_trajectory_cartesian.state_list[0], "yaw_rate", None):
+        # set yaw rate for the initial state if the following state has a yaw rate
+        if getattr(ego_trajectory_cartesian.state_list[1], "yaw_rate", None) and not getattr(
+            ego_trajectory_cartesian.state_list[0], "yaw_rate", None
+        ):
             ego_trajectory_cartesian.state_list[0].yaw_rate = 0.0
 
         ego_trajectory_cartesian.initial_time_step = 0
