@@ -337,71 +337,7 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
         hparams["history_depth"] = config.HISTORY_AUGMENTED_DEPTH
     input_dim = reward_input_dim()
     if reward_net is None:
-        print("No reward network provided, using default")
-
-        sample_road_network = get_sample_road_network(dataloader)
-        if sample_road_network is None:
-            raise RuntimeError("Could not find a scenario with a road_network to infer coord_dim/marking_dim.")
-        coord_dim = sample_road_network["coordinates"].shape[-1]
-        marking_dim = sample_road_network["markings"].shape[-1]
-        number_lanes = sample_road_network["coordinates"].shape[0]
-
-        sample_neighbors = get_sample_neighbors(dataloader)
-        if sample_neighbors is None:
-            obstacle_type_dim = obstacle_shape_dim = obstacle_state_dim = None
-            num_neighbors = 0
-        else:
-            obstacle_type_dim = sample_neighbors["types"].shape[-1]
-            obstacle_shape_dim = sample_neighbors["shapes"].shape[-1]  # [width, length]
-            obstacle_state_dim = sample_neighbors["initial_states"].shape[-1]
-            num_neighbors = sample_neighbors["types"].shape[0]  # == shapes.shape[0] == initial_states.shape[0] == on
-
-        if config.USE_TRANSFORMER:
-            hparams = {
-                **hparams,
-                "input_dim": input_dim,
-                "dim_model": 64,
-                "num_heads": 4,
-                "num_layers": 2,
-                "dim_feedforward": 128,
-                "dropout": 0.1,
-                "use_positional_encoding": False,
-                "number_road_network_lanes": number_lanes,
-                "coord_dim": coord_dim,
-                "marking_dim": marking_dim,
-                "number_nearest_obstacles": num_neighbors,
-                "obstacle_type_dim": obstacle_type_dim,
-                "obstacle_shape_dim": obstacle_shape_dim,
-                "obstacle_state_dim": obstacle_state_dim,
-                "planning_problem_initial_state_dim": 3,  # [x, y, velocity]
-            }
-            reward_net = TransformerRewardNetwork(
-                num_features=input_dim,
-                dim_model=hparams["dim_model"],
-                num_heads=hparams["num_heads"],
-                num_layers=hparams["num_layers"],
-                dim_feedforward=hparams["dim_feedforward"],
-                dropout=hparams["dropout"],
-                use_positional_encoding=hparams["use_positional_encoding"],
-                coord_dim=hparams["coord_dim"],
-                marking_dim=hparams["marking_dim"],
-                obstacle_type_dim=hparams["obstacle_type_dim"],
-                obstacle_shape_dim=hparams["obstacle_shape_dim"],
-                obstacle_state_dim=hparams["obstacle_state_dim"],
-                planning_problem_initial_state_dim=hparams["planning_problem_initial_state_dim"],
-            )
-        else:
-            reward_net = torch.nn.Sequential(
-                OrderedDict(
-                    [
-                        ("input_layer", torch.nn.Linear(input_dim, 8)),
-                        ("relu1", torch.nn.ReLU()),
-                        ("hidden_layer", torch.nn.Linear(8, 16)),
-                        ("relu2", torch.nn.ReLU()),
-                        ("output_layer", torch.nn.Linear(16, 1)),
-                    ]
-                )
-            )
+        hparams, reward_net = initialize_reward_network(dataloader, hparams, input_dim)
     else:
         if isinstance(reward_net, TransformerRewardNetwork):
             hparams = {
@@ -690,7 +626,7 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
     test_phase_start = time.perf_counter()
     final_epoch = n_epochs - 1 + already_trained_epochs
 
-    expert_percentage, distance_score_total, first_to_reach_total = run_test_phase(
+    expert_percentage, distance_score_total, first_to_reach_total, branch_point_accuracy_total = run_test_phase(
         dataloader,
         reward_net,
         optimizer,
@@ -713,6 +649,7 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
                 per_source_scores[source_name]["expert_percentage"],
                 per_source_scores[source_name]["distance_score"],
                 per_source_scores[source_name]["first_to_reach"],
+                per_source_scores[source_name]["branch_point_accuracy"],
             ) = run_test_phase(
                 dataloader,
                 reward_net,
@@ -743,7 +680,7 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
     print(f"Test/Percentage_Expert_Trajectory_Found: {expert_percentage}")
     print(f"Test/Distance_Score_Total: {distance_score_total}")
     print(f"Test/First_To_Reach_Total: {first_to_reach_total}")
-
+    print(f"Test/Branch_Point_Accuracy_Total: {branch_point_accuracy_total}")
     # ── Final MLflow logging ──────────────────────────────────────────────────
     mlflow.log_metrics(
         {
@@ -760,6 +697,75 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
 
     writer.flush()
     mlflow.end_run()
+
+
+def initialize_reward_network(dataloader, hparams, input_dim):
+    print("No reward network provided, using default")
+
+    sample_road_network = get_sample_road_network(dataloader)
+    if sample_road_network is None:
+        raise RuntimeError("Could not find a scenario with a road_network to infer coord_dim/marking_dim.")
+    coord_dim = sample_road_network["coordinates"].shape[-1]
+    marking_dim = sample_road_network["markings"].shape[-1]
+    number_lanes = sample_road_network["coordinates"].shape[0]
+
+    sample_neighbors = get_sample_neighbors(dataloader)
+    if sample_neighbors is None:
+        obstacle_type_dim = obstacle_shape_dim = obstacle_state_dim = None
+        num_neighbors = 0
+    else:
+        obstacle_type_dim = sample_neighbors["types"].shape[-1]
+        obstacle_shape_dim = sample_neighbors["shapes"].shape[-1]  # [width, length]
+        obstacle_state_dim = sample_neighbors["initial_states"].shape[-1]
+        num_neighbors = sample_neighbors["types"].shape[0]  # == shapes.shape[0] == initial_states.shape[0] == on
+
+    if config.USE_TRANSFORMER:
+        hparams = {
+            **hparams,
+            "input_dim": input_dim,
+            "dim_model": 64,
+            "num_heads": 4,
+            "num_layers": 2,
+            "dim_feedforward": 128,
+            "dropout": 0.1,
+            "use_positional_encoding": False,
+            "number_road_network_lanes": number_lanes,
+            "coord_dim": coord_dim,
+            "marking_dim": marking_dim,
+            "number_nearest_obstacles": num_neighbors,
+            "obstacle_type_dim": obstacle_type_dim,
+            "obstacle_shape_dim": obstacle_shape_dim,
+            "obstacle_state_dim": obstacle_state_dim,
+            "planning_problem_initial_state_dim": 3,  # [x, y, velocity]
+        }
+        reward_net = TransformerRewardNetwork(
+            num_features=input_dim,
+            dim_model=hparams["dim_model"],
+            num_heads=hparams["num_heads"],
+            num_layers=hparams["num_layers"],
+            dim_feedforward=hparams["dim_feedforward"],
+            dropout=hparams["dropout"],
+            use_positional_encoding=hparams["use_positional_encoding"],
+            coord_dim=hparams["coord_dim"],
+            marking_dim=hparams["marking_dim"],
+            obstacle_type_dim=hparams["obstacle_type_dim"],
+            obstacle_shape_dim=hparams["obstacle_shape_dim"],
+            obstacle_state_dim=hparams["obstacle_state_dim"],
+            planning_problem_initial_state_dim=hparams["planning_problem_initial_state_dim"],
+        )
+    else:
+        reward_net = torch.nn.Sequential(
+            OrderedDict(
+                [
+                    ("input_layer", torch.nn.Linear(input_dim, 8)),
+                    ("relu1", torch.nn.ReLU()),
+                    ("hidden_layer", torch.nn.Linear(8, 16)),
+                    ("relu2", torch.nn.ReLU()),
+                    ("output_layer", torch.nn.Linear(16, 1)),
+                ]
+            )
+        )
+    return hparams, reward_net
 
 
 def run_test_phase(
@@ -787,6 +793,7 @@ def run_test_phase(
     first_to_reach_list = []
     branch_point_accuracy_list = []
     wrong = []
+    right = []
 
     with torch.no_grad():
         for scenario_item in dataloader.iterate_test(show_progress=True, source_filter=source_filter):
@@ -817,6 +824,8 @@ def run_test_phase(
             branch_point_accuracy_list.append(validation_result["branch_point_accuracy"])
             if scenario_scores["strict_score"] == 0:
                 wrong.append(mdp.parquet_file)
+            else:
+                right.append(mdp.parquet_file)
 
             writer.add_scalar(
                 f"Test/{label}/Expert_trajectory_Epoch{epoch_for_logging}", scenario_scores["strict_score"], i_test
@@ -852,6 +861,10 @@ def run_test_phase(
             f"Wrong Predicted epoch {epoch_for_logging}",
             "\n\n".join(wrong),
         )
+        writer.add_text(
+            f"Right Predicted epoch {epoch_for_logging}",
+            "\n\n".join(right),
+        )
 
     print(f"[{label}] Test/Percentage_Expert_Trajectory_Found: {expert_percentage}")
     print(f"[{label}] Test/Distance_Score_Total: {distance_score_total}")
@@ -881,48 +894,74 @@ def run_test_phase(
             mlflow.log_metric(f"test/{label}/first_to_reach_total", first_to_reach_total)
             mlflow.log_metric(f"test/{label}/branch_point_accuracy_total", branch_point_accuracy_total)
 
-    return expert_percentage, distance_score_total, first_to_reach_total
+    return expert_percentage, distance_score_total, first_to_reach_total, branch_point_accuracy_total
 
 
-def run_test_only(model_path, run_name=None):
+def run_test_only(model_path=None, run_name=None):
     """
-    Load a specific reward network checkpoint from disk and run the test evaluation
-    on it, without any further training.
-    :param model_path: Path to the saved network checkpoint (.pth file)
-    :param run_name: Optional name for the tensorboard run. Defaults to a name based
-                      on the loaded checkpoint's epoch.
-    :return: expert_percentage (float) - fraction of test scenarios where the agent
-             found the expert trajectory under the loaded reward network
+    Load a specific reward network checkpoint from disk (or initialize a fresh untrained model)
+    and run the test evaluation on it, without any further training.
+
+    :param model_path: Optional path to the saved network checkpoint (.pth file). If None,
+                       a fresh model is initialized.
+    :param run_name: Optional name for the tensorboard run.
+    :return: expert_percentage (float or dict) - fraction of test scenarios where the agent
+             found the expert trajectory under the reward network
     """
     import re
 
-    match = re.search(r"_HISTORY_(True|False)_DEPTH_(\d+)", model_path)
+    import torch
 
-    if match is None:
-        config.USE_HISTORY_AUGMENTED_MDP = False
-        config.HISTORY_AUGMENTED_DEPTH = 1
-    else:
-        config.USE_HISTORY_AUGMENTED_MDP = match.group(1) == "True"
-        config.HISTORY_AUGMENTED_DEPTH = int(match.group(2))
+    # 1. Handle History-Augmented MDP config from path regex if provided
+    if model_path is not None:
+        match = re.search(r"_HISTORY_(True|False)_DEPTH_(\d+)", model_path)
+        if match is None:
+            config.USE_HISTORY_AUGMENTED_MDP = False
+            config.HISTORY_AUGMENTED_DEPTH = 1
+        else:
+            config.USE_HISTORY_AUGMENTED_MDP = match.group(1) == "True"
+            config.HISTORY_AUGMENTED_DEPTH = int(match.group(2))
 
     verbose = config.verbose
-    reward_net, optimizer, trained_epochs = load_network_checkpoint(model_path)
-    reward_net.eval()
     seed = config.SEED
     set_seed(seed)
     discount = config.DISCOUNT_FACTOR
+
+    # Initialize dataloader early (needed for network shape inference if model_path is None)
+    dataloader = ScenarioDataLoader(enable_cache=True, verbose=verbose)
+    dataset_sizes = dataloader.get_sizes()
+
+    # 2. Network Loading or Initialization
+    trained_epochs = 0
+    if model_path is not None:
+        reward_net, optimizer, trained_epochs = load_network_checkpoint(model_path)
+    else:
+        input_dim = reward_input_dim()
+        hparams, reward_net = initialize_reward_network(dataloader, {}, input_dim)
+
+        optimizer = torch.optim.Adam(reward_net.parameters(), lr=config.LR)
+
+    reward_net.eval()
+
+    # 3. Setup TensorBoard logging & HParams
     if run_name is None:
-        run_name = f"TestOnly_{model_path.split('/')[-1]}_epoch{trained_epochs}"
+        if model_path is not None:
+            run_name = f"TestOnly_{model_path.split('/')[-1]}_epoch{trained_epochs}"
+        else:
+            run_name = f"TestOnly_UntrainedModel_epoch{trained_epochs}"
+
     writer = create_writer(run_name=run_name, use_mlflow=False)
 
     hparams = {
-        "model_path": str(model_path),
+        "model_path": str(model_path) if model_path is not None else "None (Untrained)",
         "loaded_trained_epochs": trained_epochs,
         "discount": discount,
         "seed": seed,
         "use_history_augmented_mdp": getattr(config, "USE_HISTORY_AUGMENTED_MDP", False),
         "history_depth": getattr(config, "HISTORY_DEPTH", 0),
+        **dataset_sizes,
     }
+
     if isinstance(reward_net, TransformerRewardNetwork):
         transformer_params = {
             "dim_model": reward_net.d_model,
@@ -938,18 +977,18 @@ def run_test_only(model_path, run_name=None):
             "obstacle_state_dim": reward_net.obstacle_state_dim,
         }
         hparams.update(transformer_params)
-    dataloader = ScenarioDataLoader(enable_cache=True, verbose=verbose)
-    dataset_sizes = dataloader.get_sizes()
-    hparams = {**hparams, **dataset_sizes}
+
     if verbose:
         print(f"Dataloader initialized with {dataset_sizes['test']} test scenarios")
 
+    # 4. Run Evaluation
     expert_percentages = {}
     distance_scores = {}
     first_to_reach_scores = {}
+    branch_point_accuracy = {}
 
     test_phase_start = time.perf_counter()
-    expert_percentage, distance_score_total, first_to_reach_total = run_test_phase(
+    expert_percentage, distance_score_total, first_to_reach_total, branch_point_acc = run_test_phase(
         dataloader,
         reward_net,
         optimizer,
@@ -965,6 +1004,7 @@ def run_test_only(model_path, run_name=None):
     expert_percentages["merged"] = expert_percentage
     distance_scores["merged"] = distance_score_total
     first_to_reach_scores["merged"] = first_to_reach_total
+    branch_point_accuracy["merged"] = branch_point_acc
 
     # Per-dataset breakdown, only when the test set actually mixes >1 source
     test_sources = dataloader.get_test_source_names()
@@ -977,6 +1017,7 @@ def run_test_only(model_path, run_name=None):
                 per_source_scores[source_name]["expert_percentage"],
                 per_source_scores[source_name]["distance_score"],
                 per_source_scores[source_name]["first_to_reach"],
+                per_source_scores[source_name]["branch_point_accuracy"],
             ) = run_test_phase(
                 dataloader,
                 reward_net,
@@ -992,14 +1033,21 @@ def run_test_only(model_path, run_name=None):
         print(f"Per-dataset test scores: {per_source_scores}")
 
     expert_percentages = {**expert_percentages, **per_source_scores}
+    distance_scores = {**distance_scores, **per_source_scores}
+    first_to_reach_scores = {**first_to_reach_scores, **per_source_scores}
+    branch_point_accuracy = {**branch_point_accuracy, **per_source_scores}
 
     test_time_total = time.perf_counter() - test_phase_start
 
     print(f"Test/Percentage_Expert_Trajectory_Found: {expert_percentage}")
+    print(f"Test/Distance_Scores: {distance_scores}")
+    print(f"Test/First_to_Reach_Scores: {first_to_reach_scores}")
+    print(f"Test/Branch_Point_Accuracy: {branch_point_accuracy}")
 
     hparams["runtime_test_sec"] = test_time_total
     writer.add_hparams(hparams, metric_dict={"Test/Percentage_Expert_Trajectory_Found": expert_percentage})
     writer.flush()
+
     return expert_percentages
 
 
@@ -1201,7 +1249,9 @@ def log_reward_comparison(writer, env, predicted_rewards, logging_index):
 
 if __name__ == "__main__":
     if config.test_only:
-        model_path = f"../../{config.model_path}"
+        model_path = None
+        if config.model_path:
+            model_path = f"../../{config.model_path}"
         run_test_only(model_path)
     elif config.FINETUNE:
         model_path = f"../../{config.model_path}"
