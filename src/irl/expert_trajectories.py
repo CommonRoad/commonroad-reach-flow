@@ -8,7 +8,7 @@ by: Joakim Vik Haukedal
 import ast
 import os
 import time
-from collections import deque
+from collections import defaultdict, deque
 from typing import Any, Literal, cast
 
 import numpy as np
@@ -1092,35 +1092,41 @@ def save_conncomp_graph_as_dataframe(
     )
     comp_graph_dataframe.set_index("ConnComp_id", inplace=True)
 
+    comp_data = defaultdict(
+        lambda: {
+            "nodes": [],
+            "p_lon_min_bb": float("inf"),
+            "p_lat_min_bb": float("inf"),
+            "p_lon_max_bb": float("-inf"),
+            "p_lat_max_bb": float("-inf"),
+            "v_lon_min_bb": float("inf"),
+            "v_lat_min_bb": float("inf"),
+            "v_lon_max_bb": float("-inf"),
+            "v_lat_max_bb": float("-inf"),
+            "p_lon_min_cart_bb": float("inf"),
+            "p_lat_min_cart_bb": float("inf"),
+            "p_lon_max_cart_bb": float("-inf"),
+            "p_lat_max_cart_bb": float("-inf"),
+            "v_lon_min_cart_bb": float("inf"),
+            "v_lat_min_cart_bb": float("inf"),
+            "v_lon_max_cart_bb": float("-inf"),
+            "v_lat_max_cart_bb": float("-inf"),
+            "p_area_sum": 0.0,
+            "v_area_sum": 0.0,
+            "corridors": set(),
+        }
+    )
+
+    all_comp_vertices = set()
+
     for i, corridor in enumerate(driving_corridors):
         if verbose:
             print(f"Driving corridor {i}")
         g = corridor.reach_graph
         for step in range(g.initial_step, g.final_step + 1):
-            seen_vertices = set()
-            all_comp_vertices = set()
-            nodes_in_comp = g.get_vertices_at_step(step)
-            p_TotalArea_ConnComp = 0
-            v_TotalArea_ConnComp = 0
+            if step == 7:
+                pass
 
-            p_lon_min_cart_bb = float("inf")
-            p_lat_min_cart_bb = float("inf")
-            p_lon_max_cart_bb = float("-inf")
-            p_lat_max_cart_bb = float("-inf")
-            v_lon_min_cart_bb = float("inf")
-            v_lat_min_cart_bb = float("inf")
-            v_lon_max_cart_bb = float("-inf")
-            v_lat_max_cart_bb = float("-inf")
-
-            # Bounding boxes in lon / lat direction for p & v
-            p_lon_min_bb = float("inf")  # minimal longitudinal position of all reachnodes
-            p_lat_min_bb = float("inf")  # minimal lateral position of all reachnodes
-            p_lon_max_bb = float("-inf")  # ... (you get it)
-            p_lat_max_bb = float("-inf")
-            v_lon_min_bb = float("inf")  # minimal longitudinal velocity of all reachnodes
-            v_lat_min_bb = float("inf")  # ... (and so on)
-            v_lon_max_bb = float("-inf")
-            v_lat_max_bb = float("-inf")
             for vertex in g.get_vertices_at_step(step):  # Iterating over all ReachNodes at each timestep
                 node_identifier, time_step, node = g[vertex]
                 assert time_step == step
@@ -1129,12 +1135,12 @@ def save_conncomp_graph_as_dataframe(
                 # ReachNode Computations (velocity and position, values and Bounding boxes)
                 s = node.set
                 # raw values (curvilinear)
-                p_lon_min = float(s.p_lon_min)  # minimal longitudinal position
-                p_lat_min = float(s.p_lat_min)  # minimal lateral position
-                p_lon_max = float(s.p_lon_max)  # ... (you get it)
+                p_lon_min = float(s.p_lon_min)
+                p_lat_min = float(s.p_lat_min)
+                p_lon_max = float(s.p_lon_max)
                 p_lat_max = float(s.p_lat_max)
-                v_lon_min = float(s.v_lon_min)  # minimal longitudinal velocity
-                v_lat_min = float(s.v_lat_min)  # ... (and so on)
+                v_lon_min = float(s.v_lon_min)
+                v_lat_min = float(s.v_lat_min)
                 v_lon_max = float(s.v_lon_max)
                 v_lat_max = float(s.v_lat_max)
 
@@ -1145,10 +1151,6 @@ def save_conncomp_graph_as_dataframe(
                     )
                 except Exception:
                     v_cart = (v_lon_min, v_lat_min, v_lon_max, v_lat_max)
-                v_lon_min_cart_bb = min(v_lon_min_cart_bb, v_cart[0])
-                v_lat_min_cart_bb = min(v_lat_min_cart_bb, v_cart[1])
-                v_lon_max_cart_bb = max(v_lon_max_cart_bb, v_cart[2])
-                v_lat_max_cart_bb = max(v_lat_max_cart_bb, v_cart[3])
 
                 try:
                     p_cart = _convert_curvilinear_bbox_to_cartesian(
@@ -1156,13 +1158,8 @@ def save_conncomp_graph_as_dataframe(
                     )
                 except Exception:
                     p_cart = (p_lon_min, p_lat_min, p_lon_max, p_lat_max)
-                p_lon_min_cart_bb = min(p_lon_min_cart_bb, p_cart[0])
-                p_lat_min_cart_bb = min(p_lat_min_cart_bb, p_cart[1])
-                p_lon_max_cart_bb = max(p_lon_max_cart_bb, p_cart[2])
-                p_lat_max_cart_bb = max(p_lat_max_cart_bb, p_cart[3])
 
                 # Apply curvilinear normalization (translate & rotate) if available
-                # keep the driving corridors in curvilinear for learning features; only sidecar Cartesian envelopes are stored separately
                 if curv_origin is not None and R_curv is not None:
                     try:
                         p_corners = np.array(
@@ -1187,11 +1184,10 @@ def save_conncomp_graph_as_dataframe(
                             ],
                             dtype=np.float32,
                         )
-                        v_trans = (R_curv.dot((v_corners).T)).T  # velocities are relative vectors, do not translate
+                        v_trans = (R_curv.dot((v_corners).T)).T
                         v_lon_min_t, v_lat_min_t = np.min(v_trans, axis=0)
                         v_lon_max_t, v_lat_max_t = np.max(v_trans, axis=0)
 
-                        # Replace vars used later with transformed versions
                         p_lon_min, p_lat_min, p_lon_max, p_lat_max = (
                             float(p_lon_min_t),
                             float(p_lat_min_t),
@@ -1205,40 +1201,48 @@ def save_conncomp_graph_as_dataframe(
                             float(v_lat_max_t),
                         )
                     except Exception:
-                        # Fallback: keep original values if transform fails
                         pass
 
-                p_lon_min_bb = min(p_lon_min, p_lon_min_bb)
-                p_lat_min_bb = min(p_lat_min, p_lat_min_bb)
-                p_lon_max_bb = max(p_lon_max, p_lon_max_bb)
-                p_lat_max_bb = max(p_lat_max, p_lat_max_bb)
-                v_lon_min_bb = min(v_lon_min, v_lon_min_bb)
-                v_lat_min_bb = min(v_lat_min, v_lat_min_bb)
-                v_lon_max_bb = max(v_lon_max, v_lon_max_bb)
-                v_lat_max_bb = max(v_lat_max, v_lat_max_bb)
-
                 # Calculate the area of Reachnode, position and velocity.
-                # Currently, the bounding box area around each Reachnode is used for deciding the expert trajectory
                 p_lon = p_lon_max - p_lon_min
                 p_lat = p_lat_max - p_lat_min
                 v_lon = v_lon_max - v_lon_min
                 v_lat = v_lat_max - v_lat_min
                 p = p_lon * p_lat
                 v = v_lon * v_lat
-                p_TotalArea_ConnComp = p_TotalArea_ConnComp + p
-                v_TotalArea_ConnComp = v_TotalArea_ConnComp + v
 
-                # add connectec components for later traversal
                 for comp_vertex in comps_containing_node:
                     all_comp_vertices.add(comp_vertex)
 
                 for comp_vertex in comps_containing_node:
-                    assert (
-                        component_graph[comp_vertex][1] == step
-                    )  # checking if timestep in the vertex/conncomp is equal
-                    seen_vertices.add(comp_vertex)
+                    assert component_graph[comp_vertex][1] == step
 
-                    # Update the row where ReachNode_id matches node_identifier with node info (position and velocity)
+                    d = comp_data[comp_vertex]
+
+                    d["nodes"].append(node_identifier)
+                    d["corridors"].add(i)
+
+                    d["p_lon_min_bb"] = min(d["p_lon_min_bb"], p_lon_min)
+                    d["p_lat_min_bb"] = min(d["p_lat_min_bb"], p_lat_min)
+                    d["p_lon_max_bb"] = max(d["p_lon_max_bb"], p_lon_max)
+                    d["p_lat_max_bb"] = max(d["p_lat_max_bb"], p_lat_max)
+                    d["v_lon_min_bb"] = min(d["v_lon_min_bb"], v_lon_min)
+                    d["v_lat_min_bb"] = min(d["v_lat_min_bb"], v_lat_min)
+                    d["v_lon_max_bb"] = max(d["v_lon_max_bb"], v_lon_max)
+                    d["v_lat_max_bb"] = max(d["v_lat_max_bb"], v_lat_max)
+
+                    d["p_lon_min_cart_bb"] = min(d["p_lon_min_cart_bb"], p_cart[0])
+                    d["p_lat_min_cart_bb"] = min(d["p_lat_min_cart_bb"], p_cart[1])
+                    d["p_lon_max_cart_bb"] = max(d["p_lon_max_cart_bb"], p_cart[2])
+                    d["p_lat_max_cart_bb"] = max(d["p_lat_max_cart_bb"], p_cart[3])
+                    d["v_lon_min_cart_bb"] = min(d["v_lon_min_cart_bb"], v_cart[0])
+                    d["v_lat_min_cart_bb"] = min(d["v_lat_min_cart_bb"], v_cart[1])
+                    d["v_lon_max_cart_bb"] = max(d["v_lon_max_cart_bb"], v_cart[2])
+                    d["v_lat_max_cart_bb"] = max(d["v_lat_max_cart_bb"], v_cart[3])
+
+                    d["p_area_sum"] += p
+                    d["v_area_sum"] += v
+
                     reach_graph_dataframe.loc[(node_identifier, comp_vertex), node_info_used_in_training] = [
                         p_lon_min,
                         p_lat_min,
@@ -1250,10 +1254,7 @@ def save_conncomp_graph_as_dataframe(
                         v_lat_max,
                     ]
 
-                    # Update Corridor and timestep information
-                    reach_graph_dataframe.loc[(node_identifier, comp_vertex), f"Corridor_{i}"] = (
-                        1  # Simple one-hot encoding
-                    )
+                    reach_graph_dataframe.loc[(node_identifier, comp_vertex), f"Corridor_{i}"] = 1
                     reach_graph_dataframe.loc[(node_identifier, comp_vertex), "Timestep"] = step
 
                     if verbose:
@@ -1261,53 +1262,54 @@ def save_conncomp_graph_as_dataframe(
                             f"Reach node {node_identifier} at step {time_step} belongs to component graph vertex {comp_vertex} (position interval: [{p_lon_min=:.2f}, {p_lat_min=:.2f}] to [{p_lon_max=:.2f}, {p_lat_max=:.2f}], velocity interval: [{v_lon_min=:.2f}, {v_lat_min=:.2f}] to [{v_lon_max=:.2f}, {v_lat_max=:.2f}])"
                         )
 
-            if len(seen_vertices) == 0:
-                print("No reachnodes in ConnComp")
+    if len(all_comp_vertices) == 0:
+        print("No reachnodes in ConnComp")
 
-            # Calculate bounding box area for p & v
-            p_lon_bb = p_lon_max_bb - p_lon_min_bb
-            p_lat_bb = p_lat_max_bb - p_lat_min_bb
-            v_lon_bb = v_lon_max_bb - v_lon_min_bb
-            v_lat_bb = v_lat_max_bb - v_lat_min_bb
-            p_area_bb = p_lon_bb * p_lat_bb
-            v_area_bb = v_lon_bb * v_lat_bb
+    # Write out per comp_vertex ONCE, after accumulating across ALL corridors
+    for comp_vertex in all_comp_vertices:
+        d = comp_data[comp_vertex]
+        nodes_here = set(d["nodes"])  # convert to set in order to remove duplicates
 
-            for (
-                comp_vertex
-            ) in all_comp_vertices:  # Iterating over all ConnComps that the ReachNodes from this timestep belong to
-                # Add Reachnode information. i.e. how many reachnodes and which are they in a Connected component
-                if verbose:
-                    print(
-                        f"Reach nodes in driving corridor {i}: {len(nodes_in_comp)}. ConnComp {comp_vertex}: {nodes_in_comp}"
-                    )
-                comp_graph_dataframe.loc[comp_vertex, "Num_nodes"] = len(nodes_in_comp)
-                comp_graph_dataframe.loc[comp_vertex, "Nodes_in_comp"] = str(nodes_in_comp)
-                # Add position and velocity summed up area information
-                comp_graph_dataframe.loc[comp_vertex, "p_area"] = p_TotalArea_ConnComp
-                comp_graph_dataframe.loc[comp_vertex, "v_area"] = v_TotalArea_ConnComp
+        if verbose:
+            print(f"ConnComp {comp_vertex}: {nodes_here} (corridors: {sorted(d['corridors'])})")
 
-                # Add bounding box corners and total area to ConnectedComponentGraph DataFrame
-                comp_graph_dataframe.loc[comp_vertex, "p_lon_max_bb"] = p_lon_max_bb
-                comp_graph_dataframe.loc[comp_vertex, "p_lon_min_bb"] = p_lon_min_bb
-                comp_graph_dataframe.loc[comp_vertex, "p_lat_max_bb"] = p_lat_max_bb
-                comp_graph_dataframe.loc[comp_vertex, "p_lat_min_bb"] = p_lat_min_bb
-                comp_graph_dataframe.loc[comp_vertex, "p_area_bb"] = p_area_bb
-                comp_graph_dataframe.loc[comp_vertex, "p_lon_max_bb_cartesian"] = p_lon_max_cart_bb
-                comp_graph_dataframe.loc[comp_vertex, "p_lon_min_bb_cartesian"] = p_lon_min_cart_bb
-                comp_graph_dataframe.loc[comp_vertex, "p_lat_max_bb_cartesian"] = p_lat_max_cart_bb
-                comp_graph_dataframe.loc[comp_vertex, "p_lat_min_bb_cartesian"] = p_lat_min_cart_bb
-                comp_graph_dataframe.loc[comp_vertex, "v_lon_max_bb"] = v_lon_max_bb
-                comp_graph_dataframe.loc[comp_vertex, "v_lon_min_bb"] = v_lon_min_bb
-                comp_graph_dataframe.loc[comp_vertex, "v_lat_max_bb"] = v_lat_max_bb
-                comp_graph_dataframe.loc[comp_vertex, "v_lat_min_bb"] = v_lat_min_bb
-                comp_graph_dataframe.loc[comp_vertex, "v_area_bb"] = v_area_bb
-                comp_graph_dataframe.loc[comp_vertex, "v_lon_max_bb_cartesian"] = v_lon_max_cart_bb
-                comp_graph_dataframe.loc[comp_vertex, "v_lon_min_bb_cartesian"] = v_lon_min_cart_bb
-                comp_graph_dataframe.loc[comp_vertex, "v_lat_max_bb_cartesian"] = v_lat_max_cart_bb
-                comp_graph_dataframe.loc[comp_vertex, "v_lat_min_bb_cartesian"] = v_lat_min_cart_bb
+        comp_graph_dataframe.loc[comp_vertex, "Num_nodes"] = len(nodes_here)
+        comp_graph_dataframe.loc[comp_vertex, "Nodes_in_comp"] = str(nodes_here)
 
-                # Add one-hot encoding for driving coridors
-                comp_graph_dataframe.loc[comp_vertex, f"Corridor_{i}"] = 1
+        comp_graph_dataframe.loc[comp_vertex, "p_area"] = d["p_area_sum"]
+        comp_graph_dataframe.loc[comp_vertex, "v_area"] = d["v_area_sum"]
+
+        p_lon_bb = d["p_lon_max_bb"] - d["p_lon_min_bb"]
+        p_lat_bb = d["p_lat_max_bb"] - d["p_lat_min_bb"]
+        v_lon_bb = d["v_lon_max_bb"] - d["v_lon_min_bb"]
+        v_lat_bb = d["v_lat_max_bb"] - d["v_lat_min_bb"]
+        p_area_bb = p_lon_bb * p_lat_bb
+        v_area_bb = v_lon_bb * v_lat_bb
+
+        comp_graph_dataframe.loc[comp_vertex, "p_lon_max_bb"] = d["p_lon_max_bb"]
+        comp_graph_dataframe.loc[comp_vertex, "p_lon_min_bb"] = d["p_lon_min_bb"]
+        comp_graph_dataframe.loc[comp_vertex, "p_lat_max_bb"] = d["p_lat_max_bb"]
+        comp_graph_dataframe.loc[comp_vertex, "p_lat_min_bb"] = d["p_lat_min_bb"]
+        comp_graph_dataframe.loc[comp_vertex, "p_area_bb"] = p_area_bb
+
+        comp_graph_dataframe.loc[comp_vertex, "p_lon_max_bb_cartesian"] = d["p_lon_max_cart_bb"]
+        comp_graph_dataframe.loc[comp_vertex, "p_lon_min_bb_cartesian"] = d["p_lon_min_cart_bb"]
+        comp_graph_dataframe.loc[comp_vertex, "p_lat_max_bb_cartesian"] = d["p_lat_max_cart_bb"]
+        comp_graph_dataframe.loc[comp_vertex, "p_lat_min_bb_cartesian"] = d["p_lat_min_cart_bb"]
+
+        comp_graph_dataframe.loc[comp_vertex, "v_lon_max_bb"] = d["v_lon_max_bb"]
+        comp_graph_dataframe.loc[comp_vertex, "v_lon_min_bb"] = d["v_lon_min_bb"]
+        comp_graph_dataframe.loc[comp_vertex, "v_lat_max_bb"] = d["v_lat_max_bb"]
+        comp_graph_dataframe.loc[comp_vertex, "v_lat_min_bb"] = d["v_lat_min_bb"]
+        comp_graph_dataframe.loc[comp_vertex, "v_area_bb"] = v_area_bb
+
+        comp_graph_dataframe.loc[comp_vertex, "v_lon_max_bb_cartesian"] = d["v_lon_max_cart_bb"]
+        comp_graph_dataframe.loc[comp_vertex, "v_lon_min_bb_cartesian"] = d["v_lon_min_cart_bb"]
+        comp_graph_dataframe.loc[comp_vertex, "v_lat_max_bb_cartesian"] = d["v_lat_max_cart_bb"]
+        comp_graph_dataframe.loc[comp_vertex, "v_lat_min_bb_cartesian"] = d["v_lat_min_cart_bb"]
+
+        for corridor_idx in d["corridors"]:
+            comp_graph_dataframe.loc[comp_vertex, f"Corridor_{corridor_idx}"] = 1
 
     reach_graph_dataframe.infer_objects()
     comp_graph_dataframe.infer_objects()
