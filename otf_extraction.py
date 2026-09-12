@@ -509,6 +509,8 @@ class Runner:
         # --- Build ego from the explicitly given obstacle id. No fallback search:
         # the caller is expected to have enumerated valid candidates up front (see
         # get_candidate_ego_obstacle_ids) and to skip/try-the-next-one on failure. ---
+        if ego_obstacle_id == 20267:
+            pass
         ego_obstacle = self.scenario.obstacle_by_id(ego_obstacle_id)
         if ego_obstacle is None or not ego_obstacle.prediction:
             raise ValueError(f"Obstacle {ego_obstacle_id} not found or has no trajectory in {self.scenario_path}.")
@@ -524,8 +526,9 @@ class Runner:
             0, ego_obstacle.initial_state.convert_state_to_state(ExtendedPMState())
         )
         # set yaw rate for the initial state if the following state has a yaw rate
-        if getattr(ego_trajectory_cartesian.state_list[1], "yaw_rate", None) and not getattr(
-            ego_trajectory_cartesian.state_list[0], "yaw_rate", None
+        if (
+            getattr(ego_trajectory_cartesian.state_list[1], "yaw_rate", None) is not None
+            and getattr(ego_trajectory_cartesian.state_list[0], "yaw_rate", None) is None
         ):
             ego_trajectory_cartesian.state_list[0].yaw_rate = 0.0
 
