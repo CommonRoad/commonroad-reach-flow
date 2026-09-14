@@ -47,9 +47,9 @@ expert_trajectories.save_conncomp_graph_as_dataframe(
     component_graph,
     driving_corridor_list,
     scenario_name=self.scenario.scenario_id,
-    expert_trajectory_ground_truth=self.ego_vehicle_trajectory_groundtruth,
+    expert_trajectory_ground_truth_curvilinear=self.ego_vehicle_trajectory_groundtruth_curvilinear,
     scenario=self.scenario,  # NEW
-    ccs=self.ccs,            # NEW
+    ccs=self.ccs,  # NEW
 )
 ```
 

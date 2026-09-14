@@ -1,6 +1,8 @@
 import torch
 import torch.nn as nn
 
+import irl.utils.config as config
+
 
 class PolylineLayer(nn.Module):
     """VectorNet polyline layer: g_enc (Linear+LN+ReLU) -> concat with maxpool(g_enc)."""
@@ -91,11 +93,10 @@ class ObstacleEncoder(nn.Module):
 
     NUM_FEATURES = 4  # type, shape, initial_state, trajectory -- order fixed, matches feature_kind_embedding rows
 
-    def __init__(self, type_dim: int, shape_points: int, obstacle_state_dim: int, dim_model: int):
+    def __init__(self, type_dim: int, shape_dim: int, obstacle_state_dim: int, dim_model: int):
         """
         :param type_dim: Width of the one-hot/multi-hot obstacle-class encoding.
-        :param shape_points: Number of sampled polygon points per obstacle shape
-            (gets flattened to shape_points*2 before its projection).
+        :param shape_dim: Width of the obstacle size vector (``[width, length]``).
         :param obstacle_state_dim: Width of a single obstacle kinematic state
             (also the per-timestep feature width of `trajectories`).
         :param dim_model: Shared output width every feature is projected into,
@@ -104,7 +105,7 @@ class ObstacleEncoder(nn.Module):
         super().__init__()
 
         self.type_proj = nn.Sequential(nn.Linear(type_dim, dim_model), nn.ReLU())
-        self.shape_proj = nn.Sequential(nn.Linear(shape_points * 2, dim_model), nn.ReLU())
+        self.shape_proj = nn.Sequential(nn.Linear(shape_dim, dim_model), nn.ReLU())
         self.state_proj = nn.Sequential(nn.Linear(obstacle_state_dim, dim_model), nn.ReLU())
         self.traj_proj = nn.Sequential(nn.Linear(obstacle_state_dim, dim_model), nn.ReLU())
 
@@ -133,7 +134,7 @@ class ObstacleEncoder(nn.Module):
         :param initial_states:     (batch, on, obstacle_state_dim)
         :param valid:               (batch, on) bool, True = real obstacle
         :param types:               (batch, on, type_dim)
-        :param shapes:              (batch, on, shape_points, 2)
+        :param shapes:              (batch, on, shape_dim)  e.g. [width, length]
         :param trajectories:        (batch, on, T, obstacle_state_dim)
         :param trajectory_lengths:  (batch, on)
         :return: tokens (batch, on*NUM_FEATURES, dim_model), mask (batch, on*NUM_FEATURES)  True = ignore
@@ -142,8 +143,7 @@ class ObstacleEncoder(nn.Module):
 
         type_tok = self.type_proj(types)  # (batch, on, dim_model)
 
-        shapes_flat = shapes.reshape(batch, on, -1)  # (batch, on, shape_points*2)
-        shape_tok = self.shape_proj(shapes_flat)  # (batch, on, dim_model)
+        shape_tok = self.shape_proj(shapes)  # (batch, on, dim_model)
 
         state_tok = self.state_proj(initial_states)  # (batch, on, dim_model)
 
@@ -167,6 +167,87 @@ class ObstacleEncoder(nn.Module):
         )  # (batch, on*NUM_FEATURES)  True = ignore
 
         return tok, mask
+
+
+class PlanningProblemEncoder(nn.Module):
+    """
+    Encodes the planning problem -- initial state, goal region, and reference
+    path -- into tokens that join the combined environment sequence.
+
+    Initial state and goal region are each a single fixed-size vector, so
+    they're projected with a small MLP into one token each (mirroring how
+    ObstacleEncoder projects an obstacle's initial_state/shape). The
+    reference path is a variable-length polyline, so it's encoded with a
+    PolylineEncoder into one token per sampled point (mirroring
+    RoadNetworkEncoder), letting self-attention decide how much of the path
+    shape matters rather than pooling it away up front.
+
+    Expects the dict layout produced by `_extract_planning_problem_tensor`:
+    initial_state, goal_position, reference_path, reference_path_mask.
+    """
+
+    # goal_position(2)
+    GOAL_FEATURE_DIM = 2
+
+    def __init__(self, initial_state_dim: int, dim_model: int):
+        """
+        :param initial_state_dim: width of the flattened initial_state vector
+        :param dim_model: shared output width, matching TransformerRewardNetwork's dim_model
+        """
+        super().__init__()
+
+        self.initial_state_proj = None
+        if config.p_p_init_state:
+            self.initial_state_proj = nn.Sequential(nn.Linear(initial_state_dim, dim_model), nn.ReLU())
+
+        self.goal_proj = None
+        if config.p_p_goal_region:
+            self.goal_proj = nn.Sequential(nn.Linear(self.GOAL_FEATURE_DIM, dim_model), nn.ReLU())
+
+        self.reference_path_encoder = None
+        if config.p_p_reference_path:
+            self.reference_path_encoder = PolylineEncoder(dim_in=2, dim_q=dim_model, num_layers=3)
+
+        self.token_norm = nn.LayerNorm(dim_model)
+
+    def forward(self, planning_problem: dict):
+        """
+        :param planning_problem: dict with keys "initial_state" (batch, initial_state_dim),
+            "reference_path" (batch, rp_points, 2), "reference_path_mask" (batch, rp_points)
+            bool True=valid, plus the goal_* fields listed above.
+        :return: tokens (batch, n_tokens, dim_model), mask (batch, n_tokens)  True = ignore
+        """
+        batch = planning_problem["initial_state"].shape[0]
+        device = planning_problem["initial_state"].device
+
+        tokens = []
+        masks = []
+
+        if self.initial_state_proj is not None:
+            init_tok = self.initial_state_proj(planning_problem["initial_state"]).unsqueeze(1)  # (batch, 1, dim_model)
+            tokens.append(init_tok)
+            masks.append(torch.zeros(batch, 1, dtype=torch.bool, device=device))
+
+        if self.goal_proj is not None:
+            goal_tok = self.goal_proj(planning_problem["goal_position"]).unsqueeze(1)  # (batch, 1, dim_model)
+            tokens.append(goal_tok)
+            masks.append(torch.zeros(batch, 1, dtype=torch.bool, device=device))
+
+        if tokens:
+            fixed_tokens = self.token_norm(torch.cat(tokens, dim=1))  # normalize only the fixed tokens, as before
+            tokens = [fixed_tokens]
+
+        if self.reference_path_encoder is not None:
+            reference_path = planning_problem["reference_path"]  # (batch, rp_points, 2)
+            rp_pad_mask = ~planning_problem["reference_path_mask"]  # True = pad, for PolylineEncoder
+            rp_tokens = self.reference_path_encoder(reference_path, rp_pad_mask)  # (batch, rp_points, dim_model)
+            tokens.append(rp_tokens)
+            masks.append(rp_pad_mask)
+
+        tokens = torch.cat(tokens, dim=1)  # (batch, n_tokens, dim_model)
+        mask = torch.cat(masks, dim=1)  # (batch, n_tokens)
+
+        return tokens, mask
 
 
 class TransformerRewardNetwork(nn.Module):
@@ -203,8 +284,9 @@ class TransformerRewardNetwork(nn.Module):
         coord_dim: int | None = None,
         marking_dim: int | None = None,
         obstacle_type_dim: int | None = None,
-        obstacle_shape_points: int | None = None,
+        obstacle_shape_dim: int | None = None,
         obstacle_state_dim: int | None = None,
+        planning_problem_initial_state_dim: int | None = None,
     ):
         """
         :param num_features: Per-token feature size (n_base_features, NOT multiplied by history depth)
@@ -216,6 +298,7 @@ class TransformerRewardNetwork(nn.Module):
         :param dropout: Dropout rate
         :param use_positional_encoding: Learnable position embedding over history tokens
         :param max_history_len: Maximum history length
+        TODO: add doc string for missing params
         """
         super().__init__()
 
@@ -258,20 +341,32 @@ class TransformerRewardNetwork(nn.Module):
             self.road_encoder = RoadNetworkEncoder(coord_dim=coord_dim, marking_dim=marking_dim, dim_road=dim_model)
 
         self.obstacle_type_dim = obstacle_type_dim
-        self.obstacle_shape_points = obstacle_shape_points
+        self.obstacle_shape_dim = obstacle_shape_dim
         self.obstacle_state_dim = obstacle_state_dim
         self.obstacle_encoder = None
-        if obstacle_type_dim is not None and obstacle_shape_points is not None and obstacle_state_dim is not None:
+        if obstacle_type_dim is not None and obstacle_shape_dim is not None and obstacle_state_dim is not None:
             self.obstacle_encoder = ObstacleEncoder(
                 type_dim=obstacle_type_dim,
-                shape_points=obstacle_shape_points,
+                shape_dim=obstacle_shape_dim,
                 obstacle_state_dim=obstacle_state_dim,
+                dim_model=dim_model,
+            )
+
+        self.planning_problem_initial_state_dim = planning_problem_initial_state_dim
+        self.planning_problem_encoder = None
+        if planning_problem_initial_state_dim is not None:
+            self.planning_problem_encoder = PlanningProblemEncoder(
+                initial_state_dim=planning_problem_initial_state_dim,
                 dim_model=dim_model,
             )
 
         # Single combined environment path: road tokens + obstacle tokens self-attend
         # to each other once, then [current, history] cross-attends into them once.
-        if self.road_encoder is not None or self.obstacle_encoder is not None:
+        if (
+            self.road_encoder is not None
+            or self.obstacle_encoder is not None
+            or self.planning_problem_encoder is not None
+        ):
             self.env_cls = nn.Parameter(torch.randn(1, 1, dim_model))
             self.env_self_attention = nn.MultiheadAttention(
                 embed_dim=dim_model, num_heads=self.n_heads, dropout=dropout, batch_first=True
@@ -282,7 +377,6 @@ class TransformerRewardNetwork(nn.Module):
                 embed_dim=dim_model, num_heads=self.n_heads, dropout=dropout, batch_first=True
             )
             self.env_cross_norm = nn.LayerNorm(dim_model)
-            # self.env_gate = nn.Parameter(torch.tensor(0.0))  # starts closed, opens as training finds it useful
 
         encoder_layer = nn.TransformerEncoderLayer(
             d_model=self.d_model,
@@ -308,10 +402,15 @@ class TransformerRewardNetwork(nn.Module):
             if p.dim() > 1:
                 nn.init.xavier_uniform_(p)
 
-    def forward(self, x: torch.Tensor, road_network: dict | None = None, obstacles: dict | None = None) -> torch.Tensor:
+    def forward(
+        self,
+        x: torch.Tensor,
+        road_network: dict | None = None,
+        obstacles: dict | None = None,
+        planning_problem: dict | None = None,
+    ) -> torch.Tensor:
         """
-        Args:
-            x: One of:
+        :param x: One of:
                (n_features,)                1D — single state, no history
                (n_states, n_features)       2D — batch, no history
                (n_states, seq_len, n_f)     3D — batch with history (normal training path)
@@ -319,15 +418,21 @@ class TransformerRewardNetwork(nn.Module):
                For single-state history inference, callers must unsqueeze(0) first
                so the 2D ambiguity between (n_states, n_features) and (seq_len, n_features)
                is resolved by the caller, not guessed here.
-            road_network: optional dict with "coordinates" (1, n_c, coord_dim) and
+        :param road_network: optional dict with "coordinates" (1, n_c, coord_dim) and
             "markings" (1, n_m, marking_dim). Shared across the whole batch, internally
             broadcast via .expand(). If None, or if the network wasn't built with
             coord_dim/marking_dim, the road branch is skipped entirely.
-            obstacles: optional dict with "initial_states" (1, on, state_dim) and
+        :param obstacles: optional dict with "initial_states" (1, on, state_dim) and
             "valid" (1, on) required; "types", "shapes", "trajectories" +
             "trajectory_lengths" are each optional -- pass None (or omit the key)
             for any of them to skip that feature for this call. Shared across the
             whole batch, internally broadcast via .expand(). If None, the obstacle
+            branch is skipped entirely.
+        :param planning_problem: optional dict with "initial_state" (1, initial_state_dim),
+            "reference_path" (1, rp_points, 2), "reference_path_mask" (1, rp_points), and
+            the goal_* fields produced by `_extract_planning_problem_tensor`. Shared
+            across the whole batch, internally broadcast via .expand(). If None, or if
+            the network wasn't built with planning_problem_initial_state_dim, this
             branch is skipped entirely.
         Returns:
             (n_states, 1)  or  scalar tensor for single-sample input
@@ -416,6 +521,11 @@ class TransformerRewardNetwork(nn.Module):
             )
             env_tokens_list.append(obstacle_tokens.expand(batch_size, -1, -1))
             env_mask_list.append(obstacle_mask.expand(batch_size, -1))
+
+        if self.planning_problem_encoder is not None and planning_problem is not None:
+            pp_tokens, pp_mask = self.planning_problem_encoder(planning_problem)
+            env_tokens_list.append(pp_tokens.expand(batch_size, -1, -1))
+            env_mask_list.append(pp_mask.expand(batch_size, -1))
 
         if env_tokens_list:
             env_tokens = torch.cat(env_tokens_list, dim=1)  # (batch, n_env, d_model)

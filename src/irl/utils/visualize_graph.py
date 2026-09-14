@@ -33,6 +33,32 @@ def parse_list_column(value):
     return []
 
 
+def _resolve_plots_root(plots_root=None):
+    if plots_root is not None:
+        return Path(plots_root)
+    return Path(__file__).resolve().parents[3] / "data" / "plots"
+
+
+def _draw_border_overlay(G, pos, node_ids, ax, color, node_size, linewidth=3.0, alpha=1.0, zorder=6):
+    valid_nodes = [node for node in node_ids if node in G]
+    if not valid_nodes:
+        return
+
+    artist = nx.draw_networkx_nodes(
+        G,
+        pos,
+        nodelist=valid_nodes,
+        node_color="none",
+        node_size=node_size,
+        edgecolors=color,
+        linewidths=linewidth,
+        alpha=alpha,
+        ax=ax,
+    )
+    if artist is not None and hasattr(artist, "set_zorder"):
+        artist.set_zorder(zorder)
+
+
 def create_component_graph_from_dataframe_file(dataframe_file):
     """
     Create a directed graph where components are nodes and contain lists of nodes.
@@ -41,11 +67,13 @@ def create_component_graph_from_dataframe_file(dataframe_file):
     Parameters:
     dataframe_file: path to CSV or Parquet file
     """
+    path = Path(dataframe_file)
+
     # Read dataframe file
-    if dataframe_file.endswith(".csv"):
-        df = pd.read_csv(dataframe_file)
-    elif dataframe_file.endswith(".parquet"):
-        df = pd.read_parquet(dataframe_file)
+    if path.suffix == ".csv":
+        df = pd.read_csv(path)
+    elif path.suffix == ".parquet":
+        df = pd.read_parquet(path)
     else:
         raise Exception("Invalid file type")
 
@@ -128,6 +156,8 @@ def get_node_color(corridors):
     Single corridor: solid color
     Multiple corridors: blended color
     """
+    import numpy as np
+
     corridor_colors = {
         1: np.array([1.00, 0.42, 0.42]),  # Soft Red
         2: np.array([0.31, 0.80, 0.77]),  # Soft Teal
@@ -139,8 +169,16 @@ def get_node_color(corridors):
         8: np.array([0.80, 0.50, 0.60]),  # Soft Pink
         9: np.array([0.50, 0.70, 0.50]),  # Soft Mint
         10: np.array([0.70, 0.60, 0.40]),  # Soft Khaki
-        11: np.array([0.60, 0.40, 0.80]),
-        12: np.array([0.80, 0.40, 0.40]),
+        11: np.array([0.60, 0.40, 0.80]),  # Soft Violet
+        12: np.array([0.80, 0.40, 0.40]),  # Soft Coral
+        13: np.array([0.30, 0.75, 0.90]),  # Soft Sky Blue
+        14: np.array([0.95, 0.65, 0.35]),  # Soft Peach / Orange
+        15: np.array([0.55, 0.80, 0.60]),  # Soft Sage
+        16: np.array([0.85, 0.55, 0.85]),  # Soft Orchid
+        17: np.array([0.75, 0.75, 0.35]),  # Soft Olive
+        18: np.array([0.45, 0.50, 0.70]),  # Soft Slate / Indigo
+        19: np.array([0.90, 0.45, 0.65]),  # Soft Rose
+        20: np.array([0.35, 0.75, 0.65]),  # Soft Seafoam
     }
 
     if len(corridors) == 0:
@@ -153,7 +191,18 @@ def get_node_color(corridors):
         return blended
 
 
-def visualize_component_graph(G, df, component_data, figsize=(20, 12), folder_name="", scenario_name=""):
+def visualize_component_graph(
+    G,
+    df,
+    component_data,
+    figsize=(20, 12),
+    folder_name="",
+    scenario_name="",
+    plots_root=None,
+    close_figures=True,
+    agent_component_ids=None,
+    agent_border_color="#1f77b4",
+):
     """
     Visualize the component graph with node labels.
 
@@ -231,6 +280,20 @@ def visualize_component_graph(G, df, component_data, figsize=(20, 12), folder_na
         G, pos, edge_color="gray", arrows=True, arrowsize=20, arrowstyle="->", alpha=0.5, width=2, ax=ax1
     )
 
+    expert_component_ids = [comp for comp in G.nodes() if component_data[comp].get("expert_trajectory", 0)]
+    _draw_border_overlay(G, pos, expert_component_ids, ax1, color="black", node_size=4300, linewidth=3.0, zorder=5)
+    if agent_component_ids is not None:
+        _draw_border_overlay(
+            G,
+            pos,
+            agent_component_ids,
+            ax1,
+            color=agent_border_color,
+            node_size=3800,
+            linewidth=3.0,
+            zorder=6,
+        )
+
     # Simple labels for first plot (with nodes information)
     simple_labels = {}
     for comp in G.nodes():
@@ -258,9 +321,9 @@ def visualize_component_graph(G, df, component_data, figsize=(20, 12), folder_na
 
     plt.tight_layout()
     scenario_prefix = f"{scenario_name}_" if scenario_name else ""
-    plt.savefig(
-        f"../../../data/plots/{folder_name}/{scenario_prefix}component_network_graph.png", dpi=300, bbox_inches="tight"
-    )
+    output_dir = _resolve_plots_root(plots_root) / folder_name
+    output_dir.mkdir(parents=True, exist_ok=True)
+    plt.savefig(output_dir / f"{scenario_prefix}component_network_graph.png", dpi=300, bbox_inches="tight")
 
     # ===== Second PLOT: Component graph with total area =====
     precision = 3  # floating point number precision
@@ -305,11 +368,7 @@ def visualize_component_graph(G, df, component_data, figsize=(20, 12), folder_na
     ax_total.legend(handles=legend_elements, loc="best", fontsize=14)
 
     plt.tight_layout()
-    plt.savefig(
-        f"../../../data/plots/{folder_name}/{scenario_prefix}component_network_graph_area.png",
-        dpi=300,
-        bbox_inches="tight",
-    )
+    plt.savefig(output_dir / f"{scenario_prefix}component_network_graph_area.png", dpi=300, bbox_inches="tight")
 
     if you_want_more_plots:
         # ===== PLOT: Detailed view with reach node information =====
@@ -462,6 +521,9 @@ def visualize_component_graph(G, df, component_data, figsize=(20, 12), folder_na
             bbox_inches="tight",
         )
 
+    if close_figures:
+        plt.close("all")
+
     return pos
 
 
@@ -477,11 +539,13 @@ def create_reach_graph_from_dataframe_file(dataframe_file):
     df: DataFrame with reach node information
     reach_node_data: Dictionary with reach node details
     """
+    path = Path(dataframe_file)
+
     # Read dataframe file
-    if dataframe_file.endswith(".csv"):
-        df = pd.read_csv(dataframe_file)
-    elif dataframe_file.endswith(".parquet"):
-        df = pd.read_parquet(dataframe_file)
+    if path.suffix == ".csv":
+        df = pd.read_csv(path)
+    elif path.suffix == ".parquet":
+        df = pd.read_parquet(path)
     else:
         raise Exception("Invalid file type")
 
@@ -561,7 +625,17 @@ def create_reach_graph_from_dataframe_file(dataframe_file):
 
 
 def visualize_reach_graph(
-    G, df, reach_node_data, figsize=(20, 12), output_prefix="reach_graph", folder_name="", scenario_name=""
+    G,
+    df,
+    reach_node_data,
+    figsize=(20, 12),
+    output_prefix="reach_graph",
+    folder_name="",
+    scenario_name="",
+    plots_root=None,
+    close_figures=True,
+    agent_component_ids=None,
+    agent_border_color="#1f77b4",
 ):
     """
     Visualize the reach graph with reach nodes as individual nodes.
@@ -629,6 +703,24 @@ def visualize_reach_graph(
         G, pos, edge_color="gray", arrows=True, arrowsize=20, arrowstyle="->", alpha=0.5, width=2, ax=ax1
     )
 
+    expert_component_ids = []
+    if "Expert_trajectory" in df.columns and "ConnComp_id" in df.columns:
+        expert_component_ids = list(df.loc[df["Expert_trajectory"] == 1, "ConnComp_id"].dropna().unique())
+    expert_nodes = [node for node in G.nodes() if reach_node_data[node]["comp_id"] in expert_component_ids]
+    _draw_border_overlay(G, pos, expert_nodes, ax1, color="black", node_size=2750, linewidth=3.0, zorder=5)
+    if agent_component_ids is not None:
+        agent_nodes = [node for node in G.nodes() if reach_node_data[node]["comp_id"] in set(agent_component_ids)]
+        _draw_border_overlay(
+            G,
+            pos,
+            agent_nodes,
+            ax1,
+            color=agent_border_color,
+            node_size=2350,
+            linewidth=3.0,
+            zorder=6,
+        )
+
     # Simple labels for first plot
     simple_labels = {}
     for node in G.nodes():
@@ -642,7 +734,9 @@ def visualize_reach_graph(
     ax1.legend(handles=legend_elements, loc="best", fontsize=14)
 
     plt.tight_layout()
-    plt.savefig(f"../../../data/plots/{folder_name}/{output_prefix}_overview.png", dpi=300, bbox_inches="tight")
+    output_dir = _resolve_plots_root(plots_root) / folder_name
+    output_dir.mkdir(parents=True, exist_ok=True)
+    plt.savefig(output_dir / f"{output_prefix}_overview.png", dpi=300, bbox_inches="tight")
 
     # ===== Second PLOT: Reach graph with total area =====
     precision = 3
@@ -672,7 +766,10 @@ def visualize_reach_graph(
     ax_total.legend(handles=legend_elements, loc="best", fontsize=14)
 
     plt.tight_layout()
-    plt.savefig(f"../../../data/plots/{folder_name}/{output_prefix}_area.png", dpi=300, bbox_inches="tight")
+    plt.savefig(output_dir / f"{output_prefix}_area.png", dpi=300, bbox_inches="tight")
+
+    if close_figures:
+        plt.close("all")
 
     # ===== Third PLOT: Reach graph with position and velocity areas =====
     # fig = plt.figure(figsize=figsize)
@@ -815,14 +912,13 @@ def print_graph_stats(G, df, component_data):
         )
 
 
-def visualize_scenario(base_path, scenario_name):
+def visualize_scenario(base_path, scenario_name, plots_root=None, show=False, agent_component_ids=None):
     """
     Visualize ComponentGraph and ReachGraph for a given scenario.
 
     Parameters:
     scenario_name: Name of the scenario (e.g., "DEU_LocationBLower1-1_110351_T-10500")
     """
-    plots_path = "../../../data/plots"
     base_path = Path(base_path)
     # Determine which file type the directory contains
     if any(base_path.glob("*.csv")):
@@ -833,7 +929,7 @@ def visualize_scenario(base_path, scenario_name):
     reach_file = base_path / f"{scenario_name}_ReachGraph{extension}"
 
     # create directory for plots for this scenario if it doesn't exist
-    scenario_plots_path = Path(plots_path) / scenario_name
+    scenario_plots_path = _resolve_plots_root(plots_root) / scenario_name
     scenario_plots_path.mkdir(parents=True, exist_ok=True)
 
     # ===== EXAMPLE 1: Visualize ComponentGraph =====
@@ -848,29 +944,45 @@ def visualize_scenario(base_path, scenario_name):
     print_graph_stats(G_comp, df_comp, component_data)
 
     # Visualize (with scenario name in filenames)
-    visualize_component_graph(G_comp, df_comp, component_data, scenario_name=scenario_name)
+    visualize_component_graph(
+        G_comp,
+        df_comp,
+        component_data,
+        scenario_name=scenario_name,
+        folder_name=scenario_name,
+        plots_root=plots_root,
+        close_figures=not show,
+        agent_component_ids=agent_component_ids,
+    )
 
     # ===== EXAMPLE 2: Visualize ReachGraph =====
     print("\n" + "=" * 60)
     print("VISUALIZING REACH GRAPH")
     print("=" * 60)
 
-    # Create reach graph
-    G_reach, df_reach, reach_node_data = create_reach_graph_from_dataframe_file(reach_file)
+    if reach_file.is_file():
+        # Create reach graph
+        G_reach, df_reach, reach_node_data = create_reach_graph_from_dataframe_file(reach_file)
 
-    # Print statistics
-    print_reach_graph_stats(G_reach, df_reach, reach_node_data)
+        # Print statistics
+        print_reach_graph_stats(G_reach, df_reach, reach_node_data)
 
-    # Visualize (with scenario name in prefix)
-    visualize_reach_graph(
-        G_reach,
-        df_reach,
-        reach_node_data,
-        output_prefix=f"{scenario_name}_reach_network_graph",
-        scenario_name=scenario_name,
-    )
+        # Visualize (with scenario name in prefix)
+        visualize_reach_graph(
+            G_reach,
+            df_reach,
+            reach_node_data,
+            output_prefix=f"{scenario_name}_reach_network_graph",
+            scenario_name=scenario_name,
+            folder_name=scenario_name,
+            plots_root=plots_root,
+            close_figures=not show,
+            agent_component_ids=agent_component_ids,
+        )
 
-    plt.show()
+    if show:
+        plt.show()
+        plt.close("all")
 
 
 def compare_versions_of_comp_graph(path_one, path_two):
@@ -978,8 +1090,8 @@ def compare_versions_of_comp_graph(path_one, path_two):
 if __name__ == "__main__":
     # How to create visulatizion for one specific scenario
     # Specify the scenario name
-    base_path = "../../../data/trajectories/dataframes/csv_traj_fix"
-    scenario_name = "DEU_LocationBUpper2-1_217551_T-17700"
+    base_path = "../../../data/trajectories/dataframes/exiD_from_server_test"
+    scenario_name = "DEU_AachenBrand-1_4522050_T-22199_ego10524"
 
     # Visualize the scenario
     visualize_scenario(base_path, scenario_name)

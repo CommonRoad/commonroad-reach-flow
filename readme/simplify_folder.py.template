@@ -1,0 +1,549 @@
+from pathlib import Path
+import json
+import argparse
+import time
+from typing import List, Tuple
+import copy
+from collections import deque
+
+import numpy as np
+
+import commonroad_route_planner.fast_api.fast_api as route_planner
+from commonroad.common.file_reader import CommonRoadFileReader
+from commonroad.common.util import AngleInterval, Interval
+from commonroad.geometry.shape import Rectangle
+from commonroad.planning.goal import GoalRegion
+from commonroad.planning.planning_problem import PlanningProblem, PlanningProblemSet
+from commonroad.scenario.scenario import Scenario
+from commonroad.scenario.state import InitialState
+from commonroad.scenario.trajectory import Trajectory
+from commonroad_clcs import pycrccosy
+from cr_rule_simplification import TrafficRuleFacade, Configuration
+from cr_rule_simplification.formula.formatting import format_formula_for_reach
+from cr_rule_simplification.scenario.resampling import resample_scenario
+
+
+def group_lanelets_by_direction(lanelet_network, use_predecessor_successor=True):
+    """
+    Groups all lanelets in a CommonRoad lanelet_network into direction-consistent
+    groups, splitting each group into two sides ("direction 1" / "direction 2")
+    based on adj_left/adj_right + their *_same_direction flags.
+
+    Each disconnected component of the adjacency graph (e.g. a separate road,
+    ramp, or unconnected road segment) gets its own pair of direction groups,
+    since "direction 1" is only meaningful relative to other lanelets in the
+    same component -- there's no global notion of "direction 1" across
+    unrelated roads.
+
+    Parameters
+    ----------
+    lanelet_network : object with a `.lanelets` list, each lanelet having
+        `.lanelet_id`, `.adj_left`, `.adj_left_same_direction`,
+        `.adj_right`, `.adj_right_same_direction`, and optionally
+        `.predecessor` / `.successor` (lists of lanelet ids).
+    use_predecessor_successor : bool
+        If True, also link a lanelet to its predecessor/successor lanelets
+        as "same direction" edges. This helps merge lanelets that belong to
+        the same road but are split longitudinally (e.g. before/after a
+        junction), where a purely lateral adj_left/adj_right walk wouldn't
+        connect them. Set False if you only want strict lateral grouping.
+
+    Returns
+    -------
+    list[dict]
+        One dict per connected component, each of the form:
+            {1: {lanelet_id, ...}, 2: {lanelet_id, ...}}
+        Use component[1] as "my side" and component[2] as "opposite side"
+        (or vice versa -- which label is "1" is arbitrary per component,
+        so pick based on where your ego vehicle's lanelet_id ends up).
+    """
+    lanelets = {l.lanelet_id: l for l in lanelet_network.lanelets}
+    visited = {}
+    components = []
+
+    for start_id in lanelets:
+        if start_id in visited:
+            continue
+
+        group = {1: set(), 2: set()}
+        visited[start_id] = 1
+        group[1].add(start_id)
+        queue = deque([(start_id, 1)])
+
+        while queue:
+            current_id, current_label = queue.popleft()
+            lanelet = lanelets[current_id]
+
+            neighbors = []  # (neighbor_id, is_same_direction)
+
+            if lanelet.adj_left is not None:
+                neighbors.append((lanelet.adj_left, lanelet.adj_left_same_direction))
+            if lanelet.adj_right is not None:
+                neighbors.append((lanelet.adj_right, lanelet.adj_right_same_direction))
+
+            if use_predecessor_successor:
+                for pred_id in getattr(lanelet, "predecessor", []) or []:
+                    neighbors.append((pred_id, True))
+                for succ_id in getattr(lanelet, "successor", []) or []:
+                    neighbors.append((succ_id, True))
+
+            for neighbor_id, same_direction in neighbors:
+                if neighbor_id not in lanelets:
+                    continue  # dangling reference, skip
+
+                label = current_label if same_direction else (3 - current_label)
+
+                if neighbor_id in visited:
+                    if visited[neighbor_id] != label:
+                        print(
+                            f"Warning: conflicting direction label for lanelet "
+                            f"{neighbor_id} (already {visited[neighbor_id]}, "
+                            f"now inferred {label} via lanelet {current_id})"
+                        )
+                    continue
+
+                visited[neighbor_id] = label
+                group[label].add(neighbor_id)
+                queue.append((neighbor_id, label))
+
+        components.append(group)
+
+    return components
+
+
+def find_side(lanelet_id, components):
+    """
+    Convenience lookup: given a lanelet_id and the output of
+    group_lanelets_by_direction, returns (component_index, direction_label)
+    or None if not found.
+    """
+    for idx, group in enumerate(components):
+        for label, ids in group.items():
+            if lanelet_id in ids:
+                return idx, label
+    return None
+
+
+def _convert_final_state_to_goal_region(final_state):
+    """
+    Convert a final state from a trajectory to a GoalRegion.
+
+    GoalRegion requires:
+    - time_step as Interval
+    - position as Shape (Rectangle)
+    - velocity as optional Interval
+    - orientation as optional AngleInterval
+
+    :param final_state: The final state from a trajectory
+    :return: GoalRegion with the final state
+    """
+    # Create a Rectangle around the final position with vehicle dimensions
+    width = 4.0  # vehicle width (meters)
+    length = 5.0  # vehicle length (meters)
+    center = np.array(final_state.position)
+    goal_shape = Rectangle(length=length, width=width, center=center, orientation=0)
+
+    # Create a copy of the final state and convert to goal format
+    goal_state = copy.copy(final_state)
+
+    # Convert time_step to Interval
+    goal_state.time_step = Interval(final_state.time_step, final_state.time_step)
+
+    # Convert position to Shape
+    goal_state.position = goal_shape
+
+    # Convert velocity to Interval if present
+    if hasattr(goal_state, "velocity") and goal_state.velocity is not None:
+        goal_state.velocity = Interval(final_state.velocity, final_state.velocity)
+
+    # Convert orientation to AngleInterval if present
+    if hasattr(goal_state, "orientation") and goal_state.orientation is not None:
+        goal_state.orientation = AngleInterval(final_state.orientation, final_state.orientation)
+
+    # Remove non-goal fields (GoalRegion only allows time_step, position, velocity, orientation)
+    for attr in ["acceleration", "yaw_rate", "slip_angle", "center_lanelet", "lon_position", "lat_position"]:
+        if hasattr(goal_state, attr):
+            setattr(goal_state, attr, None)
+
+    # Create and return GoalRegion
+    return GoalRegion(state_list=[goal_state])
+
+
+def _build_planning_problem_from_obstacle(obstacle) -> Tuple[PlanningProblem, Trajectory]:
+    """
+    Build a PlanningProblem that uses the given obstacle as the ego vehicle,
+    with the obstacle's own final predicted state as the goal.
+
+    :param obstacle: A dynamic obstacle with a valid prediction trajectory.
+    :return: (planning_problem, ego_trajectory_cartesian)
+    """
+    ego_trajectory_cartesian = obstacle.prediction.trajectory
+    final_state = obstacle.prediction.trajectory.final_state
+    goal_region = _convert_final_state_to_goal_region(final_state)
+    planning_problem = PlanningProblem(
+        planning_problem_id=obstacle.obstacle_id + 90000,
+        initial_state=obstacle.initial_state,
+        goal_region=goal_region,
+        ego_id=obstacle.obstacle_id,
+    )
+    return planning_problem, ego_trajectory_cartesian
+
+
+def cut_scenario_and_planning_problems(
+    scenario: Scenario, planning_problems: PlanningProblemSet
+) -> tuple[Scenario, PlanningProblemSet]:
+    # currently we only take the first planning problem
+    # identify for first planning problem the ego vehicle
+    planning_problem: PlanningProblem = list(planning_problems.planning_problem_dict.values())[0]
+    ego_vehicle_id = planning_problem.planning_problem_id - 90000
+    ego_obstacle = scenario.obstacle_by_id(ego_vehicle_id)
+
+    # get starting timestep of ego_vehicle
+    ego_ts = ego_obstacle.initial_state.time_step
+
+    # cut the scenario so that we only start at the starting point of the ego vehicle
+    for obstacle in scenario.obstacles:
+        starts_before_ego = obstacle.initial_state.time_step < ego_ts
+
+        # Static obstacles (or any obstacle without a prediction) have no trajectory
+        # to cut — they either stay as-is (their single initial_state isn't affected
+        # by the ego time shift beyond re-basing time_step) or, if their single state
+        # is before ego_ts, they simply don't exist yet at the new t=0 and should be
+        # dropped like a fully-cut-away dynamic obstacle.
+        if obstacle.prediction is None:
+            if starts_before_ego:
+                scenario.remove_obstacle(obstacle)
+                continue
+            obstacle.initial_state.time_step -= ego_ts
+            continue
+
+        # cut the trajectory of the obstacle so that it only starts at ego_ts
+        if starts_before_ego:
+            # in this case the new initial state is in the state_list
+            states_to_remove = [
+                state for state in obstacle.prediction.trajectory.state_list if state.time_step < ego_ts
+            ]
+            # remove the cut-out states
+            for s in states_to_remove:
+                obstacle.prediction.trajectory.state_list.remove(s)
+
+            # when state_list is empty, remove the obstacle from the scenario
+            if len(obstacle.prediction.trajectory.state_list) == 0:
+                scenario.remove_obstacle(obstacle)
+                continue
+
+        # Shift all remaining trajectory timesteps
+        for s in obstacle.prediction.trajectory.state_list:
+            s.time_step -= ego_ts
+
+        if starts_before_ego:
+            # Initial state was cut away -> promote first trajectory state
+            new_initial_state = obstacle.prediction.trajectory.state_list.pop(0)
+            if new_initial_state.position is None:
+                raise ValueError(
+                    f"Obstacle {obstacle.obstacle_id}: state at cut boundary (ts={new_initial_state.time_step}) "
+                    f"has position=None — likely a resampling artifact. Skipping/fixing needed before cutting."
+                )
+            obstacle.initial_state = new_initial_state.convert_state_to_state(InitialState())
+            if len(obstacle.prediction.trajectory.state_list) == 0:
+                # when no trajectory is left anymore, set the prediction to None
+                obstacle.prediction = None
+        else:
+            # just update the timestep of the initial state as the initial state stays the initial state
+            obstacle.initial_state.time_step -= ego_ts
+
+        if obstacle.prediction:
+            # set initial timestep of trajectories to be consistent again
+            obstacle.prediction.trajectory.initial_time_step = obstacle.prediction.trajectory.state_list[0].time_step
+
+    # update the planning problem
+    planning_problem.initial_state.time_step = 0
+    assert planning_problem.initial_state.time_step == scenario.obstacle_by_id(ego_vehicle_id).initial_state.time_step
+    assert np.array_equal(
+        planning_problem.initial_state.position,
+        scenario.obstacle_by_id(ego_vehicle_id).initial_state.position,
+    )
+
+    return scenario, PlanningProblemSet([planning_problem])
+
+
+def _refresh_lanelet_network_spatial_index(scenario: Scenario) -> None:
+    """
+    Rebuild the lanelet network's cached shapely polygons and STRtree in place.
+
+    Needed after any operation that changes lanelet geometry (e.g. translate_rotate)
+    or that may not carry over cached/derived state cleanly (e.g. copy.deepcopy of
+    the scenario), since find_lanelet_by_position / find_most_likely_lanelet_by_state
+    rely on this cache being in sync with the actual lanelet polygons.
+    """
+    lanelet_network = scenario.lanelet_network
+    for lanelet_id, lanelet in lanelet_network._lanelets.items():
+        lanelet_network._buffered_polygons[lanelet_id] = lanelet.polygon.shapely_object
+    lanelet_network._create_strtree()
+
+
+def load_and_preprocess_scenario(
+    scenario_path: Path, new_dt: float
+) -> tuple[Scenario, PlanningProblemSet]:
+    """
+    Load a scenario from disk, cut it so it starts at the file's original
+    planning-problem ego (if that ego doesn't already start at time_step 0),
+    and resample it to new_dt.
+
+    This preprocessing is independent of which obstacle will later be used
+    as ego, so it's shared/deterministic across all ego candidates for a
+    given scenario file.
+    """
+    scenario, planning_problems = CommonRoadFileReader(str(scenario_path)).open()
+    if list(planning_problems.planning_problem_dict.values())[0].initial_state.time_step != 0:
+        scenario, planning_problems = cut_scenario_and_planning_problems(scenario, planning_problems)
+    scenario, planning_problems = resample_scenario(scenario, planning_problems, new_dt)
+    return scenario, planning_problems
+
+
+def get_candidate_ego_obstacle_ids(scenario: Scenario, min_planning_problem_length: int) -> List[int]:
+    """
+    Return the obstacle_ids of all obstacles in the (already preprocessed)
+    scenario whose prediction trajectory is long enough to serve as ego.
+    """
+    return [
+        obstacle.obstacle_id
+        for obstacle in scenario.obstacles
+        if obstacle.prediction and len(obstacle.prediction.trajectory.state_list) >= min_planning_problem_length
+    ]
+
+
+def process_scenario_for_ego(
+    base_scenario: Scenario,
+    scenario_path: Path,
+    output_dir: Path,
+    ego_obstacle_id: int,
+    min_planning_problem_length: int,
+    target_planning_problem_length: int,
+):
+    """
+    Run the full simplified-rule-extraction pipeline for a single scenario,
+    using the obstacle with id `ego_obstacle_id` as the ego vehicle.
+
+    `base_scenario` is the already-loaded-and-preprocessed (cut + resampled)
+    scenario shared across all ego candidates of this scenario file. It is
+    deep-copied here so that the per-ego mutations (cutting to this ego's
+    start, normalizing the world frame, removing the ego obstacle) never
+    leak into the processing of other ego candidates. Deep-copying is much
+    cheaper than re-parsing the XML file from disk for every candidate,
+    which matters when a scenario has dozens of obstacles.
+    """
+    output_stem = f"{scenario_path.stem}_{ego_obstacle_id}"
+    print(f"  Processing ego obstacle {ego_obstacle_id}...")
+
+    try:
+        scenario = copy.deepcopy(base_scenario)
+        # Deep-copying can leave the lanelet network's cached shapely polygons /
+        # STRtree in an inconsistent state, so rebuild it defensively before use.
+        _refresh_lanelet_network_spatial_index(scenario)
+
+        ego_obstacle = scenario.obstacle_by_id(ego_obstacle_id)
+        if ego_obstacle is None or not ego_obstacle.prediction:
+            print(f"    Skipped: obstacle {ego_obstacle_id} not found or has no trajectory after preprocessing.")
+            return
+
+        if ego_obstacle.initial_state.yaw_rate is None:
+            ego_obstacle.initial_state.yaw_rate = 0.0
+        if ego_obstacle.initial_state.slip_angle is None:
+            ego_obstacle.initial_state.slip_angle = 0.0
+
+        ego_trajectory_cartesian = ego_obstacle.prediction.trajectory
+        if len(ego_trajectory_cartesian.state_list) < min_planning_problem_length:
+            print(f"    Skipped: obstacle {ego_obstacle_id} trajectory too short after preprocessing.")
+            return
+
+        planning_problem_length = min(target_planning_problem_length, len(ego_trajectory_cartesian.state_list))
+
+        planning_problem, ego_trajectory_cartesian = _build_planning_problem_from_obstacle(ego_obstacle)
+        planning_problems = PlanningProblemSet([planning_problem])
+
+        # Align this ego's start to time_step 0, if it isn't already there
+        if ego_obstacle.initial_state.time_step != 0:
+            scenario, planning_problems = cut_scenario_and_planning_problems(scenario, planning_problems)
+            planning_problem = list(planning_problems.planning_problem_dict.values())[0]
+            ego_obstacle = scenario.obstacle_by_id(ego_obstacle_id)
+
+        if ego_obstacle is None:
+            print(f"    Skipped: obstacle {ego_obstacle_id} vanished after cutting.")
+            return
+
+        assert ego_obstacle.initial_state.time_step == planning_problem.initial_state.time_step == 0
+
+        # remove the chosen ego from the scenario so it isn't treated as an obstacle
+        scenario.remove_obstacle(ego_obstacle)
+
+        # Plan route and create curvilinear coordinate system
+        route = route_planner.generate_reference_path_from_lanelet_network_and_planning_problem(
+            scenario.lanelet_network,
+            planning_problem,
+        )
+
+        reference_path = pycrccosy.Util.resample_polyline(route.reference_path, 2.0)
+        ccs = pycrccosy.CurvilinearCoordinateSystem(reference_path)
+
+        # Instantiate & simplify traffic rules
+        tic = time.perf_counter()
+
+        # max v max a etc auch setzten wie in der Erreichbarkeitsanalyse - beim Trafficrulefacade wird das glaub gesetzt
+        conf = Configuration(
+            a_lon_min=-9.5,
+            a_lon_max=11.5,
+            a_lat_min=-2.0,
+            a_lat_max=2.0,
+            v_lon_min=0.0,
+            v_lon_max=63.9,
+            v_lat_min=-10.0,
+            v_lat_max=10.0,
+            # t_react=0.2 # shorten reaction time
+        )
+        traffic_rule_facade = TrafficRuleFacade(
+            scenario,
+            planning_problem,
+            ccs,
+            configuration=conf,
+        )
+
+        # get directions of lanes in order to exclude obstacles from different directed lanes
+        components = group_lanelets_by_direction(scenario.lanelet_network, True)
+
+        # find ego vehicle initial state lanelet
+        starting_lanelet_ids = scenario.lanelet_network.find_most_likely_lanelet_by_state([ego_obstacle.initial_state])
+        same_side = None
+        for comp in components:
+            for label, ids in comp.items():
+                if any(lid in ids for lid in starting_lanelet_ids):
+                    same_side = ids
+                    break
+            if same_side is not None:
+                break
+
+        if same_side is None:
+            raise Exception("Could not find ego's lanelet in any direction component")
+
+        # then find for all remaining obstacles map them if they are relevant or not for this traffic rule simplification
+        def is_obstacle_on_same_side(obstacle):
+            lanelet_ids = scenario.lanelet_network.find_most_likely_lanelet_by_state([obstacle.initial_state])
+
+            if not lanelet_ids:
+                return False  # or raise an exception if this should never happen
+
+            v = any(lid in same_side for lid in lanelet_ids)
+            return v
+
+        simplified_rules = traffic_rule_facade.get_simplified_traffic_rules(
+            rules=["R_G1", "R_I5"],
+            planning_horizon=planning_problem_length - 2,
+            consider_obstacle=is_obstacle_on_same_side,
+        )
+
+        toc = time.perf_counter()
+
+        print(f"    Simplified {len(simplified_rules)} rules")
+        print(f"    Took {toc - tic:.3f} s")
+
+        # Save simplified rules to JSON
+        simplified_specs = [format_formula_for_reach(rule) for rule in simplified_rules]
+
+        if len(simplified_specs) > 0:
+            output_file = output_dir / f"{output_stem}_rules.json"
+            with open(output_file, "w", encoding="utf-8") as f:
+                json.dump(simplified_specs, f, indent=2, ensure_ascii=False)
+            print(f"    Saved to {output_file}")
+
+    except Exception as e:
+        print(f"    Failed: {e}")
+
+
+def process_scenario(scenario_path: Path, output_dir: Path, multiply_scenarios: bool):
+    print(f"Processing {scenario_path.name}...")
+    min_planning_problem_length = (
+        12  # option for cutting the planning problem if expert trajectory is not long enough
+    )
+    target_planning_problem_length = 15
+    new_dt = 0.2
+
+    try:
+        base_scenario, planning_problems = load_and_preprocess_scenario(scenario_path, new_dt)
+    except Exception as e:
+        print(f"  Failed to load/preprocess scenario: {e}")
+        return
+    if multiply_scenarios:
+        candidate_ego_ids = get_candidate_ego_obstacle_ids(base_scenario, min_planning_problem_length)
+    else:
+        first_problem = next(iter(planning_problems.planning_problem_dict.values()))
+        ego_vehicle_id = first_problem.planning_problem_id - 90000
+        candidate_ego_ids = [ego_vehicle_id]
+
+    if not candidate_ego_ids:
+        print("  No obstacle with a long enough trajectory found. Skipping scenario.")
+        return
+
+    print(f"  Found {len(candidate_ego_ids)} candidate ego obstacles: {candidate_ego_ids}")
+
+    for ego_obstacle_id in candidate_ego_ids:
+        process_scenario_for_ego(
+            base_scenario,
+            scenario_path,
+            output_dir,
+            ego_obstacle_id,
+            min_planning_problem_length,
+            target_planning_problem_length,
+        )
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="Simplify all CommonRoad scenarios in a directory."
+    )
+
+    parser.add_argument(
+        "--input",
+        type=Path,
+        default=Path("../commonroad-reach-flow/scenarios/exiD_converted_multiple_egos"),
+        help="Directory containing input XML scenarios.",
+    )
+
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=None,
+        help="Output directory (defaults to input directory).",
+    )
+
+    parser.add_argument(
+        "--multiply-scenarios",
+        type=bool,
+        default=False,
+        help="If true, each obstacle of the scenario will be tried out as ego vehicle.",
+    )
+
+    args = parser.parse_args()
+
+    scenario_dir = args.input.resolve()
+    output_dir = args.output.resolve() if args.output else scenario_dir
+    multiply_scenarios = args.multiply_scenarios
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    xml_files = sorted(scenario_dir.glob("*.xml"))
+
+    print(f"Found {len(xml_files)} scenario files.")
+
+    total_start = time.perf_counter()
+
+    for scenario_path in xml_files:
+        process_scenario(scenario_path, output_dir, multiply_scenarios)
+
+    total_end = time.perf_counter()
+
+    print(f"\nFinished processing {len(xml_files)} scenarios.")
+    print(f"Total runtime: {total_end - total_start:.2f} s")
+
+
+if __name__ == "__main__":
+    main()

@@ -12,8 +12,11 @@ from ast import literal_eval
 import torch
 
 from irl.environmets.cr_mdp import ReachGraphMDP
+from irl.environmets.geometry_utils import _build_goal_polygon, _component_bbox
+from irl.expections import ScenarioValidationError
 from irl.transformer_net import TransformerRewardNetwork
 from irl.utils import config
+from irl.utils.normalization import VEL_SCALE_LON
 from irl.value_iteration import deterministic_value_iteration
 
 
@@ -34,9 +37,12 @@ def _road_network_tensors(env, device="cpu"):
     if road_network is None:
         return None
 
+    # get position scale for normalizing the road network tensor
+    pos_scale = getattr(base_env, "pos_scale", 1.0)
+
     return {
-        "coordinates": road_network["coordinates"].unsqueeze(0).to(device),
-        "markings": road_network["markings"].unsqueeze(0).to(device),
+        "coordinates": (road_network["coordinates"] / pos_scale).unsqueeze(0).to(device),  # scaled normalized
+        "markings": road_network["markings"].unsqueeze(0).to(device),  # one-hot
     }
 
 
@@ -47,13 +53,51 @@ def _neighbors_tensors(env, device="cpu"):
     neighbors = getattr(base_env, "nearest_obstacles", None)
     if neighbors is None:
         return None
+
+    # get position scale of the road network - to normalize the neighbor obstacles on the normalized scale
+    pos_scale = getattr(base_env, "pos_scale", 1.0)
+
+    initial_states = neighbors["initial_states"].clone()
+    initial_states[..., 1:3] /= pos_scale
+    initial_states[..., 3] /= VEL_SCALE_LON  # velocity of initial states is the x velocity (longitudinal)
+
+    trajectories = neighbors["trajectories"].clone()
+    trajectories[..., 1:3] /= pos_scale
+    trajectories[..., 3] /= VEL_SCALE_LON  # velocity of initial states is the x velocity (longitudinal)
+
     return {
-        "types": neighbors["types"].unsqueeze(0).to(device),
-        "shapes": neighbors["shapes"].unsqueeze(0).to(device),
-        "initial_states": neighbors["initial_states"].unsqueeze(0).to(device),
-        "trajectories": neighbors["trajectories"].unsqueeze(0).to(device),
-        "trajectory_lengths": neighbors["trajectory_lengths"].unsqueeze(0).to(device),
-        "valid": neighbors["valid"].unsqueeze(0).to(device),
+        "types": neighbors["types"].unsqueeze(0).to(device),  # one-hot
+        "shapes": (neighbors["shapes"] / pos_scale).unsqueeze(0).to(device),  # [width, length] / pos_scale
+        "initial_states": initial_states.unsqueeze(0).to(device),  # initial states normalized
+        "trajectories": trajectories.unsqueeze(0).to(device),  # trajectories normalized
+        "trajectory_lengths": neighbors["trajectory_lengths"].unsqueeze(0).to(device),  # count
+        "valid": neighbors["valid"].unsqueeze(0).to(device),  # bool
+    }
+
+
+def _planning_problem_tensors(env, device="cpu"):
+    base_env = env
+    while hasattr(base_env, "base_mdp"):
+        base_env = base_env.base_mdp
+    pp = getattr(base_env, "planning_problem", None)
+    if pp is None:
+        return None
+
+    # get position scale of the road network - to normalize the planning problem initial and goal states on the normalized scale
+    pos_scale = getattr(base_env, "pos_scale", 1.0)
+
+    # initial_state saved as [time_step, x, y, velocity, acceleration, orientation, yaw_rate]
+    # -> keep only position (x, y) and velocity
+    full_initial_state = pp["initial_state"]
+    initial_position = full_initial_state[..., 1:3] / pos_scale
+    initial_velocity = full_initial_state[..., 3:4] / VEL_SCALE_LON
+    initial_state = torch.cat([initial_position, initial_velocity], dim=-1)
+
+    return {
+        "initial_state": initial_state.unsqueeze(0).to(device),  # [x, y, velocity]
+        "goal_position": (pp["goal_position"] / pos_scale).unsqueeze(0).to(device),
+        "reference_path": (pp["reference_path"] / pos_scale).unsqueeze(0).to(device),
+        "reference_path_mask": pp["reference_path_mask"].unsqueeze(0).to(device),
     }
 
 
@@ -115,6 +159,7 @@ class MaximumEntropyDeepIRL:
 
         self._road_network = _road_network_tensors(self.env, device=self.device)
         self._obstacles = _neighbors_tensors(self.env, device=self.device)
+        self._planning_problem = _planning_problem_tensors(self.env, device=self.device)
 
         self.grad_clip_norm = grad_clip_norm
 
@@ -133,11 +178,23 @@ class MaximumEntropyDeepIRL:
         terminal_state = True
         base_state = self._resolve_state_index(state)
 
+        n_successors = len(literal_eval(self.env.connCompGraph_as_dataframe.iloc[base_state]["Successor"]))
+        if n_successors > self.env.n_actions:
+            raise ScenarioValidationError(
+                f"State {state} in {self.env.parquet_file} has {n_successors} successors, "
+                f"exceeding env n_actions={self.env.n_actions}"
+            )
+
         for action_index, successor in enumerate(
             literal_eval(self.env.connCompGraph_as_dataframe.iloc[base_state]["Successor"])
         ):
             if _uses_history_augmented_mdp(self.env):
-                feature_index = self.env.get_augmented_successor(state, action_index)
+                try:
+                    feature_index = self.env.get_augmented_successor(state, action_index)
+                except Exception as e:
+                    raise RuntimeError(
+                        f"Found error during augmented state handling in scenario {self.env.parquet_file}: {e}"
+                    )
             else:
                 feature_index = self.env.connCompGraph_as_dataframe.index[
                     self.env.connCompGraph_as_dataframe["ConnComp_id"] == successor
@@ -146,7 +203,10 @@ class MaximumEntropyDeepIRL:
             features_at_step = self.env.feature_matrix[feature_index]
             rewards_at_step.append(
                 self.reward_net(
-                    features_at_step.unsqueeze(0), road_network=self._road_network, obstacles=self._obstacles
+                    features_at_step.unsqueeze(0),
+                    road_network=self._road_network,
+                    obstacles=self._obstacles,
+                    planning_problem=self._planning_problem,
                 )
                 .flatten()
                 .detach()
@@ -280,10 +340,15 @@ class MaximumEntropyDeepIRL:
         for iteration in range(self.iterations):
             if self.verbose:
                 print(f"{iteration + 1}/{self.iterations}", end=", ")
+
             reward_estimation = self.reward_net(
-                features, road_network=self._road_network, obstacles=self._obstacles
+                features,
+                road_network=self._road_network,
+                obstacles=self._obstacles,
+                planning_problem=self._planning_problem,
             ).flatten()
 
+            # --- Running statistics: this part should stay detached, it's just bookkeeping ---
             with torch.no_grad():
                 batch_mean = reward_estimation.mean()
                 batch_std = reward_estimation.std()
@@ -298,16 +363,22 @@ class MaximumEntropyDeepIRL:
 
                 # avoid divide-by-zero if the network collapses to a near-constant output
                 safe_std = torch.clamp(self.running_std, min=1e-4)
+                # lower/upper are constants w.r.t. reward_estimation -- detach explicitly so
+                # autograd never tries to backprop into the running-mean/std EMA itself.
+                lower = (self.running_mean - self.norm_k * safe_std).detach()
+                upper = (self.running_mean + self.norm_k * safe_std).detach()
 
-                # clamp to running mean +/- k*std, then rescale that fixed window to [0, 1]
-                lower = self.running_mean - self.norm_k * safe_std
-                upper = self.running_mean + self.norm_k * safe_std
-                clamped = torch.clamp(reward_estimation, min=lower, max=upper)
-                reward_for_vi = (clamped - lower) / (upper - lower)
+            # --- Clamp + rescale: NOT under no_grad.
+            # torch.clamp's gradient is 1 inside [lower, upper] and 0 outside it, and the
+            # division below contributes the missing 1/(upper-lower) scale factor.
+            # Both are now applied automatically and correctly by autograd.
+            clamped = torch.clamp(reward_estimation, min=lower, max=upper)
+            reward_for_vi = (clamped - lower) / (upper - lower)
 
-            policy, learned_value_function, taken_iterations = self.approximate_value_iteration(reward_for_vi)
+            # Value iteration is iterative/non-differentiable -- detach only here, right
+            # before it's consumed by the non-autograd VI routine.
+            policy, learned_value_function, taken_iterations = self.approximate_value_iteration(reward_for_vi.detach())
             if config.USE_WARM_V_INITIALIZATION:
-                # only reuse value function for next iteration, if warm initialization is enabled
                 self.prev_estimated_V = learned_value_function
             state_visitation_frequency = self.propagate_policy(policy)
 
@@ -322,7 +393,11 @@ class MaximumEntropyDeepIRL:
                 return sum(p.grad.norm().item() for n, p in named_params if p.grad is not None and predicate(n))
 
             self.optimizer.zero_grad()
-            reward_estimation.backward(-loss_gradient)
+            # CHANGED: backward through reward_for_vi (which is still connected to
+            # reward_estimation via the clamp+rescale graph), not through reward_estimation
+            # directly. This lets autograd chain the correct local gradient of the
+            # clamp/rescale before it reaches the network's parameters.
+            reward_for_vi.backward(-loss_gradient)
 
             named = list(self.reward_net.named_parameters())
             grad_norms.append(_grad_norm(named, lambda n: True))
@@ -370,7 +445,10 @@ class MaximumEntropyDeepIRL:
         }
 
         reward = self.reward_net(
-            features, road_network=self._road_network, obstacles=self._obstacles
+            features,
+            road_network=self._road_network,
+            obstacles=self._obstacles,
+            planning_problem=self._planning_problem,
         ).flatten()  # Final reward prediction
 
         return reward, metrics, learned_value_function
@@ -391,7 +469,11 @@ class MaximumEntropyDeepIRL:
         trajectory = []
         trajectory_full_info = []
         while True:
-            costs_at_step, terminal_state = self._score_successor_actions(state)
+            try:
+                costs_at_step, terminal_state = self._score_successor_actions(state)
+            except ScenarioValidationError as e:
+                print(f"Skipping scenario during validation: {e}")
+                return None  # sentinel: scenario could not be scored, exclude from stats
 
             # Check if terminal state (no successors)
             if terminal_state:
@@ -424,39 +506,128 @@ class MaximumEntropyDeepIRL:
 
         print(f"Single inference trajectory:\n\t{trajectory_full_info}")
 
+    @staticmethod
+    def scenario_score(result):
+        if result is None:
+            return None
+
+        if result["goal_reached"]:
+            distance_score = 1.0  # full credit, reached the goal at all
+
+            if result.get("agent_was_first_to_reach", False):
+                first_reach_score = 1.0  # no earlier-ordered component also overlaps the goal
+            else:
+                first_reach_score = 0.5  # reached, but some other component got there earlier
+        elif result.get("goal_in_graph", False):
+            # goal was reachable somewhere in the graph but the agent missed it entirely
+            distance_score = 0.0
+            first_reach_score = 0.0
+        else:
+            # goal not represented in this graph at all -> partial credit by proximity
+            distance_score = result["distance_ratio"]  # in [0, 1], 1 = as close as the best component
+            first_reach_score = 0.0
+
+        return {
+            "strict_score": result["strict_success"],
+            "distance_score": distance_score,
+            "first_reach_score": first_reach_score,
+        }
+
     def validate(self):
         """
-        make a single pass of the environment, using the IRL reward network to predict cost,
-            and a simple greedy algorithm deciding which action to take
-        Checks if the reward network is able to identify the expert trajectories
-        :return:  0 if the agent at any point does not follow the expert trajectory, 1 if it does
+        Single greedy rollout through the environment, scored two ways:
+          - strict: did the agent stay on the expert's exact path the whole time
+          - lenient: did the agent's component ever enter the goal region,
+                     and if not, how close did it get relative to the best possible component
+                     todo: adjust docstring
+        :return: dict of metrics, or None if the scenario couldn't be scored
         """
-        # - Set Seed -
         seed = config.SEED
         self.env.action_space.seed(seed)
         self.env.observation_space.seed(seed)
-
         state, _ = self.env.reset(seed=seed)
+
+        base_env = self.env
+        while hasattr(base_env, "base_mdp"):
+            base_env = base_env.base_mdp
+        df = base_env.connCompGraph_as_dataframe
+        planning_problem = getattr(base_env, "planning_problem", None)
+        goal_polygon = _build_goal_polygon(planning_problem) if planning_problem is not None else None
+
+        strict_success = 1
+        goal_reach_step = None
+        step_idx = 0
+        visited_states = []
+
+        total_steps = 0
+        correct_steps = 0
+        branch_points = 0
+        correct_branch_points = 0
+
         while True:
-            rewards_at_step, terminal_state = self._score_successor_actions(state)
+            visited_states.append(state)
+            try:
+                rewards_at_step, terminal_state = self._score_successor_actions(state)
+            except ScenarioValidationError as e:
+                print(f"Skipping scenario during validation: {e}")
+                return None
+
+            # --- lenient check on the state we're currently in ---
+            if goal_polygon is not None and goal_reach_step is None:
+                idx = self._resolve_state_index(state)
+                if _component_bbox(df.iloc[idx]).intersects(goal_polygon):
+                    goal_reach_step = step_idx
 
             if terminal_state:
-                return 1
+                break
 
-            action = rewards_at_step.index(max(rewards_at_step))  # greedy take the action with the highest reward
-            # the order of successors in this method, is the same as in the environment -> order of actions are equal
+            is_branch_point = len(rewards_at_step) > 1
 
+            action = rewards_at_step.index(max(rewards_at_step))
             next_state, reward, terminated, truncated, info = self.env.step(action)
+            visited_states.append(next_state)
 
-            is_on_expert_trajectory = self.env.connCompGraph_as_dataframe.iloc[self._resolve_state_index(next_state)][
-                "Expert_trajectory"
-            ]  # 0 or 1
-            if not is_on_expert_trajectory:
-                # The following state is not an expert trajectory, so we can stop the validation
-                return 0
+            # --- strict check ---
+            is_on_expert_trajectory = df.iloc[self._resolve_state_index(next_state)]["Expert_trajectory"]
+            if strict_success and not is_on_expert_trajectory:
+                strict_success = 0
 
-            # - Go to the next state -
+            # --- per-step / per-branch bookkeeping ---
+            total_steps += 1
+            if is_on_expert_trajectory:
+                correct_steps += 1
+            if is_branch_point:
+                branch_points += 1
+                if is_on_expert_trajectory:
+                    correct_branch_points += 1
+
             state = next_state
+            step_idx += 1
+
+            if terminated or truncated:
+                if goal_polygon is not None and goal_reach_step is None:
+                    idx = self._resolve_state_index(state)
+                    if _component_bbox(df.iloc[idx]).intersects(goal_polygon):
+                        goal_reach_step = step_idx
+                break
+
+        result = {
+            "strict_success": strict_success,
+            "step_accuracy": correct_steps / total_steps if total_steps else None,
+            "branch_point_accuracy": correct_branch_points / branch_points if branch_points else None,
+            "branch_points_total": branch_points,
+            "branch_points_correct": correct_branch_points,
+            "visited_indices": [self._resolve_state_index(s) for s in visited_states],
+        }
+
+        if goal_polygon is not None:
+            visited_indices = result["visited_indices"]
+            result.update(self.env.goal_reach_diagnostics(df, goal_polygon, visited_indices))
+
+            if not result["goal_reached"] and not result.get("goal_in_graph", True):
+                result.update(self.env.goal_unreached_diagnostics(df, goal_polygon, visited_indices))
+
+        return result
 
     def save_network_checkpoint(self, epoch, savepath=None) -> str:
         """
@@ -489,8 +660,9 @@ class MaximumEntropyDeepIRL:
                         "coord_dim": self.reward_net.coord_dim,
                         "marking_dim": self.reward_net.marking_dim,
                         "obstacle_type_dim": self.reward_net.obstacle_type_dim,
-                        "obstacle_shape_points": self.reward_net.obstacle_shape_points,
+                        "obstacle_shape_dim": self.reward_net.obstacle_shape_dim,
                         "obstacle_state_dim": self.reward_net.obstacle_state_dim,
+                        "planning_problem_initial_state_dim": self.reward_net.planning_problem_initial_state_dim,
                     },
                     savepath,
                 )
@@ -538,8 +710,9 @@ def load_network_checkpoint(model_path=None):
         coord_dim = checkpoint.get("coord_dim", None)
         marking_dim = checkpoint.get("marking_dim", None)
         obstacle_type_dim = checkpoint.get("obstacle_type_dim", None)
-        obstacle_shape_points = checkpoint.get("obstacle_shape_points", None)
+        obstacle_shape_dim = checkpoint.get("obstacle_shape_dim", checkpoint.get("obstacle_shape_points", None))
         obstacle_state_dim = checkpoint.get("obstacle_state_dim", None)
+        planning_problem_initial_state_dim = checkpoint.get("planning_problem_initial_state_dim", None)
 
         # n_features in the checkpoint was saved before the 3D refactor and
         # may encode the old flat size (n_base * (1 + depth)).  Normalise it.
@@ -563,8 +736,9 @@ def load_network_checkpoint(model_path=None):
             coord_dim=coord_dim,
             marking_dim=marking_dim,
             obstacle_type_dim=obstacle_type_dim,
-            obstacle_shape_points=obstacle_shape_points,
+            obstacle_shape_dim=obstacle_shape_dim,
             obstacle_state_dim=obstacle_state_dim,
+            planning_problem_initial_state_dim=planning_problem_initial_state_dim,
         )
 
         try:
@@ -584,52 +758,4 @@ def load_network_checkpoint(model_path=None):
     optimizer.load_state_dict(checkpoint["optimizer_state_dict"])
     epoch = checkpoint["epoch"]
     print(f"  epoch={epoch}")
-    return model, optimizer, epoch
-
-
-def load_network_checkpoint_old(model_path=None):
-    """
-    Loads the IRL agent from a checkpoint file. The agent should then be able to continue training
-    Currently optimizer and reward net parameters are hardcoded
-    :param model_path: The path to the checkpoint file. If not specified, no loading possible
-    :type model_path: str
-    :return: A tuple containing the loaded model, the optimizer, and the last saved epoch.
-    :rtype: Tuple[torch.nn.Module, torch.optim.Optimizer, int]
-    """
-    assert model_path is not None, "Checkpoint path not specified"
-    if config.USE_TRANSFORMER:
-        print("Loading Transformer Reward Network")
-        # model parameters have to be hardcoded for the transformer
-        model = TransformerRewardNetwork(  # TODO central storage of architecture
-            num_features=8,
-            dim_model=64,  # Transformer hidden dimension
-            num_heads=4,  # Number of attention heads
-            num_layers=2,  # Number of transformer layers
-            dim_feedforward=128,  # FFN dimension
-            dropout=0.1,
-            use_positional_encoding=False,  # Not needed for single-token
-        )
-
-        try:
-            # Model path has to be hardcoded currently
-            # NB Ensure model path is set correctly before training
-            checkpoint = torch.load(model_path, weights_only=False)
-            model.load_state_dict(checkpoint["model_state_dict"])
-            optimizer = torch.optim.Adam(model.parameters(), lr=1e-3)  # copied from IRL_main
-
-        except Exception as e:
-            print(f"Error loading reward network: {e}")
-    else:
-        print("Loading Fully Connected Reward Network")
-        # A standard fully connected network can be loaded without declaring the parameters, since it is a standard torch.nn.Module
-        model = torch.nn.Module()
-
-        checkpoint = torch.load(model_path, weights_only=False)
-        model.load_state_dict(checkpoint["model_state_dict"])
-        optimizer = torch.optim.Adagrad(model.parameters(), lr=0.05)  # copied from IRL_main
-
-    optimizer.load_state_dict(state_dict=checkpoint["optimizer_state_dict"])
-    epoch = checkpoint["epoch"]
-
-    print(f"Checkpoint loaded from {model_path}, epoch: {epoch}.\n\tKeys: {checkpoint.keys()}")
     return model, optimizer, epoch

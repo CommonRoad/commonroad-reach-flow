@@ -9,7 +9,7 @@ services:
     volumes:
       - /home/cappey/pers_data/data/trajectories/dataframes:/app/data/trajectories/dataframes
         #- /home/cappey/pers_data/data/networks:/app/data/networks
-      - /home/cappey/commonroad-dataset-converter/highD_converted:/app/scenarios/highD_converted
+      - /home/cappey/commonroad-reach-flow/scenarios:/app/scenarios/
       - /home/cappey/pers_data/runs:/app/runs
       - ./src/irl/utils/config.py:/config/config.py   # remove line if using bundled config
 
@@ -32,6 +32,16 @@ services:
     image: commonroad-reach-flow
     user: "${UID}:${GID}"
     command: ["src/irl/utils/find_duplicate_dataframes.py"]
+    volumes:
+      - /home/cappey/pers_data/data/trajectories/dataframes:/app/data/trajectories/dataframes
+      - ./src/irl/utils/config.py:/config/config.py   # remove line if using bundled config
+
+  # ── Analyze data correctness ──────────────────────
+  analyze_data_correctness:
+    build: .
+    image: commonroad-reach-flow
+    user: "${UID}:${GID}"
+    command: [ "src/irl/utils/analyze_data_correctness.py" ]
     volumes:
       - /home/cappey/pers_data/data/trajectories/dataframes:/app/data/trajectories/dataframes
       - ./src/irl/utils/config.py:/config/config.py   # remove line if using bundled config
@@ -79,7 +89,7 @@ services:
       - /home/cappey/pers_data/runs:/app/runs
 
   # ── TensorBoard - CSV generation ────────────────────────────────────────────────────────────
-  csv_tensorboard:
+  dataset_tensorboard:
     build: .
     image: commonroad-reach-flow
     user: "${UID}:${GID}"

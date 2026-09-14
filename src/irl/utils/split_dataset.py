@@ -3,13 +3,25 @@ Created on 02.12.25
 by: jokkus
 """
 
+import heapq
 import os
+import random
+import re
 import shutil
+from collections import defaultdict
 from pathlib import Path
 
 import config
 import pandas as pd
 import torch
+
+_SCENARIO_EGO_RE = re.compile(r"^(?P<scenario_id>.+)_ego(?P<ego_id>[^_]+)$")
+_REQUIRED_SUFFIXES = (
+    "_ConnCompGraph.parquet",
+    "_Obstacles.pt",
+    "_RoadNetwork.pt",
+    "_PlanningProblem.pt",
+)
 
 
 def _tensor_dicts_equal(a: dict, b: dict) -> bool:
@@ -77,34 +89,170 @@ def verify_directory_state(dir_path: Path, planned_files: list, split_label: str
     return True
 
 
-def get_companion_files(comp_graph_file: Path) -> list[Path]:
+def get_companion_files(comp_graph_file: Path) -> list[Path] | None:
     """
-    Given a *_ConnCompGraph.parquet file, return every file belonging to that
-    scenario: the ConnCompGraph file itself plus any tensor companions
-    (currently RoadNetwork.pt; extend this list as more companions are added,
-    e.g. Obstacles.pt).
+    Given a *_ConnCompGraph.parquet file, return the full set of files
+    belonging to that scenario/ego sample: ConnCompGraph, Obstacles,
+    ReachGraph, and RoadNetwork.
+
+    A sample is only valid if ALL FOUR files are present. If any one of
+    them is missing, this returns None and the caller must skip the
+    sample entirely.
     """
-    files = [comp_graph_file]
-
-    road_network_file = comp_graph_file.with_name(
-        comp_graph_file.name.replace("_ConnCompGraph.parquet", "_RoadNetwork.pt")
-    )
-    if road_network_file.exists():
-        files.append(road_network_file)
-    else:
-        print(f"Warning: no companion road network file found for {comp_graph_file.name}")
-
-    obstacles_file = comp_graph_file.with_name(comp_graph_file.name.replace("_ConnCompGraph.parquet", "_Obstacles.pt"))
-    if obstacles_file.exists():
-        files.append(obstacles_file)
-    else:
-        print(f"Warning: no companion obstacle file found for {comp_graph_file.name}")
-
+    files = []
+    for suffix in _REQUIRED_SUFFIXES:
+        candidate = comp_graph_file.with_name(comp_graph_file.name.replace("_ConnCompGraph.parquet", suffix))
+        if not candidate.exists():
+            print(
+                f"Warning: missing '{suffix}' for sample "
+                f"{comp_graph_file.name.replace('_ConnCompGraph.parquet', '')} - skipping sample"
+            )
+            return None
+        files.append(candidate)
     return files
 
 
+def filter_complete_samples(comp_graph_files: list[Path]) -> list[Path]:
+    """Keep only ConnCompGraph files whose full companion set (Obstacles,
+    ReachGraph, RoadNetwork) is present. Skips (and warns about) the rest."""
+    complete = [f for f in comp_graph_files if get_companion_files(f) is not None]
+    n_skipped = len(comp_graph_files) - len(complete)
+    if n_skipped:
+        print(f"-> Skipped {n_skipped} incomplete sample(s) (missing one or more companion files)")
+    return complete
+
+
+def parse_scenario_and_ego(comp_graph_file: Path) -> tuple[str, str]:
+    """
+    Extract (scenario_id, ego_id) from a '*_ConnCompGraph.parquet' file, given
+    the naming convention '{scenario_id}_ego{ego_obstacle_id}_ConnCompGraph.parquet'.
+
+    Anchored on the LAST '_ego' occurrence via a greedy match before it, so
+    scenario_ids containing underscores are still parsed correctly.
+    """
+    stem = comp_graph_file.name.replace("_ConnCompGraph.parquet", "")
+    m = _SCENARIO_EGO_RE.match(stem)
+    if not m:
+        raise ValueError(
+            f"Filename does not match '{{scenario_id}}_ego{{ego_id}}_ConnCompGraph.parquet' pattern: "
+            f"{comp_graph_file.name!r}"
+        )
+    return m.group("scenario_id"), m.group("ego_id")
+
+
+def group_files_by_scenario(files: list) -> dict:
+    """{scenario_id: [ConnCompGraph file, ...]}, preserving encounter order."""
+    groups: dict[str, list[Path]] = defaultdict(list)
+    for f in files:
+        scenario_id, _ = parse_scenario_and_ego(Path(f))
+        groups[scenario_id].append(Path(f))
+    return dict(groups)
+
+
+def balanced_group_split(scenario_groups: dict, split_fraction_map: dict, seed: int = 42) -> dict:
+    """
+    Assign whole scenario groups (never split across splits, since all
+    ego-variants of a scenario share the same road network / surrounding
+    traffic and splitting them would leak that context) to train/val/test,
+    greedily balancing split sizes to `split_fraction_map` despite uneven
+    ego-variant counts per scenario.
+
+    Greedy deficit-filling / LPT heuristic: scenarios are visited largest
+    (most ego-variants) first, and each one is assigned to whichever split
+    currently has the largest remaining deficit vs. its target file count.
+    This keeps actual split sizes close to the requested fractions even
+    though group sizes vary a lot.
+    """
+    if abs(sum(split_fraction_map.values()) - 1.0) > 1e-6:
+        raise ValueError(f"split sizes must sum to 1.0, got {sum(split_fraction_map.values())}")
+
+    rng = random.Random(seed)
+    scenario_ids = list(scenario_groups.keys())
+    rng.shuffle(scenario_ids)
+    scenario_ids.sort(key=lambda sid: len(scenario_groups[sid]), reverse=True)  # LPT
+
+    total = sum(len(v) for v in scenario_groups.values())
+    split_names = list(split_fraction_map.keys())
+    target_counts = {name: split_fraction_map[name] * total for name in split_names}
+    current_counts = {name: 0 for name in split_names}
+
+    assignment: dict[str, list[Path]] = {name: [] for name in split_names}
+    for sid in scenario_ids:
+        best_split = max(split_names, key=lambda name: target_counts[name] - current_counts[name])
+        assignment[best_split].extend(scenario_groups[sid])
+        current_counts[best_split] += len(scenario_groups[sid])
+
+    return assignment
+
+
+def reduce_fraction_groups(scenario_groups: dict, fraction: float, seed: int = 42) -> dict:
+    """
+    Reduce the total number of files to ~`fraction` of the original, in two
+    phases:
+      1. Ego-variant thinning: shave variants off whichever scenario
+         currently has the MOST remaining ones (water-filling), so the
+         reduction is spread evenly across scenarios instead of fully
+         draining some while leaving others untouched. Never drops a
+         scenario to 0 files here.
+      2. Scenario dropping: only once every scenario is down to a single
+         ego-variant does this start dropping whole scenarios, at random.
+    """
+    if not (0.0 < fraction <= 1.0):
+        raise ValueError(f"fraction must be in (0, 1], got {fraction}")
+
+    rng = random.Random(seed)
+    groups: dict[str, list[Path]] = {}
+    for sid, files in scenario_groups.items():
+        v = list(files)
+        rng.shuffle(v)
+        groups[sid] = v
+
+    total = sum(len(v) for v in groups.values())
+    target = max(1, round(total * fraction))
+    if target >= total:
+        return groups
+
+    # --- Phase 1: water-filling ego thinning ---
+    scenario_ids = list(groups.keys())
+    rng.shuffle(scenario_ids)
+    heap = [(-len(groups[sid]), sid) for sid in scenario_ids]
+    heapq.heapify(heap)
+
+    current_total = total
+    while current_total > target and heap:
+        neg_count, sid = heapq.heappop(heap)
+        count = -neg_count
+        if count <= 1:
+            # already at the floor -> phase 1 exhausted, hand off to phase 2
+            heapq.heappush(heap, (neg_count, sid))
+            break
+        groups[sid].pop()
+        current_total -= 1
+        count -= 1
+        heapq.heappush(heap, (-count, sid))
+
+    if current_total <= target:
+        return groups
+
+    # --- Phase 2: drop whole (now-singleton) scenarios at random ---
+    remaining_sids = [sid for sid in groups if len(groups[sid]) >= 1]
+    rng.shuffle(remaining_sids)
+    to_drop = current_total - target
+    for sid in remaining_sids:
+        if to_drop <= 0:
+            break
+        removed = len(groups[sid])
+        del groups[sid]
+        to_drop -= removed
+
+    return groups
+
+
 def train_val_test_split(
-    dataset_dir=None,
+    dataset_dir,
+    train_dir,
+    val_dir,
+    test_dir,
     train_size=0.7,
     val_size=0.2,
     test_size=0.1,
@@ -113,16 +261,19 @@ def train_val_test_split(
     write_train: bool = False,
 ):
     """
-    Split XML files from the dataset directory into train, validation, and test sets using PyTorch.
+    Split ConnCompGraph files from a single source dataset directory into
+    train, validation, and test sets.
+
+    Splitting is done by scenario_id, not by individual file: every
+    '{scenario_id}_ego{ego_id}' variant of a given scenario shares the same
+    underlying road network / surrounding traffic, so keeping them together
+    in one split avoids leaking that context across train/val/test. Because
+    scenarios contribute uneven numbers of ego-variants, the group
+    assignment is balanced with a greedy heuristic (see
+    `balanced_group_split`) to still land close to the requested
+    train/val/test fractions.
     """
-    if dataset_dir is None:
-        dataset_dir = f"../../../{config.folder_path_DF}"  # todo: geht das smoother?
-
-    # Validate split sizes
     assert abs(train_size + val_size + test_size - 1.0) < 1e-10, "Split sizes must sum to 1.0"
-
-    # Set random seed for reproducibility
-    torch.manual_seed(random_state)
 
     # Get all ConnCompGraph.parquet files
     source_path = Path(dataset_dir)
@@ -132,46 +283,43 @@ def train_val_test_split(
     if len(source_files) == 0:
         raise ValueError(f"No {file_format} files found in {dataset_dir}")
 
-    print(f"Found {len(source_files)} {file_format} files")
+    print(f"Found {len(source_files)} {file_format} files in {dataset_dir}")
 
-    # Create random permutation of indices (now over the subset)
-    n_files = len(source_files)
-    indices = torch.randperm(n_files).tolist()
+    source_files = filter_complete_samples(source_files)
+    if len(source_files) == 0:
+        raise ValueError(f"No complete samples (all 4 companion files present) found in {dataset_dir}")
 
-    # Calculate split points
-    n_train = int(n_files * train_size)
-    n_val = int(n_files * val_size)
+    # Group by scenario_id, then balance-assign whole groups to splits
+    scenario_groups = group_files_by_scenario(source_files)
+    print(
+        f"-> {len(scenario_groups)} unique scenarios (avg {len(source_files) / len(scenario_groups):.1f} ego-variants each)"
+    )
 
-    # Split indices
-    train_indices = indices[:n_train]
-    val_indices = indices[n_train : n_train + n_val]
-    test_indices = indices[n_train + n_val :]
+    split_assignment = balanced_group_split(
+        scenario_groups,
+        {"train": train_size, "val": val_size, "test": test_size},
+        seed=random_state,
+    )
+    files_train = split_assignment["train"]
+    files_val = split_assignment["val"]
+    files_test = split_assignment["test"]
 
-    # Get file lists for each split
-    files_train = [source_files[i] for i in train_indices]
-    files_val = [source_files[i] for i in val_indices]
-    files_test = [source_files[i] for i in test_indices]
-
-    # Create output directories for val and test (train optional)
-    train_dir = Path(f"../../../{config.folder_path_DF_train}")
-    val_dir = Path(f"../../../{config.folder_path_DF_val}")
-    test_dir = Path(f"../../../{config.folder_path_DF_test}")
+    train_dir = Path(train_dir)
+    val_dir = Path(val_dir)
+    test_dir = Path(test_dir)
 
     # --- Directory Checks ---
     planned_train: list[Path] = []
     for file in files_train:
-        companion_files: list[Path] = get_companion_files(file)
-        planned_train.extend(companion_files)
+        planned_train.extend(get_companion_files(file))
 
     planned_val: list[Path] = []
     for file in files_val:
-        companion_files = get_companion_files(file)
-        planned_val.extend(companion_files)
+        planned_val.extend(get_companion_files(file))
 
     planned_test: list[Path] = []
     for file in files_test:
-        companion_files = get_companion_files(file)
-        planned_test.extend(companion_files)
+        planned_test.extend(get_companion_files(file))
 
     skip_val = verify_directory_state(val_dir, planned_val, "validation")
     skip_test = verify_directory_state(test_dir, planned_test, "test")
@@ -190,30 +338,27 @@ def train_val_test_split(
 
     if write_train and not skip_train:
         for file in files_train:
-            companion_files = get_companion_files(file)
-            for companion in companion_files:
+            for companion in get_companion_files(file):
                 link_or_copy(companion, train_dir / companion.name, link_mode=link_mode)
     elif write_train and skip_train:
         print("-> Training directory matches perfectly. Skipping write step.")
 
     if not skip_val:
         for file in files_val:
-            companion_files = get_companion_files(file)
-            for companion in companion_files:
+            for companion in get_companion_files(file):
                 link_or_copy(companion, val_dir / companion.name, link_mode=link_mode)
     else:
         print("-> Validation directory matches perfectly. Skipping write step.")
 
     if not skip_test:
         for file in files_test:
-            companion_files = get_companion_files(file)
-            for companion in companion_files:
+            for companion in get_companion_files(file):
                 link_or_copy(companion, test_dir / companion.name, link_mode=link_mode)
     else:
         print("-> Test directory matches perfectly. Skipping write step.")
 
-    # Print summary
-    print("\nSplit complete!")
+    n_files = len(source_files)
+    print(f"\nSplit complete for {dataset_dir}!")
     print(f"Training set: {len(files_train)} files ({len(files_train) / n_files * 100:.1f}%)")
     print(f"Validation set: {len(files_val)} files ({len(files_val) / n_files * 100:.1f}%)")
     print(f"Test set: {len(files_test)} files ({len(files_test) / n_files * 100:.1f}%)")
@@ -231,6 +376,12 @@ def create_training_subset(
 ):
     """
     Create a smaller training subset from an existing training split.
+
+    Reduction happens in two phases (see `reduce_fraction_groups`): first
+    ego-variants are thinned out scenario by scenario (so every scenario's
+    road network stays represented, just with fewer ego perspectives), and
+    only once every scenario is down to a single ego-variant does this start
+    dropping whole scenarios.
     """
     if output_dir is None:
         raise ValueError("output_dir must be provided")
@@ -257,19 +408,28 @@ def create_training_subset(
         if len(train_files) == 0:
             raise ValueError("train_files was provided but is empty")
 
+    train_files = filter_complete_samples(train_files)
+    if len(train_files) == 0:
+        raise ValueError("No complete samples (all 4 companion files present) found")
+
     print("=" * 60)
     print("Creating training subset")
     print("=" * 60)
 
     print(f"Original training files: {len(train_files)}")
 
-    torch.manual_seed(random_state)
-    permutation = torch.randperm(len(train_files))
-    n_subset = max(1, int(len(train_files) * fraction))
-    subset_indices = permutation[:n_subset]
-    subset_files = [train_files[i] for i in subset_indices.tolist()]
+    scenario_groups = group_files_by_scenario(train_files)
+    print(f"-> {len(scenario_groups)} unique training scenarios")
 
-    print(f"Using {len(subset_files)} files ({fraction * 100:.1f}% of training data)")
+    if fraction < 1.0:
+        scenario_groups = reduce_fraction_groups(scenario_groups, fraction=fraction, seed=random_state)
+
+    subset_files = [f for files in scenario_groups.values() for f in files]
+
+    print(
+        f"Using {len(subset_files)} files ({len(subset_files) / len(train_files) * 100:.1f}% of training data) "
+        f"across {len(scenario_groups)} scenarios"
+    )
 
     # Validate subset folder state before modifying anything
     planned_subset: list[Path] = []
@@ -324,30 +484,49 @@ def get_filenames(directory):
 
 
 if __name__ == "__main__":
-    print("Splitting the dataset")
-    try:
-        train_files, val_files, test_files = train_val_test_split(
-            dataset_dir=None,
-            train_size=0.70,
-            val_size=0.20,
-            test_size=0.10,
-            random_state=config.RANDOM_SEED,
-            write_train=False,
-            link_mode=config.link_mode,
-        )
+    print("Splitting the datasets")
 
-        final_train_dir = Path(f"../../../{config.folder_path_DF_train}")
-        print("\nCreating/resampling training subset and writing train files...")
+    for dataset_folder, train_dir, val_dir, test_dir, fraction in zip(
+        config.folder_path_DF,
+        config.folder_path_DF_train,
+        config.folder_path_DF_val,
+        config.folder_path_DF_test,
+        config.data_fraction,
+    ):
+        print("=" * 60)
+        print(f"Processing source: {dataset_folder}")
+        print("=" * 60)
+
+        source_dir = f"../../../{dataset_folder}"
+        final_train_dir = Path(f"../../../{train_dir}")
+        final_val_dir = Path(f"../../../{val_dir}")
+        final_test_dir = Path(f"../../../{test_dir}")
+
         try:
-            subset_files = create_training_subset(
+            train_files, val_files, test_files = train_val_test_split(
+                dataset_dir=source_dir,
+                train_dir=final_train_dir,
+                val_dir=final_val_dir,
+                test_dir=final_test_dir,
+                train_size=config.train_percentage,
+                val_size=config.val_percentage,
+                test_size=config.test_percentage,
+                random_state=config.RANDOM_SEED,
+                write_train=False,
+                link_mode=config.link_mode,
+            )
+        except Exception as e:
+            print(f"Error splitting {dataset_folder}: {e}")
+            continue
+
+        print(f"\nCreating/resampling training subset ({fraction * 100:.1f}%) and writing train files...")
+        try:
+            create_training_subset(
                 train_files=train_files,
                 output_dir=final_train_dir,
-                fraction=config.data_fraction,
+                fraction=fraction,
                 random_state=42,
                 link_mode=config.link_mode,
             )
         except Exception as e:
-            print(f"Error creating training subset: {e}")
-
-    except Exception as e:
-        print(f"Error: {e}")
+            print(f"Error creating training subset for {dataset_folder}: {e}")

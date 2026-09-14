@@ -52,6 +52,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     git \
     wget \
     ca-certificates \
+    # needed for entrypoint script to reap zombie processes when running as non-root
+    tini \
     # Project C++ dependencies
     libomp-dev \
     libboost-all-dev \
@@ -146,5 +148,5 @@ ENV EXTERNAL_CONFIG="/config/config.py"
 #
 #   # Run IRL_main.py instead:
 #   docker run ... <image> src/irl/IRL_main.py
-ENTRYPOINT ["docker-entrypoint.sh"]
+ENTRYPOINT ["/usr/bin/tini", "--", "docker-entrypoint.sh"]
 CMD []

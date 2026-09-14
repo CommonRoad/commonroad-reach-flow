@@ -4,9 +4,11 @@ Then modified by Joakim Vik Haukedal
 """
 
 import os
+import random
 import re
 import time
 from collections import OrderedDict
+from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy
@@ -22,6 +24,12 @@ from irl.environmets.history_augmented_mdp import reward_input_dim
 from irl.IRL_agent import MaximumEntropyDeepIRL, _is_history_param, load_network_checkpoint
 from irl.transformer_net import TransformerRewardNetwork
 from irl.utils import config
+from irl.utils.dataset_insights import (
+    _count_corridors_from_dataframe,
+    _format_corridor_summary,
+    _scenario_name_from_parquet_path,
+    _summarize_corridor_counts,
+)
 from mlflow.data.dataset import Dataset
 
 
@@ -160,7 +168,7 @@ def create_writer(
         config.EXPERIMENT_NUMBER
     )  # start with the number set in config, will only be used if there is no experiment with a number yet
 
-    if os.path.exists(exp_dir):
+    if (not config.FORCE_EXPERIMENT_NUMBER) and os.path.exists(exp_dir):
         existing_nums = []
         # Look for directories/files starting with exactly 4 digits followed by an underscore
         pattern = re.compile(r"^(\d{4})_")
@@ -186,7 +194,11 @@ def create_writer(
     base_run_name = f"{run_name}_{suffix}" if run_name else suffix
 
     # Prepend the experiment number to the final run name
-    run_name = f"{exp_prefix}_{base_run_name}"
+    if run_name is not None and "TestOnly" in run_name:
+        # if it is a test run, dont use an experiment number for it
+        run_name = f"{base_run_name}"
+    else:
+        run_name = f"{exp_prefix}_{base_run_name}"
 
     # ── TensorBoard ──────────────────────────────────────────────────────────
     log_dir = os.path.join(exp_dir, run_name)
@@ -212,7 +224,9 @@ def mlflow_dataset_get_digest(data_source: LocalFileSystemDatasetSource) -> str:
 
     h = hashlib.sha256()
 
-    for folder in [data_source.train_folder, data_source.val_folder, data_source.test_folder]:
+    all_folders = data_source.train_folders + data_source.val_folders + data_source.test_folders
+
+    for folder in all_folders:
         if not folder.exists():
             continue
 
@@ -296,11 +310,11 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
     )
 
     datasource = LocalFileSystemDatasetSource(
-        dataset_name=config.base.split("/")[-1],
-        train_folder=config.folder_path_DF_train,
-        val_folder=config.folder_path_DF_val,
-        test_folder=config.folder_path_DF_test,
-        data_fraction=config.data_fraction,
+        dataset_names=[Path(p.rstrip("/")).name for p in config.folder_path_DF],
+        train_folders=config.folder_path_DF_train,
+        val_folders=config.folder_path_DF_val,
+        test_folders=config.folder_path_DF_test,
+        data_fractions=config.data_fraction,
     )
     dataset = Dataset(datasource, datasource.uri, digest=mlflow_dataset_get_digest(datasource))
     mlflow.log_input(dataset)
@@ -322,74 +336,15 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
         "use_lr_warmup": config.USE_LR_SCHEDULER_WARMUP,
         "lr_warmup_percentage": config.LR_SCHEDULER_WARMUP,
         "use_history_augmented_mdp": getattr(config, "USE_HISTORY_AUGMENTED_MDP", False),
+        "curriculum_training": getattr(config, "CURRICULUM_TRAINING", False),
+        "curriculum_total_epochs": getattr(config, "CURRICULUM_TOTAL_EPOCHS", None),
+        "curriculum_easy_floow": getattr(config, "CURRICULUM_EASY_FLOOR", False),
     }
     if config.USE_HISTORY_AUGMENTED_MDP:
         hparams["history_depth"] = config.HISTORY_AUGMENTED_DEPTH
     input_dim = reward_input_dim()
     if reward_net is None:
-        print("No reward network provided, using default")
-
-        sample_road_network = get_sample_road_network(dataloader)
-        if sample_road_network is None:
-            raise RuntimeError("Could not find a scenario with a road_network to infer coord_dim/marking_dim.")
-        coord_dim = sample_road_network["coordinates"].shape[-1]
-        marking_dim = sample_road_network["markings"].shape[-1]
-        number_lanes = sample_road_network["coordinates"].shape[0]
-
-        sample_neighbors = get_sample_neighbors(dataloader)
-        if sample_neighbors is None:
-            obstacle_type_dim = obstacle_shape_points = obstacle_state_dim = None
-            num_neighbors = 0
-        else:
-            obstacle_type_dim = sample_neighbors["types"].shape[-1]
-            obstacle_shape_points = sample_neighbors["shapes"].shape[-2]
-            obstacle_state_dim = sample_neighbors["initial_states"].shape[-1]
-            num_neighbors = sample_neighbors["types"].shape[0]  # == shapes.shape[0] == initial_states.shape[0] == on
-
-        if config.USE_TRANSFORMER:
-            hparams = {
-                **hparams,
-                "input_dim": input_dim,
-                "dim_model": 64,
-                "num_heads": 4,
-                "num_layers": 2,
-                "dim_feedforward": 128,
-                "dropout": 0.1,
-                "use_positional_encoding": False,
-                "number_road_network_lanes": number_lanes,
-                "coord_dim": coord_dim,
-                "marking_dim": marking_dim,
-                "number_nearest_obstacles": num_neighbors,
-                "obstacle_type_dim": obstacle_type_dim,
-                "obstacle_shape_points": obstacle_shape_points,
-                "obstacle_state_dim": obstacle_state_dim,
-            }
-            reward_net = TransformerRewardNetwork(
-                num_features=input_dim,
-                dim_model=hparams["dim_model"],
-                num_heads=hparams["num_heads"],
-                num_layers=hparams["num_layers"],
-                dim_feedforward=hparams["dim_feedforward"],
-                dropout=hparams["dropout"],
-                use_positional_encoding=hparams["use_positional_encoding"],
-                coord_dim=hparams["coord_dim"],
-                marking_dim=hparams["marking_dim"],
-                obstacle_type_dim=hparams["obstacle_type_dim"],
-                obstacle_shape_points=hparams["obstacle_shape_points"],
-                obstacle_state_dim=hparams["obstacle_state_dim"],
-            )
-        else:
-            reward_net = torch.nn.Sequential(
-                OrderedDict(
-                    [
-                        ("input_layer", torch.nn.Linear(input_dim, 8)),
-                        ("relu1", torch.nn.ReLU()),
-                        ("hidden_layer", torch.nn.Linear(8, 16)),
-                        ("relu2", torch.nn.ReLU()),
-                        ("output_layer", torch.nn.Linear(16, 1)),
-                    ]
-                )
-            )
+        hparams, reward_net = initialize_reward_network(dataloader, hparams, input_dim)
     else:
         if isinstance(reward_net, TransformerRewardNetwork):
             hparams = {
@@ -403,8 +358,9 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
                 "coord_dim": reward_net.coord_dim,
                 "marking_dim": reward_net.marking_dim,
                 "obstacle_type_dim": reward_net.obstacle_type_dim,
-                "obstacle_shape_points": reward_net.obstacle_shape_points,
+                "obstacle_shape_dim": reward_net.obstacle_shape_dim,
                 "obstacle_state_dim": reward_net.obstacle_state_dim,
+                "planning_problem_initial_state_dim": reward_net.planning_problem_initial_state_dim,
             }
 
     if optimizer is None:
@@ -419,7 +375,7 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
             hparams["optimizer"] = "Adagrad"
             optimizer = torch.optim.Adagrad(reward_net.parameters(), lr=hparams["optimizer_lr"])
     else:
-        hparams["optimizer_lr"] = optimizer.param_groups
+        hparams["optimizer_lr"] = optimizer.param_groups[0]["initial_lr"]
         hparams["optimizer"] = (
             "Adam"
             if isinstance(optimizer, torch.optim.Adam)
@@ -487,6 +443,10 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
             show_progress=True,
             shuffle=True,
             epoch=epoch + already_trained_epochs,
+            curriculum=config.CURRICULUM_TRAINING,
+            curriculum_total_epochs=config.CURRICULUM_TOTAL_EPOCHS,
+            curriculum_easy_floor=config.CURRICULUM_EASY_FLOOR,
+            tensorboard_writer=writer,
         ):
             set_seed(seed + i_train)
             reward_net.train()
@@ -535,7 +495,11 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
         # ── Validation ───────────────────────────────────────────────────────
         reward_net.eval()
         i_val = 0
+        skipped_val_scenarios = 0
         found_trajectories_list = []
+        distance_scores = []
+        first_to_reach_list = []
+        branch_point_accuracy_list = []
         maxent_deep_irl_val = None
         validation_phase_start = time.perf_counter()
         with torch.no_grad():  # Optimization: No gradients needed for final testing
@@ -556,12 +520,20 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
                 )
 
                 log_index = (epoch + already_trained_epochs) * dataset_sizes["val"] + i_val
-                agent_found_expert_traj = maxent_deep_irl_val.validate()
-                found_trajectories_list.append(agent_found_expert_traj)
+                validation_result = maxent_deep_irl_val.validate()
+                scenario_scores = MaximumEntropyDeepIRL.scenario_score(validation_result)
+                if scenario_scores["strict_score"] is None:
+                    skipped_val_scenarios += 1
+                    print(f"Scenario {mdp.parquet_file} skipped during validation (not counted in score).")
+                    continue  # don't append to found_trajectories_list, don't log per-scenario scalars for it, don't increment i_val
+                distance_scores.append(scenario_scores["distance_score"])
+                first_to_reach_list.append(scenario_scores["first_reach_score"])
+                found_trajectories_list.append(scenario_scores["strict_score"])
+                branch_point_accuracy_list.append(validation_result["branch_point_accuracy"])
                 validation_time_total += time.perf_counter() - validation_phase_start
                 writer.add_scalar(
                     f"Validation/Expert_trajectory_Epoch{epoch+already_trained_epochs}",
-                    agent_found_expert_traj,
+                    scenario_scores["strict_score"],
                     log_index,
                 )
                 writer.add_scalar(
@@ -573,9 +545,34 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
                 i_val += 1
 
         val_score = sum(found_trajectories_list) / len(found_trajectories_list) if found_trajectories_list else 0.0
+        val_dist_score = sum(distance_scores) / len(distance_scores) if distance_scores else 0.0
+        val_first_to_reach_score = sum(first_to_reach_list) / len(first_to_reach_list) if first_to_reach_list else 0.0
+        val_branch_point_accuracy = (
+            sum(branch_point_accuracy_list) / len(branch_point_accuracy_list) if branch_point_accuracy_list else 0.0
+        )
         writer.add_scalar(
             "Validation/Percentage_Expert_Trajectory_Found",
             val_score,
+            epoch + already_trained_epochs,
+        )
+        writer.add_scalar(
+            "Validation/Distance_Score",
+            val_dist_score,
+            epoch + already_trained_epochs,
+        )
+        writer.add_scalar(
+            "Validation/First_To_Reach_Score",
+            val_first_to_reach_score,
+            epoch + already_trained_epochs,
+        )
+        writer.add_scalar(
+            "Validation/Branch_Point_Accuracy",
+            val_branch_point_accuracy,
+            epoch + already_trained_epochs,
+        )
+        writer.add_scalar(
+            "Validation/Skipped_Validation_Scenarios",
+            skipped_val_scenarios,
             epoch + already_trained_epochs,
         )
         # Mirror epoch-level validation score to MLflow
@@ -634,36 +631,44 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
 
     # ── Test ─────────────────────────────────────────────────────────────────
     test_phase_start = time.perf_counter()
-    reward_net.eval()
-    i_test = 0  # Iterator used for tensorboard logging
-    found_trajectories_list = []
-    with torch.no_grad():
-        for scenario_item in dataloader.iterate_test(show_progress=True):
-            tic_time_per_scenario = time.perf_counter()
-            mdp = scenario_item.env
-            demonstrations = []  # Dont need demonstrations for test
+    final_epoch = n_epochs - 1 + already_trained_epochs
 
-            maxent_deep_irl = MaximumEntropyDeepIRL(
-                mdp,
-                demonstrations,
+    expert_percentage, distance_score_total, first_to_reach_total, branch_point_accuracy_total = run_test_phase(
+        dataloader,
+        reward_net,
+        optimizer,
+        scheduler,
+        discount,
+        epoch_for_logging=final_epoch,
+        writer=writer,
+        source_filter=None,
+        label="merged",
+    )
+
+    # Per-dataset breakdown, only when the test set actually mixes >1 source
+    test_sources = dataloader.get_test_source_names()
+    if len(test_sources) > 1:
+        print(f"\nRunning per-dataset test breakdown for: {test_sources}")
+        per_source_scores = {}
+        for source_name in test_sources:
+            per_source_scores[source_name] = {}
+            (
+                per_source_scores[source_name]["expert_percentage"],
+                per_source_scores[source_name]["distance_score"],
+                per_source_scores[source_name]["first_to_reach"],
+                per_source_scores[source_name]["branch_point_accuracy"],
+            ) = run_test_phase(
+                dataloader,
                 reward_net,
                 optimizer,
                 scheduler,
-                iterations=1,
-                current_epoch=n_epochs - 1 + already_trained_epochs,
-                gamma=discount,
+                discount,
+                epoch_for_logging=final_epoch,
+                writer=writer,
+                source_filter=source_name,
+                label=source_name,
             )
-
-            agent_found_expert_traj = maxent_deep_irl.validate()
-            found_trajectories_list.append(agent_found_expert_traj)
-
-            log_index = (n_epochs - 1 + already_trained_epochs) * dataset_sizes["test"] + i_test
-            writer.add_scalar(
-                f"Test/Expert_trajectory_Epoch{n_epochs - 1 + already_trained_epochs}", agent_found_expert_traj, i_test
-            )
-            writer.add_scalar("Time/per_scenario_test", (time.perf_counter() - tic_time_per_scenario), log_index)
-            writer.add_scalar("Time/n_states_test", (time.perf_counter() - tic_time_per_scenario), mdp.n_states)
-            i_test += 1
+        print(f"Per-dataset test scores: {per_source_scores}")
 
     test_time_total = time.perf_counter() - test_phase_start
     total_runtime = time.perf_counter() - total_training_start
@@ -679,17 +684,11 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
         }
     )
 
-    expert_percentage = sum(found_trajectories_list) / len(found_trajectories_list)
     print(f"Test/Percentage_Expert_Trajectory_Found: {expert_percentage}")
-    writer.add_scalar(
-        "Test/Percentage_Expert_Trajectory_Found",
-        expert_percentage,
-        n_epochs - 1 + already_trained_epochs,
-    )
-    writer.add_hparams(hparams, metric_dict={"Test/Percentage_Expert_Trajectory_Found": expert_percentage})
-
+    print(f"Test/Distance_Score_Total: {distance_score_total}")
+    print(f"Test/First_To_Reach_Total: {first_to_reach_total}")
+    print(f"Test/Branch_Point_Accuracy_Total: {branch_point_accuracy_total}")
     # ── Final MLflow logging ──────────────────────────────────────────────────
-    mlflow.log_metric("test/expert_trajectory_pct", expert_percentage)
     mlflow.log_metrics(
         {
             "runtime/total_sec": total_runtime,
@@ -707,46 +706,325 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
     mlflow.end_run()
 
 
-def run_test_only(model_path, run_name=None):
+def initialize_reward_network(dataloader, hparams, input_dim):
+    print("No reward network provided, using default")
+
+    sample_road_network = get_sample_road_network(dataloader)
+    if sample_road_network is None:
+        raise RuntimeError("Could not find a scenario with a road_network to infer coord_dim/marking_dim.")
+    coord_dim = sample_road_network["coordinates"].shape[-1]
+    marking_dim = sample_road_network["markings"].shape[-1]
+    number_lanes = sample_road_network["coordinates"].shape[0]
+
+    sample_neighbors = get_sample_neighbors(dataloader)
+    if sample_neighbors is None:
+        obstacle_type_dim = obstacle_shape_dim = obstacle_state_dim = None
+        num_neighbors = 0
+    else:
+        obstacle_type_dim = sample_neighbors["types"].shape[-1]
+        obstacle_shape_dim = sample_neighbors["shapes"].shape[-1]  # [width, length]
+        obstacle_state_dim = sample_neighbors["initial_states"].shape[-1]
+        num_neighbors = sample_neighbors["types"].shape[0]  # == shapes.shape[0] == initial_states.shape[0] == on
+
+    if config.USE_TRANSFORMER:
+        hparams = {
+            **hparams,
+            "input_dim": input_dim,
+            "dim_model": 64,
+            "num_heads": 4,
+            "num_layers": 2,
+            "dim_feedforward": 128,
+            "dropout": 0.1,
+            "use_positional_encoding": False,
+            "number_road_network_lanes": number_lanes,
+            "coord_dim": coord_dim,
+            "marking_dim": marking_dim,
+            "number_nearest_obstacles": num_neighbors,
+            "obstacle_type_dim": obstacle_type_dim,
+            "obstacle_shape_dim": obstacle_shape_dim,
+            "obstacle_state_dim": obstacle_state_dim,
+            "planning_problem_initial_state_dim": 3,  # [x, y, velocity]
+        }
+        reward_net = TransformerRewardNetwork(
+            num_features=input_dim,
+            dim_model=hparams["dim_model"],
+            num_heads=hparams["num_heads"],
+            num_layers=hparams["num_layers"],
+            dim_feedforward=hparams["dim_feedforward"],
+            dropout=hparams["dropout"],
+            use_positional_encoding=hparams["use_positional_encoding"],
+            coord_dim=hparams["coord_dim"],
+            marking_dim=hparams["marking_dim"],
+            obstacle_type_dim=hparams["obstacle_type_dim"],
+            obstacle_shape_dim=hparams["obstacle_shape_dim"],
+            obstacle_state_dim=hparams["obstacle_state_dim"],
+            planning_problem_initial_state_dim=hparams["planning_problem_initial_state_dim"],
+        )
+    else:
+        reward_net = torch.nn.Sequential(
+            OrderedDict(
+                [
+                    ("input_layer", torch.nn.Linear(input_dim, 8)),
+                    ("relu1", torch.nn.ReLU()),
+                    ("hidden_layer", torch.nn.Linear(8, 16)),
+                    ("relu2", torch.nn.ReLU()),
+                    ("output_layer", torch.nn.Linear(16, 1)),
+                ]
+            )
+        )
+    return hparams, reward_net
+
+
+def run_test_phase(
+    dataloader,
+    reward_net,
+    optimizer,
+    scheduler,
+    discount,
+    epoch_for_logging,
+    writer,
+    log_mlflow=True,
+    source_filter=None,
+    label="merged",
+    collect_scenario_details=False,
+):
     """
-    Load a specific reward network checkpoint from disk and run the test evaluation
-    on it, without any further training.
-    :param model_path: Path to the saved network checkpoint (.pth file)
-    :param run_name: Optional name for the tensorboard run. Defaults to a name based
-                      on the loaded checkpoint's epoch.
-    :return: expert_percentage (float) - fraction of test scenarios where the agent
-             found the expert trajectory under the loaded reward network
+    Runs the test-evaluation loop once, optionally scoped to a single source
+    dataset via source_filter. Logs to TensorBoard and MLflow with `label`
+    baked into the tag/metric names so merged vs. per-dataset runs don't collide.
+    """
+    reward_net.eval()
+    i_test = 0
+    skipped_test_scenarios = 0
+    found_trajectories_list = []
+    distance_scores = []
+    first_to_reach_list = []
+    branch_point_accuracy_list = []
+    wrong = []
+    right = []
+    scenario_details = []
+
+    with torch.no_grad():
+        for scenario_item in dataloader.iterate_test(show_progress=True, source_filter=source_filter):
+            tic_time_per_scenario = time.perf_counter()
+            mdp = scenario_item.env
+            demonstrations = []
+            corridor_count = _count_corridors_from_dataframe(mdp.connCompGraph_as_dataframe)
+            scenario_name = _scenario_name_from_parquet_path(mdp.parquet_file)
+
+            maxent_deep_irl = MaximumEntropyDeepIRL(
+                mdp,
+                demonstrations,
+                reward_net,
+                optimizer,
+                scheduler,
+                iterations=1,
+                current_epoch=epoch_for_logging,
+                gamma=discount,
+            )
+
+            validation_result = maxent_deep_irl.validate()
+            scenario_scores = MaximumEntropyDeepIRL.scenario_score(validation_result)
+            visited_indices = validation_result.get("visited_indices", [])
+            agent_component_ids = list(
+                dict.fromkeys(
+                    mdp.connCompGraph_as_dataframe.iloc[idx]["ConnComp_id"]
+                    for idx in visited_indices
+                    if 0 <= idx < len(mdp.connCompGraph_as_dataframe)
+                )
+            )
+            if scenario_scores["strict_score"] is None:
+                skipped_test_scenarios += 1
+                print(f"[{label}] Scenario {mdp.parquet_file} skipped during testing (not counted in score).")
+                if collect_scenario_details:
+                    scenario_details.append(
+                        {
+                            "scenario_name": scenario_name,
+                            "scenario_path": str(mdp.parquet_file),
+                            "corridor_count": corridor_count,
+                            "is_correct": None,
+                            "agent_component_ids": agent_component_ids,
+                            "label": label,
+                        }
+                    )
+                continue
+            distance_scores.append(scenario_scores["distance_score"])
+            first_to_reach_list.append(scenario_scores["first_reach_score"])
+            found_trajectories_list.append(scenario_scores["strict_score"])
+            branch_point_accuracy_list.append(validation_result["branch_point_accuracy"])
+            if scenario_scores["strict_score"] == 0:
+                wrong.append(mdp.parquet_file)
+            else:
+                right.append(mdp.parquet_file)
+
+            if collect_scenario_details:
+                scenario_details.append(
+                    {
+                        "scenario_name": scenario_name,
+                        "scenario_path": str(mdp.parquet_file),
+                        "corridor_count": corridor_count,
+                        "is_correct": bool(scenario_scores["strict_score"]),
+                        "agent_component_ids": agent_component_ids,
+                        "label": label,
+                    }
+                )
+
+            writer.add_scalar(
+                f"Test/{label}/Expert_trajectory_Epoch{epoch_for_logging}", scenario_scores["strict_score"], i_test
+            )
+            writer.add_scalar(
+                f"Test/{label}/Agent_Distance_To_Goal_Score_Epoch{epoch_for_logging}",
+                scenario_scores["distance_score"],
+                i_test,
+            )
+            writer.add_scalar(
+                f"Test/{label}/Agent_Branch_Point_Accuracy_Epoch{epoch_for_logging}",
+                validation_result["branch_point_accuracy"],
+                i_test,
+            )
+            writer.add_scalar(
+                f"Test/{label}/Agent_First_To_Reach_Score_Epoch{epoch_for_logging}",
+                scenario_scores["first_reach_score"],
+                i_test,
+            )
+            writer.add_scalar(f"Time/{label}/per_scenario_test", time.perf_counter() - tic_time_per_scenario, i_test)
+            writer.add_scalar(f"Time/{label}/n_states_test", time.perf_counter() - tic_time_per_scenario, mdp.n_states)
+            i_test += 1
+
+    expert_percentage = sum(found_trajectories_list) / len(found_trajectories_list) if found_trajectories_list else 0.0
+    distance_score_total = sum(distance_scores) / len(distance_scores) if distance_scores else 0.0
+    first_to_reach_total = sum(first_to_reach_list) / len(first_to_reach_list) if first_to_reach_list else 0.0
+    branch_point_accuracy_total = (
+        sum(branch_point_accuracy_list) / len(branch_point_accuracy_list) if branch_point_accuracy_list else 0.0
+    )
+
+    if config.save_wrong_test_scenarios and wrong:
+        writer.add_text(
+            f"Wrong Predicted epoch {epoch_for_logging}",
+            "\n\n".join(wrong),
+        )
+        writer.add_text(
+            f"Right Predicted epoch {epoch_for_logging}",
+            "\n\n".join(right),
+        )
+
+    print(f"[{label}] Test/Percentage_Expert_Trajectory_Found: {expert_percentage}")
+    print(f"[{label}] Test/Distance_Score_Total: {distance_score_total}")
+    print(f"[{label}] Test/First_To_Reach_Total: {first_to_reach_total}")
+    if label == "merged":
+        writer.add_scalar("Test/Percentage_Expert_Trajectory_Found", expert_percentage, epoch_for_logging)
+        writer.add_scalar("Test/Distance_Score_Total", distance_score_total, epoch_for_logging)
+        writer.add_scalar("Test/First_To_Reach_Total", first_to_reach_total, epoch_for_logging)
+        writer.add_scalar("Test/Branch_Point_Accuracy_Total", branch_point_accuracy_total, epoch_for_logging)
+        writer.add_scalar("Test/Skipped_Test_Scenarios", skipped_test_scenarios, epoch_for_logging)
+        if log_mlflow:
+            mlflow.log_metric("test/expert_trajectory_pct", expert_percentage)
+            mlflow.log_metric("test/skipped_scenarios", skipped_test_scenarios)
+            mlflow.log_metric("test/distance_score_total", distance_score_total)
+            mlflow.log_metric("test/first_to_reach_total", first_to_reach_total)
+            mlflow.log_metric("test/branch_point_accuracy_total", branch_point_accuracy_total)
+    else:
+        writer.add_scalar(f"Test/{label}/Percentage_Expert_Trajectory_Found", expert_percentage, epoch_for_logging)
+        writer.add_scalar(f"Test/{label}/Distance_Score_Total", distance_score_total, epoch_for_logging)
+        writer.add_scalar(f"Test/{label}/Branch_Point_Accuracy_Total", branch_point_accuracy_total, epoch_for_logging)
+        writer.add_scalar(f"Test/{label}/First_To_Reach_Total", first_to_reach_total, epoch_for_logging)
+        writer.add_scalar(f"Test/{label}/Skipped_Test_Scenarios", skipped_test_scenarios, epoch_for_logging)
+        if log_mlflow:
+            mlflow.log_metric(f"test/{label}/expert_trajectory_pct", expert_percentage)
+            mlflow.log_metric(f"test/{label}/skipped_scenarios", skipped_test_scenarios)
+            mlflow.log_metric(f"test/{label}/distance_score_total", distance_score_total)
+            mlflow.log_metric(f"test/{label}/first_to_reach_total", first_to_reach_total)
+            mlflow.log_metric(f"test/{label}/branch_point_accuracy_total", branch_point_accuracy_total)
+
+    if collect_scenario_details:
+        return (
+            expert_percentage,
+            distance_score_total,
+            first_to_reach_total,
+            branch_point_accuracy_total,
+            scenario_details,
+        )
+
+    return expert_percentage, distance_score_total, first_to_reach_total, branch_point_accuracy_total
+
+
+def run_test_only(
+    model_path=None,
+    run_name=None,
+    plot_wrong_component_graph=False,
+    plot_wrong_road_network=False,
+    max_wrong_scenarios_to_plot=10,
+):
+    """
+    Load a specific reward network checkpoint from disk (or initialize a fresh untrained model)
+    and run the test evaluation on it, without any further training.
+
+    :param model_path: Optional path to the saved network checkpoint (.pth file). If None,
+                       a fresh model is initialized.
+    :param run_name: Optional name for the tensorboard run.
+    :param plot_wrong_component_graph: If True, save component/reach graph plots for wrong scenarios.
+    :param plot_wrong_road_network: If True, save road-network + conn-comp plots for wrong scenarios.
+    :param max_wrong_scenarios_to_plot: Maximum number of wrong scenarios to plot (None = no limit).
+    :return: expert_percentage (float or dict) - fraction of test scenarios where the agent
+             found the expert trajectory under the reward network
     """
     import re
-    from collections import defaultdict
 
-    match = re.search(r"_HISTORY_(True|False)_DEPTH_(\d+)", model_path)
+    import torch
 
-    if match is None:
-        config.USE_HISTORY_AUGMENTED_MDP = False
-        config.HISTORY_AUGMENTED_DEPTH = 1
-    else:
-        config.USE_HISTORY_AUGMENTED_MDP = match.group(1) == "True"
-        config.HISTORY_AUGMENTED_DEPTH = int(match.group(2))
+    from irl.utils.plot_scenario_training_files import plot_scenario
+    from irl.utils.visualize_graph import visualize_scenario
+
+    # 1. Handle History-Augmented MDP config from path regex if provided
+    if model_path is not None:
+        match = re.search(r"_HISTORY_(True|False)_DEPTH_(\d+)", model_path)
+        if match is None:
+            config.USE_HISTORY_AUGMENTED_MDP = False
+            config.HISTORY_AUGMENTED_DEPTH = 1
+        else:
+            config.USE_HISTORY_AUGMENTED_MDP = match.group(1) == "True"
+            config.HISTORY_AUGMENTED_DEPTH = int(match.group(2))
 
     verbose = config.verbose
-    reward_net, optimizer, trained_epochs = load_network_checkpoint(model_path)
-    reward_net.eval()
     seed = config.SEED
     set_seed(seed)
     discount = config.DISCOUNT_FACTOR
+
+    # Initialize dataloader early (needed for network shape inference if model_path is None)
+    dataloader = ScenarioDataLoader(enable_cache=True, verbose=verbose)
+    dataset_sizes = dataloader.get_sizes()
+
+    # 2. Network Loading or Initialization
+    trained_epochs = 0
+    if model_path is not None:
+        reward_net, optimizer, trained_epochs = load_network_checkpoint(model_path)
+    else:
+        input_dim = reward_input_dim()
+        hparams, reward_net = initialize_reward_network(dataloader, {}, input_dim)
+
+        optimizer = torch.optim.Adam(reward_net.parameters(), lr=config.LR)
+
+    reward_net.eval()
+
+    # 3. Setup TensorBoard logging & HParams
     if run_name is None:
-        run_name = f"TestOnly_{model_path.split('/')[-1]}_epoch{trained_epochs}"
+        if model_path is not None:
+            run_name = f"TestOnly_{model_path.split('/')[-1]}_epoch{trained_epochs}"
+        else:
+            run_name = f"TestOnly_UntrainedModel_epoch{trained_epochs}"
+
     writer = create_writer(run_name=run_name, use_mlflow=False)
 
     hparams = {
-        "model_path": str(model_path),
+        "model_path": str(model_path) if model_path is not None else "None (Untrained)",
         "loaded_trained_epochs": trained_epochs,
         "discount": discount,
         "seed": seed,
         "use_history_augmented_mdp": getattr(config, "USE_HISTORY_AUGMENTED_MDP", False),
         "history_depth": getattr(config, "HISTORY_DEPTH", 0),
+        **dataset_sizes,
     }
+
     if isinstance(reward_net, TransformerRewardNetwork):
         transformer_params = {
             "dim_model": reward_net.d_model,
@@ -758,128 +1036,154 @@ def run_test_only(model_path, run_name=None):
             "coord_dim": reward_net.coord_dim,
             "marking_dim": reward_net.marking_dim,
             "obstacle_type_dim": reward_net.obstacle_type_dim,
-            "obstacle_shape_points": reward_net.obstacle_shape_points,
+            "obstacle_shape_dim": reward_net.obstacle_shape_dim,
             "obstacle_state_dim": reward_net.obstacle_state_dim,
         }
         hparams.update(transformer_params)
-    dataloader = ScenarioDataLoader(enable_cache=True, verbose=verbose)
-    dataset_sizes = dataloader.get_sizes()
-    hparams = {**hparams, **dataset_sizes}
+
     if verbose:
         print(f"Dataloader initialized with {dataset_sizes['test']} test scenarios")
 
-    uses_history = getattr(config, "USE_HISTORY_AUGMENTED_MDP", False)
-
-    # Accumulators across all scenarios
-    found_trajectories_list = []
-    split_state_reward_diffs = []  # max reward diff among split states, per scenario
-    scenarios_with_splits = 0
-    scenarios_with_diverging_rewards = 0
-    total_base_states = 0
-    total_aug_states = 0
+    # 4. Run Evaluation
+    expert_percentages = {}
+    distance_scores = {}
+    first_to_reach_scores = {}
+    branch_point_accuracy = {}
 
     test_phase_start = time.perf_counter()
-    i_test = 0
+    expert_percentage, distance_score_total, first_to_reach_total, branch_point_acc, scenario_details = run_test_phase(
+        dataloader,
+        reward_net,
+        optimizer,
+        None,
+        discount,
+        epoch_for_logging=trained_epochs,
+        writer=writer,
+        log_mlflow=False,
+        source_filter=None,
+        label="merged",
+        collect_scenario_details=True,
+    )
 
-    with torch.no_grad():
-        for scenario_item in dataloader.iterate_test(show_progress=True):
-            tic_time_per_scenario = time.perf_counter()
-            mdp = scenario_item.env
+    expert_percentages["merged"] = expert_percentage
+    distance_scores["merged"] = distance_score_total
+    first_to_reach_scores["merged"] = first_to_reach_total
+    branch_point_accuracy["merged"] = branch_point_acc
 
-            maxent_deep_irl = MaximumEntropyDeepIRL(
-                mdp,
-                [],
-                reward_net=reward_net,
-                optimizer=optimizer,
-                scheduler=None,
-                iterations=1,
-                current_epoch=trained_epochs,
-                gamma=discount,
+    corridor_summary = _summarize_corridor_counts(scenario_details)
+    corridor_summary_text = _format_corridor_summary(corridor_summary)
+    print("\nTest-only corridor statistics:")
+    print(corridor_summary_text)
+
+    correct_counts = [record["corridor_count"] for record in scenario_details if record.get("is_correct") is True]
+    wrong_counts = [record["corridor_count"] for record in scenario_details if record.get("is_correct") is False]
+
+    if correct_counts:
+        writer.add_histogram(
+            "Test/CorridorCount/correct", numpy.array(correct_counts, dtype=numpy.float32), trained_epochs
+        )
+    if wrong_counts:
+        writer.add_histogram("Test/CorridorCount/wrong", numpy.array(wrong_counts, dtype=numpy.float32), trained_epochs)
+
+    writer.add_scalar("Test/CorridorCount/correct_count", corridor_summary["correct"]["count"], trained_epochs)
+    writer.add_scalar("Test/CorridorCount/wrong_count", corridor_summary["wrong"]["count"], trained_epochs)
+    writer.add_scalar("Test/CorridorCount/correct_mean", corridor_summary["correct"]["mean"], trained_epochs)
+    writer.add_scalar("Test/CorridorCount/wrong_mean", corridor_summary["wrong"]["mean"], trained_epochs)
+    writer.add_text("Test/CorridorCount/summary", corridor_summary_text, trained_epochs)
+
+    plot_root = (
+        Path(config.LOGDIR).expanduser().resolve() / "test_only_plots" / re.sub(r"[^A-Za-z0-9_.-]+", "_", run_name)
+    )
+    wrong_scenarios = [record for record in scenario_details if record.get("is_correct") is False]
+    # Randomly shuffle the wrong scenarios list in-place
+    #  independent random generator for shuffling
+    random.Random().shuffle(wrong_scenarios)
+    if (plot_wrong_component_graph or plot_wrong_road_network) and wrong_scenarios:
+        print(f"\nPlotting {len(wrong_scenarios)} wrong scenario(s) to {plot_root}")
+        plotted = 0
+        for record in wrong_scenarios:
+            if max_wrong_scenarios_to_plot is not None and plotted >= max_wrong_scenarios_to_plot:
+                break
+
+            scenario_path = Path(record["scenario_path"])
+            scenario_folder = scenario_path.parent
+            scenario_name = record["scenario_name"]
+
+            if plot_wrong_component_graph:
+                visualize_scenario(
+                    base_path=scenario_folder,
+                    scenario_name=scenario_name,
+                    plots_root=plot_root / "component_graphs",
+                    show=False,
+                    agent_component_ids=record.get("agent_component_ids", []),
+                )
+
+            if plot_wrong_road_network:
+                plot_scenario(
+                    folder=scenario_folder,
+                    scenario_name=scenario_name,
+                    save_path=plot_root / "road_network" / scenario_name / f"{scenario_name}_road_network.png",
+                    show=False,
+                    normalization="unnormalized",
+                )
+
+            plotted += 1
+
+        if max_wrong_scenarios_to_plot is not None and len(wrong_scenarios) > max_wrong_scenarios_to_plot:
+            print(f"Plotted only random {max_wrong_scenarios_to_plot} wrong scenario(s).")
+
+    # Per-dataset breakdown, only when the test set actually mixes >1 source
+    test_sources = dataloader.get_test_source_names()
+    per_source_scores = {}
+    if len(test_sources) > 1:
+        print(f"\nRunning per-dataset test breakdown for: {test_sources}")
+        for source_name in test_sources:
+            per_source_scores[source_name] = {}
+            (
+                per_source_scores[source_name]["expert_percentage"],
+                per_source_scores[source_name]["distance_score"],
+                per_source_scores[source_name]["first_to_reach"],
+                per_source_scores[source_name]["branch_point_accuracy"],
+            ) = run_test_phase(
+                dataloader,
+                reward_net,
+                optimizer,
+                None,
+                discount,
+                epoch_for_logging=trained_epochs,
+                writer=writer,
+                log_mlflow=False,
+                source_filter=source_name,
+                label=source_name,
             )
-            agent_found_expert_traj = maxent_deep_irl.validate()
-            found_trajectories_list.append(agent_found_expert_traj)
+        print(f"Per-dataset test scores: {per_source_scores}")
 
-            log_index = trained_epochs * dataset_sizes["test"] + i_test
-            writer.add_scalar(f"Test/Expert_trajectory_Epoch{trained_epochs}", agent_found_expert_traj, i_test)
-            writer.add_scalar("Time/per_scenario_test", time.perf_counter() - tic_time_per_scenario, log_index)
-            writer.add_scalar("Time/n_states_test", time.perf_counter() - tic_time_per_scenario, mdp.n_states)
-
-            # --- History-augmented MDP diagnostics ---
-            if uses_history and hasattr(mdp, "_aug_keys"):
-                n_base = mdp.n_base_states
-                n_aug = mdp.n_states
-                total_base_states += n_base
-                total_aug_states += n_aug
-
-                writer.add_scalar("History/base_states", n_base, log_index)
-                writer.add_scalar("History/augmented_states", n_aug, log_index)
-                writer.add_scalar("History/augmented_minus_base", n_aug - n_base, log_index)
-
-                # Find split states and compare their reward estimates
-                base_to_aug = defaultdict(list)
-                for aug_idx, key in enumerate(mdp._aug_keys):
-                    base_to_aug[key[0]].append(aug_idx)
-
-                features = mdp.feature_matrix
-                rewards = reward_net(features).flatten()
-
-                scenario_has_split = False
-                scenario_max_diff = 0.0
-
-                for base_state, aug_indices in base_to_aug.items():
-                    if len(aug_indices) > 1:
-                        scenario_has_split = True
-                        aug_rewards = [rewards[i].item() for i in aug_indices]
-                        reward_diff = max(aug_rewards) - min(aug_rewards)
-                        scenario_max_diff = max(scenario_max_diff, reward_diff)
-
-                        # Log per split state
-                        for aug_idx in aug_indices:
-                            key = mdp._aug_keys[aug_idx]
-                            history_label = tuple("start" if h == mdp.sentinel else h for h in key[1:])
-                            if verbose:
-                                print(
-                                    f"  Scenario {i_test} | base={base_state} "
-                                    f"prev={history_label} | reward={rewards[aug_idx].item():.4f}"
-                                )
-
-                if scenario_has_split:
-                    scenarios_with_splits += 1
-                    split_state_reward_diffs.append(scenario_max_diff)
-                    writer.add_scalar("History/max_reward_diff_split_states", scenario_max_diff, log_index)
-                    if scenario_max_diff > 1e-3:
-                        scenarios_with_diverging_rewards += 1
-
-                writer.add_scalar("History/scenario_has_split_states", int(scenario_has_split), log_index)
-
-            i_test += 1
+    expert_percentages = {**expert_percentages, **per_source_scores}
+    distance_scores = {**distance_scores, **per_source_scores}
+    first_to_reach_scores = {**first_to_reach_scores, **per_source_scores}
+    branch_point_accuracy = {**branch_point_accuracy, **per_source_scores}
 
     test_time_total = time.perf_counter() - test_phase_start
-    expert_percentage = sum(found_trajectories_list) / len(found_trajectories_list)
 
     print(f"Test/Percentage_Expert_Trajectory_Found: {expert_percentage}")
-    writer.add_scalar("Test/Percentage_Expert_Trajectory_Found", expert_percentage, trained_epochs)
-
-    # --- Summary stats for history diagnostics ---
-    if uses_history and scenarios_with_splits > 0:
-        avg_reward_diff = sum(split_state_reward_diffs) / len(split_state_reward_diffs)
-        print(f"History/scenarios_with_split_states: {scenarios_with_splits}/{i_test}")
-        print(f"History/scenarios_with_diverging_rewards: {scenarios_with_diverging_rewards}/{scenarios_with_splits}")
-        print(f"History/avg_max_reward_diff_split_states: {avg_reward_diff:.4f}")
-        print(f"History/total_base_states: {total_base_states}, total_aug_states: {total_aug_states}")
-        writer.add_scalar("History/scenarios_with_split_states", scenarios_with_splits, trained_epochs)
-        writer.add_scalar("History/scenarios_with_diverging_rewards", scenarios_with_diverging_rewards, trained_epochs)
-        writer.add_scalar("History/avg_max_reward_diff_split_states", avg_reward_diff, trained_epochs)
-        writer.add_scalar(
-            "History/aug_to_base_state_ratio",
-            total_aug_states / max(total_base_states, 1),
-            trained_epochs,
-        )
+    print(f"Test/Distance_Scores: {distance_scores}")
+    print(f"Test/First_to_Reach_Scores: {first_to_reach_scores}")
+    print(f"Test/Branch_Point_Accuracy: {branch_point_accuracy}")
 
     hparams["runtime_test_sec"] = test_time_total
-    writer.add_hparams(hparams, metric_dict={"Test/Percentage_Expert_Trajectory_Found": expert_percentage})
+    writer.add_hparams(
+        hparams,
+        metric_dict={
+            "Test/Percentage_Expert_Trajectory_Found": expert_percentage,
+            "Test/CorridorCount/correct_count": corridor_summary["correct"]["count"],
+            "Test/CorridorCount/wrong_count": corridor_summary["wrong"]["count"],
+            "Test/CorridorCount/correct_mean": corridor_summary["correct"]["mean"],
+            "Test/CorridorCount/wrong_mean": corridor_summary["wrong"]["mean"],
+        },
+    )
     writer.flush()
-    return expert_percentage
+
+    return expert_percentages
 
 
 def get_sample_road_network(dataloader):
@@ -917,12 +1221,12 @@ def get_sample_road_network(dataloader):
 def get_sample_neighbors(dataloader):
     """
     Grab one scenario's neighbors (nearest dynamic obstacles) from the
-    dataloader, purely to read off type_dim/shape_points/obstacle_state_dim
+    dataloader, purely to read off type_dim/shape_dim/obstacle_state_dim
     before the reward network is constructed. Mirrors get_sample_road_network:
     pulls straight off the underlying ReachGraphMDP without generating
     demonstrations, since we only need static shapes, not trajectories.
     :param dataloader: A ScenarioDataLoader instance (already constructed).
-    :return: dict with "types" (on, type_dim), "shapes" (on, shape_points, 2),
+    :return: dict with "types" (on, type_dim), "shapes" (on, shape_dim),
              "initial_states" (on, obstacle_state_dim), etc. torch tensors,
              or None if no scenario/neighbors could be found.
     """
@@ -1079,14 +1383,13 @@ def log_reward_comparison(writer, env, predicted_rewards, logging_index):
 
 
 if __name__ == "__main__":
-    continue_training = False
-    test_only = config.test_only
-
-    if test_only:
+    if config.test_only:
+        model_path = None
+        if config.model_path:
+            model_path = f"../../{config.model_path}"
+        run_test_only(model_path, plot_wrong_component_graph=True)
+    elif config.FINETUNE:
         model_path = f"../../{config.model_path}"
-        run_test_only(model_path)
-    elif continue_training:
-        model_path = "commonroad-reach-flow/data/networks/25.12.23:22:38:05_IRLagent_epoch4_transformer.pth"
         model, optimizer, trained_epochs = load_network_checkpoint(model_path)
         model.train()
         main_training_handler(model, optimizer, trained_epochs)

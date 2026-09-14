@@ -12,6 +12,7 @@
 #include "sets/pybind_sets.hpp"
 
 #include <nanobind/stl/string.h>
+#include <spdlog/spdlog.h>
 
 #include <optional>
 
@@ -35,6 +36,9 @@ std::optional<nb::module_> try_import(const char *name) {
 } // namespace
 
 NB_MODULE(cr_reach_flow_core, module) {
+    // Set spdlog logging level to error to suppress warnings
+    spdlog::set_level(spdlog::level::err);
+
     // Import the Python bindings of the collision checker, CLCS, and environment model
     // to ensure that the necessary types are bound
     try_import("commonroad_dc.pycrcc");

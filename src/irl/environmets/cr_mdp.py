@@ -16,6 +16,7 @@ import torch
 
 from irl.environmets.base_mdp import BaseMDP
 from irl.utils import config
+from irl.utils.normalization import VEL_SCALE_LAT, VEL_SCALE_LON, compute_pos_scale
 
 
 class ReachGraphMDP(gymnasium.Env, BaseMDP):
@@ -27,6 +28,7 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
     _action_mask_violation_scenarios: set[str] = set()
     road_network = None  # Class variable to store the road network
     nearest_obstacles = None  # Class variable to store the nearest obstacle tensor
+    planning_problem = None  # Class variable to store the planning problem tensor
 
     @classmethod
     def clear_action_mask_violations(cls) -> None:
@@ -75,6 +77,11 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
                 "coordinates": road_network["coordinates"].to(torch.float32),
                 "markings": road_network["markings"].to(torch.float32),
             }
+            self.pos_scale = (
+                compute_pos_scale(self.road_network["coordinates"]) if self.road_network is not None else 1.0
+            )
+            # do not normalize roadnetwork, obstacles and planning problem yet, only in MaximumEntropyDeepIRL
+            #  so we have the raw data still in the env
 
         obstacles_path = comp_graph_path.with_name(
             comp_graph_path.name.replace("_ConnCompGraph.parquet", "_Obstacles.pt")
@@ -102,6 +109,25 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
             }
         else:
             self.nearest_obstacles = None
+
+        planning_problem_path = comp_graph_path.with_name(
+            comp_graph_path.name.replace("_ConnCompGraph.parquet", "_PlanningProblem.pt")
+        )
+        if planning_problem_path.exists():
+            planning_problem_tensor = torch.load(planning_problem_path, weights_only=True)
+            self.planning_problem = {
+                "initial_state": planning_problem_tensor["initial_state"].to(torch.float32),
+                "goal_position": planning_problem_tensor["goal_position"].to(torch.float32),
+                "goal_extent": planning_problem_tensor["goal_extent"].to(torch.float32),
+                "goal_shape_orientation": planning_problem_tensor["goal_shape_orientation"].to(torch.float32),
+                "goal_orientation": planning_problem_tensor["goal_orientation"].to(torch.float32),
+                "goal_orientation_present": planning_problem_tensor["goal_orientation_present"].to(torch.bool),
+                "goal_time": planning_problem_tensor["goal_time"].to(torch.float32),
+                "goal_velocity": planning_problem_tensor["goal_velocity"].to(torch.float32),
+                "goal_velocity_present": planning_problem_tensor["goal_velocity_present"].to(torch.bool),
+                "reference_path": planning_problem_tensor["reference_path"].to(torch.float32),
+                "reference_path_mask": planning_problem_tensor["reference_path_mask"].to(torch.bool),
+            }
 
         if initial_state_distribution is None:
             self._initial_state_distribution = torch.distributions.Categorical(
@@ -167,14 +193,14 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
             Edit config.py if these features change. oft_extraction.py also needs to be changed manually
         """
         self.training_features = [
-            "p_lon_max_bb",
-            "p_lon_min_bb",
-            "p_lat_max_bb",
-            "p_lat_min_bb",
-            "v_lon_max_bb",
-            "v_lon_min_bb",
-            "v_lat_max_bb",
-            "v_lat_min_bb",
+            "p_lon_max_bb_cartesian",
+            "p_lon_min_bb_cartesian",
+            "p_lat_max_bb_cartesian",
+            "p_lat_min_bb_cartesian",
+            "v_lon_max_bb_cartesian",
+            "v_lon_min_bb_cartesian",
+            "v_lat_max_bb_cartesian",
+            "v_lat_min_bb_cartesian",
         ]
         return len(self.training_features)
 
@@ -334,10 +360,23 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
 
         return torch.tensor(transition_matrix)
 
+    def _feature_scale_vector(self) -> np.ndarray:
+        """Per-column normalization divisor, aligned with self.training_features order."""
+        scale = np.ones(self.n_features, dtype=np.float32)
+        pos_scale = getattr(self, "pos_scale", 1.0)
+        for idx, name in enumerate(self.training_features):
+            if name.startswith("p_lon") or name.startswith("p_lat"):
+                scale[idx] = pos_scale
+            elif name.startswith("v_lon"):
+                scale[idx] = VEL_SCALE_LON
+            elif name.startswith("v_lat"):
+                scale[idx] = VEL_SCALE_LAT
+        return scale
+
     def _build_feature_matrix(self):
         """
         Build a feature matrix of size n_features x n_states
-        :return: torch tensor of the feature matrix (n_features x n_states)
+        :return: torch tensor of the feature matrix (n_states x n_features)
         """
         if self.verbose:
             print("=====Building Feature Matrix=====")
@@ -347,6 +386,8 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
                 feature_matrix[state][feature_idx] = self.connCompGraph_as_dataframe.iloc[state][
                     self.training_features[feature_idx]
                 ]
+
+        feature_matrix /= self._feature_scale_vector()  # normalize position/velocity columns in place
 
         feature_matrix = torch.tensor(feature_matrix)
 

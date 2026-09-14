@@ -143,7 +143,7 @@ def visualize_differing_scenarios(
             continue
 
         # Create directory for plots if it doesn't exist
-        plots_path = Path("../../../data/plots")
+        plots_path = Path("../../../data/plots/compare_directories")
         scenario_plots_path = plots_path / scenario_prefix
         try:
             scenario_plots_path.mkdir(parents=True, exist_ok=True)
@@ -164,7 +164,7 @@ def visualize_differing_scenarios(
                     G_comp,
                     df_comp,
                     component_data,
-                    folder_name=scenario_prefix,
+                    folder_name=f"compare_directories/{scenario_prefix}",
                     scenario_name=f"{scenario_prefix}_{dir_area_suffix}",
                 )
             except Exception as e:
@@ -179,7 +179,7 @@ def visualize_differing_scenarios(
                     G_comp,
                     df_comp,
                     component_data,
-                    folder_name=scenario_prefix,
+                    folder_name=f"compare_directories/{scenario_prefix}",
                     scenario_name=f"{scenario_prefix}_{dir_traj_suffix}",
                 )
             except Exception as e:
@@ -196,7 +196,7 @@ def visualize_differing_scenarios(
                         df_reach,
                         reach_data,
                         output_prefix=f"{scenario_prefix}_{dir_area_suffix}_reach_graph",
-                        folder_name=scenario_prefix,
+                        folder_name=f"compare_directories/{scenario_prefix}",
                         scenario_name=scenario_prefix,
                     )
                 except Exception as e:
@@ -340,14 +340,16 @@ def compare_directories(dir1: Path, dir2: Path, visualize: bool = False, visuali
 
     # ── Step 3: Visualize differing scenarios ──────────────────────
     if different and visualize:
-        visualize_differing_scenarios(dir1, "area", dir2, "traj_cleaned", different, limit=visualization_limit)
+        visualize_differing_scenarios(dir1, "unreachable", dir2, "reachable", different, limit=visualization_limit)
 
 
 def main():
-    dir1 = Path("../../../data/trajectories/dataframes/csv_area")
-    dir2 = Path("../../../data/trajectories/dataframes/csv_traj")
+    dir1 = Path("../../../data/trajectories/dataframes/exiD_csv_traj_static_costs_cartesian_planprob_enc")
+    dir2 = Path(
+        "../../../data/trajectories/dataframes/exiD_csv_traj_static_costs_cartesian_planprob_enc_fixed_goal_region_timestep"
+    )
 
-    visualize_differences = False
+    visualize_differences = True
     visualization_limit = 10
 
     for label, d in [("Directory A", dir1), ("Directory B", dir2)]:

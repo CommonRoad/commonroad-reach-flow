@@ -7,15 +7,44 @@ import json
 import os
 import pickle
 import random
+import re
 from pathlib import Path
-from typing import List, Optional
+from typing import List, Optional, Union
 
 import tqdm
 
-from irl.dataloader.scenario_dataset import ScenarioDataset, ScenarioItem
+from irl.dataloader.scenario_dataset import CorruptedScenarioError, ScenarioDataset, ScenarioItem
 from irl.expert_trajectories import generate_demonstrations
 from irl.utils import config
 from irl.value_iteration import ValueIterationAgent
+
+
+def files_for_maps(
+    folder_or_folders: Union[str, List[str]],
+    map_names: Optional[Union[str, List[str]]] = None,
+) -> Optional[List[str]]:
+    """
+    Return parquet filenames matching any of `map_names` (substring match)
+    across the given folder(s). If map_names is None, return None so the
+    loader falls back to "all files in folder" behavior.
+    """
+    if map_names is None:
+        return None
+
+    if isinstance(map_names, str):
+        map_names = [map_names]
+
+    folders = [folder_or_folders] if isinstance(folder_or_folders, str) else folder_or_folders
+
+    names = []
+    for folder in folders:
+        p = Path(folder)
+        if not p.exists():
+            continue
+        for f in p.iterdir():
+            if f.suffix == ".parquet" and any(m in f.name for m in map_names):
+                names.append(f.name)
+    return names
 
 
 class ScenarioDataLoader:
@@ -28,9 +57,9 @@ class ScenarioDataLoader:
 
     def __init__(
         self,
-        train_folder: Optional[str] = None,
-        val_folder: Optional[str] = None,
-        test_folder: Optional[str] = None,
+        train_folder: Optional[Union[str, List[str]]] = None,
+        val_folder: Optional[Union[str, List[str]]] = None,
+        test_folder: Optional[Union[str, List[str]]] = None,
         train_files: Optional[List[str]] = None,
         val_files: Optional[List[str]] = None,
         test_files: Optional[List[str]] = None,
@@ -62,22 +91,51 @@ class ScenarioDataLoader:
         self.enable_cache = enable_cache
         self.verbose = verbose if verbose is not None else config.verbose
 
-        # Set default folders from config if not provided
-        if train_folder is None:
-            train_folder = f"../../{config.folder_path_DF_train}"
-        if val_folder is None:
-            val_folder = f"../../{config.folder_path_DF_val}"
-        if test_folder is None:
-            test_folder = f"../../{config.folder_path_DF_test}"
+        def _as_folder_list(folder, config_attr):
+            if folder is not None:
+                return [folder] if isinstance(folder, (str, Path)) else list(folder)
+            cfg_val = getattr(config, config_attr)
+            cfg_list = [cfg_val] if isinstance(cfg_val, str) else list(cfg_val)
+            return [f"../../{p}" for p in cfg_list]
 
-        self.train_folder = Path(train_folder)
-        self.val_folder = Path(val_folder)
-        self.test_folder = Path(test_folder)
+        self.train_folder = [Path(f) for f in _as_folder_list(train_folder, "folder_path_DF_train")]
+        self.val_folder = [Path(f) for f in _as_folder_list(val_folder, "folder_path_DF_val")]
+        self.test_folder = [Path(f) for f in _as_folder_list(test_folder, "folder_path_DF_test")]
+
+        self.source_names = self._derive_source_names()
 
         # Initialize datasets for each split
-        self.train_dataset = self._init_dataset(self.train_folder, train_files, "train")
-        self.val_dataset = self._init_dataset(self.val_folder, val_files, "val")
-        self.test_dataset = self._init_dataset(self.test_folder, test_files, "test")
+        self.train_dataset, self.train_sources = self._init_dataset(self.train_folder, train_files, "train")
+        self.val_dataset, self.val_sources = self._init_dataset(self.val_folder, val_files, "val")
+        self.test_dataset, self.test_sources = self._init_dataset(self.test_folder, test_files, "test")
+
+        if config.FILTER_ZERO_DIFFICULTY:
+            # Filter out zero-difficulty scenarios
+            self.train_dataset, self.train_sources = self._filter_zero_difficulty(
+                self.train_dataset, self.train_sources, "train"
+            )
+            self.val_dataset, self.val_sources = self._filter_zero_difficulty(self.val_dataset, self.val_sources, "val")
+            self.test_dataset, self.test_sources = self._filter_zero_difficulty(
+                self.test_dataset, self.test_sources, "test"
+            )
+
+        # Optional: keep only scenarios with a specific number of driving corridors.
+        # Controlled by config.FILTER_NUM_CORRIDORS, which can be:
+        #   - falsy (None/False/0) -> filter disabled (default)
+        #   - True                 -> filter enabled, defaults to requiring 2 corridors
+        #   - an int               -> filter enabled, requiring that exact corridor count
+        required_corridors = getattr(config, "FILTER_NUM_CORRIDORS", None)
+        if required_corridors:
+            required_corridors = 2 if required_corridors is True else int(required_corridors)
+            self.train_dataset, self.train_sources = self._filter_by_corridor_count(
+                self.train_dataset, self.train_sources, "train", required_corridors
+            )
+            self.val_dataset, self.val_sources = self._filter_by_corridor_count(
+                self.val_dataset, self.val_sources, "val", required_corridors
+            )
+            self.test_dataset, self.test_sources = self._filter_by_corridor_count(
+                self.test_dataset, self.test_sources, "test", required_corridors
+            )
 
         # Initialize caches
         self._env_cache = {}
@@ -89,41 +147,150 @@ class ScenarioDataLoader:
             test_size = len(self.test_dataset) if self.test_dataset else 0
             print(f"ScenarioDataLoader initialized: " f"{train_size} train, {val_size} val, {test_size} test scenarios")
 
-    def _init_dataset(
-        self, folder: Path, filenames: Optional[List[str]] = None, split_name: str = ""
-    ) -> Optional[ScenarioDataset]:
+        for splitname in ["train", "val", "test"]:
+            # show the difficulty of the dataset
+            difficulty_scores = self.get_difficulty_scores(dataset_type=splitname, force_recompute=False)
+            if difficulty_scores:
+                print(f"--------Difficulty scores for {splitname} dataset:--------")
+                print(f"  Max: {max(difficulty_scores.values())}")
+                print(f"  Min: {min(difficulty_scores.values())}")
+                print(f"  Mean: {sum(difficulty_scores.values()) / len(difficulty_scores.values()):.4f}")
+
+    def _filter_zero_difficulty(self, dataset, sources, split_name):
+        """Drop scenarios with difficulty 0.0, where no state has >1 valid action."""
+        if dataset is None:
+            return dataset, sources
+
+        keep_filepaths, keep_sources = [], []
+        dropped = 0
+
+        for idx in tqdm.tqdm(range(len(dataset)), desc=f"Filtering zero-difficulty {split_name} scenarios"):
+            try:
+                scenario_item = dataset[idx]
+            except CorruptedScenarioError as e:
+                print(f"Warning: skipping corrupted {split_name} scenario at idx {idx}: {e}")
+                continue
+
+            if self._compute_difficulty(scenario_item) > 0.0:
+                keep_filepaths.append(dataset.parquet_filepaths[idx])
+                keep_sources.append(sources[idx])
+            else:
+                dropped += 1
+
+        if dropped:
+            print(
+                f"Dropped {dropped} zero-difficulty scenario(s) from {split_name} split "
+                f"({len(keep_filepaths)} remaining out of {len(dataset)})"
+            )
+
+        if not keep_filepaths:
+            return None, []
+
+        filtered_dataset = ScenarioDataset(
+            parquet_filepaths=keep_filepaths,
+            initial_state_distribution=self.initial_state_distribution,
+            render_mode=self.render_mode,
+        )
+        return filtered_dataset, keep_sources
+
+    def _count_corridors(self, scenario_item) -> int:
         """
-        Initialize a dataset for a given folder and optional file list.
-
-        Args:
-            folder: Path to dataset folder
-            filenames: Optional list of filenames to load (loads all if None)
-            split_name: Name of split (for logging)
-
-        Returns:
-            ScenarioDataset or None if folder doesn't exist
+        Count the driving corridors present in a scenario's connected-component
+        graph dataframe. Corridors are encoded as columns named "Corridor_0",
+        "Corridor_1", etc.
         """
-        if not folder.exists():
-            if self.verbose:
-                print(f"Warning: {split_name} folder not found: {folder}")
-            return None
+        df = scenario_item.env.connCompGraph_as_dataframe
+        corridor_pattern = re.compile(r"^Corridor_\d+$")
+        corridor_cols = [c for c in df.columns if corridor_pattern.match(str(c))]
+        return len(corridor_cols)
 
-        # Get file list
+    def _filter_by_corridor_count(self, dataset, sources, split_name, required_corridors: int = 2):
+        """Keep only scenarios that have exactly `required_corridors` driving corridors."""
+        if dataset is None:
+            return dataset, sources
+
+        keep_filepaths, keep_sources = [], []
+        dropped = 0
+
+        for idx in tqdm.tqdm(range(len(dataset)), desc=f"Filtering by corridor count {split_name} scenarios"):
+            try:
+                scenario_item = dataset[idx]
+            except CorruptedScenarioError as e:
+                print(f"Warning: skipping corrupted {split_name} scenario at idx {idx}: {e}")
+                continue
+
+            if self._count_corridors(scenario_item) == required_corridors:
+                keep_filepaths.append(dataset.parquet_filepaths[idx])
+                keep_sources.append(sources[idx])
+            else:
+                dropped += 1
+
+        if dropped:
+            print(
+                f"Dropped {dropped} scenario(s) without exactly {required_corridors} corridor(s) "
+                f"from {split_name} split ({len(keep_filepaths)} remaining out of {len(dataset)})"
+            )
+
+        if not keep_filepaths:
+            return None, []
+
+        filtered_dataset = ScenarioDataset(
+            parquet_filepaths=keep_filepaths,
+            initial_state_distribution=self.initial_state_distribution,
+            render_mode=self.render_mode,
+        )
+        return filtered_dataset, keep_sources
+
+    def _init_dataset(self, folders, filenames=None, split_name=""):
+        existing = [(f, name, i) for i, (f, name) in enumerate(zip(folders, self.source_names)) if f.exists()]
+        for folder, _ in [(f, n) for f, n in zip(folders, self.source_names) if not f.exists()]:
+            print(f"Warning: {split_name} folder not found: {folder}")
+
+        if not existing:
+            return None, []
+
+        def _upsample_factor(i):
+            # only upsample the train dataset
+            if split_name != "train":
+                return 1
+            n = config.UPSAMPLING[i] if config.UPSAMPLING and i < len(config.UPSAMPLING) else 1
+            return max(1, n)
+
         if filenames is None:
-            # Load all parquet files from folder
-            parquet_files = sorted([f for f in folder.iterdir() if f.suffix == ".parquet"])
+            parquet_files, file_sources = [], []
+            for folder, name, i in existing:
+                files = sorted(f for f in folder.iterdir() if f.suffix == ".parquet")
+
+                allowed_maps = (
+                    config.ACCEPTED_MAPS[i] if config.ACCEPTED_MAPS and i < len(config.ACCEPTED_MAPS) else None
+                )
+                if allowed_maps:
+                    files = [f for f in files if any(m in f.name for m in allowed_maps)]
+
+                n = _upsample_factor(i)
+                if n > 1:
+                    files = [f for f in files for _ in range(n)]
+
+                parquet_files.extend(files)
+                file_sources.extend([name] * len(files))
         else:
-            # Load specific files
-            parquet_files = [folder / fname for fname in filenames]
-            # Validate all files exist
-            missing_files = [f for f in parquet_files if not f.exists()]
-            if missing_files:
-                raise FileNotFoundError(f"Missing files in {split_name}: {missing_files}")
+            parquet_files, file_sources = [], []
+            for fname in filenames:
+                for folder, name, i in existing:
+                    candidate = folder / fname
+                    if candidate.exists():
+                        n = _upsample_factor(i)
+                        parquet_files.extend([candidate] * n)
+                        file_sources.extend([name] * n)
+                        break
+                else:
+                    raise FileNotFoundError(
+                        f"{fname} not found in any {split_name} folder: {[f for f, _, _ in existing]}"
+                    )
 
         if not parquet_files:
-            if self.verbose:
-                print(f"Warning: No Parquet files found in {split_name} folder: {folder}")
-            return None
+            print(f"Warning: No Parquet files found in {split_name} folders: {[f for f, _, _ in existing]}")
+            return None, []
 
         dataset = ScenarioDataset(
             parquet_filepaths=[str(f) for f in parquet_files],
@@ -132,9 +299,77 @@ class ScenarioDataLoader:
         )
 
         if self.verbose:
-            print(f"Initialized {split_name} dataset with {len(dataset)} scenarios")
+            print(f"Initialized {split_name} dataset with {len(dataset)} scenarios from {len(existing)} folder(s)")
 
-        return dataset
+        return dataset, file_sources
+
+    def _derive_source_names(self) -> List[str]:
+        """
+        One name per configured source folder (e.g. from config.folder_path_DF),
+        used to tag which dataset each scenario came from. Falls back to folder
+        stems if config.folder_path_DF isn't available or doesn't line up.
+        """
+        raw = getattr(config, "folder_path_DF", None)
+        if raw is None:
+            return [f.name for f in self.train_folder]
+
+        paths = [raw] if isinstance(raw, str) else list(raw)
+        names = [Path(p.rstrip("/")).name for p in paths]
+
+        if len(names) != len(self.train_folder):
+            # config.folder_path_DF didn't line up with the resolved train folders
+            return [f.name for f in self.train_folder]
+
+        return names
+
+    def _compute_difficulty(self, scenario_item) -> float:
+        """
+        Difficulty = branching density: how often the expert has more than
+        one valid action (i.e. more than one reachable successor) to choose between.
+        """
+        action_mask = scenario_item.env.action_mask  # np.array, shape (n_states, n_actions)
+        n_valid_actions_per_state = action_mask.sum(axis=1)  # (n_states,)
+
+        n_states = action_mask.shape[0]
+        # n_splits = int((n_valid_actions_per_state > 1).sum())
+        branch_weight = float((n_valid_actions_per_state[n_valid_actions_per_state > 1] - 1).sum())
+
+        # return {"difficulty": branch_weight / max(n_states, 1), "n_splits": n_splits, "n_states": n_states}
+        if branch_weight / max(n_states, 1) == 0:
+            print(f"Warning: No valid actions in {scenario_item.filename}")
+        return branch_weight / max(n_states, 1)
+
+    def _get_dataset_name(self):
+        dataset_names = []
+        for f in self.test_folder:
+            dataset_names.append(f.name.replace("_test", ""))
+        return " + ".join(dataset_names)
+
+    def _get_difficulty_cache_path(self, dataset_name: str, dataset_type: str) -> Path:
+        return Path("../../data/trajectories/difficulty_cache/") / f"{dataset_name}_{dataset_type}_difficulty.json"
+
+    def get_difficulty_scores(self, dataset_type: str = "train", force_recompute: bool = False) -> dict:
+        """Returns {idx: difficulty_score}, computed once and cached to disk."""
+        dataset_name = self._get_dataset_name()
+        cache_path = self._get_difficulty_cache_path(dataset_name, dataset_type)
+        if cache_path.exists() and not force_recompute:
+            with open(cache_path) as f:
+                return {int(k): v for k, v in json.load(f).items()}
+
+        dataset = getattr(self, f"{dataset_type}_dataset")
+        scores = {}
+        for idx in tqdm.tqdm(range(len(dataset)), desc=f"Scoring {dataset_type} difficulty"):
+            try:
+                scenario_item = self.get_scenario(dataset_type, idx)
+            except CorruptedScenarioError as e:
+                print(f"Warning: skipping corrupted {dataset_type} scenario at idx {idx}: {e}")
+                continue
+            scores[idx] = self._compute_difficulty(scenario_item)
+
+        cache_path.parent.mkdir(parents=True, exist_ok=True)
+        with open(cache_path, "w") as f:
+            json.dump(scores, f)
+        return scores
 
     def _get_env_cache_key(self, dataset_name: str, idx: int) -> str:
         """Generate a cache key for environment/demonstrations."""
@@ -150,10 +385,6 @@ class ScenarioDataLoader:
         dataset = getattr(self, f"{dataset_name}_dataset")
         filepath = Path(dataset.parquet_filepaths[idx])
 
-        # Get folder path from config for this split
-        folder_config_key = f"folder_path_DF_{dataset_name}"
-        folder_path = getattr(config, folder_config_key, "unknown")
-
         road_network_fp = filepath.with_name(filepath.name.replace("_ConnCompGraph.parquet", "_RoadNetwork.pt"))
         road_network_mtime = os.path.getmtime(road_network_fp) if road_network_fp.exists() else 0.0
 
@@ -167,7 +398,7 @@ class ScenarioDataLoader:
             "dataset_name": dataset_name,
             "idx": idx,
             "filename": filepath.name,
-            "folder_path": str(folder_path),
+            "folder_path": str(filepath.parent),
             "mtime": mtime,
             "road_network_mtime": road_network_mtime,
             "obstacles_mtime": obstacles_mtime,
@@ -176,6 +407,7 @@ class ScenarioDataLoader:
             "seed": seed,
             "use_history_augmented_mdp": getattr(config, "USE_HISTORY_AUGMENTED_MDP", False),
             "history_length": getattr(config, "HISTORY_AUGMENTED_DEPTH", 1),
+            "source_folder": str(filepath.parent),
         }
 
         fingerprint_str = json.dumps(fingerprint, sort_keys=True)
@@ -309,6 +541,10 @@ class ScenarioDataLoader:
         show_progress: bool = True,
         shuffle: bool = True,
         epoch: Optional[int] = None,
+        curriculum: bool = False,
+        curriculum_total_epochs: Optional[int] = None,
+        curriculum_easy_floor: float = 0.2,  # always keep sampling some easy examples
+        tensorboard_writer=None,
     ):
         """
         Iterate over training scenarios.
@@ -322,6 +558,10 @@ class ScenarioDataLoader:
             shuffle: Whether to shuffle scenario order each call
             epoch: Optional epoch number; if given, combined with seed so each
                 epoch gets a different (but reproducible) shuffle order
+            curriculum: True if you want to run curriculum training - dataset getting progressively harder
+            curriculum_total_epochs: how many epochs we use curriculum spreads
+            curriculum_easy_floor: minimum percentage of easy samples in the dataset
+            tensorboard_writer: Tensorboard writer - if curriculum is set the difficulty will be logged for each epoch
 
         Yields:
             Tuple[ScenarioItem, List] - (scenario, demonstrations or empty list)
@@ -332,6 +572,36 @@ class ScenarioDataLoader:
         base_seed = seed if seed is not None else config.SEED
         indices = list(range(len(self.train_dataset)))
 
+        if curriculum:
+            scores = self.get_difficulty_scores("train")
+            indices = sorted(indices, key=lambda i: scores.get(i, 0.0))
+
+            total = curriculum_total_epochs or config.N_EPOCHS
+            progress = min((epoch or 0) / max(total - 1, 1), 1.0)
+
+            # window grows from curriculum_easy_floor to 1.0 of the sorted (easy->hard) list
+            frac_included = curriculum_easy_floor + (1 - curriculum_easy_floor) * progress
+            cutoff = max(1, int(len(indices) * frac_included))
+            indices = indices[:cutoff]
+
+            # Extract scores for the selected subset
+            selected_scores = [scores.get(i, 0.0) for i in indices]
+
+            # Print summary stats for the selected data
+            if selected_scores:
+                max_difficulty = max(selected_scores)
+                min_difficulty = min(selected_scores)
+                mean_difficulty = sum(selected_scores) / len(selected_scores)
+                print(f"Selected dataset size: {len(selected_scores)} / {len(scores)}")
+                print(f"Max difficulty score (selected): {max_difficulty}")
+                print(f"Min difficulty score (selected): {min_difficulty}")
+                print(f"Mean difficulty score (selected): {mean_difficulty:.4f}")
+
+                if tensorboard_writer:
+                    tensorboard_writer.add_scalar("Difficulty/mean", mean_difficulty, epoch)
+                    tensorboard_writer.add_scalar("Difficulty/max", max_difficulty, epoch)
+                    tensorboard_writer.add_scalar("Difficulty/min", min_difficulty, epoch)
+
         if shuffle:
             shuffle_seed = base_seed + epoch if epoch is not None else base_seed
             random.Random(shuffle_seed).shuffle(indices)
@@ -339,7 +609,11 @@ class ScenarioDataLoader:
         iterator = tqdm.tqdm(indices) if show_progress else indices
 
         for idx in iterator:
-            scenario_item = self.get_scenario("train", idx)
+            try:
+                scenario_item = self.get_scenario("train", idx)
+            except CorruptedScenarioError as e:
+                print(f"Warning: skipping corrupted train scenario at idx {idx}: {e}")
+                continue
 
             if generate_demonstrations_flag:
                 demonstrations = self.get_demonstrations(
@@ -370,27 +644,40 @@ class ScenarioDataLoader:
         iterator = tqdm.tqdm(range(len(self.val_dataset))) if show_progress else range(len(self.val_dataset))
 
         for idx in iterator:
-            scenario_item = self.get_scenario("val", idx)
+            try:
+                scenario_item = self.get_scenario("val", idx)
+            except CorruptedScenarioError as e:
+                print(f"Warning: skipping corrupted val scenario at idx {idx}: {e}")
+                continue
             yield scenario_item
 
-    def iterate_test(self, show_progress: bool = True):
+    def iterate_test(self, show_progress=True, source_filter: Optional[str] = None):
         """
-        Iterate over test scenarios.
-
-        Args:
-            show_progress: Whether to show progress bar
-
-        Yields:
-            ScenarioItem - test scenario
+        Iterate over test scenarios, optionally scoped to a single source dataset
+        (e.g. "exid_csv_traj_static_costs_normalized").
         """
         if self.test_dataset is None:
             raise ValueError(f"Test dataset {self.test_folder} not available")
 
-        iterator = tqdm.tqdm(range(len(self.test_dataset))) if show_progress else range(len(self.test_dataset))
+        indices = range(len(self.test_dataset))
+        if source_filter is not None:
+            indices = [i for i in indices if self.test_sources[i] == source_filter]
 
+        iterator = tqdm.tqdm(indices) if show_progress else indices
         for idx in iterator:
-            scenario_item = self.get_scenario("test", idx)
-            yield scenario_item
+            try:
+                yield self.get_scenario("test", idx)
+            except CorruptedScenarioError as e:
+                print(f"Warning: skipping corrupted test scenario at idx {idx}: {e}")
+                continue
+
+    def get_test_source_names(self) -> List[str]:
+        """Unique source dataset names present in the test split, in first-seen order."""
+        seen = []
+        for name in self.test_sources:
+            if name not in seen:
+                seen.append(name)
+        return seen
 
     def clear_cache(self):
         """Clear all caches (environments and demonstrations)."""
