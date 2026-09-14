@@ -30,10 +30,9 @@ mlflow/
 # 2. Ignore everything inside highD_converted
 scenarios/highD_converted/*
 scenarios/exiD_converted/*
-scenarios/exiD_converted_no_distance/*
-scenarios/exiD_converted_original_rules/*
+scenarios/mona_converted/*
+scenarios/exiD_converted_multiple_egos_reachable_goal/*
 scenarios/round_converted/*
-scenarios/round_converted_neuweiler/*
 scenarios/highD_converted_ego/*
 scenarios/highD_converted_ego_fix/*
 scenarios/*.csv
