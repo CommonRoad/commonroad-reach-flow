@@ -585,6 +585,7 @@ class MaximumEntropyDeepIRL:
 
             action = rewards_at_step.index(max(rewards_at_step))
             next_state, reward, terminated, truncated, info = self.env.step(action)
+            visited_states.append(next_state)
 
             # --- strict check ---
             is_on_expert_trajectory = df.iloc[self._resolve_state_index(next_state)]["Expert_trajectory"]
