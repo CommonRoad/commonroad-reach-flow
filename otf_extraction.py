@@ -1,4 +1,5 @@
 import os
+import random
 import re
 
 from irl.expert_trajectories import create_and_save_scenario_tensors
@@ -1247,7 +1248,13 @@ def identify_driving_corridors():
         file_ct = 0
         xml_files = list(scenario_folder.glob("*.xml"))
         print(f"Found {len(xml_files)} XML files in {scenario_folder}")
-        for file in scenario_folder.glob("*.xml"):
+
+        max_n = getattr(config, "max_xml_scenarios_to_convert", None)
+        if max_n is not None and max_n < len(xml_files):
+            xml_files = random.sample(xml_files, max_n)
+            print(f"Randomly sampled {len(xml_files)} of them (max_xml_scenarios_to_convert={max_n})")
+
+        for file in xml_files:
             scenario_name = file.name
             retries_generation = max_retries
             one_corridor = []

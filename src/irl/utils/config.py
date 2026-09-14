@@ -102,6 +102,7 @@ MLFLOW_DIR = "../../mlflow/"
 
 # Expert trajectories settings
 xml_scenario_folder = "scenarios/mona_converted/"
+max_xml_scenarios_to_convert = 20000  # if this is set, this the script will randomly sample up to max_xml_scenarios_to_convert from the xml_scenario_folder
 ACCEPTED_MAPS = [
     []
 ]  # list of maps that are accepted for a dataset (is a list of lists, for each folder in folder_path_DF one list of accepted maps)
