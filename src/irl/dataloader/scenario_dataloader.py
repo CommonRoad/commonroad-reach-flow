@@ -346,7 +346,10 @@ class ScenarioDataLoader:
         return " + ".join(dataset_names)
 
     def _get_difficulty_cache_path(self, dataset_name: str, dataset_type: str) -> Path:
-        return Path("../../data/trajectories/difficulty_cache/") / f"{dataset_name}_{dataset_type}_difficulty.json"
+        raw_identifier = f"{dataset_name}_{dataset_type}"
+        hashed_name = hashlib.md5(raw_identifier.encode("utf-8")).hexdigest()
+
+        return Path("../../data/trajectories/difficulty_cache/") / f"{hashed_name}_difficulty.json"
 
     def get_difficulty_scores(self, dataset_type: str = "train", force_recompute: bool = False) -> dict:
         """Returns {idx: difficulty_score}, computed once and cached to disk."""
