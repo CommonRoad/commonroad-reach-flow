@@ -743,7 +743,7 @@ def initialize_reward_network(dataloader, hparams, input_dim):
             "obstacle_type_dim": obstacle_type_dim,
             "obstacle_shape_dim": obstacle_shape_dim,
             "obstacle_state_dim": obstacle_state_dim,
-            "planning_problem_initial_state_dim": 3,  # [x, y, velocity]
+            "planning_problem_initial_state_dim": 7,  # [time_step, x, y, velocity, acceleration, orientation, yaw_rate]
         }
         reward_net = TransformerRewardNetwork(
             num_features=input_dim,
@@ -1387,7 +1387,7 @@ if __name__ == "__main__":
         model_path = None
         if config.model_path:
             model_path = f"../../{config.model_path}"
-        run_test_only(model_path, plot_wrong_component_graph=True)
+        run_test_only(model_path, plot_wrong_component_graph=False, plot_wrong_road_network=False)
     elif config.FINETUNE:
         model_path = f"../../{config.model_path}"
         model, optimizer, trained_epochs = load_network_checkpoint(model_path)

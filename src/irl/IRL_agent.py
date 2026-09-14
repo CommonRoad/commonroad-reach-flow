@@ -87,14 +87,14 @@ def _planning_problem_tensors(env, device="cpu"):
     pos_scale = getattr(base_env, "pos_scale", 1.0)
 
     # initial_state saved as [time_step, x, y, velocity, acceleration, orientation, yaw_rate]
-    # -> keep only position (x, y) and velocity
-    full_initial_state = pp["initial_state"]
-    initial_position = full_initial_state[..., 1:3] / pos_scale
-    initial_velocity = full_initial_state[..., 3:4] / VEL_SCALE_LON
-    initial_state = torch.cat([initial_position, initial_velocity], dim=-1)
+    initial_state = pp["initial_state"].clone()
+    initial_state[..., 1:3] /= pos_scale
+    initial_state[..., 3] /= VEL_SCALE_LON  # velocity of initial states is the x velocity (longitudinal)
 
     return {
-        "initial_state": initial_state.unsqueeze(0).to(device),  # [x, y, velocity]
+        "initial_state": initial_state.unsqueeze(0).to(
+            device
+        ),  # [time_step, x, y, velocity, acceleration, orientation, yaw_rate]
         "goal_position": (pp["goal_position"] / pos_scale).unsqueeze(0).to(device),
         "reference_path": (pp["reference_path"] / pos_scale).unsqueeze(0).to(device),
         "reference_path_mask": pp["reference_path_mask"].unsqueeze(0).to(device),
