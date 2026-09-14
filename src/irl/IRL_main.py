@@ -4,9 +4,10 @@ Then modified by Joakim Vik Haukedal
 """
 
 import os
+import random
 import re
 import time
-from collections import OrderedDict
+from collections import Counter, OrderedDict
 from pathlib import Path
 
 import matplotlib.pyplot as plt
@@ -31,6 +32,72 @@ def set_seed(seed):
     torch.backends.cudnn.deterministic = True
     torch.backends.cudnn.benchmark = False
     numpy.random.seed(seed)
+
+
+def _scenario_name_from_parquet_path(parquet_file):
+    path = Path(parquet_file)
+    name = path.name
+    for suffix in ("_ConnCompGraph.parquet", "_ConnCompGraph.csv", ".parquet", ".csv"):
+        if name.endswith(suffix):
+            return name[: -len(suffix)]
+    return path.stem
+
+
+def _count_corridors_from_dataframe(conncomp_df):
+    corridor_pattern = re.compile(r"^Corridor_\d+$")
+    return sum(1 for column in conncomp_df.columns if corridor_pattern.match(str(column)))
+
+
+def _summarize_corridor_counts(scenario_records):
+    def _summary(counts):
+        if not counts:
+            return {
+                "count": 0,
+                "mean": 0.0,
+                "median": 0.0,
+                "min": None,
+                "max": None,
+                "distribution": {},
+            }
+
+        distribution = {int(key): int(value) for key, value in sorted(Counter(counts).items())}
+        return {
+            "count": len(counts),
+            "mean": float(numpy.mean(counts)),
+            "median": float(numpy.median(counts)),
+            "min": int(min(counts)),
+            "max": int(max(counts)),
+            "distribution": distribution,
+        }
+
+    correct_counts = [record["corridor_count"] for record in scenario_records if record.get("is_correct") is True]
+    wrong_counts = [record["corridor_count"] for record in scenario_records if record.get("is_correct") is False]
+    skipped_count = sum(1 for record in scenario_records if record.get("is_correct") is None)
+
+    return {
+        "total_evaluated": len(scenario_records),
+        "skipped": skipped_count,
+        "correct": _summary(correct_counts),
+        "wrong": _summary(wrong_counts),
+    }
+
+
+def _format_corridor_summary(summary):
+    def _format_section(title, data):
+        distribution = ", ".join(f"{corridors}: {count}" for corridors, count in data["distribution"].items()) or "-"
+        return (
+            f"{title}: count={data['count']}, mean={data['mean']:.2f}, median={data['median']:.2f}, "
+            f"min={data['min']}, max={data['max']}, distribution={{ {distribution} }}"
+        )
+
+    return "\n".join(
+        [
+            f"Total evaluated scenarios: {summary['total_evaluated']}",
+            f"Skipped scenarios: {summary['skipped']}",
+            _format_section("Correct scenarios", summary["correct"]),
+            _format_section("Wrong scenarios", summary["wrong"]),
+        ]
+    )
 
 
 # ── Environment / provenance helpers ─────────────────────────────────────────
@@ -779,6 +846,7 @@ def run_test_phase(
     log_mlflow=True,
     source_filter=None,
     label="merged",
+    collect_scenario_details=False,
 ):
     """
     Runs the test-evaluation loop once, optionally scoped to a single source
@@ -794,12 +862,15 @@ def run_test_phase(
     branch_point_accuracy_list = []
     wrong = []
     right = []
+    scenario_details = []
 
     with torch.no_grad():
         for scenario_item in dataloader.iterate_test(show_progress=True, source_filter=source_filter):
             tic_time_per_scenario = time.perf_counter()
             mdp = scenario_item.env
             demonstrations = []
+            corridor_count = _count_corridors_from_dataframe(mdp.connCompGraph_as_dataframe)
+            scenario_name = _scenario_name_from_parquet_path(mdp.parquet_file)
 
             maxent_deep_irl = MaximumEntropyDeepIRL(
                 mdp,
@@ -814,9 +885,28 @@ def run_test_phase(
 
             validation_result = maxent_deep_irl.validate()
             scenario_scores = MaximumEntropyDeepIRL.scenario_score(validation_result)
+            visited_indices = validation_result.get("visited_indices", [])
+            agent_component_ids = list(
+                dict.fromkeys(
+                    mdp.connCompGraph_as_dataframe.iloc[idx]["ConnComp_id"]
+                    for idx in visited_indices
+                    if 0 <= idx < len(mdp.connCompGraph_as_dataframe)
+                )
+            )
             if scenario_scores["strict_score"] is None:
                 skipped_test_scenarios += 1
                 print(f"[{label}] Scenario {mdp.parquet_file} skipped during testing (not counted in score).")
+                if collect_scenario_details:
+                    scenario_details.append(
+                        {
+                            "scenario_name": scenario_name,
+                            "scenario_path": str(mdp.parquet_file),
+                            "corridor_count": corridor_count,
+                            "is_correct": None,
+                            "agent_component_ids": agent_component_ids,
+                            "label": label,
+                        }
+                    )
                 continue
             distance_scores.append(scenario_scores["distance_score"])
             first_to_reach_list.append(scenario_scores["first_reach_score"])
@@ -826,6 +916,18 @@ def run_test_phase(
                 wrong.append(mdp.parquet_file)
             else:
                 right.append(mdp.parquet_file)
+
+            if collect_scenario_details:
+                scenario_details.append(
+                    {
+                        "scenario_name": scenario_name,
+                        "scenario_path": str(mdp.parquet_file),
+                        "corridor_count": corridor_count,
+                        "is_correct": bool(scenario_scores["strict_score"]),
+                        "agent_component_ids": agent_component_ids,
+                        "label": label,
+                    }
+                )
 
             writer.add_scalar(
                 f"Test/{label}/Expert_trajectory_Epoch{epoch_for_logging}", scenario_scores["strict_score"], i_test
@@ -850,8 +952,8 @@ def run_test_phase(
             i_test += 1
 
     expert_percentage = sum(found_trajectories_list) / len(found_trajectories_list) if found_trajectories_list else 0.0
-    distance_score_total = sum(distance_scores) / len(distance_scores)
-    first_to_reach_total = sum(first_to_reach_list) / len(first_to_reach_list)
+    distance_score_total = sum(distance_scores) / len(distance_scores) if distance_scores else 0.0
+    first_to_reach_total = sum(first_to_reach_list) / len(first_to_reach_list) if first_to_reach_list else 0.0
     branch_point_accuracy_total = (
         sum(branch_point_accuracy_list) / len(branch_point_accuracy_list) if branch_point_accuracy_list else 0.0
     )
@@ -894,10 +996,25 @@ def run_test_phase(
             mlflow.log_metric(f"test/{label}/first_to_reach_total", first_to_reach_total)
             mlflow.log_metric(f"test/{label}/branch_point_accuracy_total", branch_point_accuracy_total)
 
+    if collect_scenario_details:
+        return (
+            expert_percentage,
+            distance_score_total,
+            first_to_reach_total,
+            branch_point_accuracy_total,
+            scenario_details,
+        )
+
     return expert_percentage, distance_score_total, first_to_reach_total, branch_point_accuracy_total
 
 
-def run_test_only(model_path=None, run_name=None):
+def run_test_only(
+    model_path=None,
+    run_name=None,
+    plot_wrong_component_graph=False,
+    plot_wrong_road_network=False,
+    max_wrong_scenarios_to_plot=10,
+):
     """
     Load a specific reward network checkpoint from disk (or initialize a fresh untrained model)
     and run the test evaluation on it, without any further training.
@@ -905,12 +1022,18 @@ def run_test_only(model_path=None, run_name=None):
     :param model_path: Optional path to the saved network checkpoint (.pth file). If None,
                        a fresh model is initialized.
     :param run_name: Optional name for the tensorboard run.
+    :param plot_wrong_component_graph: If True, save component/reach graph plots for wrong scenarios.
+    :param plot_wrong_road_network: If True, save road-network + conn-comp plots for wrong scenarios.
+    :param max_wrong_scenarios_to_plot: Maximum number of wrong scenarios to plot (None = no limit).
     :return: expert_percentage (float or dict) - fraction of test scenarios where the agent
              found the expert trajectory under the reward network
     """
     import re
 
     import torch
+
+    from irl.utils.plot_scenario_training_files import plot_scenario
+    from irl.utils.visualize_graph import visualize_scenario
 
     # 1. Handle History-Augmented MDP config from path regex if provided
     if model_path is not None:
@@ -988,7 +1111,7 @@ def run_test_only(model_path=None, run_name=None):
     branch_point_accuracy = {}
 
     test_phase_start = time.perf_counter()
-    expert_percentage, distance_score_total, first_to_reach_total, branch_point_acc = run_test_phase(
+    expert_percentage, distance_score_total, first_to_reach_total, branch_point_acc, scenario_details = run_test_phase(
         dataloader,
         reward_net,
         optimizer,
@@ -999,12 +1122,75 @@ def run_test_only(model_path=None, run_name=None):
         log_mlflow=False,
         source_filter=None,
         label="merged",
+        collect_scenario_details=True,
     )
 
     expert_percentages["merged"] = expert_percentage
     distance_scores["merged"] = distance_score_total
     first_to_reach_scores["merged"] = first_to_reach_total
     branch_point_accuracy["merged"] = branch_point_acc
+
+    corridor_summary = _summarize_corridor_counts(scenario_details)
+    corridor_summary_text = _format_corridor_summary(corridor_summary)
+    print("\nTest-only corridor statistics:")
+    print(corridor_summary_text)
+
+    correct_counts = [record["corridor_count"] for record in scenario_details if record.get("is_correct") is True]
+    wrong_counts = [record["corridor_count"] for record in scenario_details if record.get("is_correct") is False]
+
+    if correct_counts:
+        writer.add_histogram(
+            "Test/CorridorCount/correct", numpy.array(correct_counts, dtype=numpy.float32), trained_epochs
+        )
+    if wrong_counts:
+        writer.add_histogram("Test/CorridorCount/wrong", numpy.array(wrong_counts, dtype=numpy.float32), trained_epochs)
+
+    writer.add_scalar("Test/CorridorCount/correct_count", corridor_summary["correct"]["count"], trained_epochs)
+    writer.add_scalar("Test/CorridorCount/wrong_count", corridor_summary["wrong"]["count"], trained_epochs)
+    writer.add_scalar("Test/CorridorCount/correct_mean", corridor_summary["correct"]["mean"], trained_epochs)
+    writer.add_scalar("Test/CorridorCount/wrong_mean", corridor_summary["wrong"]["mean"], trained_epochs)
+    writer.add_text("Test/CorridorCount/summary", corridor_summary_text, trained_epochs)
+
+    plot_root = (
+        Path(config.LOGDIR).expanduser().resolve() / "test_only_plots" / re.sub(r"[^A-Za-z0-9_.-]+", "_", run_name)
+    )
+    wrong_scenarios = [record for record in scenario_details if record.get("is_correct") is False]
+    # Randomly shuffle the wrong scenarios list in-place
+    #  independent random generator for shuffling
+    random.Random().shuffle(wrong_scenarios)
+    if (plot_wrong_component_graph or plot_wrong_road_network) and wrong_scenarios:
+        print(f"\nPlotting {len(wrong_scenarios)} wrong scenario(s) to {plot_root}")
+        plotted = 0
+        for record in wrong_scenarios:
+            if max_wrong_scenarios_to_plot is not None and plotted >= max_wrong_scenarios_to_plot:
+                break
+
+            scenario_path = Path(record["scenario_path"])
+            scenario_folder = scenario_path.parent
+            scenario_name = record["scenario_name"]
+
+            if plot_wrong_component_graph:
+                visualize_scenario(
+                    base_path=scenario_folder,
+                    scenario_name=scenario_name,
+                    plots_root=plot_root / "component_graphs",
+                    show=False,
+                    agent_component_ids=record.get("agent_component_ids", []),
+                )
+
+            if plot_wrong_road_network:
+                plot_scenario(
+                    folder=scenario_folder,
+                    scenario_name=scenario_name,
+                    save_path=plot_root / "road_network" / scenario_name / f"{scenario_name}_road_network.png",
+                    show=False,
+                    normalization="unnormalized",
+                )
+
+            plotted += 1
+
+        if max_wrong_scenarios_to_plot is not None and len(wrong_scenarios) > max_wrong_scenarios_to_plot:
+            print(f"Plotted only random {max_wrong_scenarios_to_plot} wrong scenario(s).")
 
     # Per-dataset breakdown, only when the test set actually mixes >1 source
     test_sources = dataloader.get_test_source_names()
@@ -1045,7 +1231,16 @@ def run_test_only(model_path=None, run_name=None):
     print(f"Test/Branch_Point_Accuracy: {branch_point_accuracy}")
 
     hparams["runtime_test_sec"] = test_time_total
-    writer.add_hparams(hparams, metric_dict={"Test/Percentage_Expert_Trajectory_Found": expert_percentage})
+    writer.add_hparams(
+        hparams,
+        metric_dict={
+            "Test/Percentage_Expert_Trajectory_Found": expert_percentage,
+            "Test/CorridorCount/correct_count": corridor_summary["correct"]["count"],
+            "Test/CorridorCount/wrong_count": corridor_summary["wrong"]["count"],
+            "Test/CorridorCount/correct_mean": corridor_summary["correct"]["mean"],
+            "Test/CorridorCount/wrong_mean": corridor_summary["wrong"]["mean"],
+        },
+    )
     writer.flush()
 
     return expert_percentages
@@ -1252,7 +1447,7 @@ if __name__ == "__main__":
         model_path = None
         if config.model_path:
             model_path = f"../../{config.model_path}"
-        run_test_only(model_path)
+        run_test_only(model_path, plot_wrong_component_graph=True)
     elif config.FINETUNE:
         model_path = f"../../{config.model_path}"
         model, optimizer, trained_epochs = load_network_checkpoint(model_path)

@@ -616,10 +616,11 @@ class MaximumEntropyDeepIRL:
             "branch_point_accuracy": correct_branch_points / branch_points if branch_points else None,
             "branch_points_total": branch_points,
             "branch_points_correct": correct_branch_points,
+            "visited_indices": [self._resolve_state_index(s) for s in visited_states],
         }
 
         if goal_polygon is not None:
-            visited_indices = [self._resolve_state_index(s) for s in visited_states]
+            visited_indices = result["visited_indices"]
             result.update(self.env.goal_reach_diagnostics(df, goal_polygon, visited_indices))
 
             if not result["goal_reached"] and not result.get("goal_in_graph", True):

@@ -593,6 +593,8 @@ def plot_scenario(
     if show:
         plt.show()
 
+    plt.close(fig)
+
     return fig, ax if normalization != "both" else axes
 
 
@@ -906,6 +908,8 @@ def plot_conn_comps_by_timestep(
     if show:
         plt.show()
 
+    plt.close(fig)
+
     return fig, axes
 
 
@@ -913,11 +917,10 @@ if __name__ == "__main__":
     folder = (
         "../../../data/trajectories/"
         "dataframes/"
-        # "mona_csv_traj_static_costs_cartesian_planprob_enc_reachable_goal_region_cleaned_distance_adj_shape"
-        "exiD_csv_traj_static_costs_cartesian_planprob_enc_reachable_goal_region"
+        "exiD_csv_traj_static_costs_cartesian_planprob_enc_reachable_goal_region_cleaned_distance_adj_shape_fix_bbs"
     )
 
-    scenario_name = "DEU_MerzenichRather-1_8410650_T-10799_ego10420"
+    scenario_name = "DEU_MerzenichRather-1_8415900_T-16049_ego10661"
 
     # plot_scenario(
     #     folder=folder,
