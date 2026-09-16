@@ -510,8 +510,6 @@ class Runner:
         # --- Build ego from the explicitly given obstacle id. No fallback search:
         # the caller is expected to have enumerated valid candidates up front (see
         # get_candidate_ego_obstacle_ids) and to skip/try-the-next-one on failure. ---
-        if ego_obstacle_id == 20267:
-            pass
         ego_obstacle = self.scenario.obstacle_by_id(ego_obstacle_id)
         if ego_obstacle is None or not ego_obstacle.prediction:
             raise ValueError(f"Obstacle {ego_obstacle_id} not found or has no trajectory in {self.scenario_path}.")
