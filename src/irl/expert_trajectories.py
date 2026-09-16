@@ -1764,7 +1764,7 @@ def decide_expert_trajectory(
                 if (sum(tot_areas) > sum_total_area_corridor) and (sum(tot_areas_bb) > sum_total_area_bb_corridor):
                     if verbose:
                         print(f"\tCorridor {corridor} has a larger area than {corridor_current_max_area}")
-                    sum_tot_area_corridor = sum(tot_areas)
+                    sum_total_area_corridor = sum(tot_areas)
                     sum_total_area_bb_corridor = sum(tot_areas_bb)
                     corridor_current_max_area = corridor
                     corridor_current_max_area_bb = corridor
@@ -1777,7 +1777,7 @@ def decide_expert_trajectory(
                         "\tThe area of the BoundingBox around the ReachNodes is used when determining the expert trajectory."
                         f"\n\tTherefore {corridor_current_max_area} remains as the expert trajectory."
                     )
-                    sum_tot_area_corridor = sum(tot_areas)
+                    sum_total_area_corridor = sum(tot_areas)
                     corridor_current_max_area = corridor
                 elif (sum(tot_areas) < sum_total_area_corridor) and (sum(tot_areas_bb) > sum_total_area_bb_corridor):
                     print(
@@ -1789,7 +1789,7 @@ def decide_expert_trajectory(
                     sum_total_area_bb_corridor = sum(tot_areas_bb)
                     corridor_current_max_area_bb = corridor
 
-                elif sum(tot_areas) == sum_tot_area_corridor:
+                elif sum(tot_areas) == sum_total_area_corridor:
                     print(
                         f"The Corridors {corridor_current_max_area} and {corridor} have the same total ReachNode area, this does not impact the choice of expert trajectory"
                     )
