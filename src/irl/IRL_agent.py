@@ -387,6 +387,21 @@ class MaximumEntropyDeepIRL:
             loss = -torch.sum(torch.log(policy + 1e-6) * state_action_freq, dim=0)
             loss_gradient = feature_expectation - state_visitation_frequency
 
+            # --- NaN/Inf detector: insert here ---
+            for name, t in [
+                ("features", features),
+                ("state_action_freq", state_action_freq),
+                ("reward_estimation", reward_estimation),
+                ("policy", policy),
+                ("state_visitation_frequency", state_visitation_frequency),
+                ("loss_gradient", loss_gradient),
+                ("running_std", self.running_std),
+            ]:
+                if torch.isnan(t).any() or torch.isinf(t).any():
+                    print(f"[iter={iteration}] NaN/Inf first appears in: {name} for {self.env.parquet_file}")
+                    break
+            # --- end detector ---
+
             params_before = {name: param.data.clone() for name, param in self.reward_net.named_parameters()}
 
             def _grad_norm(named_params, predicate):
