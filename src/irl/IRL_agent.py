@@ -399,7 +399,9 @@ class MaximumEntropyDeepIRL:
             ]:
                 if torch.isnan(t).any() or torch.isinf(t).any():
                     print(f"[iter={iteration}] NaN/Inf first appears in: {name} for {self.env.parquet_file}")
-                    break
+                    raise RuntimeError(
+                        f"[iter={iteration}] NaN/Inf first appears in: {name} for {self.env.parquet_file}"
+                    )
             # --- end detector ---
 
             params_before = {name: param.data.clone() for name, param in self.reward_net.named_parameters()}
