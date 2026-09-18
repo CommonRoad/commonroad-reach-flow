@@ -348,18 +348,43 @@ class MaximumEntropyDeepIRL:
                 planning_problem=self._planning_problem,
             ).flatten()
 
+            # we have a problem in the reward estimation, as we might have a inf value or NaN
+            if not torch.isfinite(reward_estimation).all():
+                bad = (~torch.isfinite(reward_estimation)).sum().item()
+                raise RuntimeError(
+                    f"[iter={iteration}] reward_net produced {bad}/{reward_estimation.numel()} "
+                    "non-finite outputs — check `features` for this scenario (likely a 0/0 or inf "
+                    f"from a degenerate road geometry) - scenario {self.env.parquet_file}"
+                )
+
             # --- Running statistics: this part should stay detached, it's just bookkeeping ---
             with torch.no_grad():
                 batch_mean = reward_estimation.mean()
-                batch_std = reward_estimation.std()
+                # if state space is size 1 after masking/filtering, .std() will produce NaN, therefore we need to check the number of elements in the tensor before computing std
+                if reward_estimation.numel() > 1:
+                    batch_std = reward_estimation.std(unbiased=False)
+                else:
+                    batch_std = torch.tensor(0.0)
+
+                batch_stats_valid = torch.isfinite(batch_mean) and torch.isfinite(batch_std)
 
                 if self.running_mean is None:
+                    if not batch_stats_valid:
+                        raise RuntimeError(
+                            f"First-iteration batch stats are NaN/Inf (mean={batch_mean}, std={batch_std}); "
+                            "cannot initialize running stats. Check reward_estimation/features for this scenario."
+                        )
                     # first iteration: initialize directly from the batch
                     self.running_mean = batch_mean.clone()
                     self.running_std = batch_std.clone()
-                else:
+                elif batch_stats_valid:
                     self.running_mean = (1 - self.norm_momentum) * self.running_mean + self.norm_momentum * batch_mean
                     self.running_std = (1 - self.norm_momentum) * self.running_std + self.norm_momentum * batch_std
+                else:
+                    # Skip the update this iteration; keep last known-good running stats.
+                    print(
+                        f"[iter={iteration}] Skipping running-stat update due to invalid values in batch mean and std: batch_mean={batch_mean}, batch_std={batch_std}"
+                    )
 
                 # avoid divide-by-zero if the network collapses to a near-constant output
                 safe_std = torch.clamp(self.running_std, min=1e-4)
@@ -399,9 +424,6 @@ class MaximumEntropyDeepIRL:
             ]:
                 if torch.isnan(t).any() or torch.isinf(t).any():
                     print(f"[iter={iteration}] NaN/Inf first appears in: {name} for {self.env.parquet_file}")
-                    raise RuntimeError(
-                        f"[iter={iteration}] NaN/Inf first appears in: {name} for {self.env.parquet_file}"
-                    )
             # --- end detector ---
 
             params_before = {name: param.data.clone() for name, param in self.reward_net.named_parameters()}
@@ -428,7 +450,15 @@ class MaximumEntropyDeepIRL:
             history_grad_norms_clipped.append(_grad_norm(named, _is_history_param))
             backbone_grad_norms_clipped.append(_grad_norm(named, lambda n: not _is_history_param(n)))
 
-            self.optimizer.step()
+            # Check BEFORE clipping/stepping — clip_grad_norm_ won't rescue you from NaN
+            total_norm = torch.nn.utils.clip_grad_norm_(self.reward_net.parameters(), max_norm=self.grad_clip_norm)
+            if torch.isnan(total_norm) or torch.isinf(total_norm):
+                print(
+                    f"[iter={iteration}] NaN/Inf grad norm for {self.env.parquet_file} — skipping optimizer.step() to protect weights"
+                )
+            else:
+                self.optimizer.step()
+
             if self.scheduler:
                 self.scheduler.step()
             weight_update_norms.append(

@@ -368,7 +368,6 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
         if isinstance(reward_net, TransformerRewardNetwork):
             hparams["optimizer_lr"] = config.LR
             hparams["optimizer"] = "Adam"
-            # TODO: lr scheduler - auch in den papern schauen von tobias
             optimizer = torch.optim.Adam(reward_net.parameters(), lr=hparams["optimizer_lr"])
         else:
             hparams["optimizer_lr"] = config.LR
@@ -465,7 +464,31 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
                 prev_estimated_V=warm_start_V.get(i_train, None),
             )
             training_phase_start = time.perf_counter()
-            rewards, metrics, learned_V = maxent_deep_irl.train()
+            try:
+                rewards, metrics, learned_V = maxent_deep_irl.train()
+            except RuntimeError as e:
+                print(
+                    f"\t[SKIPPED] scenario {i_train} (epoch {epoch + already_trained_epochs}) "
+                    f"failed with non-finite values: {e}"
+                )
+                writer.add_scalar(
+                    "Training/scenario_skipped", 1, (epoch + already_trained_epochs) * dataset_sizes["train"] + i_train
+                )
+
+                # Safety net: confirm reward_net weights are still finite.
+                # If they're NOT, the corruption already happened before the raise
+                # (e.g. inside a previous, un-guarded backward/step), and skipping
+                # here won't save you -- you'd need to stop training and fix upstream.
+                bad_params = [n for n, p in reward_net.named_parameters() if not torch.isfinite(p).all()]
+                if bad_params:
+                    raise RuntimeError(
+                        f"reward_net weights are already non-finite in {bad_params} after "
+                        f"scenario {i_train} — the guard inside train() came too late. "
+                        "This must be fixed at the backward/step level, not by skipping scenarios."
+                    )
+
+                i_train += 1
+                continue
             train_time_total += time.perf_counter() - training_phase_start
             if config.USE_WARM_V_INITIALIZATION and config.USE_WARM_V_INITIALIZATION_ACROSS_EPOCHS:
                 warm_start_V[scenario_item] = learned_V.detach()
@@ -735,7 +758,7 @@ def initialize_reward_network(dataloader, hparams, input_dim):
             "num_layers": 2,
             "dim_feedforward": 128,
             "dropout": 0.1,
-            "use_positional_encoding": False,
+            "use_positional_encoding": False,  # todo: check if we even use this, i dont think we do
             "number_road_network_lanes": number_lanes,
             "coord_dim": coord_dim,
             "marking_dim": marking_dim,
