@@ -65,6 +65,16 @@ def _neighbors_tensors(env, device="cpu"):
     trajectories[..., 1:3] /= pos_scale
     trajectories[..., 3] /= VEL_SCALE_LON  # velocity of initial states is the x velocity (longitudinal)
 
+    # Stored representation:
+    # [time, x, y, velocity, acceleration, orientation, yaw_rate]
+    #
+    # Loaded representation:
+    # [time, x, y, velocity, orientation]
+    state_indices = [0, 1, 2, 3, 5]
+
+    initial_states = initial_states[..., state_indices]
+    trajectories = trajectories[..., state_indices]
+
     return {
         "types": neighbors["types"].unsqueeze(0).to(device),  # one-hot
         "shapes": (neighbors["shapes"] / pos_scale).unsqueeze(0).to(device),  # [width, length] / pos_scale
@@ -90,6 +100,14 @@ def _planning_problem_tensors(env, device="cpu"):
     initial_state = pp["initial_state"].clone()
     initial_state[..., 1:3] /= pos_scale
     initial_state[..., 3] /= VEL_SCALE_LON  # velocity of initial states is the x velocity (longitudinal)
+
+    # Stored:
+    # [time, x, y, velocity, acceleration, orientation, yaw_rate]
+    #
+    # Loaded:
+    # [time, x, y, velocity, orientation]
+    state_indices = [0, 1, 2, 3, 5]
+    initial_state = initial_state[..., state_indices]
 
     return {
         "initial_state": initial_state.unsqueeze(0).to(
