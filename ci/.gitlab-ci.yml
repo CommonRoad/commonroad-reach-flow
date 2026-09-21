@@ -232,7 +232,7 @@ run-gtest:
 .test-setup:
   &test-setup
   stage: test
-  image: python:${PYTHON_VERSION}-slim-bullseye
+  image: python:${PYTHON_VERSION}-slim-trixie
   before_script:
     # we need build-essential, since Polygon3 (dependency of the drivability checker) has to be compiled from source
     # libgl1 and libglib2.0-0 are required for the native cv2 package
@@ -302,7 +302,7 @@ run-examples-cibw:
 ### documentation ###
 build-docs:
   stage: docs
-  image: python:${PYTHON_VERSION}-slim-bullseye
+  image: python:${PYTHON_VERSION}-slim-trixie
   variables:
     PYTHON_VERSION: *default-python-version
   needs:
