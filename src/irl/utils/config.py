@@ -36,6 +36,7 @@ SL = 128  # Number of nearest polylines to select
 DL = 32  # dimension for one-hot encoded lane marking attributes
 # Neighboring obstacles features
 ON = 10  # number of nearest obstacle neighbors included as tensor for the scenario encoder
+OTL = 13  # length of trajectories of neighboring obstacles included as tensor for the scenario encoder
 
 
 # IRL settings

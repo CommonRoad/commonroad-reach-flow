@@ -71,6 +71,38 @@ class RoadNetworkEncoder(nn.Module):
         return tok, mask
 
 
+class FlatTrajectoryEncoder(nn.Module):
+    """Flattens a fixed-length trajectory (plus per-step validity flag) into one vector."""
+
+    def __init__(self, state_dim, dim_model, t_fixed=config.OTL):
+        super().__init__()
+        self.t_fixed = t_fixed
+        self.proj = nn.Sequential(nn.Linear(t_fixed * (state_dim + 1), dim_model), nn.ReLU())
+
+    def forward(self, traj, lengths):  # traj (N, t_fixed, D), lengths (N,)
+        assert traj.shape[1] == self.t_fixed, f"expected {self.t_fixed} steps, got {traj.shape[1]}"
+        valid = torch.arange(self.t_fixed, device=traj.device)[None] < lengths[:, None]  # (N, T)
+        valid = valid.unsqueeze(-1).to(traj.dtype)  # (N, T, 1)
+        x = torch.cat([traj * valid, valid], dim=-1)  # zero padded steps, append validity flag
+        return self.proj(x.flatten(1))  # (N, dim_model)
+
+
+class TrajectoryPolylineEncoder(nn.Module):
+    def __init__(self, state_dim, dim_model, num_layers=2):
+        super().__init__()
+        self.enc = PolylineEncoder(2 * state_dim + 1, dim_model, num_layers)
+
+    def forward(self, traj, lengths):  # traj (N, T, D)
+        n, t, _ = traj.shape
+        steps = torch.arange(t, device=traj.device)
+        pad_mask = steps[None] >= lengths[:, None]  # True = padding
+        delta = torch.diff(traj, dim=1, prepend=traj[:, :1])  # step-to-step motion
+        time = (steps / max(t - 1, 1)).view(1, t, 1).expand(n, t, 1)  # normalized time index
+        h = self.enc(torch.cat([traj, delta, time], dim=-1), pad_mask)  # (N, T, dim_model)
+        h = h.masked_fill(pad_mask.unsqueeze(-1), float("-inf")).max(dim=1).values
+        return torch.where(torch.isinf(h), torch.zeros_like(h), h)  # (N, dim_model)
+
+
 class ObstacleEncoder(nn.Module):
     """
     Encodes up to `on` nearest dynamic obstacles as MULTIPLE tokens per
@@ -93,7 +125,7 @@ class ObstacleEncoder(nn.Module):
 
     NUM_FEATURES = 4  # type, shape, initial_state, trajectory -- order fixed, matches feature_kind_embedding rows
 
-    def __init__(self, type_dim: int, shape_dim: int, obstacle_state_dim: int, dim_model: int):
+    def __init__(self, type_dim: int, shape_dim: int, obstacle_state_dim: int, dim_model: int, traj_len=config.OTL):
         """
         :param type_dim: Width of the one-hot/multi-hot obstacle-class encoding.
         :param shape_dim: Width of the obstacle size vector (``[width, length]``).
@@ -101,14 +133,15 @@ class ObstacleEncoder(nn.Module):
             (also the per-timestep feature width of `trajectories`).
         :param dim_model: Shared output width every feature is projected into,
             matching TransformerRewardNetwork's dim_model.
+        :param traj_len: Fixed length of the trajectories.
         """
         super().__init__()
 
         self.type_proj = nn.Sequential(nn.Linear(type_dim, dim_model), nn.ReLU())
         self.shape_proj = nn.Sequential(nn.Linear(shape_dim, dim_model), nn.ReLU())
         self.state_proj = nn.Sequential(nn.Linear(obstacle_state_dim, dim_model), nn.ReLU())
-        self.traj_proj = nn.Sequential(nn.Linear(obstacle_state_dim, dim_model), nn.ReLU())
-
+        self.traj_proj = nn.Sequential(nn.Linear(obstacle_state_dim, dim_model), nn.ReLU())  # replaces traj_proj
+        # self.traj_enc = TrajectoryPolylineEncoder(obstacle_state_dim, dim_model)  # replaces traj_proj
         # one learnable embedding per feature kind, broadcast-added after projection;
         # row order must match the torch.stack order below (type, shape, state, traj)
         # self.feature_kind_embedding = nn.Parameter(torch.randn(self.NUM_FEATURES, dim_model))
@@ -139,13 +172,11 @@ class ObstacleEncoder(nn.Module):
         :param trajectory_lengths:  (batch, on)
         :return: tokens (batch, on*NUM_FEATURES, dim_model), mask (batch, on*NUM_FEATURES)  True = ignore
         """
-        batch, on = initial_states.shape[0], initial_states.shape[1]
+        batch, on = initial_states.shape[:2]
 
-        type_tok = self.type_proj(types)  # (batch, on, dim_model)
-
-        shape_tok = self.shape_proj(shapes)  # (batch, on, dim_model)
-
-        state_tok = self.state_proj(initial_states)  # (batch, on, dim_model)
+        type_tok = self.type_proj(types)
+        shape_tok = self.shape_proj(shapes)
+        state_tok = self.state_proj(initial_states)
 
         t, state_dim = trajectories.shape[2], trajectories.shape[3]
         traj_flat = trajectories.reshape(batch * on, t, state_dim)
@@ -153,19 +184,18 @@ class ObstacleEncoder(nn.Module):
         traj_pooled = self._masked_mean(traj_flat, len_flat).reshape(batch, on, state_dim)
         traj_tok = self.traj_proj(traj_pooled)  # (batch, on, dim_model)
 
+        # traj_tok = self.traj_enc(
+        #     trajectories.reshape(batch * on, t, state_dim),
+        #     trajectory_lengths.reshape(batch * on),
+        # ).reshape(batch, on, -1)  # (batch, on, dim_model)
+
         # (batch, on, NUM_FEATURES, dim_model) -- stack order MUST match feature_kind_embedding rows
         feature_tokens = torch.stack([type_tok, shape_tok, state_tok, traj_tok], dim=2)
         # feature_tokens = feature_tokens + self.feature_kind_embedding.view(1, 1, self.NUM_FEATURES, -1)
         feature_tokens = self.token_norm(feature_tokens)
+        tok = feature_tokens.reshape(batch, on * self.NUM_FEATURES, -1)
 
-        tok = feature_tokens.reshape(batch, on * self.NUM_FEATURES, -1)  # (batch, on*NUM_FEATURES, dim_model)
-
-        # every one of an obstacle slot's NUM_FEATURES tokens inherits that slot's
-        # validity -- a padding slot is padding across all of its feature tokens
-        mask = (
-            (~valid).unsqueeze(-1).expand(batch, on, self.NUM_FEATURES).reshape(batch, on * self.NUM_FEATURES)
-        )  # (batch, on*NUM_FEATURES)  True = ignore
-
+        mask = (~valid).unsqueeze(-1).expand(batch, on, self.NUM_FEATURES).reshape(batch, on * self.NUM_FEATURES)
         return tok, mask
 
 

@@ -10,6 +10,7 @@ Based on the paper:
 from ast import literal_eval
 
 import torch
+import torch.nn.functional as F
 
 from irl.environmets.cr_mdp import ReachGraphMDP
 from irl.environmets.geometry_utils import _build_goal_polygon, _component_bbox
@@ -46,6 +47,21 @@ def _road_network_tensors(env, device="cpu"):
     }
 
 
+def _fix_trajectory_length(trajectories, lengths, t_fixed=config.OTL):
+    """
+    Cut to t_fixed steps or zero-pad at the end.
+    :param trajectories: (on, T, D)
+    :param lengths: (on,) number of valid steps
+    :return: (on, t_fixed, D), (on,) with lengths clamped to t_fixed
+    """
+    t = trajectories.shape[1]
+    if t >= t_fixed:
+        trajectories = trajectories[:, :t_fixed]
+    else:
+        trajectories = F.pad(trajectories, (0, 0, 0, t_fixed - t))  # pad the time dim
+    return trajectories, lengths.clamp(max=t_fixed)
+
+
 def _neighbors_tensors(env, device="cpu"):
     base_env = env
     while hasattr(base_env, "base_mdp"):
@@ -59,29 +75,27 @@ def _neighbors_tensors(env, device="cpu"):
 
     initial_states = neighbors["initial_states"].clone()
     initial_states[..., 1:3] /= pos_scale
-    initial_states[..., 3] /= VEL_SCALE_LON  # velocity of initial states is the x velocity (longitudinal)
+    initial_states[..., 3] /= VEL_SCALE_LON
 
     trajectories = neighbors["trajectories"].clone()
     trajectories[..., 1:3] /= pos_scale
-    trajectories[..., 3] /= VEL_SCALE_LON  # velocity of initial states is the x velocity (longitudinal)
+    trajectories[..., 3] /= VEL_SCALE_LON
 
-    # Stored representation:
-    # [time, x, y, velocity, acceleration, orientation, yaw_rate]
-    #
-    # Loaded representation:
-    # [time, x, y, velocity, orientation]
+    # Stored:  [time, x, y, velocity, acceleration, orientation, yaw_rate]
+    # Loaded:  [time, x, y, velocity, orientation]
     state_indices = [0, 1, 2, 3, 5]
-
     initial_states = initial_states[..., state_indices]
     trajectories = trajectories[..., state_indices]
 
+    trajectories, trajectory_lengths = _fix_trajectory_length(trajectories, neighbors["trajectory_lengths"])
+
     return {
-        "types": neighbors["types"].unsqueeze(0).to(device),  # one-hot
-        "shapes": (neighbors["shapes"] / pos_scale).unsqueeze(0).to(device),  # [width, length] / pos_scale
-        "initial_states": initial_states.unsqueeze(0).to(device),  # initial states normalized
-        "trajectories": trajectories.unsqueeze(0).to(device),  # trajectories normalized
-        "trajectory_lengths": neighbors["trajectory_lengths"].unsqueeze(0).to(device),  # count
-        "valid": neighbors["valid"].unsqueeze(0).to(device),  # bool
+        "types": neighbors["types"].unsqueeze(0).to(device),
+        "shapes": (neighbors["shapes"] / pos_scale).unsqueeze(0).to(device),
+        "initial_states": initial_states.unsqueeze(0).to(device),
+        "trajectories": trajectories.unsqueeze(0).to(device),  # (1, on, 13, 5)
+        "trajectory_lengths": trajectory_lengths.unsqueeze(0).to(device),
+        "valid": neighbors["valid"].unsqueeze(0).to(device),
     }
 
 
