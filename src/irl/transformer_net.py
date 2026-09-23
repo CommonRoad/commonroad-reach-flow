@@ -140,8 +140,8 @@ class ObstacleEncoder(nn.Module):
         self.type_proj = nn.Sequential(nn.Linear(type_dim, dim_model), nn.ReLU())
         self.shape_proj = nn.Sequential(nn.Linear(shape_dim, dim_model), nn.ReLU())
         self.state_proj = nn.Sequential(nn.Linear(obstacle_state_dim, dim_model), nn.ReLU())
-        self.traj_proj = nn.Sequential(nn.Linear(obstacle_state_dim, dim_model), nn.ReLU())  # replaces traj_proj
-        # self.traj_enc = TrajectoryPolylineEncoder(obstacle_state_dim, dim_model)  # replaces traj_proj
+        # self.traj_proj = nn.Sequential(nn.Linear(obstacle_state_dim, dim_model), nn.ReLU())  # replaces traj_proj
+        self.traj_enc = FlatTrajectoryEncoder(obstacle_state_dim, dim_model)  # replaces traj_proj
         # one learnable embedding per feature kind, broadcast-added after projection;
         # row order must match the torch.stack order below (type, shape, state, traj)
         # self.feature_kind_embedding = nn.Parameter(torch.randn(self.NUM_FEATURES, dim_model))
@@ -179,15 +179,15 @@ class ObstacleEncoder(nn.Module):
         state_tok = self.state_proj(initial_states)
 
         t, state_dim = trajectories.shape[2], trajectories.shape[3]
-        traj_flat = trajectories.reshape(batch * on, t, state_dim)
-        len_flat = trajectory_lengths.reshape(batch * on)
-        traj_pooled = self._masked_mean(traj_flat, len_flat).reshape(batch, on, state_dim)
-        traj_tok = self.traj_proj(traj_pooled)  # (batch, on, dim_model)
+        # traj_flat = trajectories.reshape(batch * on, t, state_dim)
+        # len_flat = trajectory_lengths.reshape(batch * on)
+        # traj_pooled = self._masked_mean(traj_flat, len_flat).reshape(batch, on, state_dim)
+        # traj_tok = self.traj_proj(traj_pooled)  # (batch, on, dim_model)
 
-        # traj_tok = self.traj_enc(
-        #     trajectories.reshape(batch * on, t, state_dim),
-        #     trajectory_lengths.reshape(batch * on),
-        # ).reshape(batch, on, -1)  # (batch, on, dim_model)
+        traj_tok = self.traj_enc(
+            trajectories.reshape(batch * on, t, state_dim),
+            trajectory_lengths.reshape(batch * on),
+        ).reshape(batch, on, -1)  # (batch, on, dim_model)
 
         # (batch, on, NUM_FEATURES, dim_model) -- stack order MUST match feature_kind_embedding rows
         feature_tokens = torch.stack([type_tok, shape_tok, state_tok, traj_tok], dim=2)
