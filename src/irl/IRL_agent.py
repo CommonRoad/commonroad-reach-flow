@@ -75,27 +75,21 @@ def _neighbors_tensors(env, device="cpu"):
 
     initial_states = neighbors["initial_states"].clone()
     initial_states[..., 1:3] /= pos_scale
-    initial_states[..., 3] /= VEL_SCALE_LON
+    initial_states[..., 3] /= VEL_SCALE_LON  # velocity of initial states is the x velocity (longitudinal)
 
     trajectories = neighbors["trajectories"].clone()
     trajectories[..., 1:3] /= pos_scale
-    trajectories[..., 3] /= VEL_SCALE_LON
-
-    # Stored:  [time, x, y, velocity, acceleration, orientation, yaw_rate]
-    # Loaded:  [time, x, y, velocity, orientation]
-    state_indices = [0, 1, 2, 3, 5]
-    initial_states = initial_states[..., state_indices]
-    trajectories = trajectories[..., state_indices]
+    trajectories[..., 3] /= VEL_SCALE_LON  # velocity of initial states is the x velocity (longitudinal)
 
     trajectories, trajectory_lengths = _fix_trajectory_length(trajectories, neighbors["trajectory_lengths"])
 
     return {
-        "types": neighbors["types"].unsqueeze(0).to(device),
-        "shapes": (neighbors["shapes"] / pos_scale).unsqueeze(0).to(device),
-        "initial_states": initial_states.unsqueeze(0).to(device),
+        "types": neighbors["types"].unsqueeze(0).to(device),  # one-hot
+        "shapes": (neighbors["shapes"] / pos_scale).unsqueeze(0).to(device),  # [width, length] / pos_scale
+        "initial_states": initial_states.unsqueeze(0).to(device),  # initial states normalized
         "trajectories": trajectories.unsqueeze(0).to(device),  # (1, on, 13, 5)
-        "trajectory_lengths": trajectory_lengths.unsqueeze(0).to(device),
-        "valid": neighbors["valid"].unsqueeze(0).to(device),
+        "trajectory_lengths": neighbors["trajectory_lengths"].unsqueeze(0).to(device),  # count
+        "valid": neighbors["valid"].unsqueeze(0).to(device),  # bool
     }
 
 
@@ -114,14 +108,6 @@ def _planning_problem_tensors(env, device="cpu"):
     initial_state = pp["initial_state"].clone()
     initial_state[..., 1:3] /= pos_scale
     initial_state[..., 3] /= VEL_SCALE_LON  # velocity of initial states is the x velocity (longitudinal)
-
-    # Stored:
-    # [time, x, y, velocity, acceleration, orientation, yaw_rate]
-    #
-    # Loaded:
-    # [time, x, y, velocity, orientation]
-    state_indices = [0, 1, 2, 3, 5]
-    initial_state = initial_state[..., state_indices]
 
     return {
         "initial_state": initial_state.unsqueeze(0).to(

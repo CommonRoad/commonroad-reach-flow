@@ -741,13 +741,12 @@ def initialize_reward_network(dataloader, hparams, input_dim):
 
     sample_neighbors = get_sample_neighbors(dataloader)
     if sample_neighbors is None:
-        obstacle_type_dim = obstacle_shape_dim = None
-        # obstacle_state_dim = None
+        obstacle_type_dim = obstacle_shape_dim = obstacle_state_dim = None
         num_neighbors = 0
     else:
         obstacle_type_dim = sample_neighbors["types"].shape[-1]
         obstacle_shape_dim = sample_neighbors["shapes"].shape[-1]  # [width, length]
-        # obstacle_state_dim = sample_neighbors["initial_states"].shape[-1]
+        obstacle_state_dim = sample_neighbors["initial_states"].shape[-1]
         num_neighbors = sample_neighbors["types"].shape[0]  # == shapes.shape[0] == initial_states.shape[0] == on
 
     if config.USE_TRANSFORMER:
@@ -766,8 +765,8 @@ def initialize_reward_network(dataloader, hparams, input_dim):
             "number_nearest_obstacles": num_neighbors,
             "obstacle_type_dim": obstacle_type_dim,
             "obstacle_shape_dim": obstacle_shape_dim,
-            "obstacle_state_dim": 5,  # [time_step, x, y, velocity, orientation]
-            "planning_problem_initial_state_dim": 5,  # [time_step, x, y, velocity, orientation]
+            "obstacle_state_dim": obstacle_state_dim,
+            "planning_problem_initial_state_dim": 7,  # [time_step, x, y, velocity, acceleration, orientation, yaw_rate]
         }
         reward_net = TransformerRewardNetwork(
             num_features=input_dim,
