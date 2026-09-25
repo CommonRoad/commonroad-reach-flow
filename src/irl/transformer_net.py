@@ -531,7 +531,7 @@ class TransformerRewardNetwork(nn.Module):
         # it entirely (via the mask) when there is none.
         x = self.transformer_encoder(tokens, src_key_padding_mask=src_key_padding_mask)  # (batch, 2, d_model)
 
-        # ---- combined environment path (road + obstacles) ----
+        # ---- combined environment path (road + obstacles + planning problem) ----
         env_tokens_list = []
         env_mask_list = []
 
