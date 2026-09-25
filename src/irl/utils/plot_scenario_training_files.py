@@ -526,7 +526,7 @@ def plot_scenario(
         fig, axes = plt.subplots(
             1,
             2,
-            figsize=(28, 12),
+            figsize=(28, 8),
         )
 
         ax_unnormalized, ax_normalized = axes
@@ -554,7 +554,7 @@ def plot_scenario(
         )
 
         fig.suptitle(
-            f"Scenario coordinates\n{scenario_name}",
+            f"Scenario scaling\n{scenario_name}",
             fontsize=14,
         )
 
@@ -586,6 +586,7 @@ def plot_scenario(
 
         fig.savefig(
             save_path,
+            format="svg",
             dpi=400,
             bbox_inches="tight",
         )
@@ -917,25 +918,25 @@ if __name__ == "__main__":
     folder = (
         "../../../data/trajectories/"
         "dataframes/"
-        "exiD_csv_traj_static_costs_cartesian_planprob_enc_reachable_goal_region_cleaned_distance_adj_shape_fix_bbs"
+        "mona_csv_traj_static_costs_cartesian_planprob_enc_reachable_goal_region_cleaned_distance_adj_shape_fix_bbs"
     )
 
-    scenario_name = "DEU_MerzenichRather-1_8415900_T-16049_ego10661"
+    scenario_name = "DEU_MONAEast-2_138550_T-38699_ego19272"
 
-    # plot_scenario(
-    #     folder=folder,
-    #     scenario_name=scenario_name,
-    #     save_path=(f"../../../data/plots/checking_trainingdata/" f"{scenario_name}_plot.png"),
-    #     show=True,
-    #     normalization="both",
-    # )
-
-    # New: one subplot per timestep, showing conn-comp overlap
-    plot_conn_comps_by_timestep(
+    plot_scenario(
         folder=folder,
         scenario_name=scenario_name,
-        save_path=(f"../../../data/plots/checking_trainingdata/" f"{scenario_name}_conn_comps_by_timestep.png"),
-        show=True,
-        normalized=False,
-        ncols=5,
+        save_path=(f"../../../data/plots/checking_trainingdata/" f"{scenario_name}_plot.svg"),
+        show=False,
+        normalization="both",
     )
+
+    # New: one subplot per timestep, showing conn-comp overlap
+    # plot_conn_comps_by_timestep(
+    #     folder=folder,
+    #     scenario_name=scenario_name,
+    #     save_path=(f"../../../data/plots/checking_trainingdata/" f"{scenario_name}_conn_comps_by_timestep.png"),
+    #     show=True,
+    #     normalized=False,
+    #     ncols=5,
+    # )

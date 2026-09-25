@@ -883,7 +883,7 @@ def create_and_save_scenario_tensors(
                 reference_path=reference_path,
                 ccs=ccs,
                 expert_trajectory_frame="curvilinear",  # or "cartesian"
-                save_path=f"data/plots/normalization/planning_problem/goal_state/{stem}.png",
+                save_path=f"data/plots/normalization/{stem}.svg",
                 scenario_name=stem,
                 show=False,
             )

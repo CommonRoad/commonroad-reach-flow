@@ -631,12 +631,14 @@ def plot_before_after_normalization(
         )
     _finish_axes(ax_after, "After normalization")
 
-    fig.suptitle(f"Scenario normalization check\n{scenario_name}", fontsize=18)
+    fig.suptitle(f"Scenario Coordinatesystem Normalization\n{scenario_name}", fontsize=18)
 
     if save_path is not None:
+        if ".png" in save_path:
+            save_path = save_path.replace(".png", ".svg")
         save_path = Path(save_path)
         save_path.parent.mkdir(parents=True, exist_ok=True)
-        fig.savefig(save_path, dpi=400, bbox_inches="tight")
+        fig.savefig(save_path, dpi=400, format="svg", bbox_inches="tight")
 
     if show:
         plt.show()
