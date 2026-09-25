@@ -97,7 +97,7 @@ def check_split_states(folder_path: str, split_name: str, history_depth: int = 1
 
 if __name__ == "__main__":
     config.USE_HISTORY_AUGMENTED_MDP = True
-    config.HISTORY_AUGMENTED_DEPTH = 10
+    config.HISTORY_AUGMENTED_DEPTH = 13
 
     print(f"Checking split states with history_depth={config.HISTORY_AUGMENTED_DEPTH}")
     print("=" * 60)
@@ -108,7 +108,7 @@ if __name__ == "__main__":
         ("Val", "folder_path_DF_val"),
         ("Test", "folder_path_DF_test"),
     ]:
-        folder_path = f"../../../{getattr(config, folder_attr)}"
+        folder_path = f"../../../{getattr(config, folder_attr)[0]}"
         results[split_name] = check_split_states(folder_path, split_name, config.HISTORY_AUGMENTED_DEPTH)
 
     print(f"\n{'=' * 60}")
@@ -125,6 +125,20 @@ if __name__ == "__main__":
     # Advice based on results
     print()
     all_ratios = [s["aug_to_base_ratio"] for s in results.values() if s]
+    total_scenarios = sum([s["total_scenarios"] for s in results.values()])
+    scenarios_with_splits = sum([s["scenarios_with_splits"] for s in results.values()])
+    total_base_states = sum([s["total_base_states"] for s in results.values()])
+    total_aug_states = sum([s["total_aug_states"] for s in results.values()])
+    print("\nOVERALL SUMMARY")
+    print(f"{'=' * 60}")
+    print(
+        f"Scenarios with split states: {scenarios_with_splits}/{total_scenarios} ({scenarios_with_splits/total_scenarios*100:.2f}%)"
+    )
+    print(f"Total base states: {total_base_states}")
+    print(f"Total aug states: {total_aug_states}")
+    print(f"Aug / Base state ratio: {total_aug_states/total_base_states:.4f}")
+
+    print(f"{'=' * 60}")
     if all_ratios and max(all_ratios) < 1.001:
         print("  → No split states found anywhere. History augmentation will not help")
         print("    for this dataset — graphs are tree-shaped with no merging paths.")
