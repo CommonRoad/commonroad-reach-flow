@@ -141,7 +141,7 @@ class ObstacleEncoder(nn.Module):
         self.shape_proj = nn.Sequential(nn.Linear(shape_dim, dim_model), nn.ReLU())
         self.state_proj = nn.Sequential(nn.Linear(obstacle_state_dim, dim_model), nn.ReLU())
         # self.traj_proj = nn.Sequential(nn.Linear(obstacle_state_dim, dim_model), nn.ReLU())  # replaces traj_proj
-        self.traj_enc = FlatTrajectoryEncoder(obstacle_state_dim, dim_model)  # replaces traj_proj
+        self.traj_enc = TrajectoryPolylineEncoder(obstacle_state_dim, dim_model)  # replaces traj_proj
         # one learnable embedding per feature kind, broadcast-added after projection;
         # row order must match the torch.stack order below (type, shape, state, traj)
         # self.feature_kind_embedding = nn.Parameter(torch.randn(self.NUM_FEATURES, dim_model))
