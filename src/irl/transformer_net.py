@@ -71,7 +71,7 @@ class RoadNetworkEncoder(nn.Module):
         return tok, mask
 
 
-class FlatTrajectoryEncoder(nn.Module):
+class FlatTrajectoryEncoderOld(nn.Module):
     """Flattens a fixed-length trajectory (plus per-step validity flag) into one vector."""
 
     def __init__(self, state_dim, dim_model, t_fixed=config.OTL):
@@ -85,6 +85,32 @@ class FlatTrajectoryEncoder(nn.Module):
         valid = valid.unsqueeze(-1).to(traj.dtype)  # (N, T, 1)
         x = torch.cat([traj * valid, valid], dim=-1)  # zero padded steps, append validity flag
         return self.proj(x.flatten(1))  # (N, dim_model)
+
+
+class FlatTrajectoryEncoder(nn.Module):
+    """Flattens a fixed-length trajectory (plus per-step validity flag) into one vector,
+    and concatenates it with a masked mean-pool of per-step features."""
+
+    def __init__(self, state_dim, dim_model, t_fixed=config.OTL):
+        super().__init__()
+        self.t_fixed = t_fixed
+        dim_flat = dim_model - dim_model // 2  # handles odd dim_model
+        dim_pool = dim_model // 2
+        self.proj = nn.Sequential(nn.Linear(t_fixed * (state_dim + 1), dim_flat), nn.ReLU())
+        self.step_mlp = nn.Sequential(nn.Linear(state_dim + 1, dim_pool), nn.ReLU())
+
+    def forward(self, traj, lengths):  # traj (N, t_fixed, D), lengths (N,)
+        assert traj.shape[1] == self.t_fixed, f"expected {self.t_fixed} steps, got {traj.shape[1]}"
+        valid = torch.arange(self.t_fixed, device=traj.device)[None] < lengths[:, None]  # (N, T)
+        valid = valid.unsqueeze(-1).to(traj.dtype)  # (N, T, 1)
+        x = torch.cat([traj * valid, valid], dim=-1)  # (N, T, D+1) zero padded steps, append validity flag
+
+        flat = self.proj(x.flatten(1))  # (N, dim_flat)
+
+        h = self.step_mlp(x) * valid  # (N, T, dim_pool), padded steps zeroed so they don't contribute
+        mean = h.sum(dim=1) / valid.sum(dim=1).clamp(min=1.0)  # (N, dim_pool), clamp -> all-padding rows give 0
+
+        return torch.cat([flat, mean], dim=-1)  # (N, dim_model)
 
 
 class TrajectoryPolylineEncoder(nn.Module):
@@ -141,7 +167,7 @@ class ObstacleEncoder(nn.Module):
         self.shape_proj = nn.Sequential(nn.Linear(shape_dim, dim_model), nn.ReLU())
         self.state_proj = nn.Sequential(nn.Linear(obstacle_state_dim, dim_model), nn.ReLU())
         # self.traj_proj = nn.Sequential(nn.Linear(obstacle_state_dim, dim_model), nn.ReLU())  # replaces traj_proj
-        self.traj_enc = TrajectoryPolylineEncoder(obstacle_state_dim, dim_model)  # replaces traj_proj
+        self.traj_enc = FlatTrajectoryEncoder(obstacle_state_dim, dim_model)  # replaces traj_proj
         # one learnable embedding per feature kind, broadcast-added after projection;
         # row order must match the torch.stack order below (type, shape, state, traj)
         # self.feature_kind_embedding = nn.Parameter(torch.randn(self.NUM_FEATURES, dim_model))
