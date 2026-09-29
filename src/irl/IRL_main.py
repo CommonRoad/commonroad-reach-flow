@@ -826,6 +826,7 @@ def run_test_phase(
     wrong = []
     right = []
     scenario_details = []
+    all_step_times = []
 
     with torch.no_grad():
         for scenario_item in dataloader.iterate_test(show_progress=True, source_filter=source_filter):
@@ -848,6 +849,10 @@ def run_test_phase(
 
             validation_result = maxent_deep_irl.validate()
             scenario_scores = MaximumEntropyDeepIRL.scenario_score(validation_result)
+            step_times = validation_result.get("step_times", [])
+            all_step_times.extend(step_times)
+            scenario_step_stats = MaximumEntropyDeepIRL.time_stats(step_times)
+
             visited_indices = validation_result.get("visited_indices", [])
             agent_component_ids = list(
                 dict.fromkeys(
@@ -912,6 +917,8 @@ def run_test_phase(
             )
             writer.add_scalar(f"Time/{label}/per_scenario_test", time.perf_counter() - tic_time_per_scenario, i_test)
             writer.add_scalar(f"Time/{label}/n_states_test", time.perf_counter() - tic_time_per_scenario, mdp.n_states)
+            writer.add_scalar(f"Time/{label}/step_mean_per_scenario", scenario_step_stats["mean"], i_test)
+            writer.add_scalar(f"Time/{label}/step_median_per_scenario", scenario_step_stats["median"], i_test)
             i_test += 1
 
     expert_percentage = sum(found_trajectories_list) / len(found_trajectories_list) if found_trajectories_list else 0.0
@@ -930,6 +937,17 @@ def run_test_phase(
             f"Right Predicted epoch {epoch_for_logging}",
             "\n\n".join(right),
         )
+
+    step_time_stats = MaximumEntropyDeepIRL.time_stats(all_step_times)
+    print(
+        f"[{label}] Step time (s): mean={step_time_stats['mean']:.6f}, "
+        f"median={step_time_stats['median']:.6f}, n_steps={step_time_stats['count']}"
+    )
+    writer.add_scalar(f"Time/{label}/step_mean_overall", step_time_stats["mean"], epoch_for_logging)
+    writer.add_scalar(f"Time/{label}/step_median_overall", step_time_stats["median"], epoch_for_logging)
+    if log_mlflow:
+        mlflow.log_metric(f"test/{label}/step_time_mean", step_time_stats["mean"])
+        mlflow.log_metric(f"test/{label}/step_time_median", step_time_stats["median"])
 
     print(f"[{label}] Test/Percentage_Expert_Trajectory_Found: {expert_percentage}")
     print(f"[{label}] Test/Distance_Score_Total: {distance_score_total}")
@@ -968,7 +986,7 @@ def run_test_phase(
             scenario_details,
         )
 
-    return expert_percentage, distance_score_total, first_to_reach_total, branch_point_accuracy_total
+    return expert_percentage, distance_score_total, first_to_reach_total, branch_point_accuracy_total, step_time_stats
 
 
 def run_test_only(

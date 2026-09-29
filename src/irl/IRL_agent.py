@@ -7,6 +7,8 @@ Based on the paper:
  - M. Wulfmeier, P. Ondruska, et I. Posner, "Maximum Entropy Deep Inverse Reinforcement Learning". arXiv, 11 mars 2016. doi: 10.48550/arXiv.1507.04888.
 """
 
+import statistics
+import time
 from ast import literal_eval
 
 import torch
@@ -572,6 +574,16 @@ class MaximumEntropyDeepIRL:
         print(f"Single inference trajectory:\n\t{trajectory_full_info}")
 
     @staticmethod
+    def time_stats(times):
+        if not times:
+            return {"mean": 0.0, "median": 0.0, "count": 0}
+        return {
+            "mean": statistics.mean(times),
+            "median": statistics.median(times),
+            "count": len(times),
+        }
+
+    @staticmethod
     def scenario_score(result):
         if result is None:
             return None
@@ -623,6 +635,7 @@ class MaximumEntropyDeepIRL:
         goal_reach_step = None
         step_idx = 0
         visited_states = []
+        step_times = []
 
         total_steps = 0
         correct_steps = 0
@@ -631,6 +644,7 @@ class MaximumEntropyDeepIRL:
 
         while True:
             visited_states.append(state)
+            tic_step = time.perf_counter()
             try:
                 rewards_at_step, terminal_state = self._score_successor_actions(state)
             except ScenarioValidationError as e:
@@ -650,6 +664,7 @@ class MaximumEntropyDeepIRL:
 
             action = rewards_at_step.index(max(rewards_at_step))
             next_state, reward, terminated, truncated, info = self.env.step(action)
+            step_times.append(time.perf_counter() - tic_step)
             visited_states.append(next_state)
 
             # --- strict check ---
@@ -683,6 +698,7 @@ class MaximumEntropyDeepIRL:
             "branch_points_total": branch_points,
             "branch_points_correct": correct_branch_points,
             "visited_indices": [self._resolve_state_index(s) for s in visited_states],
+            "step_times": step_times,
         }
 
         if goal_polygon is not None:
