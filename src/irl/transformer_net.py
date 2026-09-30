@@ -71,7 +71,7 @@ class RoadNetworkEncoder(nn.Module):
         return tok, mask
 
 
-class FlatTrajectoryEncoderOld(nn.Module):
+class FlatTrajectoryEncoder(nn.Module):
     """Flattens a fixed-length trajectory (plus per-step validity flag) into one vector."""
 
     def __init__(self, state_dim, dim_model, t_fixed=config.OTL):
@@ -87,7 +87,7 @@ class FlatTrajectoryEncoderOld(nn.Module):
         return self.proj(x.flatten(1))  # (N, dim_model)
 
 
-class FlatTrajectoryEncoder(nn.Module):
+class FlatTrajectoryEncoderMeanPool(nn.Module):
     """Flattens a fixed-length trajectory (plus per-step validity flag) into one vector,
     and concatenates it with a masked mean-pool of per-step features."""
 
