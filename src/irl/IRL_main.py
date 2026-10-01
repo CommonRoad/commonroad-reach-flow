@@ -656,16 +656,18 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
     test_phase_start = time.perf_counter()
     final_epoch = n_epochs - 1 + already_trained_epochs
 
-    expert_percentage, distance_score_total, first_to_reach_total, branch_point_accuracy_total = run_test_phase(
-        dataloader,
-        reward_net,
-        optimizer,
-        scheduler,
-        discount,
-        epoch_for_logging=final_epoch,
-        writer=writer,
-        source_filter=None,
-        label="merged",
+    expert_percentage, distance_score_total, first_to_reach_total, branch_point_accuracy_total, time_stats = (
+        run_test_phase(
+            dataloader,
+            reward_net,
+            optimizer,
+            scheduler,
+            discount,
+            epoch_for_logging=final_epoch,
+            writer=writer,
+            source_filter=None,
+            label="merged",
+        )
     )
 
     # Per-dataset breakdown, only when the test set actually mixes >1 source
@@ -680,6 +682,7 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
                 per_source_scores[source_name]["distance_score"],
                 per_source_scores[source_name]["first_to_reach"],
                 per_source_scores[source_name]["branch_point_accuracy"],
+                per_source_scores[source_name]["step_time_stats"],
             ) = run_test_phase(
                 dataloader,
                 reward_net,
@@ -983,6 +986,7 @@ def run_test_phase(
             distance_score_total,
             first_to_reach_total,
             branch_point_accuracy_total,
+            step_time_stats,
             scenario_details,
         )
 
@@ -1092,7 +1096,14 @@ def run_test_only(
     branch_point_accuracy = {}
 
     test_phase_start = time.perf_counter()
-    expert_percentage, distance_score_total, first_to_reach_total, branch_point_acc, scenario_details = run_test_phase(
+    (
+        expert_percentage,
+        distance_score_total,
+        first_to_reach_total,
+        branch_point_acc,
+        step_time_stats,
+        scenario_details,
+    ) = run_test_phase(
         dataloader,
         reward_net,
         optimizer,
@@ -1185,6 +1196,7 @@ def run_test_only(
                 per_source_scores[source_name]["distance_score"],
                 per_source_scores[source_name]["first_to_reach"],
                 per_source_scores[source_name]["branch_point_accuracy"],
+                per_source_scores[source_name]["step_time_stats"],
             ) = run_test_phase(
                 dataloader,
                 reward_net,
