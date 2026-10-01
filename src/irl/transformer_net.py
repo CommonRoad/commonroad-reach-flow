@@ -77,7 +77,12 @@ class FlatTrajectoryEncoder(nn.Module):
     def __init__(self, state_dim, dim_model, t_fixed=config.OTL):
         super().__init__()
         self.t_fixed = t_fixed
-        self.proj = nn.Sequential(nn.Linear(t_fixed * (state_dim + 1), dim_model), nn.ReLU())
+        self.proj = nn.Sequential(
+            nn.Linear(t_fixed * (state_dim + 1), dim_model),
+            nn.ReLU(),
+            nn.Linear(dim_model, dim_model),
+            nn.ReLU(),
+        )
 
     def forward(self, traj, lengths):  # traj (N, t_fixed, D), lengths (N,)
         assert traj.shape[1] == self.t_fixed, f"expected {self.t_fixed} steps, got {traj.shape[1]}"
