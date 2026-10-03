@@ -714,6 +714,15 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
     print(f"Test/Distance_Score_Total: {distance_score_total}")
     print(f"Test/First_To_Reach_Total: {first_to_reach_total}")
     print(f"Test/Branch_Point_Accuracy_Total: {branch_point_accuracy_total}")
+    writer.add_hparams(
+        hparams,
+        metric_dict={
+            "Test/Percentage_Expert_Trajectory_Found": expert_percentage,
+            "Test/Distance_Score_Total": distance_score_total,
+            "Test/First_To_Reach_Total": first_to_reach_total,
+            "Test/Branch_Point_Accuracy_Total": branch_point_accuracy_total,
+        },
+    )
     # ── Final MLflow logging ──────────────────────────────────────────────────
     mlflow.log_metrics(
         {
