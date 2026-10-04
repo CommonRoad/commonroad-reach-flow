@@ -408,7 +408,8 @@ class ScenarioDataLoader:
             "n_trajectories": n_trajectories,
             "discount_factor": discount_factor,
             "seed": seed,
-            "use_history_augmented_mdp": getattr(config, "USE_HISTORY_AUGMENTED_MDP", False),
+            "use_history_augmented_mdp": getattr(config, "USE_HISTORY_AUGMENTED_MDP", False)
+            and getattr(config, "USE_SCENARIO_AND_HISTORY_ENCODING", False),
             "history_length": getattr(config, "HISTORY_AUGMENTED_DEPTH", 1),
             "source_folder": str(filepath.parent),
         }

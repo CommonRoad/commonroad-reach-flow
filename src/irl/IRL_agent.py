@@ -36,6 +36,10 @@ def _road_network_tensors(env, device="cpu"):
     while hasattr(base_env, "base_mdp"):
         base_env = base_env.base_mdp
 
+    # Skip if scenario and history encoding is disabled
+    if not getattr(config, "USE_SCENARIO_AND_HISTORY_ENCODING", True):
+        return None
+
     road_network = getattr(base_env, "road_network", None)
     if road_network is None:
         return None
@@ -68,6 +72,11 @@ def _neighbors_tensors(env, device="cpu"):
     base_env = env
     while hasattr(base_env, "base_mdp"):
         base_env = base_env.base_mdp
+
+    # Skip if scenario and history encoding is disabled
+    if not getattr(config, "USE_SCENARIO_AND_HISTORY_ENCODING", True):
+        return None
+
     neighbors = getattr(base_env, "nearest_obstacles", None)
     if neighbors is None:
         return None
@@ -99,6 +108,11 @@ def _planning_problem_tensors(env, device="cpu"):
     base_env = env
     while hasattr(base_env, "base_mdp"):
         base_env = base_env.base_mdp
+
+    # Skip if scenario and history encoding is disabled
+    if not getattr(config, "USE_SCENARIO_AND_HISTORY_ENCODING", True):
+        return None
+
     pp = getattr(base_env, "planning_problem", None)
     if pp is None:
         return None

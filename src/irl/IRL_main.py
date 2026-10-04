@@ -188,7 +188,7 @@ def create_writer(
     # ── Build the Run Name ───────────────────────────────────────────────────
     git_hash = get_git_commit_hash()
     suffix = f"{config.time_at_computation}" f"_Seed{config.SEED}" f"_GIT_{git_hash}"
-    if config.USE_HISTORY_AUGMENTED_MDP:
+    if config.USE_HISTORY_AUGMENTED_MDP and config.USE_SCENARIO_AND_HISTORY_ENCODING:
         suffix += "_HISTORY_True_DEPTH_" + str(config.HISTORY_AUGMENTED_DEPTH)
 
     base_run_name = f"{run_name}_{suffix}" if run_name else suffix
@@ -335,12 +335,14 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
         "lr_min": config.LR / config.LR_MIN_FACTOR,
         "use_lr_warmup": config.USE_LR_SCHEDULER_WARMUP,
         "lr_warmup_percentage": config.LR_SCHEDULER_WARMUP,
-        "use_history_augmented_mdp": getattr(config, "USE_HISTORY_AUGMENTED_MDP", False),
+        "use_history_augmented_mdp": getattr(config, "USE_HISTORY_AUGMENTED_MDP", False)
+        and getattr(config, "USE_SCENARIO_AND_HISTORY_ENCODING", False),
+        "use_history_and_scenario_encoder": getattr(config, "USE_SCENARIO_AND_HISTORY_ENCODING", False),
         "curriculum_training": getattr(config, "CURRICULUM_TRAINING", False),
         "curriculum_total_epochs": getattr(config, "CURRICULUM_TOTAL_EPOCHS", None),
         "curriculum_easy_floow": getattr(config, "CURRICULUM_EASY_FLOOR", False),
     }
-    if config.USE_HISTORY_AUGMENTED_MDP:
+    if config.USE_HISTORY_AUGMENTED_MDP and config.USE_SCENARIO_AND_HISTORY_ENCODING:
         hparams["history_depth"] = config.HISTORY_AUGMENTED_DEPTH
     input_dim = reward_input_dim()
     if reward_net is None:
@@ -744,22 +746,28 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
 def initialize_reward_network(dataloader, hparams, input_dim):
     print("No reward network provided, using default")
 
-    sample_road_network = get_sample_road_network(dataloader)
-    if sample_road_network is None:
-        raise RuntimeError("Could not find a scenario with a road_network to infer coord_dim/marking_dim.")
-    coord_dim = sample_road_network["coordinates"].shape[-1]
-    marking_dim = sample_road_network["markings"].shape[-1]
-    number_lanes = sample_road_network["coordinates"].shape[0]
+    # Check if scenario encoding is enabled
+    if config.USE_SCENARIO_AND_HISTORY_ENCODING:
+        sample_road_network = get_sample_road_network(dataloader)
+        if sample_road_network is None:
+            raise RuntimeError("Could not find a scenario with a road_network to infer coord_dim/marking_dim.")
+        coord_dim = sample_road_network["coordinates"].shape[-1]
+        marking_dim = sample_road_network["markings"].shape[-1]
+        number_lanes = sample_road_network["coordinates"].shape[0]
 
-    sample_neighbors = get_sample_neighbors(dataloader)
-    if sample_neighbors is None:
-        obstacle_type_dim = obstacle_shape_dim = obstacle_state_dim = None
-        num_neighbors = 0
+        sample_neighbors = get_sample_neighbors(dataloader)
+        if sample_neighbors is None:
+            obstacle_type_dim = obstacle_shape_dim = obstacle_state_dim = None
+            num_neighbors = 0
+        else:
+            obstacle_type_dim = sample_neighbors["types"].shape[-1]
+            obstacle_shape_dim = sample_neighbors["shapes"].shape[-1]  # [width, length]
+            obstacle_state_dim = sample_neighbors["initial_states"].shape[-1]
+            num_neighbors = sample_neighbors["types"].shape[0]  # == shapes.shape[0] == initial_states.shape[0] == on
     else:
-        obstacle_type_dim = sample_neighbors["types"].shape[-1]
-        obstacle_shape_dim = sample_neighbors["shapes"].shape[-1]  # [width, length]
-        obstacle_state_dim = sample_neighbors["initial_states"].shape[-1]
-        num_neighbors = sample_neighbors["types"].shape[0]  # == shapes.shape[0] == initial_states.shape[0] == on
+        # When scenario encoding is disabled, don't use scenario encoders
+        coord_dim = marking_dim = number_lanes = None
+        obstacle_type_dim = obstacle_shape_dim = obstacle_state_dim = num_neighbors = None
 
     if config.USE_TRANSFORMER:
         hparams = {
@@ -793,7 +801,9 @@ def initialize_reward_network(dataloader, hparams, input_dim):
             obstacle_type_dim=hparams["obstacle_type_dim"],
             obstacle_shape_dim=hparams["obstacle_shape_dim"],
             obstacle_state_dim=hparams["obstacle_state_dim"],
-            planning_problem_initial_state_dim=hparams["planning_problem_initial_state_dim"],
+            planning_problem_initial_state_dim=hparams["planning_problem_initial_state_dim"]
+            if config.USE_SCENARIO_AND_HISTORY_ENCODING
+            else None,
         )
     else:
         reward_net = torch.nn.Sequential(
@@ -1260,8 +1270,12 @@ def get_sample_road_network(dataloader):
 
     :param dataloader: A ScenarioDataLoader instance (already constructed).
     :return: dict with "coordinates" (sl, coord_dim) and "markings" (sl, marking_dim)
-             torch tensors, or None if no scenario/road_network could be found.
+             torch tensors, or None if no scenario/road_network could be found or if scenario encoding is disabled.
     """
+    # Return None if scenario encoding is disabled
+    if not config.USE_SCENARIO_AND_HISTORY_ENCODING:
+        return None
+
     for scenario_item, _ in dataloader.iterate_train(
         generate_demonstrations_flag=False,
         show_progress=False,
@@ -1287,11 +1301,16 @@ def get_sample_neighbors(dataloader):
     before the reward network is constructed. Mirrors get_sample_road_network:
     pulls straight off the underlying ReachGraphMDP without generating
     demonstrations, since we only need static shapes, not trajectories.
+
     :param dataloader: A ScenarioDataLoader instance (already constructed).
     :return: dict with "types" (on, type_dim), "shapes" (on, shape_dim),
              "initial_states" (on, obstacle_state_dim), etc. torch tensors,
-             or None if no scenario/neighbors could be found.
+             or None if no scenario/neighbors could be found or if scenario encoding is disabled.
     """
+    # Return None if scenario encoding is disabled
+    if not config.USE_SCENARIO_AND_HISTORY_ENCODING:
+        return None
+
     for scenario_item, _ in dataloader.iterate_train(
         generate_demonstrations_flag=False,
         show_progress=False,

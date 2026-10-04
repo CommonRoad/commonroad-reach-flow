@@ -46,6 +46,7 @@ model_path = "data/networks/0025_26.08.16:13:57:45_IRLagent_epoch8_transformer-4
 FULL_TRAINING = True  # If true, the IRL agent will be trained on the entire dataset, otherwise only on a subset of it (for testing purposes)
 N_FEATURES = 8  # Manually defined to make iteration over multiple scenarios possible
 # Augment MDP states as (s, previous_states) for Markov history encoding in MEDIRL
+USE_SCENARIO_AND_HISTORY_ENCODING = True  # If False, uses only raw MDP features without scenario context or history
 USE_HISTORY_AUGMENTED_MDP = True
 HISTORY_AUGMENTED_DEPTH = 15
 SEED = 42  # seed used for training (irl main, dataloader)
