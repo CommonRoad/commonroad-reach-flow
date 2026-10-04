@@ -24,9 +24,11 @@ run_experiment() {
     echo ""
 }
 
-run_experiment False False
-run_experiment False True
-run_experiment True  False
-run_experiment True  True
+for rep in 1 2 3; do
+  for cfg in "True False" "False False" "False True" "True True"; do
+    run_experiment $cfg
+    sleep 60
+  done
+done
 
 echo "All experiments completed."
