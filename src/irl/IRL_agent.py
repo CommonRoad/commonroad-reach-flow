@@ -295,9 +295,10 @@ class MaximumEntropyDeepIRL:
                 taken_iterations = iteration
                 break
 
+        value_difference = torch.max(torch.abs(V - Vt))
         policy = torch.exp(Q - V.reshape(-1, 1))
 
-        return policy, V, taken_iterations
+        return policy, V, taken_iterations, value_difference
 
     def propagate_policy(self, policy, epsilon=1e-6, max_iteration=1000):
         """
@@ -422,7 +423,9 @@ class MaximumEntropyDeepIRL:
 
             # Value iteration is iterative/non-differentiable -- detach only here, right
             # before it's consumed by the non-autograd VI routine.
-            policy, learned_value_function, taken_iterations = self.approximate_value_iteration(reward_for_vi.detach())
+            policy, learned_value_function, taken_iterations, final_epsilon_diff = self.approximate_value_iteration(
+                reward_for_vi.detach()
+            )
             if config.USE_WARM_V_INITIALIZATION:
                 self.prev_estimated_V = learned_value_function
             state_visitation_frequency = self.propagate_policy(policy)
@@ -500,6 +503,7 @@ class MaximumEntropyDeepIRL:
             "rewards": rewards,
             "policies": policies,
             "taken_iterations": taken_iterations,
+            "epsilon_difference_vi": final_epsilon_diff,
             "grad_norms": grad_norms,
             "history_grad_norms": history_grad_norms,
             "backbone_grad_norms": backbone_grad_norms,
