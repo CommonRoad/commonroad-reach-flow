@@ -45,8 +45,10 @@ FINETUNE = False  # if true, model will load weight of model_path and finetune w
 model_path = "data/networks/0025_26.08.16:13:57:45_IRLagent_epoch8_transformer-42_HISTORY_True_DEPTH_15.pth"  # training on small dataset (excluding min() arg error) with warm initialization
 FULL_TRAINING = True  # If true, the IRL agent will be trained on the entire dataset, otherwise only on a subset of it (for testing purposes)
 N_FEATURES = 8  # Manually defined to make iteration over multiple scenarios possible
+USE_SCENARIO_ENCODING = (
+    True  # If False, the reward net gets no scenario context (road network, neighbors, planning problem)
+)
 # Augment MDP states as (s, previous_states) for Markov history encoding in MEDIRL
-USE_SCENARIO_AND_HISTORY_ENCODING = True  # If False, uses only raw MDP features without scenario context or history
 USE_HISTORY_AUGMENTED_MDP = True
 HISTORY_AUGMENTED_DEPTH = 15
 SEED = 42  # seed used for training (irl main, dataloader)
