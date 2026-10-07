@@ -242,10 +242,7 @@ class HistoryAugmentedMDP(BaseMDP):
 def maybe_wrap_with_history(mdp: ReachGraphMDP) -> typing.Union[ReachGraphMDP, HistoryAugmentedMDP]:
     from irl.utils import config
 
-    # Only apply history augmentation if scenario and history encoding is enabled
-    if getattr(config, "USE_SCENARIO_AND_HISTORY_ENCODING", True) and getattr(
-        config, "USE_HISTORY_AUGMENTED_MDP", False
-    ):
+    if getattr(config, "USE_HISTORY_AUGMENTED_MDP", False):
         return HistoryAugmentedMDP(mdp)
     return mdp
 

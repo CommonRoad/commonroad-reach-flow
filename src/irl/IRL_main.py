@@ -188,7 +188,7 @@ def create_writer(
     # ── Build the Run Name ───────────────────────────────────────────────────
     git_hash = get_git_commit_hash()
     suffix = f"{config.time_at_computation}" f"_Seed{config.SEED}" f"_GIT_{git_hash}"
-    if config.USE_HISTORY_AUGMENTED_MDP and config.USE_SCENARIO_AND_HISTORY_ENCODING:
+    if config.USE_HISTORY_AUGMENTED_MDP:
         suffix += "_HISTORY_True_DEPTH_" + str(config.HISTORY_AUGMENTED_DEPTH)
 
     base_run_name = f"{run_name}_{suffix}" if run_name else suffix
@@ -335,14 +335,13 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
         "lr_min": config.LR / config.LR_MIN_FACTOR,
         "use_lr_warmup": config.USE_LR_SCHEDULER_WARMUP,
         "lr_warmup_percentage": config.LR_SCHEDULER_WARMUP,
-        "use_history_augmented_mdp": getattr(config, "USE_HISTORY_AUGMENTED_MDP", False)
-        and getattr(config, "USE_SCENARIO_AND_HISTORY_ENCODING", False),
-        "use_history_and_scenario_encoder": getattr(config, "USE_SCENARIO_AND_HISTORY_ENCODING", False),
+        "use_history_augmented_mdp": getattr(config, "USE_HISTORY_AUGMENTED_MDP", False),
+        "use_scenario_encoder": getattr(config, "USE_SCENARIO_ENCODING", False),
         "curriculum_training": getattr(config, "CURRICULUM_TRAINING", False),
         "curriculum_total_epochs": getattr(config, "CURRICULUM_TOTAL_EPOCHS", None),
         "curriculum_easy_floow": getattr(config, "CURRICULUM_EASY_FLOOR", False),
     }
-    if config.USE_HISTORY_AUGMENTED_MDP and config.USE_SCENARIO_AND_HISTORY_ENCODING:
+    if config.USE_HISTORY_AUGMENTED_MDP:
         hparams["history_depth"] = config.HISTORY_AUGMENTED_DEPTH
     input_dim = reward_input_dim()
     if reward_net is None:
@@ -504,7 +503,8 @@ def main_training_handler(reward_net=None, optimizer=None, already_trained_epoch
             writer.add_scalar("Reward/std", rewards.std(), log_index)
             writer.add_scalar("Time/per_scenario_training", (time.perf_counter() - tic_time_per_scenario), log_index)
             writer.add_scalar("Time/n_states_training", (time.perf_counter() - tic_time_per_scenario), mdp.n_states)
-            writer.add_scalar("Time/VI_Taken_Iterations", metrics.pop("taken_iterations"), log_index)
+            writer.add_scalar("ValueIteration/VI_Taken_Iterations", metrics.pop("taken_iterations"), log_index)
+            writer.add_scalar("ValueIteration/VI_Epsilon_Difference", metrics.pop("epsilon_difference_vi"), log_index)
             log_training_metrics(writer, log_index, metrics, reward_net, optimizer)
 
             if verbose:
@@ -747,7 +747,7 @@ def initialize_reward_network(dataloader, hparams, input_dim):
     print("No reward network provided, using default")
 
     # Check if scenario encoding is enabled
-    if config.USE_SCENARIO_AND_HISTORY_ENCODING:
+    if config.USE_SCENARIO_ENCODING:
         sample_road_network = get_sample_road_network(dataloader)
         if sample_road_network is None:
             raise RuntimeError("Could not find a scenario with a road_network to infer coord_dim/marking_dim.")
@@ -802,7 +802,7 @@ def initialize_reward_network(dataloader, hparams, input_dim):
             obstacle_shape_dim=hparams["obstacle_shape_dim"],
             obstacle_state_dim=hparams["obstacle_state_dim"],
             planning_problem_initial_state_dim=hparams["planning_problem_initial_state_dim"]
-            if config.USE_SCENARIO_AND_HISTORY_ENCODING
+            if config.USE_SCENARIO_ENCODING
             else None,
         )
     else:
@@ -1273,7 +1273,7 @@ def get_sample_road_network(dataloader):
              torch tensors, or None if no scenario/road_network could be found or if scenario encoding is disabled.
     """
     # Return None if scenario encoding is disabled
-    if not config.USE_SCENARIO_AND_HISTORY_ENCODING:
+    if not config.USE_SCENARIO_ENCODING:
         return None
 
     for scenario_item, _ in dataloader.iterate_train(
@@ -1308,7 +1308,7 @@ def get_sample_neighbors(dataloader):
              or None if no scenario/neighbors could be found or if scenario encoding is disabled.
     """
     # Return None if scenario encoding is disabled
-    if not config.USE_SCENARIO_AND_HISTORY_ENCODING:
+    if not config.USE_SCENARIO_ENCODING:
         return None
 
     for scenario_item, _ in dataloader.iterate_train(
