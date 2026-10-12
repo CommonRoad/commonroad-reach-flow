@@ -68,6 +68,7 @@ USE_LR_SCHEDULER = True  # If true, the learning rate will be adjusted during tr
 LR_MIN_FACTOR = 3  # used to determine how low the learning rate can go during training (LR_MIN = LR / LR_MIN_FACTOR)
 USE_LR_SCHEDULER_WARMUP = True  # If true, the learning rate will be warmed up during the first few epochs
 LR_SCHEDULER_WARMUP = 0.05  # percentage of all iterations used for warmup - has to be between 0 and 1
+DROPOUT = 0.1
 # initialize value function in value iteration with value function from prev. iteration/epoch to speed up convergence
 USE_WARM_V_INITIALIZATION = True
 # If this is set to true, we carry the previous V across epochs as well

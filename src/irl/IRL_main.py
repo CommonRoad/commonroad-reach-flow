@@ -777,7 +777,7 @@ def initialize_reward_network(dataloader, hparams, input_dim):
             "num_heads": 4,
             "num_layers": 2,
             "dim_feedforward": 256,
-            "dropout": 0.1,
+            "dropout": config.DROPOUT,
             "use_positional_encoding": False,  # todo: check if we even use this, i dont think we do
             "number_road_network_lanes": number_lanes,
             "coord_dim": coord_dim,
