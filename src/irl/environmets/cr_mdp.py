@@ -342,8 +342,9 @@ class ReachGraphMDP(gymnasium.Env, BaseMDP):
                 continue
 
             # Map successors to actions
-            n_valid = min(len(successors), self.n_actions)
-            prob = 1.0 / n_valid
+            # deterministic dynamics: each action leads to exactly one successor, so P(s' | s, a) = 1.0
+            # (previously 1 / n_valid, which made P(. | s, a) sum to 1 / n_valid instead of 1)
+            prob = 1.0
 
             for action_index, successor in enumerate(successors[: self.n_actions]):
                 successor_index = self.connCompGraph_as_dataframe.index[
