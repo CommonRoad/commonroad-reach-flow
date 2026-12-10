@@ -1,6 +1,6 @@
 ARG BASE_IMAGE=ci-base
 ARG BASE_TAG=latest
-FROM gitlab.lrz.de:5005/tum-cps/commonroad-docker/${BASE_IMAGE}:${BASE_TAG}
+FROM $CI_REGISTRY/cps/commonroad/commonroad-docker/${BASE_IMAGE}:${BASE_TAG}
 
 # Install spot
 ARG SPOT_VERSION="2.14.1"
